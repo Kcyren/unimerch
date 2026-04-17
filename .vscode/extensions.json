@@ -1,0 +1,16 @@
+{
+  "recommendations": [
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "dsznajder.es7-react-js-snippets",
+    "rangav.vscode-thunder-client",
+    "eamodio.gitlens",
+    "ckolkman.vscode-postgres",
+    "bradlc.vscode-tailwindcss",
+    "mikestead.dotenv",
+    "usernamehw.errorlens",
+    "formulahendry.auto-rename-tag",
+    "christian-kohler.path-intellisense",
+    "naumovs.color-highlight"
+  ]
+}
