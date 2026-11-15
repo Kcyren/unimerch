@@ -3,19 +3,17 @@
 import Image from "@/components/ui/smart-image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useRouter } from "next/navigation"
 import {
-  Home, LayoutGrid, PackageSearch, MessageCircle, Bell, Moon, Settings, HelpCircle, X, ChevronRight, Users, LogOut, Building2,
+  Home, LayoutGrid, PackageSearch, MessageCircle, Bell, Moon, Settings, HelpCircle, LifeBuoy, X, ChevronRight, Users, LogOut, Building2,
 } from "lucide-react"
 import { ThemeSwitch } from "@/components/theme-select"
 import { InstallAppMenuItem } from "@/components/pwa/install-app"
 import { cn } from "@/lib/utils"
 import { badgeText, useBadges } from "@/components/navigation/use-badges"
 import { getBuyerBadges } from "@/app/nav-badge-actions"
-import { createClient } from "@/lib/supabase/client"
-import { resetTheme } from "@/lib/theme"
+import { signOutToLogin } from "@/lib/saved-accounts"
 import { MODULES, dashboardHref, type DashboardSummary } from "@/lib/modules"
-import { VerificationNavItem, type VerificationState } from "@/components/verify/verification-nav"
+import type { VerificationState } from "@/components/verify/verification-nav"
 
 type NavItem = { href: string; label: string; icon: React.ElementType }
 
@@ -25,6 +23,7 @@ const USER_NAV: NavItem[] = [
   { href: "/marketplace/orders",     label: "My Orders",    icon: PackageSearch },
   { href: "/marketplace/messages",   label: "Messages",     icon: MessageCircle },
   { href: "/marketplace/notifications", label: "Notifications", icon: Bell },
+  { href: "/marketplace/support",    label: "Chat Support", icon: LifeBuoy },
   { href: "/marketplace/account",    label: "My Account",   icon: Users },
   // Account & Security and Verification live under Settings
   { href: "/marketplace/settings",   label: "Settings",     icon: Settings },
@@ -43,19 +42,10 @@ export function BurgerDrawer({
   verification?: VerificationState
 }) {
   const pathname = usePathname()
-  const router = useRouter()
   // Number badges: orders to pick up, conversations with unread replies (scripts/32 §3e)
   const badges = useBadges("buyer", getBuyerBadges)
   const badgeOf = (href: string) => (href === "/marketplace/orders" ? badges.orders ?? 0 : href === "/marketplace/messages" ? badges.messages ?? 0 : 0)
   const nav = USER_NAV
-
-  async function signOut() {
-    const supabase = createClient()
-    await supabase.auth.signOut()
-    resetTheme()
-    router.push("/auth/login")
-    router.refresh()
-  }
 
   return (
     <>
@@ -88,7 +78,6 @@ export function BurgerDrawer({
         <div className="h-0.5 bg-gradient-to-r from-gold/80 via-gold/40 to-transparent" />
 
         <nav className="flex-1 overflow-y-auto py-3">
-          {dashboards.length === 0 && <VerificationNavItem state={verification} layout="drawer" onNavigate={onClose} />}
           {nav.map(({ href, label, icon: Icon }) => {
             const active = pathname === href
             return (
@@ -130,7 +119,7 @@ export function BurgerDrawer({
 
         <div className="border-t border-primary-foreground/10 px-5 py-4 flex items-center justify-between">
           <p className="text-xs text-primary-foreground/40">UniMerch v1.0 · Bulan Campus</p>
-          <button onClick={signOut}
+          <button onClick={signOutToLogin}
             className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-primary-foreground/60 transition-colors hover:bg-primary-foreground/10 hover:text-primary-foreground">
             <LogOut className="size-4" /> Sign out
           </button>

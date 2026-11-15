@@ -7,6 +7,7 @@ import { ACTION_LABELS, formatDateTime, profilesById } from "@/lib/admin"
 import { peso, storeNames } from "@/lib/analytics"
 import { statusDef } from "@/lib/order-status"
 import { cn } from "@/lib/utils"
+import { PagedRows } from "@/components/ui/paged-rows"
 
 const SOURCES = [
   { key: "all", label: "All" },
@@ -68,22 +69,16 @@ export default async function OperationalLogsPage({ searchParams }: { searchPara
       </div>
 
       <div className="mt-4 overflow-x-auto rounded-2xl border border-border bg-card">
-        <table className="w-full min-w-160 text-sm">
-          <thead><tr className="border-b border-border bg-muted/40 text-left text-xs uppercase text-muted-foreground">
+        <PagedRows pageSize={15} sizes tableClassName="min-w-160" head={<thead><tr className="border-b border-border bg-muted/40 text-left text-xs uppercase text-muted-foreground">
             <th className="px-4 py-2.5 font-medium">When</th><th className="px-4 py-2.5 font-medium">Type</th>
-            <th className="px-4 py-2.5 font-medium">By</th><th className="px-4 py-2.5 font-medium">What happened</th></tr></thead>
-          <tbody>
-            {entries.length === 0 && <tr><td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">No activity recorded yet.</td></tr>}
-            {entries.map((e, i) => (
+            <th className="px-4 py-2.5 font-medium">By</th><th className="px-4 py-2.5 font-medium">What happened</th></tr></thead>} empty={<p className="px-4 py-8 text-center text-sm text-muted-foreground">No activity recorded yet.</p>} items={entries.map((e, i) => (
               <tr key={e.at + i} className="border-b border-border/60 last:border-0">
                 <td className="whitespace-nowrap px-4 py-2.5 text-xs text-muted-foreground">{formatDateTime(e.at)}</td>
                 <td className="px-4 py-2.5"><span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold">{e.source}</span></td>
                 <td className="px-4 py-2.5">{e.actor}</td>
                 <td className="px-4 py-2.5">{e.href ? <Link href={e.href} className="hover:text-primary hover:underline">{e.text}</Link> : e.text}</td>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            ))} />
       </div>
     </ManagementShell>
   )

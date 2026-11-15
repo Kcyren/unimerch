@@ -1,7 +1,6 @@
-import { requireDashboard } from "@/lib/dashboards"
-import { RoyaltyPage } from "@/components/store/royalty-page"
+import { redirect } from "next/navigation"
 
-export default async function Page() {
-  const ctx = await requireDashboard("supply_office", "reports")
-  return <RoyaltyPage ctx={ctx} />
+// The Supply Office no longer pays royalty. Sales go to BAO through Sales Reports → Send to BAO.
+export default function Page() {
+  redirect("/supply-office/reports")
 }

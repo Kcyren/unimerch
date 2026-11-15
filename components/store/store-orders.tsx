@@ -8,7 +8,9 @@ import { BuyerIdCheck } from "@/components/store/buyer-id-check"
 import { getOrderBuyers, restrictedOrderIds, type OrderBuyer } from "@/app/store-order-actions"
 import { ReportBuyerButton } from "@/components/store/report-buyer-button"
 import { PageHeading } from "@/components/management/dashboard-ui"
+import { BusyDays } from "@/components/store/busy-days"
 import { Button } from "@/components/ui/button"
+import { PagedRows } from "@/components/ui/paged-rows"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 import { ShoppingCart, Package, Receipt, Check, Loader2, AlertTriangle, Bell, BadgeCheck, MessageCircle, Banknote, Search, CalendarClock, RotateCcw } from "lucide-react"
@@ -103,6 +105,7 @@ function preorderStep(o: Order): string | null {
   const balance = balanceOf(o)
   switch (o.status) {
     case "pending":
+      if (o.id_status === "rejected") return "I.D. needs fixing: waiting for the buyer to send a new one."
       if (o.id_status !== "approved") return "Check the buyer's I.D. first."
       return o.payment_method === "cash"
         ? "Walk-in: record the payment when the buyer pays at the counter (half or full) to put them on the waitlist."
@@ -142,7 +145,7 @@ function CounterPayment({ order, busy, blocked, onPaid }: {
 
   if (!open) {
     return (
-      <Button size="sm" disabled={busy || blocked} onClick={() => setOpen(true)} className="gap-1 bg-emerald-600 text-white hover:bg-emerald-700">
+      <Button size="sm" disabled={busy || blocked} onClick={() => setOpen(true)} className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
         <Banknote className="size-3.5" />Receive Payment
       </Button>
     )
@@ -169,7 +172,7 @@ function CounterPayment({ order, busy, blocked, onPaid }: {
       <div className="mt-3 flex flex-wrap gap-2">
         {valid && change >= 0 ? (
           <>
-            <Button size="sm" disabled={busy} onClick={() => onPaid("completed", order.total)} className="gap-1 bg-emerald-600 text-white hover:bg-emerald-700">
+            <Button size="sm" disabled={busy} onClick={() => onPaid("completed", order.total)} className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
               {busy ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Paid &amp; Release Items
             </Button>
             <Button size="sm" variant="outline" disabled={busy} onClick={() => onPaid("paid", order.total)} className="gap-1">
@@ -177,7 +180,7 @@ function CounterPayment({ order, busy, blocked, onPaid }: {
             </Button>
           </>
         ) : valid ? (
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => onPaid("partially_paid", paidTotal)} className="gap-1 border-blue-300 text-blue-600 hover:bg-blue-50">
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => onPaid("partially_paid", paidTotal)} className="gap-1 border-blue-300 dark:border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/15">
             Record Partial Payment ({peso(paidTotal)} of {peso(order.total)})
           </Button>
         ) : (
@@ -213,7 +216,7 @@ function RecordPayment({ order, busy, blocked, onRecord }: {
 
   if (!open) {
     return (
-      <Button size="sm" disabled={busy || blocked} onClick={() => setOpen(true)} className="gap-1 bg-emerald-600 text-white hover:bg-emerald-700">
+      <Button size="sm" disabled={busy || blocked} onClick={() => setOpen(true)} className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
         <Banknote className="size-3.5" />{online ? "Record Payment" : "Receive Payment"}
       </Button>
     )
@@ -242,7 +245,7 @@ function RecordPayment({ order, busy, blocked, onRecord }: {
           <p className="text-xs text-muted-foreground">Enter the amount {online ? "on the receipt" : "the buyer handed over"}.</p>
         ) : full && ready ? (
           <>
-            <Button size="sm" disabled={busy} onClick={() => onRecord("completed", order.total)} className="gap-1 bg-emerald-600 text-white hover:bg-emerald-700">
+            <Button size="sm" disabled={busy} onClick={() => onRecord("completed", order.total)} className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
               {busy ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Fully Paid &amp; Release Items
             </Button>
             <Button size="sm" variant="outline" disabled={busy} onClick={() => onRecord("ready_for_pickup", order.total)} className="gap-1">
@@ -250,11 +253,11 @@ function RecordPayment({ order, busy, blocked, onRecord }: {
             </Button>
           </>
         ) : full ? (
-          <Button size="sm" disabled={busy} onClick={() => onRecord("paid", order.total)} className="gap-1 bg-emerald-600 text-white hover:bg-emerald-700">
+          <Button size="sm" disabled={busy} onClick={() => onRecord("paid", order.total)} className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
             {busy ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Payment Received
           </Button>
         ) : (
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => onRecord(ready ? "ready_for_pickup" : "partially_paid", paidTotal)} className="gap-1 border-blue-300 text-blue-600 hover:bg-blue-50">
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => onRecord(ready ? "ready_for_pickup" : "partially_paid", paidTotal)} className="gap-1 border-blue-300 dark:border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/15">
             Partially Paid ({peso(paidTotal)} of {peso(order.total)})
           </Button>
         )}
@@ -421,9 +424,10 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
   return (
     <ManagementShell ctx={ctx}>
       <PageHeading title="Orders" description="Manage incoming orders from your shop." />
+      {ctx.storeId && <div className="mt-4"><BusyDays storeId={ctx.storeId} card /></div>}
 
       {error && (
-        <div className="mt-4 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700">
+        <div className="mt-4 flex items-center gap-2 rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/15 p-3 text-sm text-amber-700 dark:text-amber-300">
           <AlertTriangle className="size-4 shrink-0" />{error} — Run scripts/1_tables.sql &amp; scripts/3_columns.sql in Supabase.
         </div>
       )}
@@ -431,8 +435,8 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
       {/* Stats */}
       <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          { label: "Pending",          value: countActive("pending"),          color: "text-amber-600" },
-          { label: "Paid",             value: countActive("paid") + countActive("partially_paid"), color: "text-emerald-600" },
+          { label: "Pending",          value: countActive("pending"),          color: "text-amber-600 dark:text-amber-400" },
+          { label: "Paid",             value: countActive("paid") + countActive("partially_paid"), color: "text-emerald-600 dark:text-emerald-400" },
           { label: "For Pick Up", value: countActive("ready_for_pickup"), color: "text-primary" },
           { label: "Completed",        value: orders.filter((o) => o.status === "completed").length, color: "text-foreground" },
         ].map((s) => (
@@ -447,7 +451,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
       {readyOrders.length > 0 && (
         <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 dark:border-emerald-500/20 dark:bg-emerald-500/5 p-4">
           <div className="flex items-center gap-2 mb-3">
-            <Bell className="size-4 text-emerald-600" />
+            <Bell className="size-4 text-emerald-600 dark:text-emerald-400" />
             <p className="font-semibold text-emerald-800 dark:text-emerald-300 text-sm">{readyOrders.length} order{readyOrders.length > 1 ? "s" : ""} ready for pickup</p>
           </div>
           <div className="space-y-2">
@@ -460,7 +464,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                     {buyers[o.id]?.name && <span className="text-muted-foreground"> · {buyers[o.id].name}</span>}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {o.items.map((l) => `${l.name}${l.variant ? ` (${l.variant})` : ""} ×${l.quantity}`).join(", ")}
+                    {o.items.map((l) => `${l.name}${l.variant ? ` (${l.variant})` : ""}, Qty ${l.quantity}`).join(" · ")}
                   </p>
                 </div>
                 <div className="ml-auto flex items-center gap-2">
@@ -469,7 +473,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                     <span className="rounded-full bg-blue-100 px-2 py-1 text-[11px] font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">{peso(balanceOf(o))} due</span>
                   ) : (
                     <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "completed")}
-                      className="gap-1 bg-emerald-600 text-white hover:bg-emerald-700">
+                      className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
                       {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}
                       Complete
                     </Button>
@@ -532,9 +536,12 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
           <div className="rounded-2xl border border-dashed border-border bg-card p-10 text-center">
             <ShoppingCart className="mx-auto size-8 text-muted-foreground/40" />
             <p className="mt-3 text-sm text-muted-foreground">No orders to show.</p>
+            {(query || (tab === "active" ? statusFilter !== "all" : historyDays !== 7)) && (
+              <Button size="sm" variant="outline" className="mt-3" onClick={() => { setSearch(""); setStatusFilter("all"); setHistoryDays(7) }}>Clear filters</Button>
+            )}
           </div>
         ) : (
-          filteredOrders.map((o) => {
+          <PagedRows variant="plain" sizes pageSize={10} items={filteredOrders.map((o) => {
             const buyer = buyers[o.id]
             const itemCount = o.items.reduce((n, l) => n + l.quantity, 0)
             const balance = balanceOf(o)
@@ -577,12 +584,16 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                     <ItemThumb item={l} className="size-12" />
                     <div className="min-w-0 flex-1">
                       <p className="line-clamp-2 text-sm font-medium leading-snug text-foreground">{l.name}</p>
-                      <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                      <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
                         {l.variant && <span className="rounded bg-muted px-1.5 py-px font-medium text-foreground">{l.variant}</span>}
-                        <span>{l.quantity} × {peso(l.unitPrice)}</span>
+                        <span>Qty: <span className="font-medium text-foreground">{l.quantity}</span></span>
+                        <span>Price: <span className="font-medium text-foreground">{peso(l.unitPrice)}</span></span>
                       </p>
                     </div>
-                    <p className="shrink-0 text-sm font-semibold tabular-nums">{peso(l.unitPrice * l.quantity)}</p>
+                    <div className="shrink-0 text-right">
+                      <p className="text-[10px] uppercase text-muted-foreground">Subtotal</p>
+                      <p className="text-sm font-semibold tabular-nums">{peso(l.unitPrice * l.quantity)}</p>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -595,7 +606,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                     <>
                       <p className="flex items-center gap-1 text-sm font-medium text-foreground">
                         <span className="truncate">{buyer.name || "No name"}</span>
-                        {buyer.verified && <BadgeCheck className="size-3.5 shrink-0 text-emerald-600" aria-label="Verified" />}
+                        {buyer.verified && <BadgeCheck className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-label="Verified" />}
                         {buyer.accountStatus !== "active" && (
                           <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-semibold capitalize text-destructive">{buyer.accountStatus}</span>
                         )}
@@ -676,6 +687,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                         <span className="text-muted-foreground">The buyer chooses a pick-up day once it&apos;s ready</span>
                       )}
                       {o.id_status === "pending" && <span className="text-muted-foreground">· I.D. not checked yet</span>}
+                      {o.id_status === "rejected" && <span className="font-medium text-sky-700 dark:text-sky-300">· I.D. needs fixing (waiting on buyer)</span>}
                       {o.id_status === "approved" && <span className="text-emerald-700 dark:text-emerald-400">· I.D. approved</span>}
                     </p>
                   )}
@@ -702,7 +714,11 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                     {o.is_preorder ? (
                       <>
                         {o.status === "pending" && o.id_status !== "approved" && (
-                          <PreorderIdReview orderId={o.id} idPath={o.buyer_id_path ?? null} onDone={load} />
+                          <PreorderIdReview orderId={o.id} idPath={o.buyer_id_path ?? null} idStatus={o.id_status} onDone={load} />
+                        )}
+                        {/* Verified buyers don't upload an I.D. at checkout: open the one the Verification Admin approved */}
+                        {!o.buyer_id_path && o.id_status === "approved" && !restricted.has(o.id) && (
+                          <BuyerIdCheck orderId={o.id} module={ctx.module} checked label="Verified buyer — I.D. on file" />
                         )}
                         {(o.status !== "pending" || o.id_status === "approved") && balance > 0 && (
                           <RecordPayment key={`${o.status}-${o.amount_paid}`} order={o} busy={updating === o.id} blocked={needsIdCheck(o.id)}
@@ -717,7 +733,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                         )}
                         {o.status === "ready_for_pickup" && balance <= 0 && (
                           <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "completed")}
-                            className="gap-1 bg-emerald-600 text-white hover:bg-emerald-700">
+                            className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
                             {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Mark Completed
                           </Button>
                         )}
@@ -744,11 +760,11 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                         {o.status === "pending" && o.payment_method !== "cash" && (
                           <>
                             <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "paid")}
-                              className="gap-1 bg-emerald-600 text-white hover:bg-emerald-700">
+                              className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
                               {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Payment Received
                             </Button>
                             <Button size="sm" variant="outline" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "partially_paid")}
-                              className="gap-1 border-blue-300 text-blue-600 hover:bg-blue-50">
+                              className="gap-1 border-blue-300 dark:border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/15">
                               Partially Paid
                             </Button>
                           </>
@@ -761,7 +777,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                         )}
                         {o.status === "ready_for_pickup" && (
                           <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "completed")}
-                            className="gap-1 bg-emerald-600 text-white hover:bg-emerald-700">
+                            className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
                             {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Mark Completed
                           </Button>
                         )}
@@ -784,7 +800,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
               )}
             </div>
             )
-          })
+          })} />
         )}
       </div>
     </ManagementShell>

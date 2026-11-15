@@ -8,8 +8,8 @@ type Supabase = Awaited<ReturnType<typeof createClient>>
  * Royalty model: buyers pay the listed price; for official-logo products a royalty (like a tax)
  * is taken from the seller's earnings and goes to BAO. Royalty counts as EARNED once the sale is
  * paid (paid / ready for pickup / completed) and as PENDING while the order awaits payment.
- * Products made in collaboration with the Main Supply Office: the Supply Office owes their royalty,
- * so in the selling store's own figures they carry no royalty (BAO's figures still count it).
+ * Older sales may record royalty owed by another store; retain those historical amounts for BAO
+ * while excluding them from the selling store's own figures.
  */
 
 export const EARNED_STATUSES = ["paid", "ready_for_pickup", "completed"]
@@ -27,7 +27,7 @@ export type SaleLine = {
   royaltyPerUnit: number
   /** Royalty rate of the sale (%), when recorded */
   royaltyPercentage: number | null
-  /** Royalty paid by the Main Supply Office (collaboration product) */
+  /** Historical royalty attributed to another store */
   collab: boolean
 }
 
@@ -41,7 +41,7 @@ type Row = {
 /** Every sold line (cancelled orders excluded), optionally for one store and/or a date range. */
 export async function loadSales(
   supabase: Supabase,
-  opts: { storeId?: string | null; from?: Date | null; to?: Date | null } = {},
+  opts: { storeId?: string | null; from?: Date | null; to?: Date | null; requireComplete?: boolean } = {},
 ): Promise<SaleLine[]> {
   const page = 1000
   const maxPages = 20
@@ -56,28 +56,45 @@ export async function loadSales(
       .neq("orders.status", "cancelled").order("id").range(index * page, index * page + page - 1)
     if (opts.storeId) q = q.eq("seller_id", opts.storeId)
     if (opts.from) q = q.gte("orders.created_at", opts.from.toISOString())
-    if (opts.to) q = q.lte("orders.created_at", opts.to.toISOString())
+    if (opts.to) q = q.lt("orders.created_at", new Date(opts.to.getTime() + 1).toISOString())
     return q
   }
 
   // First page (also tells us how many rows there are); older databases lack some royalty columns
   let first = await fetchPage(0, true)
-  while (first.error && level > 0 && /royalty_(amount|percentage|store_id)/.test(first.error.message)) {
+  while (!opts.requireComplete && first.error && level > 0 && /royalty_(amount|percentage|store_id)/.test(first.error.message)) {
     level-- // database before scripts/32 (or scripts/15)
     first = await fetchPage(0, true)
   }
-  if (first.error) return []
+  if (first.error) {
+    if (opts.requireComplete) throw new Error(`Could not load sales: ${first.error.message}`)
+    return []
+  }
 
   // The remaining pages are fetched together instead of one after another
+  if (opts.requireComplete && first.count === null) {
+    throw new Error("Could not verify the total number of sales. Please try again.")
+  }
   const total = first.count ?? (first.data?.length ?? 0)
+  if (opts.requireComplete && total > maxPages * page) {
+    throw new Error("Too many sales for this report period. Choose a shorter period and try again.")
+  }
   const pageCount = Math.min(maxPages, Math.ceil(total / page))
   const rest = await Promise.all(Array.from({ length: Math.max(0, pageCount - 1) }, (_, i) => fetchPage(i + 1, false)))
+  const failed = rest.find((result) => result.error)
+  if (opts.requireComplete && failed?.error) throw new Error(`Could not load all sales: ${failed.error.message}`)
+  if (opts.requireComplete && [first, ...rest].reduce((sum, result) => sum + (result.data?.length ?? 0), 0) !== total) {
+    throw new Error("Could not load all sales for this period. Please try again or choose a shorter period.")
+  }
 
   const lines: SaleLine[] = []
   for (const result of [first, ...rest]) {
     for (const r of (result.data ?? []) as unknown as Row[]) {
       const o = Array.isArray(r.orders) ? r.orders[0] : r.orders
-      if (!o) continue
+      if (!o) {
+        if (opts.requireComplete) throw new Error("Could not load an order for this report. Please try again.")
+        continue
+      }
       const collab = !!r.royalty_store_id && r.royalty_store_id !== r.seller_id
       lines.push({
         orderId: r.order_id, createdAt: o.created_at, status: o.status, storeId: r.seller_id,
@@ -176,6 +193,6 @@ export function peso(n: number) {
 /** "YYYY-MM-DD" → Date at local midnight (start) or end of day. */
 export function parseDay(value: string | undefined, endOfDay = false) {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
-  const d = new Date(`${value}T${endOfDay ? "23:59:59" : "00:00:00"}`)
+  const d = new Date(`${value}T${endOfDay ? "23:59:59.999" : "00:00:00"}`)
   return Number.isNaN(d.getTime()) ? null : d
 }

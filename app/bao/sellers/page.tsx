@@ -7,13 +7,14 @@ import { ChevronRight, Search, Store } from "lucide-react"
 import { groupBy, loadSales, peso } from "@/lib/analytics"
 import { MODULES, type ModuleKey } from "@/lib/modules"
 import { cn } from "@/lib/utils"
+import { PagedRows } from "@/components/ui/paged-rows"
 
 type StoreRow = {
   id: string; name: string; module: ModuleKey; store_id: string
   seller_profiles: { org_name: string; category: string | null; status: string; logo_url?: string | null } | null
 }
 
-/** BAO monitors every store: organizations plus the Cashier and Supply Office stores. */
+/** BAO monitors every store: organizations plus the Supply Office branch and Main Supply Office stores. */
 export default async function SellerMonitoringPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const ctx = await requireDashboard("bao", "sellers")
   const { q = "" } = await searchParams
@@ -48,15 +49,11 @@ export default async function SellerMonitoringPage({ searchParams }: { searchPar
       </form>
 
       <div className="mt-4 overflow-x-auto rounded-2xl border border-border bg-card">
-        <table className="w-full min-w-180 text-sm">
-          <thead><tr className="border-b border-border bg-muted/40 text-left text-xs uppercase text-muted-foreground">
+        <PagedRows pageSize={10} sizes tableClassName="min-w-180" head={<thead><tr className="border-b border-border bg-muted/40 text-left text-xs uppercase text-muted-foreground">
             <th className="px-4 py-2.5 font-medium">Store</th><th className="px-4 py-2.5 font-medium">Type</th>
             <th className="px-4 py-2.5 text-right font-medium">Live / pending / pulled</th>
             <th className="px-4 py-2.5 text-right font-medium">Sales</th><th className="px-4 py-2.5 text-right font-medium">Royalty earned</th>
-            <th className="px-4 py-2.5" /></tr></thead>
-          <tbody>
-            {stores.length === 0 && <tr><td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">No stores found.</td></tr>}
-            {stores.map((s) => {
+            <th className="px-4 py-2.5" /></tr></thead>} empty={<p className="px-4 py-8 text-center text-sm text-muted-foreground">No stores found.</p>} items={stores.map((s) => {
               const g = sales.get(s.store_id)
               const c = productCounts.get(s.store_id) ?? { live: 0, pulled: 0, pending: 0 }
               const status = s.seller_profiles?.status ?? "active"
@@ -66,7 +63,7 @@ export default async function SellerMonitoringPage({ searchParams }: { searchPar
                     <Link href={`/bao/sellers/${s.store_id}`} className="flex items-center gap-2 font-medium hover:text-primary hover:underline">
                       <Store className="size-4 text-primary" />{s.seller_profiles?.org_name ?? s.name}
                     </Link>
-                    <span className={cn("ml-6 text-[10px] font-semibold capitalize", status === "active" ? "text-emerald-600" : "text-destructive")}>{status}</span>
+                    <span className={cn("ml-6 text-[10px] font-semibold capitalize", status === "active" ? "text-emerald-600 dark:text-emerald-400" : "text-destructive")}>{status}</span>
                   </td>
                   <td className="px-4 py-2.5 text-muted-foreground">{s.module === "seller" ? s.seller_profiles?.category ?? "Organization" : MODULES[s.module].name}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums">{c.live} / {c.pending} / <span className={c.pulled ? "font-semibold text-destructive" : ""}>{c.pulled}</span></td>
@@ -75,9 +72,7 @@ export default async function SellerMonitoringPage({ searchParams }: { searchPar
                   <td className="px-4 py-2.5 text-right"><Link href={`/bao/sellers/${s.store_id}`} className="inline-flex items-center text-xs font-medium text-primary hover:underline">Monitor <ChevronRight className="size-3" /></Link></td>
                 </tr>
               )
-            })}
-          </tbody>
-        </table>
+            })} />
       </div>
     </ManagementShell>
   )

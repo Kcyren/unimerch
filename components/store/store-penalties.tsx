@@ -88,12 +88,12 @@ export function StorePenalties({ storeId, module }: { storeId: string; module: M
               )}
               <div className="mt-2 flex flex-wrap gap-2">
                 {p.status === "unpaid" ? (
-                  <Button size="sm" disabled={busy === p.id} onClick={() => update(p.id, paidNow("cash"))} className="gap-1 bg-emerald-600 text-white hover:bg-emerald-700">
+                  <Button size="sm" disabled={busy === p.id} onClick={() => update(p.id, paidNow("cash"))} className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
                     {busy === p.id ? <Loader2 className="size-3 animate-spin" /> : <Banknote className="size-3" />}Paid in Cash
                   </Button>
                 ) : (
                   <>
-                    <Button size="sm" disabled={busy === p.id} onClick={() => update(p.id, paidNow(p.payment_method ?? "gcash"))} className="gap-1 bg-emerald-600 text-white hover:bg-emerald-700">
+                    <Button size="sm" disabled={busy === p.id} onClick={() => update(p.id, paidNow(p.payment_method ?? "gcash"))} className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
                       {busy === p.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Confirm Payment
                     </Button>
                     <Button size="sm" variant="outline" disabled={busy === p.id}

@@ -2,12 +2,14 @@
 
 import Link from "next/link"
 import Image from "@/components/ui/smart-image"
-import { use, useEffect, useRef, useState } from "react"
+import { use, useEffect, useMemo, useRef, useState } from "react"
 import { Minus, Plus, Trash2, ShoppingBag, ChevronRight, AlertTriangle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { lineKey, useCart } from "@/lib/cart-context"
 import { shopKey } from "@/lib/buy-now"
+import { useSaleQuote } from "@/lib/use-sale-quote"
+import { LinePrice, SavingsRow } from "@/components/marketplace/sale-price"
 
 const BADGE_STYLES: Record<string, string> = {
   "Available": "bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300",
@@ -52,8 +54,10 @@ function SwipeToDelete({ onDelete, children }: { onDelete: () => void; children:
     setDragging(false)
     if (!wasSwiping) return
     if (dx <= -SWIPE_DELETE_PX) {
-      setDx(-window.innerWidth)
-      timer.current = setTimeout(onDelete, 180)
+      if (window.confirm("Remove this item from your cart?")) {
+        setDx(-window.innerWidth)
+        timer.current = setTimeout(onDelete, 180)
+      } else setDx(0)
     } else {
       setDx(0)
     }
@@ -81,10 +85,13 @@ function SwipeToDelete({ onDelete, children }: { onDelete: () => void; children:
 export default function CartPage({ searchParams }: { searchParams: Promise<{ reorder_skipped?: string }> }) {
   const { items, loaded, removeItem, removeItems, updateQty, clearCart, setSelected } = useCart()
 
-  const selectedItems = items.filter((i) => i.selected !== false)
+  const selectedItems = useMemo(() => items.filter((i) => i.selected !== false), [items])
   const selectedCount = selectedItems.length
   const allSelected = items.length > 0 && selectedCount === items.length
-  const subtotal = selectedItems.reduce((s, i) => s + i.price * i.quantity, 0)
+  // Store sales (scripts/53): same prices checkout will charge
+  const saleLines = useMemo(() => selectedItems.map((i) => ({ productId: i.id, sellerId: i.sellerId, unitPrice: i.price, quantity: i.quantity })), [selectedItems])
+  const { quotes, total: subtotal, saved } = useSaleQuote(saleLines)
+  const quoteFor = (item: (typeof items)[number]) => { const i = selectedItems.indexOf(item); return i >= 0 ? quotes[i] : null }
   const selectedQty = selectedItems.reduce((s, i) => s + i.quantity, 0)
 
   // Set by the Reorder button when some past items are no longer sold
@@ -166,7 +173,7 @@ export default function CartPage({ searchParams }: { searchParams: Promise<{ reo
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <div className="flex items-start justify-between gap-2">
                       <p className="line-clamp-2 text-sm font-medium leading-tight text-foreground">{item.name}</p>
-                      <button onClick={() => removeItem(lineKey(item))} className="shrink-0 rounded-lg p-1 text-muted-foreground transition-colors hover:text-destructive" aria-label="Remove item">
+                      <button onClick={() => { if (window.confirm(`Remove "${item.name}" from your cart?`)) removeItem(lineKey(item)) }} className="shrink-0 rounded-lg p-1 text-muted-foreground transition-colors hover:text-destructive" aria-label="Remove item">
                         <Trash2 className="size-4" />
                       </button>
                     </div>
@@ -176,7 +183,7 @@ export default function CartPage({ searchParams }: { searchParams: Promise<{ reo
                       {item.badge}
                     </span>
                     <div className="mt-auto flex items-center justify-between pt-2">
-                      <span className="text-base font-bold text-gold">₱{(item.price * item.quantity).toLocaleString()}</span>
+                      {quoteFor(item) ? <LinePrice quote={quoteFor(item)!} quantity={item.quantity} className="text-base" /> : <span className="text-base font-bold text-gold">₱{(item.price * item.quantity).toLocaleString()}</span>}
                       <div className="flex items-center gap-1 rounded-full border border-border bg-background px-1">
                         <button onClick={() => updateQty(lineKey(item), -1)} className="flex size-7 items-center justify-center rounded-full text-primary transition-colors hover:bg-gold/15">
                           <Minus className="size-3.5" />
@@ -203,6 +210,7 @@ export default function CartPage({ searchParams }: { searchParams: Promise<{ reo
                 <span>Subtotal ({selectedQty} items)</span>
                 <span>₱{subtotal.toLocaleString()}</span>
               </div>
+              <SavingsRow saved={saved} />
               <div className="flex justify-between text-muted-foreground">
                 <span>Shipping</span>
                 <span className="text-emerald-600 dark:text-emerald-400">Free / Walk-in</span>

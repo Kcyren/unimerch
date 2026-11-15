@@ -5,7 +5,7 @@ import { attempt } from "@/lib/action-result"
 import { revalidatePath } from "next/cache"
 import { assertDashboard } from "@/lib/dashboards"
 import { groupBy, loadSales, parseDay, totals } from "@/lib/analytics"
-import { MODULES, type ModuleKey } from "@/lib/modules"
+import { MODULES, canUse, type ModuleKey } from "@/lib/modules"
 
 const STORE_MODULES: ModuleKey[] = ["seller", "cashier", "supply_office"]
 
@@ -26,10 +26,11 @@ async function submitSalesReportImpl(formData: FormData) {
   const notes = ((formData.get("notes") as string) ?? "").trim().slice(0, 1000) || null
   if (!from || !to || from > to) throw new Error("Choose a valid period.")
 
-  const { supabase, userId, storeId } = await assertDashboard(mod, "reports")
+  const { supabase, userId, storeId, dashboard } = await assertDashboard(mod, "reports")
   if (!storeId) throw new Error("This dashboard has no store.")
+  if (!canUse(dashboard, "orders")) throw new Error("Ask your dashboard administrator for Orders access before submitting a sales report.")
 
-  const lines = await loadSales(supabase, { storeId, from, to })
+  const lines = await loadSales(supabase, { storeId, from, to, requireComplete: true })
   const t = totals(lines)
   const breakdown = groupBy(lines, (l) => l.productName).map((g) => ({
     product: g.key, items: g.items, gross: Math.round(g.gross * 100) / 100, royalty: Math.round((g.royaltyEarned + g.royaltyPending) * 100) / 100,
@@ -51,7 +52,7 @@ async function submitSalesReportImpl(formData: FormData) {
     notes,
     submitted_by: userId,
   })
-  if (error) throw new Error(error.message.includes("sales_reports") ? "Reports aren't enabled yet — run scripts/15_bao_bi.sql." : error.message)
+  if (error) throw new Error(`Could not submit report: ${error.message}`)
 
   revalidatePath(`${MODULES[mod].basePath}/reports`)
   revalidatePath("/bao/reports")
@@ -117,6 +118,12 @@ async function adjustStockImpl(formData: FormData): Promise<{ before: number; af
     ...(variantId ? { variant_id: variantId } : {}),
     change: newStock - before, reason, note: recordedNote, created_by: userId,
   }).then(() => {}, () => {}) // table arrives with scripts/15_bao_bi.sql
+
+  // Live products: BAO is told about every manual stock change (scripts/47; ignored before it)
+  if (product.status === "approved") {
+    const what = `stock ${variantId ? `${label.slice(product.name.length).trim()} ` : ""}${before} → ${newStock}${recordedNote ? ` (${recordedNote})` : ""}`
+    await supabase.rpc("notify_bao_product_change", { p_product: productId, p_what: what.slice(0, 200) }).then(() => {}, () => {})
+  }
 
   revalidatePath(`${MODULES[mod].basePath}/inventory`)
   return { before, after: newStock, label }

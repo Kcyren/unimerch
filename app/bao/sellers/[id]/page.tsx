@@ -17,7 +17,7 @@ import { BackLink } from "@/components/navigation/history-nav"
 
 type ProductRow = {
   id: string; name: string; category: string; price: number; stock: number; status: string; image_url: string | null
-  is_restricted: boolean | null; is_royalty_product: boolean | null; royalty_amount: number | null; pulled_reason?: string | null
+  is_restricted: boolean | null; has_logo: boolean | null; is_royalty_product: boolean | null; royalty_amount: number | null; pulled_reason?: string | null
 }
 
 /** One store, as seen by BAO: information, members, products (with pull-out), sales and reports. */
@@ -31,14 +31,14 @@ export default async function SellerDetailPage({ params }: { params: Promise<{ i
 
   const [{ data: dash }, productsRes, lines, { data: reports }] = await Promise.all([
     supabase.from("dashboards").select("id, module, dashboard_members(user_id, is_main)").eq("store_id", id).maybeSingle(),
-    supabase.from("products").select("id, name, category, price, stock, status, image_url, is_restricted, is_royalty_product, royalty_amount, pulled_reason").eq("seller_id", id).order("created_at", { ascending: false }),
+    supabase.from("products").select("id, name, category, price, stock, status, image_url, is_restricted, has_logo, is_royalty_product, royalty_amount, pulled_reason").eq("seller_id", id).order("created_at", { ascending: false }),
     loadSales(supabase, { storeId: id }),
     supabase.from("sales_reports").select("id, period_start, period_end, gross_sales, royalty_due, status, created_at").eq("store_id", id).order("created_at", { ascending: false }).limit(10),
   ])
   let products = (productsRes.data ?? []) as ProductRow[]
   if (productsRes.error) {
     // before scripts/15 (no pulled_reason column)
-    const { data } = await supabase.from("products").select("id, name, category, price, stock, status, image_url, is_restricted, is_royalty_product, royalty_amount").eq("seller_id", id)
+    const { data } = await supabase.from("products").select("id, name, category, price, stock, status, image_url, is_restricted, has_logo, is_royalty_product, royalty_amount").eq("seller_id", id)
     products = (data ?? []) as ProductRow[]
   }
   const { data: violationRows } = await supabase.from("store_violations").select("reason, severity, product_name, created_at").eq("store_id", id).order("created_at", { ascending: false }).limit(20)
@@ -117,7 +117,7 @@ export default async function SellerDetailPage({ params }: { params: Promise<{ i
                   <td className="py-2 pr-3 text-right tabular-nums">{peso(Number(p.price))}</td>
                   <td className="py-2 pr-3 text-right tabular-nums">{p.stock}</td>
                   <td className="py-2 pr-3 text-xs">
-                    {p.is_royalty_product && <span className="mr-1 rounded bg-gold/20 px-1.5 py-0.5">Logo · {peso(Number(p.royalty_amount ?? 0))} royalty</span>}
+                    {p.has_logo && <span className="mr-1 rounded bg-gold/20 px-1.5 py-0.5">Logo{p.is_royalty_product ? ` · ${peso(Number(p.royalty_amount ?? 0))} royalty` : " · no new royalty"}</span>}
                     {p.is_restricted && <span className="rounded bg-muted px-1.5 py-0.5">Restricted</span>}
                   </td>
                   <td className="py-2"><ProductControl id={p.id} status={p.status} pulledReason={p.pulled_reason} /></td>

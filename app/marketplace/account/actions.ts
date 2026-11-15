@@ -89,7 +89,7 @@ export async function saveMyProfile(input: ProfileInput, confirmReverification =
     const labels = strictChanges.map((f) => STRICT_FIELD_LABELS[f])
     if (!confirmReverification) return { ok: false, needsConfirmation: true, fields: labels }
 
-    const url = process.env.SUPABASE_URL
+    const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY
     if (!url || !key) return { ok: false, error: "Server is missing its service configuration." }
     const service = createServiceClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } })

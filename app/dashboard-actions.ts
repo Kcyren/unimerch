@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
 import { getMemberships } from "@/lib/dashboards"
 import { logAudit } from "@/lib/admin"
+import { notifyUserFromServer } from "@/lib/notify-server"
 import { MODULES, grantablePages, type ModuleKey } from "@/lib/modules"
 
 /**
@@ -63,6 +64,7 @@ async function addMemberImpl(formData: FormData) {
   if (error) throw new Error(error.code === "23505" ? "That user is already a member of this dashboard." : error.message)
 
   await logAudit(supabase, actorId, { userId: target.id, action: "member_added", reason: `${dashboard.name}: ${permissions.join(", ") || "no pages"}` })
+  await notifyUserFromServer(target.id, `You were added to ${dashboard.name}`, "Open your dashboard from your account menu.", `/dashboards/switch?id=${dashboardId}`)
   revalidate(dashboard.module)
 }
 
@@ -132,6 +134,7 @@ async function transferMainAdminImpl(formData: FormData) {
   if (!member) throw new Error("The new Main Admin must already be a member of this dashboard.")
 
   await setMainAdmin(supabase, dashboardId, userId, actorId)
+  await notifyUserFromServer(userId, `You're now the Main Admin of ${dashboard.name}`, "You can manage its members and settings. Open it from your account menu.", `/dashboards/switch?id=${dashboardId}`)
   await logAudit(supabase, actorId, { userId, action: "main_admin_changed", reason: dashboard.name })
   revalidate(dashboard.module)
 }
@@ -145,6 +148,7 @@ async function appointMainAdminImpl(formData: FormData) {
 
   const target = await findUser(supabase, email)
   await setMainAdmin(supabase, dashboardId, target.id, actorId)
+  await notifyUserFromServer(target.id, `You're now the Main Admin of ${dashboard.name}`, "You can manage its members and settings. Open it from your account menu.", `/dashboards/switch?id=${dashboardId}`)
   await logAudit(supabase, actorId, { userId: target.id, action: "main_admin_changed", reason: `${dashboard.name} → ${email}` })
   revalidate(dashboard.module)
 }

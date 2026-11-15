@@ -159,7 +159,8 @@ export function OrderProductCard({ item }: { item: BuyerOrderItem }) {
           {discounted && (
             <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Discounted price</dt><dd className="font-medium text-emerald-700 dark:text-emerald-400">{peso(item.unitPrice)}</dd></div>
           )}
-          <div className="flex justify-between gap-2 border-t border-dashed border-border pt-0.5"><dt className="font-medium">Total ({item.quantity} × {peso(item.unitPrice)})</dt>
+          <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Quantity</dt><dd>{item.quantity}</dd></div>
+          <div className="flex justify-between gap-2 border-t border-dashed border-border pt-0.5"><dt className="font-medium">Total</dt>
             <dd className="font-bold text-gold">{peso(item.unitPrice * item.quantity)}</dd></div>
         </dl>
       </div>

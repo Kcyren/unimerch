@@ -2,12 +2,12 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Home, Store, Tag, ShoppingCart, MessageCircle, Bell, Users, Settings, Building2, type LucideIcon } from "lucide-react"
+import { Home, Store, Tag, ShoppingCart, MessageCircle, Bell, Users, Settings, Building2, LifeBuoy, type LucideIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { badgeText, useBadges } from "@/components/navigation/use-badges"
 import { getBuyerBadges } from "@/app/nav-badge-actions"
 import { MODULES, dashboardHref, type DashboardSummary } from "@/lib/modules"
-import { VerificationNavItem, type VerificationState } from "@/components/verify/verification-nav"
+import type { VerificationState } from "@/components/verify/verification-nav"
 
 type NavItem = { label: string; href: string; icon: LucideIcon }
 
@@ -19,12 +19,13 @@ const USER_NAV: NavItem[] = [
   { label: "My Orders",    href: "/marketplace/orders",     icon: ShoppingCart },
   { label: "Messages",     href: "/marketplace/messages",   icon: MessageCircle },
   { label: "Notifications", href: "/marketplace/notifications", icon: Bell },
+  { label: "Chat Support", href: "/marketplace/support",    icon: LifeBuoy },
   { label: "My Account",   href: "/marketplace/account",    icon: Users },
   // Account & Security and Verification live under Settings
   { label: "Settings",     href: "/marketplace/settings",   icon: Settings },
 ]
 
-export function MarketplaceDesktopSidebar({ dashboards = [], verification = "verified" }: { dashboards?: DashboardSummary[]; verification?: VerificationState }) {
+export function MarketplaceDesktopSidebar({ dashboards = [] }: { dashboards?: DashboardSummary[]; verification?: VerificationState }) {
   const pathname = usePathname()
   const nav = USER_NAV
   // Number badges: orders to pick up, conversations with unread replies (scripts/32 §3e)
@@ -38,7 +39,6 @@ export function MarketplaceDesktopSidebar({ dashboards = [], verification = "ver
 
   return (
     <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-56 shrink-0 flex-col self-start overflow-y-auto border-r border-primary/15 bg-primary shadow-sm lg:flex sm:top-16 sm:h-[calc(100vh-4rem)] xl:w-64">
-      {dashboards.length === 0 && <div className="pt-3"><VerificationNavItem state={verification} layout="sidebar" /></div>}
       <nav className="flex flex-1 flex-col gap-0.5 py-3 px-2">
         {nav.map((item) => {
           const active = isActive(item.href)

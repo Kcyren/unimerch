@@ -11,22 +11,27 @@ import { saveVariants } from "@/app/seller/products/actions"
 import { unwrap } from "@/lib/action-result"
 import { loadVariants } from "@/lib/variants"
 import type { ModuleKey } from "@/lib/modules"
-import { VariantEditor, draftFromVariant, draftsToInputs, emptyDraft, validateDrafts, type VariantDraft } from "@/components/seller/variant-editor"
+import { VariantOptionsEditor } from "@/components/seller/variant-options-editor"
+import { draftFromVariant, draftsToInputs, emptyDraft, validateDrafts, type VariantDraft } from "@/components/seller/variant-editor"
 
 /** "Sizes & Prices" on a store's product card: edit each size's price, stock, SKU and image. */
 export function EditVariantsButton({
   productId,
   productName,
   productImage,
+  productImages = [],
   storeId,
   module,
   basePrice,
   legacySizes = [],
   lockStock = false,
+  preOrder = false,
+  status = "draft",
 }: {
   productId: string
   productName: string
   productImage?: string | null
+  productImages?: string[]
   storeId: string
   module: ModuleKey
   basePrice: number
@@ -34,17 +39,30 @@ export function EditVariantsButton({
   legacySizes?: string[]
   /** Collaboration products: stock comes from the Main Supply Office (branches always) */
   lockStock?: boolean
+  preOrder?: boolean
+  /** Live products: stock is locked and structural changes become an edit request */
+  status?: string
 }) {
+  const live = status === "approved"
+  const awaitingReview = status === "pending"
+  const [reason, setReason] = useState("")
+  const [requested, setRequested] = useState(false)
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [rows, setRows] = useState<VariantDraft[] | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [validationError, setValidationError] = useState(false)
+  const [saved, setSaved] = useState(false)
 
   async function openEditor() {
     setOpen(true)
+    setSaved(false)
     setError(null)
+    setValidationError(false)
     setRows(null)
+    setReason("")
+    setRequested(false)
     const map = await loadVariants(createClient(), [productId])
     if (!map) { setError("Sizes with their own price and stock need scripts/28_product_variants.sql. Ask the admin to run it in Supabase."); setRows([]); return }
     const variants = map.get(productId) ?? []
@@ -57,14 +75,17 @@ export function EditVariantsButton({
 
   async function save() {
     if (!rows) return
-    const problem = validateDrafts(rows, { lockStock: lockStock || module === "cashier" })
-    if (problem) { setError(problem); return }
+    const problem = validateDrafts(rows, { lockStock: lockStock || live || module === "cashier", preOrder })
+    if (problem) { setValidationError(true); setError(problem); return }
     setSaving(true)
+    setValidationError(false)
     setError(null)
     try {
       const inputs = await draftsToInputs(createClient(), storeId, rows)
-      unwrap(await saveVariants(productId, module, JSON.stringify(inputs)))
+      const result = unwrap(await saveVariants(productId, module, JSON.stringify(inputs), reason))
       setOpen(false)
+      setSaved(true)
+      setRequested(!!result?.requested)
       router.refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't save the sizes.")
@@ -75,10 +96,11 @@ export function EditVariantsButton({
 
   return (
     <>
-      <button type="button" onClick={openEditor}
-        className="mt-1.5 flex w-full items-center justify-center gap-1 rounded-lg border border-primary/20 py-1 text-[10px] font-semibold text-primary transition-colors hover:bg-primary/8">
+      <button type="button" onClick={openEditor} disabled={awaitingReview}
+        className="mt-1.5 flex w-full items-center justify-center gap-1 rounded-lg border border-primary/20 py-1 text-[10px] font-semibold text-primary transition-colors hover:bg-primary/8 disabled:cursor-not-allowed disabled:opacity-50">
         <Ruler className="size-3" />Sizes &amp; Prices
       </button>
+      {saved && <p role="status" className="text-[10px] text-emerald-700 dark:text-emerald-400">{requested ? "Edit request sent to BAO." : live ? "Saved. BAO was notified." : "Sizes, stock and photos saved."}</p>}
       {open && createPortal(
         <div className="fixed inset-0 z-70 flex items-start justify-center overflow-y-auto bg-black/50 px-4 py-8 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={`Sizes for ${productName}`}>
           <div className="w-full max-w-lg rounded-2xl border border-border bg-card shadow-2xl">
@@ -93,13 +115,20 @@ export function EditVariantsButton({
               <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"><X className="size-5" /></button>
             </div>
             <div className="flex flex-col gap-3 p-5">
-              <p className="text-xs text-muted-foreground">Each size has its own price, stock, SKU and optional photo. Buyers see the range until they pick a size.</p>
+              <p className="text-xs text-muted-foreground">Each combination has its own stock. Choose optional photos by design and color, and how prices are shared below.</p>
+              {live && <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">This product is live. Prices and photos save right away and BAO is notified. Stock changes go through Inventory. Adding, removing or renaming variants (or changing SKUs) is sent to BAO as an edit request with your reason.</p>}
+              {rows === null ? <Loader2 className="mx-auto my-6 size-6 animate-spin text-primary" /> : <VariantOptionsEditor rows={rows} onChange={(next) => { setRows(next); if (validationError) { setError(null); setValidationError(false) } }} lockStock={lockStock || live || module === "cashier"} preOrder={preOrder} savedPhotos={[...new Set([productImage, ...productImages].filter((url): url is string => !!url))]} />}
+              {live && (
+                <label className="block text-xs font-medium">Reason <span className="font-normal text-muted-foreground">(needed when adding, removing or renaming variants)</span>
+                  <textarea rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)}
+                    className="mt-1 w-full resize-none rounded-lg border border-input bg-background px-3 py-2 text-sm" placeholder="e.g. Added size XXL for the new batch" />
+                </label>
+              )}
               {error && (
                 <p role="alert" className="flex items-start gap-2 rounded-lg bg-destructive/10 p-3 text-xs text-destructive">
                   <AlertCircle className="mt-0.5 size-3.5 shrink-0" />{error}
                 </p>
               )}
-              {rows === null ? <Loader2 className="mx-auto my-6 size-6 animate-spin text-primary" /> : <VariantEditor rows={rows} onChange={setRows} lockStock={lockStock || module === "cashier"} />}
               <div className="flex gap-2 pt-1">
                 <Button type="button" variant="outline" className="flex-1" onClick={() => setOpen(false)}>Cancel</Button>
                 <Button type="button" className="flex-1 gap-2" disabled={saving || !rows?.length} onClick={save}>

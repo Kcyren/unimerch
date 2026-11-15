@@ -9,6 +9,10 @@ import { CheckSquare, Clock, Search, ShieldAlert, Store } from "lucide-react"
 import { peso, storeNames } from "@/lib/analytics"
 import { cn } from "@/lib/utils"
 import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
+import { Fragment } from "react"
+import { loadVariants, priceRangeLabel } from "@/lib/variants"
+import { ApprovalVariantGroups } from "@/components/bao/approval-variant-groups"
+import { RunningSales } from "@/components/bao/running-sales"
 
 const FILTERS = [
   { key: "approved", label: "Live" },
@@ -19,7 +23,7 @@ const FILTERS = [
 
 type Row = {
   id: string; name: string; category: string; price: number; stock: number; status: string; badge: string
-  seller_id: string; image_url: string | null; is_restricted: boolean | null; is_royalty_product: boolean | null; pulled_reason?: string | null
+  seller_id: string; image_url: string | null; is_restricted: boolean | null; has_logo: boolean | null; pulled_reason?: string | null
 }
 
 /** Product Monitor — BAO watches every listing and pulls out products with violations. */
@@ -45,7 +49,7 @@ export default async function ProductMonitorPage({ searchParams }: { searchParam
     return `/bao/marketplace?${qs.toString()}`
   }
 
-  const cols = "id, name, category, price, stock, status, badge, seller_id, image_url, is_restricted, is_royalty_product"
+  const cols = "id, name, category, price, stock, status, badge, seller_id, image_url, is_restricted, has_logo"
   const build = (withPulled: boolean) => {
     let query = supabase.from("products").select(withPulled ? `${cols}, pulled_reason` : cols).order("created_at", { ascending: false }).limit(200)
     if (scopeIds) query = query.in("seller_id", scopeIds)
@@ -58,6 +62,8 @@ export default async function ProductMonitorPage({ searchParams }: { searchParam
   if (error) ({ data, error } = await build(false))
   const rows = (data ?? []) as unknown as Row[]
   const names = await storeNames(supabase, rows.map((r) => r.seller_id))
+  const variantsByProduct = await loadVariants(supabase, rows.map((row) => row.id))
+  if (!variantsByProduct) throw new Error("Could not load product variants for Product Monitor.")
 
   const count = async (s: string) => {
     let query = supabase.from("products").select("id", { count: "exact", head: true }).eq("status", s)
@@ -75,6 +81,7 @@ export default async function ProductMonitorPage({ searchParams }: { searchParam
   return (
     <ManagementShell ctx={ctx}>
       <PageHeading title="Product Monitor" description="Every listing across all stores. Pull out products that violate marketplace rules — they disappear from the marketplace until restored." />
+      <RunningSales />
       <div className="mt-6"><StatGrid stats={stats} /></div>
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -132,6 +139,7 @@ export default async function ProductMonitorPage({ searchParams }: { searchParam
           <tbody>
             {rows.length === 0 && <tr><td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">No products in this view.</td></tr>}
             {rows.map((p) => (
+              <Fragment key={p.id}>
               <tr key={p.id} className="border-b border-border/60 align-top last:border-0">
                 <td className="px-4 py-2.5">
                   <div className="flex items-center gap-2">
@@ -146,14 +154,16 @@ export default async function ProductMonitorPage({ searchParams }: { searchParam
                   <Link href={`/bao/sellers/${p.seller_id}`} className="hover:text-primary hover:underline">{names.get(p.seller_id) ?? "Unknown store"}</Link>
                   <p className="text-xs text-muted-foreground">{CAMPUS_LABELS[campusOf.get(p.seller_id) as Campus] ?? "No campus set"}</p>
                 </td>
-                <td className="px-4 py-2.5 text-right tabular-nums">{peso(Number(p.price))}</td>
+                <td className="px-4 py-2.5 text-right tabular-nums">{variantsByProduct.get(p.id)?.length ? priceRangeLabel(Number(p.price), variantsByProduct.get(p.id)) : peso(Number(p.price))}</td>
                 <td className="px-4 py-2.5 text-right tabular-nums">{p.stock}</td>
                 <td className="px-4 py-2.5 text-xs">
-                  {p.is_royalty_product && <span className="mr-1 rounded bg-gold/20 px-1.5 py-0.5">Logo</span>}
+                  {p.has_logo && <span className="mr-1 rounded bg-gold/20 px-1.5 py-0.5">Logo</span>}
                   {p.is_restricted && <span className="rounded bg-muted px-1.5 py-0.5">Restricted</span>}
                 </td>
                 <td className="px-4 py-2.5"><ProductControl id={p.id} status={p.status} pulledReason={p.pulled_reason} /></td>
               </tr>
+              {(variantsByProduct.get(p.id)?.length ?? 0) > 0 && <tr className="border-b border-border/60"><td colSpan={6} className="px-4 pb-3"><ApprovalVariantGroups variants={variantsByProduct.get(p.id)!} /></td></tr>}
+              </Fragment>
             ))}
           </tbody>
         </table>

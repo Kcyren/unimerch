@@ -2,26 +2,52 @@ import { requireDashboard } from "@/lib/dashboards"
 import { createClient } from "@/lib/supabase/server"
 import { ManagementShell } from "@/components/management/management-shell"
 import { PageHeading } from "@/components/management/dashboard-ui"
-import { BaoApprovalCard } from "@/components/bao/approval-card"
-import { loadVariants } from "@/lib/variants"
+import Link from "next/link"
+import Image from "@/components/ui/smart-image"
+import { DeletionRequestRow } from "@/components/bao/deletion-request-row"
+import { EditRequestRow } from "@/components/bao/edit-request-row"
+import { loadEditRequestsForBao } from "@/lib/product-edits"
 import { Card, CardContent } from "@/components/ui/card"
 import { AlertTriangle, CheckCircle2, XCircle, Clock } from "lucide-react"
+import { storeNames } from "@/lib/analytics"
 
-export default async function BaoApprovalsPage() {
+const PAGE_SIZE = 8
+
+export default async function BaoApprovalsPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const ctx = await requireDashboard("bao", "approvals")
   const supabase = await createClient()
 
-  const { data: products, error } = await supabase
+  const rawPage = Number((await searchParams).page)
+  const requestedPage = Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1
+  const [pendingCount, approvedCount, rejectedCount, recent] = await Promise.all([
+    supabase.from("products").select("id", { count: "exact", head: true }).eq("status", "pending"),
+    supabase.from("products").select("id", { count: "exact", head: true }).eq("status", "approved"),
+    supabase.from("products").select("id", { count: "exact", head: true }).eq("status", "rejected"),
+    supabase.from("products").select("id, name, category, price, status, bao_comment, created_at")
+      .in("status", ["approved", "rejected"]).order("updated_at", { ascending: false }).limit(10),
+  ])
+  const pages = Math.max(1, Math.ceil((pendingCount.count ?? 0) / PAGE_SIZE))
+  const page = Math.min(requestedPage, pages)
+  const { data: pendingData, error: pendingError } = await supabase.from("products")
+    .select("id, name, category, image_url, stock")
+    .eq("status", "pending").order("created_at", { ascending: true }).order("id")
+    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
+  const pending = pendingData ?? []
+  const reviewed = recent.data ?? []
+  const error = pendingError ?? pendingCount.error ?? approvedCount.error ?? rejectedCount.error ?? recent.error
+  // Separate query so this page still loads before scripts/42 is run
+  const { data: deleteRequests, error: deletionError } = await supabase
     .from("products")
-    .select("id, name, description, category, price, image_url, stock, status, bao_comment, badge, created_at, seller_id")
-    .order("created_at", { ascending: true })
-
-  const all = products ?? []
-  const pending  = all.filter((p) => p.status === "pending")
-  // Every size BAO is approving: price, stock and SKU per variant (scripts/28)
-  const variantsByProduct = await loadVariants(supabase, pending.map((p) => p.id))
-  const approved = all.filter((p) => p.status === "approved")
-  const rejected = all.filter((p) => p.status === "rejected")
+    .select("id, name, category, seller_id, stock")
+    .not("delete_requested_at", "is", null)
+    .order("delete_requested_at", { ascending: true })
+  const deletionStores = await storeNames(supabase, (deleteRequests ?? []).map((p) => p.seller_id))
+  // Reasons arrive with scripts/47; asked separately so the list still loads before it
+  const { data: deleteReasons } = (deleteRequests?.length ?? 0) > 0
+    ? await supabase.from("products").select("id, delete_reason").in("id", deleteRequests!.map((p) => p.id))
+    : { data: [] as { id: string; delete_reason: string | null }[] }
+  const reasonOf = new Map((deleteReasons ?? []).map((r) => [r.id as string, (r.delete_reason as string | null) ?? null]))
+  const editRequests = await loadEditRequestsForBao(supabase)
 
   return (
     <ManagementShell ctx={ctx}>
@@ -29,9 +55,9 @@ export default async function BaoApprovalsPage() {
 
       <div className="mt-5 grid grid-cols-3 gap-3">
         {[
-          { label: "Pending",  count: pending.length,  icon: Clock,         color: "text-amber-600 dark:text-amber-400" },
-          { label: "Approved", count: approved.length, icon: CheckCircle2, color: "text-emerald-600 dark:text-emerald-400" },
-          { label: "Rejected", count: rejected.length, icon: XCircle,      color: "text-destructive" },
+          { label: "Pending",  count: pendingCount.count ?? "—",  icon: Clock, color: "text-amber-600 dark:text-amber-400" },
+          { label: "Approved", count: approvedCount.count ?? "—", icon: CheckCircle2, color: "text-emerald-600 dark:text-emerald-400" },
+          { label: "Rejected", count: rejectedCount.count ?? "—", icon: XCircle, color: "text-destructive" },
         ].map((s) => (
           <Card key={s.label} className="border-primary/10 p-4">
             <s.icon className={`size-4 ${s.color}`} />
@@ -44,12 +70,30 @@ export default async function BaoApprovalsPage() {
       {error && (
         <div className="mt-4 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
           <AlertTriangle className="size-4 shrink-0" />
-          Could not load products — run scripts/setup_all.sql in Supabase first.
+          Could not load products: {error.message}
+        </div>
+      )}
+      {deletionError && <p role="alert" className="mt-4 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">Could not load deletion requests: {deletionError.message}</p>}
+
+      {(deleteRequests?.length ?? 0) > 0 && (
+        <div className="mt-6 space-y-3">
+          <h2 className="font-serif text-lg font-semibold text-foreground">Deletion Requests ({deleteRequests!.length})</h2>
+          {deleteRequests!.map((p) => <DeletionRequestRow key={p.id} id={p.id} name={p.name} category={p.category} storeName={deletionStores.get(p.seller_id) ?? "Unknown store"} stock={p.stock} reason={reasonOf.get(p.id) ?? null} />)}
+        </div>
+      )}
+
+      {(editRequests?.length ?? 0) > 0 && (
+        <div className="mt-6 space-y-3">
+          <div>
+            <h2 className="font-serif text-lg font-semibold text-foreground">Edit Requests ({editRequests!.length})</h2>
+            <p className="text-xs text-muted-foreground">Changes stores want on live products. The listing stays as it is until you approve.</p>
+          </div>
+          {editRequests!.map((r) => <EditRequestRow key={r.id} request={r} />)}
         </div>
       )}
 
       <div className="mt-6 space-y-4">
-        <h2 className="font-serif text-lg font-semibold text-foreground">Pending Review ({pending.length})</h2>
+        <h2 className="font-serif text-lg font-semibold text-foreground">Pending Review ({pendingCount.count ?? "—"})</h2>
         {pending.length === 0 && !error ? (
           <Card className="border-primary/10">
             <CardContent className="py-8 text-center text-sm text-muted-foreground">
@@ -57,18 +101,33 @@ export default async function BaoApprovalsPage() {
             </CardContent>
           </Card>
         ) : (
-          pending.map((p) => <BaoApprovalCard key={p.id} product={p} variants={variantsByProduct?.get(p.id) ?? []} />)
+          pending.map((p) => (
+            <Link key={p.id} href={`/bao/approvals/${p.id}`} className="flex items-center gap-4 rounded-xl border border-border bg-card p-3 shadow-sm transition hover:border-primary/40">
+              <div className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-muted">
+                {p.image_url ? <Image src={p.image_url} alt="" fill sizes="64px" className="object-cover" /> : <Clock className="m-5 size-6 text-muted-foreground" />}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">{p.name}</p>
+                <p className="text-xs text-muted-foreground">{p.category} · Stock: {p.stock}</p>
+              </div>
+              <span className="shrink-0 text-sm font-medium text-primary">Review →</span>
+            </Link>
+          ))
         )}
+        {pages > 1 && <nav aria-label="Approval pages" className="flex items-center justify-between gap-3 text-sm">
+          <span>Page {page} of {pages}</span>
+          <div className="flex gap-2">
+            {page > 1 && <Link href={`/bao/approvals?page=${page - 1}`} className="rounded-lg border border-border px-3 py-2 hover:bg-muted">Previous</Link>}
+            {page < pages && <Link href={`/bao/approvals?page=${page + 1}`} className="rounded-lg bg-primary px-3 py-2 text-primary-foreground hover:bg-primary/85">Next</Link>}
+          </div>
+        </nav>}
       </div>
 
-      {(approved.length > 0 || rejected.length > 0) && (
+      {reviewed.length > 0 && (
         <div className="mt-8">
           <h2 className="font-serif text-lg font-semibold text-foreground">Recently Reviewed</h2>
           <div className="mt-3 space-y-3">
-            {[...approved, ...rejected]
-              .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-              .slice(0, 10)
-              .map((p) => (
+            {reviewed.map((p) => (
                 <div key={p.id} className="flex items-center gap-4 rounded-xl border border-border bg-card p-4">
                   <div className="flex-1 min-w-0">
                     <p className="truncate text-sm font-medium text-foreground">{p.name}</p>

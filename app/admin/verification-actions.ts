@@ -15,6 +15,10 @@ async function decideVerificationImpl(formData: FormData) {
   if (!requestId || !["approved", "rejected", "needs_resubmission", "under_review"].includes(decision)) {
     throw new Error("Invalid decision")
   }
+  // The user sees this on their Verify page, so they know what to fix (e.g. "Wrong COR: upload this semester's")
+  if ((decision === "rejected" || decision === "needs_resubmission") && !reason?.trim()) {
+    throw new Error("Write a reason so the user knows what to fix, e.g. \"The COR is from last semester.\"")
+  }
 
   const { supabase, actorId } = await requireAdminActor("queue")
 
@@ -40,10 +44,15 @@ async function decideVerificationImpl(formData: FormData) {
     }
   }
 
-  const { error } = await supabase
-    .from("verification_requests")
-    .update({ status: decision, reviewed_by: actorId, review_reason: reason, updated_at: new Date().toISOString() })
-    .eq("id", requestId)
+  // What the user must fix (scripts/49): only these parts must be re-sent; the rest can be kept
+  const fixItems = (decision === "rejected" || decision === "needs_resubmission")
+    ? formData.getAll("fix_items").map(String).filter((v) => ["id", "cor", "details"].includes(v))
+    : []
+  const update = { status: decision, reviewed_by: actorId, review_reason: reason, updated_at: new Date().toISOString() }
+  let { error } = await supabase.from("verification_requests").update({ ...update, fix_items: fixItems }).eq("id", requestId)
+  if (error && /fix_items/.test(error.message)) {
+    ;({ error } = await supabase.from("verification_requests").update(update).eq("id", requestId)) // before scripts/49
+  }
   if (error) throw new Error(error.message)
 
   if (decision === "approved") {
@@ -99,7 +108,7 @@ async function deleteUserImpl(formData: FormData) {
   const { supabase, actorId } = await requireAdminActor("users")
   if (userId === actorId) throw new Error("You cannot delete your own account.")
 
-  const url = process.env.SUPABASE_URL
+  const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !key) throw new Error("Missing service role configuration.")
   const service = createServiceClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } })
@@ -187,4 +196,31 @@ export async function updateSellerStatus(...args: Parameters<typeof updateSeller
 }
 export async function resolveAccountReport(...args: Parameters<typeof resolveAccountReportImpl>) {
   return attempt(() => resolveAccountReportImpl(...args))
+}
+
+/**
+ * A login without a profile row (e.g. made before profiles were set up): the Verification Admin
+ * creates a basic guest profile from the sign-up name so the account can be viewed and managed.
+ */
+async function createMissingProfileImpl(formData: FormData) {
+  const userId = String(formData.get("user_id") ?? "")
+  if (!userId) throw new Error("Missing user")
+  const { actorId } = await requireAdminActor("users")
+  const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !key) throw new Error("Missing service role configuration.")
+  const service = createServiceClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } })
+  const { data, error: userError } = await service.auth.admin.getUserById(userId)
+  if (userError || !data.user) throw new Error(userError?.message ?? "This login no longer exists.")
+  const meta = (data.user.user_metadata ?? {}) as Record<string, unknown>
+  const fullName = (typeof meta.full_name === "string" && meta.full_name.trim()) || (typeof meta.name === "string" && meta.name.trim()) || null
+  const avatarUrl = (typeof meta.avatar_url === "string" && meta.avatar_url) || (typeof meta.picture === "string" && meta.picture) || null
+  const { error } = await service.from("profiles").upsert({ id: userId, full_name: fullName, avatar_url: avatarUrl }, { onConflict: "id", ignoreDuplicates: true })
+  if (error) throw new Error(error.message)
+  await logAudit(service, actorId, { userId, action: "profile_created", reason: "Created a missing profile" }).catch(() => {})
+  revalidatePath(`/admin/users/${userId}`)
+}
+
+export async function createMissingProfile(...args: Parameters<typeof createMissingProfileImpl>) {
+  return attempt(() => createMissingProfileImpl(...args))
 }

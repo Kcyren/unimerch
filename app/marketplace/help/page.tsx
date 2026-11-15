@@ -10,6 +10,7 @@ const FAQS = [
   { q: "How do I verify my identity?",       a: "Go to your Profile → Verify My Identity and upload your valid School ID or Certificate of Registration (COR)." },
   { q: "Can I cancel an order?",             a: "You can request cancellation before the seller confirms your payment. Contact the seller via chat." },
   { q: "How do I contact a seller?",         a: "Open any product page and tap the chat icon, or go to Messages in your account." },
+  { q: "What is an interest check?",         a: "It lets you tell a seller you are interested without ordering or paying. Sign in, open the product, and tap I'm interested. Tap again to undo it while the listing is available." },
 ]
 
 export default function HelpPage() {
@@ -24,7 +25,7 @@ export default function HelpPage() {
       {/* Quick links */}
       <div className="mb-6 grid grid-cols-3 gap-3">
         {[
-          { label: "Chat Support",  icon: MessageCircle, href: "/marketplace/messages" },
+          { label: "Chat Support",  icon: MessageCircle, href: "/marketplace/support" },
           { label: "User Guide",    icon: Book,          href: "#guide" },
           { label: "Report Issue",  icon: AlertTriangle, href: "#report" },
         ].map(({ label, icon: Icon, href }) => (
@@ -61,7 +62,12 @@ export default function HelpPage() {
       {/* Contact */}
       <div className="mt-4 rounded-2xl border border-gold/20 bg-gold/5 p-4 text-center">
         <p className="text-sm font-medium text-foreground">Still need help?</p>
-        <p className="mt-1 text-xs text-muted-foreground">Email us at <span className="font-medium text-primary">support@unimerch.sorsu.edu.ph</span></p>
+        <p className="mt-1 text-xs text-muted-foreground">Chat with an admin, or email <span className="font-medium text-primary">support@unimerch.sorsu.edu.ph</span></p>
+        <div className="mt-3 flex justify-center gap-2">
+          <Link href="/marketplace/support" className="rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground">Chat Support</Link>
+          <a href="mailto:support@unimerch.sorsu.edu.ph" className="rounded-full border border-border bg-card px-4 py-1.5 text-xs font-semibold">Email</a>
+          <Link href="/about" className="rounded-full border border-border bg-card px-4 py-1.5 text-xs font-semibold">About</Link>
+        </div>
       </div>
     </div>
   )

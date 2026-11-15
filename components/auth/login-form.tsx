@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
 import { resetTheme } from "@/lib/theme"
+import { currentSession, getSavedAccounts, saveAccount, signInWithSaved, useSavedAccounts, type SavedAccount } from "@/lib/saved-accounts"
+import { SavedAccountRow } from "@/components/account/saved-account-row"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -14,13 +16,19 @@ import { GoogleSignInButton } from "@/components/auth/google-sign-in-button"
 import { GoogleOneTap } from "@/components/auth/google-one-tap"
 import { Loader2, Eye, EyeOff, AlertCircle } from "lucide-react"
 
-export function LoginForm() {
+export function LoginForm({ defaultEmail = "", savedSessionExpired = false }: { defaultEmail?: string; savedSessionExpired?: boolean }) {
   const router = useRouter()
-  const [email, setEmail] = useState("")
+  const saved = useSavedAccounts()
+  const [askSave, setAskSave] = useState<SavedAccount | null>(null)
+  const [email, setEmail] = useState(defaultEmail)
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(savedSessionExpired ? "Your saved sign-in has expired. Enter your password to sign in again." : null)
   const [loading, setLoading] = useState(false)
+  const [accountsPage, setAccountsPage] = useState(0)
+  const accountsPageSize = 3
+  const accountsPages = Math.max(1, Math.ceil(saved.length / accountsPageSize))
+  const currentAccountsPage = Math.min(accountsPage, accountsPages - 1)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -50,9 +58,55 @@ export function LoginForm() {
     }
     resetTheme()
 
+    // Offer to remember this account on the device (like Messenger); the password is never saved
+    const { data: { user } } = await supabase.auth.getUser()
+    const account = email.trim().toLowerCase()
+    if (user && !getSavedAccounts().some((savedAccount) => savedAccount.email.toLowerCase() === account && savedAccount.session)) {
+      const { data: profile } = await supabase.from("profiles").select("full_name, avatar_url").eq("id", user.id).maybeSingle()
+      setAskSave({ email: account, name: profile?.full_name ?? "", avatarUrl: profile?.avatar_url ?? null })
+      setLoading(false)
+      return
+    }
+    finish()
+  }
+
+  function finish() {
     // "/" sends dashboard members (e.g. the Verification Admin) to their dashboard, others to the marketplace.
     router.push("/")
     router.refresh()
+  }
+
+  async function rememberAccount(remember: boolean) {
+    if (!askSave) return
+    try {
+      const session = remember ? await currentSession() : null
+      if (remember && !session) throw new Error("Your session is unavailable. Please sign in again.")
+      saveAccount({ ...askSave, session })
+      finish()
+    } catch (error) {
+      console.error("Could not save account", error)
+      setError("Could not save this account on this device. Check your browser storage and try again.")
+    }
+  }
+
+  if (askSave) {
+    return (
+      <div className="flex flex-col gap-4 text-center" role="dialog" aria-label="Save login info">
+        <div>
+          <p className="font-serif text-base font-semibold">Save your login info?</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Next time, tap <span className="font-medium text-foreground">{askSave.name || askSave.email}</span> on the sign-in page
+            or in Switch account to sign in without typing your password. A sign-in session is saved on this device, not your password.
+            Anyone using this browser profile could access your account, so only save it on a trusted device. You can remove it from the three dots.
+          </p>
+        </div>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        <div className="flex gap-2">
+          <Button type="button" variant="outline" className="flex-1" onClick={() => rememberAccount(false)}>Maybe later</Button>
+          <Button type="button" className="flex-1" onClick={() => rememberAccount(true)}>Yes, save</Button>
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -62,6 +116,53 @@ export function LoginForm() {
           <AlertCircle className="size-4" />
           <AlertDescription>{error}</AlertDescription>
         </Alert>
+      )}
+
+      {saved.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <Label>Saved accounts</Label>
+          <div className="divide-y divide-border rounded-xl border border-border">
+            {saved.slice(currentAccountsPage * accountsPageSize, (currentAccountsPage + 1) * accountsPageSize).map((a) => (
+              <SavedAccountRow key={a.email} account={a} disabled={loading} onPick={async () => {
+                setError(null)
+                setLoading(true)
+                try {
+                  if (await signInWithSaved(a)) {
+                    resetTheme()
+                    // A fresh document prevents navigation using a cached server response for another account.
+                    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+                    window.location.assign("/")
+                    return
+                  }
+                  setEmail(a.email)
+                  if (a.session) setError("Your saved sign-in has expired. Enter your password to sign in again.")
+                  document.getElementById("password")?.focus()
+                } catch (err) {
+                  console.error("Could not restore saved sign-in", err)
+                  setError("Could not restore the saved sign-in. Check your connection and try again.")
+                } finally {
+                  setLoading(false)
+                }
+              }} />
+            ))}
+          </div>
+          {accountsPages > 1 && (
+            <nav aria-label="Saved accounts pages" className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>Page {currentAccountsPage + 1} of {accountsPages}</span>
+              <div className="flex gap-2">
+                <button type="button" disabled={currentAccountsPage === 0} onClick={() => setAccountsPage(currentAccountsPage - 1)}
+                  className="rounded-lg border border-border px-3 py-1.5 hover:bg-muted disabled:opacity-40">Previous</button>
+                <button type="button" disabled={currentAccountsPage + 1 === accountsPages} onClick={() => setAccountsPage(currentAccountsPage + 1)}
+                  className="rounded-lg bg-primary px-3 py-1.5 text-primary-foreground hover:bg-primary/85 disabled:opacity-40">Next</button>
+              </div>
+            </nav>
+          )}
+        </div>
+      )}
+      {saved.length === 0 && (
+        <p className="rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
+          No saved accounts on this browser yet. Sign in with email and password, then choose &ldquo;Yes, save&rdquo; to enable one-tap sign-in on this trusted device.
+        </p>
       )}
 
       <div className="flex flex-col gap-2">

@@ -9,6 +9,7 @@ import { OrderStatusBadge } from "@/components/orders/order-parts"
 import { ReorderButton } from "@/components/orders/reorder-button"
 import { formatOrderTime, peso } from "@/lib/order-status"
 import { cn } from "@/lib/utils"
+import { PagedRows } from "@/components/ui/paged-rows"
 
 const TABS = [
   { id: "active", label: "Active", statuses: ["pending", "partially_paid", "paid", "ready_for_pickup"], empty: "No orders in progress." },
@@ -21,6 +22,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const supabase = await createClient()
   const user = await getCurrentUser()
   if (!user) redirect("/auth/login")
+  await supabase.rpc("notify_pickup_reminders").then(() => {}, () => {}) // scripts/48; ignored until it is run
   // Completed is the buyer's full purchase history, so load well past the usual page size
   const allOrders = await getBuyerOrders(supabase, { limit: 500 })
 
@@ -28,6 +30,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const countFor = (t: (typeof TABS)[number]) => allOrders.filter((o) => (t.statuses as readonly string[]).includes(o.status)).length
   const orders = allOrders.filter((o) => (tab.statuses as readonly string[]).includes(o.status))
   const isPast = tab.id !== "active"
+  // Pre-orders whose I.D. the shop couldn't accept (scripts/50): flagged so the buyer notices
+  const { data: idFixRows } = await supabase.from("orders").select("id").eq("buyer_id", user.id).eq("status", "pending").eq("id_status", "rejected")
+  const needsIdFix = new Set((idFixRows ?? []).map((r) => r.id as string))
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6">
@@ -53,16 +58,19 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           <Link href="/marketplace" className="mt-4 inline-block text-sm font-medium text-primary hover:underline">Browse the marketplace</Link>
         </div>
       ) : (
-        <ul className="mt-5 space-y-3">
-          {orders.map((order) => {
+        <div className="mt-5">
+          <PagedRows variant="plain" pageSize={5} items={orders.map((order) => {
             const first = order.items[0]
             const count = order.items.reduce((n, i) => n + i.quantity, 0)
             return (
-              <li key={order.id} className="overflow-hidden rounded-2xl border border-primary/10 bg-card shadow-sm transition hover:border-primary/30 hover:shadow-md">
+              <div key={order.id} className="overflow-hidden rounded-2xl border border-primary/10 bg-card shadow-sm transition hover:border-primary/30 hover:shadow-md">
                 <Link href={`/marketplace/orders/${order.id}`} className="block p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-semibold text-foreground">{order.store?.name ?? "Campus Seller"}</p>
-                    <OrderStatusBadge status={order.status} preOrder={order.items.some((i) => i.preOrder)} />
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      {needsIdFix.has(order.id) && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">I.D. needs fixing</span>}
+                      <OrderStatusBadge status={order.status} preOrder={order.items.some((i) => i.preOrder)} />
+                    </span>
                   </div>
                   <div className="mt-3 flex items-center gap-3">
                     <div className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-muted">
@@ -86,10 +94,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                     <ReorderButton items={order.items} storeName={order.store?.name ?? "Campus Seller"} />
                   </div>
                 )}
-              </li>
+              </div>
             )
-          })}
-        </ul>
+          })} />
+        </div>
       )}
     </div>
   )

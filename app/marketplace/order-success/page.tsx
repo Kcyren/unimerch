@@ -54,7 +54,7 @@ export default async function OrderSuccessPage({ searchParams }: { searchParams:
               <ul className="space-y-1 text-sm">
                 {order.items.map((i) => (
                   <li key={i.id} className="flex justify-between gap-3">
-                    <span className="text-muted-foreground">{i.name}{i.variant ? ` (${i.variant})` : ""} × {i.quantity}</span>
+                    <span className="text-muted-foreground">{i.name}{i.variant ? ` (${i.variant})` : ""} · Qty {i.quantity}</span>
                     <span className="font-medium">{peso(i.unitPrice * i.quantity)}</span>
                   </li>
                 ))}

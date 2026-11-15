@@ -40,6 +40,14 @@ export default async function VerificationRequestPage({ params }: { params: Prom
   const others = duplicate?.accounts.filter((a) => a.userId !== request.user_id) ?? []
   const isOpen = ["pending", "under_review"].includes(request.status)
   const isStudent = request.claimed_affiliation === "student"
+  // A resubmission (scripts/49): what the reviewer asked to fix last time, and what's new
+  const { data: previous } = request.previous_request
+    ? await supabase.from("verification_requests").select("*").eq("id", request.previous_request).maybeSingle()
+    : { data: null }
+  const prevFix: string[] = Array.isArray(previous?.fix_items) ? previous.fix_items : []
+  const sameId = !!previous && previous.document_url === request.document_url
+  const sameCor = !!previous && !!request.cor_url && previous.cor_url === request.cor_url
+  const FIX_LABELS: Record<string, string> = { id: "School I.D.", cor: "COR", details: "Name / I.D. number / course" }
 
   return (
     <ManagementShell ctx={ctx}>
@@ -62,6 +70,22 @@ export default async function VerificationRequestPage({ params }: { params: Prom
         </div>
       )}
 
+      {previous && (
+        <div className="mt-4 rounded-xl border border-sky-300/50 bg-sky-50 p-3 text-sm text-sky-900 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200">
+          <p className="font-semibold">Resubmission</p>
+          <p className="mt-0.5">
+            Last time: <span className="capitalize">{String(previous.status).replace(/_/g, " ")}</span>
+            {previous.review_reason ? <> · &ldquo;{previous.review_reason}&rdquo;</> : null}
+            {prevFix.length > 0 && <> · asked to fix {prevFix.map((f) => FIX_LABELS[f] ?? f).join(", ")}</>}
+          </p>
+          <p className="mt-0.5 text-xs">
+            I.D.: <strong>{sameId ? "same as last time" : "new"}</strong>
+            {(isStudent || request.cor_url) && <> · COR: <strong>{sameCor ? "same as last time" : "new"}</strong></>}
+            {" · "}<Link href={`/admin/queue/${previous.id}`} className="underline">Previous request</Link>
+          </p>
+        </div>
+      )}
+
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
         <div className="space-y-5">
           <ProfileDetails profile={applicant} />
@@ -73,16 +97,16 @@ export default async function VerificationRequestPage({ params }: { params: Prom
               <dt className="text-muted-foreground">College</dt><dd>{collegeLabel(request.department) || "—"}</dd>
               <dt className="text-muted-foreground">Course / program</dt><dd>{programLabel(request.course) || "—"}</dd>
               <dt className="text-muted-foreground">Applying as</dt><dd>{AFFILIATION_LABELS[request.claimed_affiliation as Affiliation] ?? request.claimed_affiliation}</dd>
-              {request.note && (<><dt className="text-muted-foreground">Note</dt><dd className="font-medium text-amber-700">{request.note}</dd></>)}
+              {request.note && (<><dt className="text-muted-foreground">Note</dt><dd className="font-medium text-amber-700 dark:text-amber-300">{request.note}</dd></>)}
               {request.review_reason && (<><dt className="text-muted-foreground">Reviewer note</dt><dd>{request.review_reason}</dd></>)}
             </dl>
           </div>
         </div>
 
         <div className="space-y-5">
-          <DocumentPreview label={isStudent ? "School I.D." : "School / employee I.D."} url={idUrl} path={request.document_url} />
+          <DocumentPreview label={`${isStudent ? "School I.D." : "School / employee I.D."}${previous ? (sameId ? " · same as last time" : " · new") : ""}`} url={idUrl} path={request.document_url} />
           {(isStudent || request.cor_url) && (
-            <DocumentPreview label="Certificate of Registration (COR)" url={corUrl} path={request.cor_url} />
+            <DocumentPreview label={`Certificate of Registration (COR)${previous ? (sameCor ? " · same as last time" : " · new") : ""}`} url={corUrl} path={request.cor_url} />
           )}
         </div>
       </div>
@@ -91,10 +115,17 @@ export default async function VerificationRequestPage({ params }: { params: Prom
         <ActionForm action={decideVerification} className="sticky bottom-20 mt-6 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-4 shadow-lg lg:bottom-4">
           <input type="hidden" name="request_id" value={request.id} />
           <input type="hidden" name="return_to" value="/admin/queue" />
+          <fieldset className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+            <legend className="mb-1 font-semibold text-foreground">If declining or asking to resubmit, what needs fixing?</legend>
+            <label className="flex items-center gap-1.5"><input type="checkbox" name="fix_items" value="id" className="size-4 accent-primary" />School I.D.</label>
+            {(isStudent || request.cor_url) && <label className="flex items-center gap-1.5"><input type="checkbox" name="fix_items" value="cor" className="size-4 accent-primary" />COR</label>}
+            <label className="flex items-center gap-1.5"><input type="checkbox" name="fix_items" value="details" className="size-4 accent-primary" />Name / I.D. number / course</label>
+            <span className="text-muted-foreground">Unticked documents can be kept by the user.</span>
+          </fieldset>
           <input
             type="text"
             name="reason"
-            placeholder="Reason / note to the user (optional)"
+            placeholder="Reason / note to the user (required to decline or ask to resubmit)"
             className="h-9 min-w-48 flex-1 rounded-lg border border-input bg-background px-3 text-sm"
           />
           <button name="decision" value="approved" className="h-9 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700">

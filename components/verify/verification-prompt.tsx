@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { BadgeCheck, ShieldCheck, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -15,8 +16,9 @@ const read = (k: string) => { try { return localStorage.getItem(k) } catch { ret
 const write = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch {} }
 
 /**
- * For buyers who haven't applied for verification: a pop-up inviting them to apply ("Apply now" /
- * "Remind me later" — asked again after a day). When someone's verification is approved, a one-time
+ * For buyers who haven't applied for verification: a non-blocking side card inviting them to verify
+ * ("Verify now" / "Remind me tomorrow"). There is no "don't remind me again" — guests are asked again after a day.
+ * When someone's verification is approved, a one-time
  * toast tells them restricted items are unlocked.
  */
 export function VerificationPrompt({ userId, state }: { userId: string; state: VerificationState }) {
@@ -52,7 +54,7 @@ export function VerificationPrompt({ userId, state }: { userId: string; state: V
   function remindLater() {
     write(remindKey(userId), String(Date.now() + REMIND_AFTER_MS))
     setOpen(false)
-    toast({ variant: "info", title: "We'll remind you tomorrow", description: "You can apply anytime from the menu — look for “Apply for verification”." })
+    toast({ variant: "info", title: "We'll remind you tomorrow", description: "You can apply anytime in Settings → Verification." })
   }
 
   function applyNow() {
@@ -64,31 +66,39 @@ export function VerificationPrompt({ userId, state }: { userId: string; state: V
 
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-70 flex items-end justify-center bg-black/50 p-4 backdrop-blur-sm animate-in fade-in sm:items-center"
-      onClick={remindLater}>
-      <div role="dialog" aria-modal="true" aria-labelledby="verify-prompt-title" aria-describedby="verify-prompt-desc"
-        className="relative w-full max-w-md rounded-2xl bg-card p-6 text-card-foreground shadow-2xl animate-in fade-in slide-in-from-bottom-4"
-        onClick={(e) => e.stopPropagation()}>
-        <button type="button" onClick={remindLater} aria-label="Close"
-          className="absolute right-3 top-3 flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"><X className="size-4" /></button>
-        <div className="flex size-12 items-center justify-center rounded-2xl bg-gold/15">
-          <ShieldCheck className="size-6 text-primary dark:text-gold" />
+    <aside role="dialog" aria-labelledby="verify-prompt-title" aria-describedby="verify-prompt-desc"
+      className="fixed bottom-20 right-3 z-70 w-[calc(100%-1.5rem)] max-w-sm rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-2xl animate-in fade-in slide-in-from-right-6 sm:right-5 lg:bottom-5">
+      <button type="button" onClick={remindLater} aria-label="Close — remind me tomorrow"
+        className="absolute right-2.5 top-2.5 flex size-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"><X className="size-4" /></button>
+      <div className="flex items-start gap-3 pr-6">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gold/15">
+          <ShieldCheck className="size-5 text-primary dark:text-gold" />
         </div>
-        <h2 id="verify-prompt-title" className="mt-4 font-serif text-xl font-semibold">Verify your university identity</h2>
-        <p id="verify-prompt-desc" className="mt-2 text-sm text-muted-foreground">
-          Students, faculty and staff can unlock restricted items — like official uniforms — by verifying with their School ID (and COR for students).
-          It only takes a few minutes.
-        </p>
-        <ul className="mt-4 space-y-1.5 text-sm">
-          {["Buy restricted, role-based items", "Show a Verified badge to sellers", "Reviewed by the Verification Admin"].map((t) => (
-            <li key={t} className="flex items-center gap-2"><BadgeCheck className="size-4 shrink-0 text-emerald-600" />{t}</li>
-          ))}
-        </ul>
-        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row">
-          <Button type="button" variant="outline" className="sm:flex-1" onClick={remindLater}>Remind me later</Button>
-          <Button ref={applyRef} type="button" className="sm:flex-1" onClick={applyNow}>Apply now</Button>
+        <div>
+          <h2 id="verify-prompt-title" className="font-serif text-base font-semibold">Want to verify your account?</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">You&apos;re currently browsing as a <strong className="text-foreground">guest</strong>.</p>
         </div>
       </div>
-    </div>
+      <div id="verify-prompt-desc" className="mt-3 space-y-2 text-xs text-muted-foreground">
+        <p>
+          You&apos;re currently a guest. You can buy unrestricted items; verify your university affiliation to access eligible restricted items. Submit your details and School ID
+          (and COR for students) — <strong className="text-foreground">now or later</strong>.
+        </p>
+        <p>
+          Not ready? Verify later anytime from <strong className="text-foreground">Settings → Verification</strong> or
+          {" "}<Link href="/verify" className="font-medium text-primary hover:underline">unimerch/verify</Link>.
+          You may also be asked to send an ID when an item or a pre-order needs one.
+        </p>
+      </div>
+      <ul className="mt-3 space-y-1 text-xs">
+        {["Buy restricted, role-based items", "Show a Verified badge to sellers", "Reviewed by the Verification Admin"].map((t) => (
+          <li key={t} className="flex items-center gap-2"><BadgeCheck className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />{t}</li>
+        ))}
+      </ul>
+      <div className="mt-4 flex gap-2">
+        <Button type="button" variant="outline" size="sm" className="flex-1" onClick={remindLater}>Remind me tomorrow</Button>
+        <Button ref={applyRef} type="button" size="sm" className="flex-1" onClick={applyNow}>Verify now</Button>
+      </div>
+    </aside>
   )
 }

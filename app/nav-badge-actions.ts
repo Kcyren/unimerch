@@ -27,3 +27,19 @@ export async function getBuyerBadges(): Promise<Record<string, number>> {
     return {}
   }
 }
+
+/** For the dashboard switcher: how many things are waiting in each of the user's other dashboards. */
+export async function getDashboardTotals(dashboardIds: string[]): Promise<Record<string, number>> {
+  try {
+    const supabase = await createClient()
+    const ids = [...new Set(dashboardIds)].slice(0, 12)
+    const rows = await Promise.all(ids.map(async (id) => {
+      const { data, error } = await supabase.rpc("nav_badges", { p_dashboard: id })
+      const total = error || !data ? 0 : Object.values(data as Record<string, number>).reduce((n, v) => n + (Number(v) || 0), 0)
+      return [id, total] as const
+    }))
+    return Object.fromEntries(rows)
+  } catch {
+    return {}
+  }
+}

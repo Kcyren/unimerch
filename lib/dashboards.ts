@@ -72,6 +72,14 @@ export async function requireDashboard(module: ModuleKey, perm: string | null = 
   const allowed = perm === "members" ? current.isMain : canUse(current, perm)
   if (!allowed) redirect(MODULES[module].basePath)
 
+  let royaltyOrganization: boolean | null = null
+  if (module === "seller" && current.storeId) {
+    const { data, error } = await (await createClient()).from("seller_royalty_classifications")
+      .select("is_organization").eq("store_id", current.storeId).maybeSingle()
+    if (error) throw new Error(`Could not load seller royalty classification: ${error.message}. Run script 44.`)
+    royaltyOrganization = data?.is_organization ?? null
+  }
+
   return {
     userId,
     email,
@@ -80,6 +88,7 @@ export async function requireDashboard(module: ModuleKey, perm: string | null = 
     dashboardId: current.id,
     dashboardName: current.name,
     storeId: current.storeId,
+    royaltyOrganization,
     isMain: current.isMain,
     permissions: current.permissions,
     dashboards: memberships.map(({ id, module, name, storeId, isMain }) => ({ id, module, name, storeId, isMain })),

@@ -10,6 +10,7 @@ import { formatDateTime, profilesById } from "@/lib/admin"
 import { RemittanceBreakdown } from "@/components/store/royalty-page"
 import { cn } from "@/lib/utils"
 import { ActionForm } from "@/components/ui/action-form"
+import { PagedRows } from "@/components/ui/paged-rows"
 
 const TABS = [
   { key: "pending", label: "To review" },
@@ -52,7 +53,7 @@ export default async function BaoRemittancesPage({ searchParams }: { searchParam
         ))}
       </div>
 
-      {error && <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700">Remittances aren&apos;t available yet ({error.message}). Run <code>scripts/32_performance.sql</code>.</p>}
+      {error && <p className="mt-4 rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/15 p-3 text-sm text-amber-700 dark:text-amber-300">Remittances aren&apos;t available ({error.message}). Ask the database administrator to check the setup; do not rerun old setup scripts on a live database.</p>}
 
       <div className="mt-4 space-y-3">
         {remittances.length === 0 && !error && (
@@ -60,7 +61,7 @@ export default async function BaoRemittancesPage({ searchParams }: { searchParam
             <HandCoins className="mx-auto mb-2 size-8 text-muted-foreground/40" />No remittances here.
           </div>
         )}
-        {remittances.map((r) => (
+        <PagedRows variant="plain" pageSize={5} items={remittances.map((r) => (
           <details key={r.id} open={active.key === "pending"} className="rounded-2xl border border-border bg-card p-4 [&_summary]:list-none">
             <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-3">
               <div>
@@ -100,7 +101,7 @@ export default async function BaoRemittancesPage({ searchParams }: { searchParam
               </div>
             </div>
           </details>
-        ))}
+        ))} />
       </div>
     </ManagementShell>
   )

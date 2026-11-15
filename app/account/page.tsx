@@ -6,11 +6,13 @@ import { ManagementShell } from "@/components/management/management-shell"
 import { PageHeading } from "@/components/management/dashboard-ui"
 import { PasswordChange } from "@/components/account/password-change"
 import { EmailChange } from "@/components/account/email-change"
+import { NameChange } from "@/components/account/name-change"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import Link from "next/link"
+import { ThemeSwitch } from "@/components/theme-select"
 
 /**
- * My Account for dashboard accounts (Verification Admin, BAO, Supply Office, Cashier, Seller).
+ * My Account for dashboard accounts (Verification Admin, BAO, Supply Office, Supply Office Branch, Seller).
  * Most can't open the buyer pages (lib/supabase/proxy.ts), so their password is changed here.
  * Plain buyers — and store members who also shop — have this under Settings in the marketplace too.
  */
@@ -30,9 +32,16 @@ export default async function AccountPage() {
         <Card className="border-primary/10">
           <CardHeader className="pb-2"><CardTitle className="font-serif text-sm">Account</CardTitle></CardHeader>
           <CardContent className="space-y-4 text-sm">
-            <div><p className="text-xs text-muted-foreground">Name</p><p className="font-medium">{ctx.fullName || "Not set"}</p></div>
+            <NameChange currentName={ctx.fullName ?? ""} />
             {/* Store accounts change their login email instantly; others confirm it from the new address */}
             <EmailChange currentEmail={ctx.email} instant={memberships.some((m) => INSTANT_EMAIL_MODULES.includes(m.module))} />
+          </CardContent>
+        </Card>
+        <Card className="border-primary/10">
+          <CardHeader className="pb-2"><CardTitle className="font-serif text-sm">Appearance</CardTitle></CardHeader>
+          <CardContent className="flex items-center justify-between gap-3 text-sm">
+            <div><p className="font-medium">Dark mode</p><p className="text-xs text-muted-foreground">Easier on the eyes at night. Saved on this device.</p></div>
+            <ThemeSwitch />
           </CardContent>
         </Card>
         <Card className="border-primary/10">

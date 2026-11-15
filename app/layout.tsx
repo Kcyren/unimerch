@@ -6,6 +6,7 @@ import { PwaRegister } from '@/components/pwa/pwa-register'
 import { OfflineBanner } from '@/components/pwa/offline-banner'
 import { NavigationProgress } from '@/components/navigation-progress'
 import { NavHistoryTracker } from '@/components/navigation/history-nav'
+import { SessionGuard } from '@/components/auth/session-guard'
 import { Toaster } from '@/components/ui/toaster'
 import './globals.css'
 
@@ -66,6 +67,7 @@ export default function RootLayout({
         </a>
         <NavigationProgress />
         <NavHistoryTracker />
+        <SessionGuard />
         <OfflineBanner />
         {children}
         <PwaRegister />

@@ -6,11 +6,15 @@ import { SellerHeader } from "@/components/storefront/seller-header"
 import { SellerInfo } from "@/components/storefront/seller-info"
 import { ProductGrid } from "@/components/storefront/product-grid"
 import { StoreShop } from "@/components/store/store-shop"
-import { getStorefront, getStorefrontCategories, getStorefrontProducts } from "@/lib/storefront"
+import { getStoreCollections, getStorefront, getStorefrontCategories, getStorefrontCollections, getStorefrontProducts } from "@/lib/storefront"
+import { StoreCollections, type ManagedCollection } from "@/components/store/store-collections"
+import { CollectionBar } from "@/components/storefront/collection-bar"
 import { MODULES, type DashboardCtx } from "@/lib/modules"
 import { cn } from "@/lib/utils"
+import { SalesProvider } from "@/lib/sales-context"
+import { loadAllRunningSales } from "@/lib/sales-data"
 
-type Search = { edit?: string; category?: string; page?: string }
+type Search = { edit?: string; category?: string; collection?: string; page?: string }
 
 /**
  * The dashboard's Storefront page. It opens on the storefront exactly as buyers see it, with a
@@ -51,15 +55,36 @@ export async function StorefrontOverview({ ctx, searchParams }: { ctx: Dashboard
 
   const category = searchParams.category?.trim() || null
   const page = Math.max(1, Number.parseInt(searchParams.page ?? "1", 10) || 1)
-  const [{ products, total }, categories, followers] = await Promise.all([
-    getStorefrontProducts(supabase, storefront, { category, page }),
+  // The store's own categories (scripts/46): managed here, shown to buyers as tabs
+  const [{ error: collectionsError }, allCollections, liveCollections] = await Promise.all([
+    supabase.from("store_collections").select("id").limit(1),
+    getStoreCollections(supabase, storefront.id),
+    getStorefrontCollections(supabase, storefront.id),
+  ])
+  const collectionProductIds = [...new Set(allCollections.flatMap((c) => c.productIds))]
+  const { data: collectionProducts } = collectionProductIds.length
+    ? await supabase.from("products").select("id, name, image_url, status").in("id", collectionProductIds)
+    : { data: [] as { id: string; name: string; image_url: string | null; status: string }[] }
+  const productById = new Map((collectionProducts ?? []).map((p) => [p.id as string, p]))
+  const managed: ManagedCollection[] = allCollections.map((c) => ({
+    id: c.id, name: c.name,
+    products: c.productIds.flatMap((id) => {
+      const p = productById.get(id)
+      return p ? [{ id, name: p.name as string, image: (p.image_url as string | null) ?? null, status: p.status as string }] : []
+    }),
+  }))
+  const collection = liveCollections.find((c) => c.id === searchParams.collection) ?? null
+  const [{ products, total }, categories, followers, runningSales] = await Promise.all([
+    getStorefrontProducts(supabase, storefront, { category, page, productIds: collection?.productIds ?? null }),
     getStorefrontCategories(supabase, storefront.id),
     supabase.from("seller_follows").select("id", { count: "exact", head: true }).eq("seller_id", storefront.id),
+    loadAllRunningSales(supabase),
   ])
   const productCount = categories.reduce((sum, c) => sum + c.count, 0)
   const pageHref = (p: number) => {
     const qs = new URLSearchParams()
     if (category) qs.set("category", category)
+    if (collection) qs.set("collection", collection.id)
     if (p > 1) qs.set("page", String(p))
     const q = qs.toString()
     return q ? `${viewHref}?${q}` : viewHref
@@ -91,7 +116,7 @@ export async function StorefrontOverview({ ctx, searchParams }: { ctx: Dashboard
                 <Link href={c.href ?? editHref}
                   className={cn("flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-card",
                     c.done ? "text-muted-foreground line-through" : "font-medium text-foreground")}>
-                  {c.done ? <CheckCircle2 className="size-4 shrink-0 text-emerald-600" /> : <Circle className="size-4 shrink-0 text-gold" />}
+                  {c.done ? <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" /> : <Circle className="size-4 shrink-0 text-gold" />}
                   {c.label}
                 </Link>
               </li>
@@ -101,16 +126,23 @@ export async function StorefrontOverview({ ctx, searchParams }: { ctx: Dashboard
       )}
 
       <div className="mt-5">
-        <SellerHeader storefront={storefront} productCount={productCount} isFollowing={false} manageHref={null} sellerMode />
+        <StoreCollections module={ctx.module} collections={managed} unavailable={!!collectionsError} />
+      </div>
+
+      <div className="mt-5">
+        <SellerHeader storefront={storefront} productCount={productCount} isFollowing={false} manageHref={null} sellerMode manageLogo />
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[18rem_1fr]">
         <SellerInfo storefront={storefront} categories={categories} activeCategory={category} followers={followers.count ?? 0} baseHref={viewHref} />
         <section aria-labelledby="storefront-products">
           <div className="mb-3 flex items-baseline justify-between gap-2">
-            <h2 id="storefront-products" className="font-serif text-lg font-semibold text-foreground">{category ?? "All products"}</h2>
+            <h2 id="storefront-products" className="font-serif text-lg font-semibold text-foreground">{collection?.name ?? category ?? "All products"}</h2>
             <span className="text-xs text-muted-foreground">{total} item{total === 1 ? "" : "s"}</span>
           </div>
+          <CollectionBar collections={liveCollections} active={collection?.id ?? null} baseHref={viewHref} />
+          {/* This shop's running sales (scripts/53), shown on the cards the way buyers see them */}
+          <SalesProvider sales={runningSales.filter((s) => s.store_id === storefront.id).map((s) => ({ ...s, buyer_types: [], campuses: [], colleges: [] }))} buyer={null}>
           <ProductGrid
             products={products}
             total={total}
@@ -120,6 +152,7 @@ export async function StorefrontOverview({ ctx, searchParams }: { ctx: Dashboard
             emptyText={category ? `No live products in ${category}.` : "No live products yet. Products appear here once BAO approves them."}
             readOnly
           />
+          </SalesProvider>
         </section>
       </div>
     </ManagementShell>

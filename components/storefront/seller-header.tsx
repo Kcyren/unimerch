@@ -1,10 +1,11 @@
-import Image from "@/components/ui/smart-image"
 import Link from "next/link"
-import { CalendarDays, Package, Settings2, Star, Store } from "lucide-react"
+import { CalendarDays, Package, Settings2, Star } from "lucide-react"
 import { ACCENTS, type Storefront } from "@/lib/storefront"
 import { SellerFollowButton } from "@/components/storefront/seller-follow-button"
 import { ContactSellerButton } from "@/components/marketplace/contact-seller-button"
 import { cn } from "@/lib/utils"
+import { StoreLogo } from "@/components/storefront/store-logo"
+import { CoverImage } from "@/components/storefront/cover-image"
 
 export function formatJoinDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-US", { month: "long", year: "numeric" })
@@ -17,6 +18,7 @@ export function SellerHeader({
   isFollowing,
   manageHref,
   sellerMode = false,
+  manageLogo = false,
 }: {
   storefront: Storefront
   productCount: number
@@ -24,6 +26,8 @@ export function SellerHeader({
   manageHref: string | null
   /** Viewer is a seller account: no buyer actions (follow, contact) */
   sellerMode?: boolean
+  /** Store staff on their own Storefront page: tap the logo to add, view, change or remove it */
+  manageLogo?: boolean
 }) {
   const accent = ACCENTS[storefront.theme.accent]
 
@@ -31,9 +35,7 @@ export function SellerHeader({
     <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
       {storefront.theme.showBanner && (
         <div className={cn("relative h-32 bg-linear-to-r sm:h-44", accent.banner)}>
-          {storefront.bannerUrl && (
-            <Image src={storefront.bannerUrl} alt="" fill loading="eager" className="object-cover" sizes="(max-width: 1280px) 100vw, 1280px" />
-          )}
+          {storefront.bannerUrl && <CoverImage src={storefront.bannerUrl} position={storefront.theme.bannerPosition} storeName={storefront.name} />}
         </div>
       )}
 
@@ -44,9 +46,7 @@ export function SellerHeader({
             accent.ring,
             storefront.theme.showBanner && "-mt-14 sm:-mt-16",
           )}>
-            {storefront.logoUrl
-              ? <Image src={storefront.logoUrl} alt={`${storefront.name} logo`} fill className="object-cover" sizes="96px" />
-              : <Store className="size-8 text-primary" />}
+            <StoreLogo logoUrl={storefront.logoUrl} storeName={storefront.name} manageStoreId={manageLogo ? storefront.id : null} />
           </div>
           <div className="min-w-0 pb-1">
             <h1 className="font-serif text-xl font-semibold tracking-tight text-foreground sm:text-2xl">{storefront.name}</h1>

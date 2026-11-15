@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation"
 import { useState } from "react"
 import { Search, ShoppingCart, Menu, LayoutDashboard, BadgeCheck } from "lucide-react"
 import { BurgerDrawer } from "./burger-drawer"
+import { ProfileMenu } from "@/components/account/profile-menu"
 import { NotificationBell } from "@/components/notifications/notification-bell"
 import { MessagesLink } from "@/components/messages/messages-link"
 import { ThemeToggle } from "@/components/theme-select"
@@ -21,12 +22,16 @@ import type { VerificationState } from "@/components/verify/verification-nav"
 export function MarketplaceHeader({
   dashboards = [],
   fullName,
+  email,
+  avatarUrl,
   isVerified = false,
   affiliation,
   verification = "verified",
 }: {
   dashboards?: DashboardSummary[]
   fullName?: string | null
+  email?: string | null
+  avatarUrl?: string | null
   isVerified?: boolean
   affiliation?: string | null
   verification?: VerificationState
@@ -39,6 +44,7 @@ export function MarketplaceHeader({
   const badges = useBadges("buyer", getBuyerBadges)
   const unread = (badges.messages ?? 0) > 0
 
+  const isGuest = !email
   const hasDashboards = dashboards.length > 0
   const dashHref = dashboards.length === 1 ? dashboardHref(dashboards[0]) : "/dashboard"
   const initials = (fullName || "U").split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase()
@@ -46,7 +52,7 @@ export function MarketplaceHeader({
   return (
     <>
       <header className="sticky top-0 z-40 bg-primary shadow-md">
-        <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-3 sm:h-16 sm:px-6">
+        <div className="flex h-14 w-full items-center gap-2 px-3 sm:h-16 sm:px-6">
           {/* Hamburger — mobile */}
           <button
             onClick={() => setDrawerOpen(true)}
@@ -57,9 +63,6 @@ export function MarketplaceHeader({
             {unread && <span className="absolute right-1 top-1 size-2 rounded-full bg-gold ring-2 ring-primary" aria-hidden />}
           </button>
 
-          {/* Back / Forward through the pages visited in this tab */}
-          <HistoryButtons fallbackHref="/marketplace" tone="dark" className="-ml-1" />
-
           {/* Logo (on phones only on the home page, so the search box keeps its room) */}
           <Link href="/marketplace" className={cn("shrink-0 items-center gap-2", pathname === "/marketplace" ? "flex" : "hidden sm:flex")}>
             <Image src="/sorsu-seal.png" alt="SorSU seal" width={32} height={32}
@@ -69,8 +72,11 @@ export function MarketplaceHeader({
             </span>
           </Link>
 
+          {/* Back / Forward through the pages visited in this tab */}
+          <HistoryButtons fallbackHref="/marketplace" tone="dark" />
+
           {/* Search bar — products and stores */}
-          <form action="/marketplace/search" role="search" className="relative min-w-0 flex-1">
+          <div className="flex min-w-0 flex-1 justify-center"><form action="/marketplace/search" role="search" className="relative w-full min-w-0 max-w-xl">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <input
               type="search"
@@ -81,19 +87,19 @@ export function MarketplaceHeader({
               aria-label="Search products and stores"
               className="h-9 w-full rounded-full border border-transparent bg-background pl-9 pr-4 text-sm text-foreground placeholder:text-muted-foreground focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30"
             />
-          </form>
+          </form></div>
 
           {/* Right icons */}
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="ml-auto flex shrink-0 items-center gap-1">
 
             {/* Dark mode — on phones it lives in the menu drawer */}
             <ThemeToggle tone="dark" className="hidden sm:block" />
 
             {/* Notifications */}
-            <NotificationBell tone="dark" />
+            {isGuest ? null : <NotificationBell tone="dark" />}
 
             {/* Messages */}
-            <MessagesLink />
+            {isGuest ? null : <MessagesLink />}
 
             {/* Cart — for buyers on phones/tablets it lives in the bottom tabs instead */}
             <Link href="/marketplace/cart" className="relative hidden rounded-lg p-2 text-primary-foreground/80 transition-colors hover:bg-primary-foreground/10 active:scale-95 lg:block" aria-label="Cart">
@@ -113,16 +119,27 @@ export function MarketplaceHeader({
             )}
 
             {/* Avatar */}
-            <Link
-              href="/marketplace/account"
-              className="relative ml-1 flex size-8 items-center justify-center rounded-full bg-gold text-xs font-bold text-primary"
-              title={isVerified ? `Verified ${AFFILIATION_LABELS[affiliation as Affiliation] ?? ""}`.trim() : "Guest — not verified"}
-            >
-              {initials}
-              {isVerified && (
-                <BadgeCheck className="absolute -bottom-1 -right-1 size-4 rounded-full bg-primary fill-emerald-500 text-primary" aria-label="Verified" />
-              )}
-            </Link>
+            {isGuest ? (
+              <Link href="/auth/login" className="ml-1 rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-primary transition-colors hover:bg-gold/90">
+                Log in
+              </Link>
+            ) : <ProfileMenu name={fullName} email={email} avatarUrl={avatarUrl} initials={initials} buttonClassName="ml-1"
+              subtitle={isVerified ? `Verified ${AFFILIATION_LABELS[affiliation as Affiliation] ?? "member"}` : "Guest · not verified"}
+              items={[
+                { label: "My Profile", href: "/marketplace/account", icon: "profile" },
+                { label: "Chat Support", href: "/marketplace/support", icon: "support" },
+                { label: "Settings", href: "/marketplace/settings", icon: "settings" },
+              ]}>
+              <span
+                className="relative flex size-8 items-center justify-center rounded-full bg-gold text-xs font-bold text-primary"
+                title={isVerified ? `Verified ${AFFILIATION_LABELS[affiliation as Affiliation] ?? ""}`.trim() : "Guest — not verified"}
+              >
+                {avatarUrl ? <Image src={avatarUrl} alt="" fill sizes="32px" className="rounded-full object-cover" /> : initials}
+                {isVerified && (
+                  <BadgeCheck className="absolute -bottom-1 -right-1 size-4 rounded-full bg-primary fill-emerald-500 text-primary" aria-label="Verified" />
+                )}
+              </span>
+            </ProfileMenu>}
           </div>
         </div>
         <div className="h-0.5 w-full bg-gold/70" />

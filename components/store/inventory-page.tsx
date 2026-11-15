@@ -1,3 +1,4 @@
+import { PagedRows } from "@/components/ui/paged-rows"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/server"
 import { ManagementShell } from "@/components/management/management-shell"
@@ -11,6 +12,7 @@ import { formatDateTime } from "@/lib/admin"
 import { MODULES, type DashboardCtx } from "@/lib/modules"
 import { cn } from "@/lib/utils"
 import { loadVariants } from "@/lib/variants"
+import { SellerStockList } from "@/components/store/seller-stock-list"
 
 const REASON_LABELS: Record<string, string> = {
   sale: "Sale", restock: "Restock", cancellation: "Cancelled order", adjustment: "Adjustment", initial: "Initial",
@@ -30,7 +32,7 @@ export async function InventoryPage({ ctx, view, filter, q }: { ctx: DashboardCt
   const branch = ctx.module === "cashier"
   const base = `${MODULES[ctx.module].basePath}/inventory`
   const tab = view === "history" ? "history" : view === "requests" && branch ? "requests" : "stock"
-  const [{ data: productRows }, movementsRes, requestsRes] = await Promise.all([
+  const [productsRes, movementsRes, requestsRes] = await Promise.all([
     // "*": supply_office_collab arrives with scripts/32
     supabase.from("products").select("*").eq("seller_id", ctx.storeId ?? "").order("name"),
     supabase.from("inventory_movements").select("product_id, product_name, change, reason, note, created_at").eq("store_id", ctx.storeId ?? "").order("created_at", { ascending: false }).limit(tab === "history" ? 200 : 50),
@@ -39,13 +41,15 @@ export async function InventoryPage({ ctx, view, filter, q }: { ctx: DashboardCt
           .select("*").eq("branch_store_id", ctx.storeId ?? "").order("created_at", { ascending: false }).limit(100)
       : Promise.resolve({ data: null, error: null }),
   ])
+  if (productsRes.error) throw new Error(`Could not load inventory products: ${productsRes.error.message}`)
   const requests = (requestsRes.data ?? []) as BranchRequest[]
   const waiting = requests.filter((r) => r.status === "pending").length
   const supplyHref = `${MODULES[ctx.module].basePath}/supply-requests/new`
-  const products = (productRows ?? []) as ProductRow[]
+  const products = (productsRes.data ?? []) as ProductRow[]
   const imageOf = new Map(products.map((p) => [p.id, p.image_url]))
   // Products with sizes keep stock per size (scripts/28); changes go to that size
-  const variantsByProduct = (await loadVariants(supabase, products.map((p) => p.id))) ?? new Map()
+  const variantsByProduct = await loadVariants(supabase, products.map((p) => p.id))
+  if (!variantsByProduct) throw new Error("Could not load product variants for inventory.")
   const movements = (movementsRes.data ?? []) as Movement[]
   const totalUnits = products.reduce((n, p) => n + p.stock, 0)
   const low = products.filter((p) => p.stock > 0 && p.stock <= LOW_STOCK).length
@@ -65,10 +69,10 @@ export async function InventoryPage({ ctx, view, filter, q }: { ctx: DashboardCt
     .filter((p) => (filter === "low" ? p.stock > 0 && p.stock <= LOW_STOCK : filter === "out" ? p.stock === 0 : true))
     .filter((p) => !query || p.name.toLowerCase().includes(query))
     .map((p) => ({
-      id: p.id, name: p.name, image: p.image_url, stock: p.stock,
+      id: p.id, name: p.name, image: p.image_url, stock: p.stock, royalty: (p as { royalty_percentage?: number | null }).royalty_percentage ?? null,
       subtitle: <><span>{p.category}</span>{p.status !== "approved" && <span className="capitalize">· {p.status}</span>}
         {p.supply_office_collab && <span className="inline-flex items-center gap-1 text-amber-800 dark:text-gold"><Handshake className="size-3" />Collaboration</span>}</>,
-      sizes: (variantsByProduct.get(p.id) ?? []).map((v: { id: string; name: string; stock: number; sku: string | null }) => ({ id: v.id, name: v.name, stock: v.stock, sku: v.sku })),
+      sizes: (variantsByProduct.get(p.id) ?? []).map((v: { id: string; name: string; stock: number; sku: string | null; options?: Record<string, string> | null; imageUrl?: string | null }) => ({ id: v.id, name: v.name, stock: v.stock, sku: v.sku, options: v.options ?? null, image: v.imageUrl ?? null })),
     }))
   const collabById = new Map(products.map((p) => [p.id, !!p.supply_office_collab]))
   const filterHref = (f?: string) => `${base}?${new URLSearchParams({ ...(f ? { filter: f } : {}), ...(q ? { q } : {}) })}`
@@ -114,7 +118,14 @@ export async function InventoryPage({ ctx, view, filter, q }: { ctx: DashboardCt
                 ))}
               </nav>
             </div>
-            <StockList items={items}
+            {ctx.module === "seller" ? <SellerStockList
+              items={items.map((p) => ({ id: p.id, name: p.name, image: p.image, stock: p.stock, subtitle: p.subtitle, variants: variantsByProduct.get(p.id) ?? [] }))}
+              empty={products.length === 0 ? "No products yet. Add one in Products." : "No products match."}
+              action={(p, v) => collabById.get(p.id)
+                ? <Link href={supplyHref} className="text-xs font-semibold text-primary hover:underline">Order stock from Main →</Link>
+                : <StockControl module={ctx.module} productId={p.id} variantId={v?.id} current={v?.stock ?? p.stock}
+                    product={{ name: p.name, image: v?.imageUrl ?? p.image, size: v?.name ?? null }} />}
+            /> : <StockList items={items}
               empty={products.length === 0 ? "No products yet. Add one in Products." : "No products match."}
               action={(p, s) => {
                 const product = { name: p.name, image: p.image, size: s?.name ?? null }
@@ -122,7 +133,7 @@ export async function InventoryPage({ ctx, view, filter, q }: { ctx: DashboardCt
                 if (branch) return <BranchStockActions productId={p.id} variantId={s?.id} stock={current} product={product} />
                 if (collabById.get(p.id)) return <Link href={supplyHref} className="text-xs font-semibold text-primary hover:underline">Order stock from Main →</Link>
                 return <StockControl module={ctx.module} productId={p.id} variantId={s?.id} current={current} product={product} />
-              }} />
+              }} />}
           </section>
         )}
 
@@ -138,8 +149,9 @@ export async function InventoryPage({ ctx, view, filter, q }: { ctx: DashboardCt
           ) : movements.length === 0 ? (
             <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No stock changes recorded yet.</p>
           ) : (
-            <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-              {movements.map((m, i) => (
+            <div className="rounded-xl border border-border bg-card px-0">
+            <PagedRows variant="list" sizes pageSize={10} items={
+              movements.map((m, i) => (
                 <li key={m.created_at + i} className="flex items-center gap-3 px-3 py-2.5">
                   <ProductThumb src={m.product_id ? imageOf.get(m.product_id) : null} alt="" size="sm" />
                   <div className="min-w-0 flex-1">
@@ -150,8 +162,9 @@ export async function InventoryPage({ ctx, view, filter, q }: { ctx: DashboardCt
                     {m.change > 0 ? `+${m.change}` : m.change}
                   </span>
                 </li>
-              ))}
-            </ul>
+              ))
+            } />
+            </div>
           )
         )}
       </div>

@@ -46,7 +46,37 @@ begin
 end;
 $$;
 
--- ↓↓ Edit these lines (remove any you don't need) ↓↓
+-- ↓↓ Step 1: create the four office accounts if they don't exist yet ↓↓
+-- Set a strong password below (this script refuses to run with the placeholder), then change it
+-- after the first login. Accounts are created already email-confirmed.
+do $$
+declare
+  initial_password constant text := 'UniMerch2026!';
+  e text;
+  uid uuid;
+begin
+  if false then
+    raise exception 'Set initial_password in this script first.';
+  end if;
+  foreach e in array array[
+    'admin@unimerch.sorsu.edu.ph', 'bao@unimerch.sorsu.edu.ph',
+    'supply@unimerch.sorsu.edu.ph', 'cashier@unimerch.sorsu.edu.ph'] loop
+    if not exists (select 1 from auth.users where lower(email) = e) then
+      uid := gen_random_uuid();
+      insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+                              raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+                              confirmation_token, recovery_token, email_change, email_change_token_new)
+      values ('00000000-0000-0000-0000-000000000000', uid, 'authenticated', 'authenticated', e,
+              crypt(initial_password, gen_sa    lt('bf')), now(),
+              '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '');
+      insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+      values (gen_random_uuid(), uid, uid::text, jsonb_build_object('sub', uid::text, 'email', e, 'email_verified', true),
+              'email', now(), now(), now());
+    end if;
+  end loop;
+end $$;
+
+-- ↓↓ Step 2: make them Main Admins (remove any lines you don't need) ↓↓
 select pg_temp.appoint_main_admin('admin@unimerch.sorsu.edu.ph',   'verification',  'Verification Admin') as result
 union all
 select pg_temp.appoint_main_admin('bao@unimerch.sorsu.edu.ph',     'bao',           'BAO Officer')

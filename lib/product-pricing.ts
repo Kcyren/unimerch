@@ -11,7 +11,6 @@ export const PAYMENT_MODES: PaymentMode[] = ["walk_in", "online"]
 export const PAYMENT_METHOD_MODE: Record<string, PaymentMode> = {
   cash: "walk_in",
   gcash: "online",
-  bank: "online",
 }
 
 /** A product's payment modes (missing column / empty → both, the original behaviour). */

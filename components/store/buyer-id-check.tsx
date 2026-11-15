@@ -16,11 +16,14 @@ export function BuyerIdCheck({
   module,
   checked,
   onChecked,
+  label,
 }: {
   orderId: string
   module: ModuleKey
   checked?: boolean
   onChecked?: () => void
+  /** Button text, e.g. for a verified buyer's pre-order */
+  label?: string
 }) {
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -45,9 +48,9 @@ export function BuyerIdCheck({
     <>
       <button type="button" onClick={show}
         className={cn("inline-flex items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-semibold",
-          checked ? "border-emerald-300 text-emerald-700 hover:bg-emerald-50" : "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100")}>
+          checked ? "border-emerald-300 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/15" : "border-amber-300 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/15")}>
         {checked ? <BadgeCheck className="size-3.5" /> : <IdCard className="size-3.5" />}
-        {checked ? "Buyer I.D. checked" : "Restricted item — view buyer's I.D."}
+        {label ?? (checked ? "Buyer I.D. checked" : "Restricted item — view buyer's I.D.")}
       </button>
 
       {open && (

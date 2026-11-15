@@ -11,13 +11,14 @@ import { SellerHeader } from "@/components/storefront/seller-header"
 import { SellerInfo } from "@/components/storefront/seller-info"
 import { ProductGrid } from "@/components/storefront/product-grid"
 import {
-  getStorefrontOnce, getStorefrontCategories, getStorefrontProducts, manageStorefrontHref, storefrontHref,
+  getStorefrontOnce, getStorefrontCategories, getStorefrontCollections, getStorefrontProducts, manageStorefrontHref, storefrontHref,
 } from "@/lib/storefront"
+import { CollectionBar } from "@/components/storefront/collection-bar"
 import { BackLink } from "@/components/navigation/history-nav"
 
 type Props = {
   params: Promise<{ sellerId: string }>
-  searchParams: Promise<{ category?: string; page?: string }>
+  searchParams: Promise<{ category?: string; collection?: string; page?: string }>
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -37,7 +38,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 export default async function SellerStorefrontPage({ params, searchParams }: Props) {
   const { sellerId } = await params
-  const { category: rawCategory, page: rawPage } = await searchParams
+  const { category: rawCategory, collection: rawCollection, page: rawPage } = await searchParams
   const supabase = await createClient()
 
   const storefront = await getStorefrontOnce(sellerId)
@@ -47,8 +48,11 @@ export default async function SellerStorefrontPage({ params, searchParams }: Pro
   const page = Math.max(1, Number.parseInt(rawPage ?? "1", 10) || 1)
   const user = await getCurrentUser()
 
+  // The seller's own categories; picking one narrows the products to it
+  const collections = await getStorefrontCollections(supabase, storefront.id)
+  const collection = collections.find((c) => c.id === rawCollection) ?? null
   const [{ products, total }, categories, manageHref, follow, followers] = await Promise.all([
-    getStorefrontProducts(supabase, storefront, { category, page }),
+    getStorefrontProducts(supabase, storefront, { category, page, productIds: collection?.productIds ?? null }),
     getStorefrontCategories(supabase, storefront.id),
     manageStorefrontHref(supabase, storefront.id, user?.id ?? null),
     user
@@ -69,6 +73,7 @@ export default async function SellerStorefrontPage({ params, searchParams }: Pro
   const pageHref = (p: number) => {
     const qs = new URLSearchParams()
     if (category) qs.set("category", category)
+    if (collection) qs.set("collection", collection.id)
     if (p > 1) qs.set("page", String(p))
     const q = qs.toString()
     return q ? `${base}?${q}` : base
@@ -86,17 +91,18 @@ export default async function SellerStorefrontPage({ params, searchParams }: Pro
           <section aria-labelledby="storefront-products">
             <div className="mb-3 flex items-baseline justify-between gap-2">
               <h2 id="storefront-products" className="font-serif text-lg font-semibold text-foreground">
-                {category ?? "All products"}
+                {collection?.name ?? category ?? "All products"}
               </h2>
               <span className="text-xs text-muted-foreground">{total} item{total === 1 ? "" : "s"}</span>
             </div>
+            <CollectionBar collections={collections} active={collection?.id ?? null} baseHref={base} />
             <ProductGrid
               products={products}
               total={total}
               page={page}
               layout={storefront.theme.layout}
               pageHref={pageHref}
-              emptyText={category ? `No products in ${category} yet.` : "This seller has no live products yet."}
+              emptyText={collection ? `No live products in ${collection.name} yet.` : category ? `No products in ${category} yet.` : "This seller has no live products yet."}
               readOnly={!!sellerCtx}
             />
           </section>

@@ -19,7 +19,7 @@ async function pullProductImpl(formData: FormData) {
     .from("products")
     .update({ status: "pulled", pulled_reason: reason, pulled_at: new Date().toISOString(), pulled_by: userId, bao_comment: `Pulled by BAO: ${reason}` })
     .eq("id", productId)
-  if (error) throw new Error(error.message.includes("pulled") ? "Run scripts/15_bao_bi.sql in Supabase to enable pulling products." : error.message)
+  if (error) throw new Error(error.message.includes("pulled") ? "Product removal is unavailable. Ask the database administrator to check the setup; do not rerun old setup scripts on a live database." : error.message)
 
   await logAudit(supabase, userId, { action: "product_pulled", reason: `${product?.name ?? productId}: ${reason}` })
   revalidatePath("/bao", "layout")

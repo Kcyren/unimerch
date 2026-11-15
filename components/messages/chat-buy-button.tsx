@@ -14,12 +14,12 @@ export type BuyableProduct = {
 /** Buyer-only: opens the size + quantity sheet and goes straight to checkout with just this product. */
 export function ChatBuyButton({ product, sellerId, storeName, compact = false }: { product: BuyableProduct; sellerId: string; storeName: string; compact?: boolean }) {
   const [open, setOpen] = useState(false)
-  const soldOut = !product.available || product.badge === "Sold Out" || (product.badge !== "Pre-Order" && product.stock < 1)
+  const soldOut = !product.available || product.badge === "Interest Check" || product.badge === "Sold Out" || (product.badge !== "Pre-Order" && product.stock < 1)
 
   return (
     <>
       <Button type="button" size={compact ? "sm" : "default"} onClick={() => setOpen(true)} disabled={soldOut} className="w-full gap-1.5">
-        {soldOut ? (product.available ? "Sold Out" : "No longer available") : <><Zap className="size-3.5" />Proceed to Checkout</>}
+        {soldOut ? (!product.available ? "No longer available" : product.badge === "Interest Check" ? "Interest check only" : "Sold Out") : <><Zap className="size-3.5" />Proceed to Checkout</>}
       </Button>
       {open && (
         // Sizes, size prices and stock are loaded fresh when the sheet opens

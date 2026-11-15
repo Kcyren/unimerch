@@ -7,7 +7,6 @@ import { StockControl } from "@/components/store/stock-control"
 import { BranchRequestsList, type BranchRequest } from "@/components/store/branch-requests"
 import { CollabStockOrder } from "@/components/store/collab-stock-order"
 import { StockList, type StockItem } from "@/components/store/stock-list"
-import { getGlobalRoyaltyPercentage } from "@/lib/bao-settings"
 import type { DashboardCtx } from "@/lib/modules"
 import { cn } from "@/lib/utils"
 
@@ -55,7 +54,7 @@ export async function BranchInventoryPage({ ctx, tab, branchId }: { ctx: Dashboa
   }
 
   // Collaboration products of every organization, with their sizes and prices
-  const [collabRes, rate] = tab === "collab" ? await Promise.all([supabase.rpc("collab_inventory"), getGlobalRoyaltyPercentage()]) : [{ data: null, error: null }, 0]
+  const collabRes = tab === "collab" ? await supabase.rpc("collab_inventory") : { data: null, error: null }
   type Collab = StockItem & { store: string; price: number; logo: boolean; prices: Record<string, number> }
   const orgs = new Map<string, Map<string, Collab>>()
   for (const r of (collabRes.data ?? []) as CollabRow[]) {
@@ -113,7 +112,7 @@ export async function BranchInventoryPage({ ctx, tab, branchId }: { ctx: Dashboa
           ) : (
             <section className="space-y-4">
               <Callout icon={Info}>
-                New stock goes out as a <strong>stock order</strong>: the organization pays cost + royalty, and the stock is added when you complete it in{" "}
+                New stock goes out as a <strong>stock order</strong>: the organization pays the quoted cost, and the stock is added when you complete it in{" "}
                 <Link href="/supply-office/special-orders" className="font-medium text-primary hover:underline">Special Orders</Link>. <strong>Correct</strong> is only for damaged units or a recount.
               </Callout>
               {orgs.size === 0 && <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No organization has a collaboration product yet.</p>}
@@ -126,7 +125,7 @@ export async function BranchInventoryPage({ ctx, tab, branchId }: { ctx: Dashboa
                       productAction={(p) => {
                         const c = org.get(p.id)!
                         const sizes = c.sizes.length ? c.sizes.map((s) => ({ id: s.id, name: s.name, price: c.prices[s.id] ?? c.price, stock: s.stock })) : [{ id: null, name: "One size", price: c.price, stock: c.stock }]
-                        return <CollabStockOrder productId={p.id} productName={p.name} image={p.image} storeName={c.store} logo={c.logo} rate={rate} sizes={sizes} />
+                        return <CollabStockOrder productId={p.id} productName={p.name} image={p.image} storeName={c.store} logo={c.logo} sizes={sizes} />
                       }}
                       action={(p, s) => (
                         <StockControl module="supply_office" productId={p.id} variantId={s?.id} current={s ? s.stock : p.stock} collab

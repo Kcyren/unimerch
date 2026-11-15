@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { EmailChange } from "@/components/account/email-change"
 import { redirect } from "next/navigation"
-import { BadgeCheck, Bell, ChevronRight, Clock, FileText, KeyRound, Moon, Phone, ShieldCheck, Smartphone, UserRound } from "lucide-react"
+import { BadgeCheck, Bell, ChevronRight, Clock, FileText, IdCard, Info, KeyRound, Moon, Phone, ShieldCheck, Smartphone, UserRound } from "lucide-react"
 import { InstallAppRow } from "@/components/pwa/install-app"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -10,6 +10,7 @@ import { NotificationPreferences } from "@/components/notifications/notification
 import { BrowserAlertsToggle } from "@/components/notifications/browser-alerts-toggle"
 import { PhoneVerification } from "@/components/account/phone-verification"
 import { PasswordChange } from "@/components/account/password-change"
+import { SavedId } from "@/components/account/saved-id"
 import { createClient } from "@/lib/supabase/server"
 import { getCurrentUser } from "@/lib/auth"
 import { AFFILIATION_LABELS, type Affiliation } from "@/lib/roles"
@@ -51,6 +52,8 @@ export default async function SettingsPage() {
     supabase.from("verification_requests").select("status, review_reason").eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ])
   const verified = !!profile?.is_identity_verified
+  // Saved I.D. for pre-orders (scripts/50); asked separately so Settings still loads before the script
+  const { data: savedId, error: savedIdError } = await supabase.from("profiles").select("saved_id_path").eq("id", user.id).maybeSingle()
   const pending = request?.status === "pending" || request?.status === "under_review"
   const redo = request?.status === "rejected" || request?.status === "needs_resubmission"
   const affiliation = AFFILIATION_LABELS[(profile?.affiliation ?? "external") as Affiliation] ?? "Guest"
@@ -65,7 +68,7 @@ export default async function SettingsPage() {
       </div>
 
       <nav aria-label="Settings sections" className="scrollbar-none mb-4 flex gap-2 overflow-x-auto pb-1 text-xs">
-        {[["#security", "Account & Security"], ["#verification", "Verification"], ["#notifications", "Notifications"], ["#appearance", "Appearance"], ["#app", "App"], ["#legal", "Legal"]].map(([href, label]) => (
+        {[["#security", "Account & Security"], ["#verification", "Verification"], ["#notifications", "Notifications"], ["#appearance", "Appearance"], ["#app", "App"], ["#legal", "About & Legal"]].map(([href, label]) => (
           <a key={href} href={href} className="shrink-0 rounded-full border border-border bg-card px-3 py-1 font-medium text-muted-foreground hover:border-primary/30 hover:text-foreground">{label}</a>
         ))}
       </nav>
@@ -103,10 +106,19 @@ export default async function SettingsPage() {
               : "Students: upload your I.D. and COR. Faculty & staff: upload your I.D. to unlock restricted items."}
           >
             {!verified && !pending && (
-              <Button asChild size="sm"><Link href="/verify">{redo ? "Reapply" : "Apply for verification"}</Link></Button>
+              <Button asChild size="sm"><Link href="/verify">{redo ? "Fix & resend" : "Apply for verification"}</Link></Button>
             )}
           </Row>
         </Section>
+
+        {!verified && !savedIdError && (
+          <Section id="my-id" title="My I.D. for pre-orders" icon={IdCard}>
+            <SavedId userId={user.id} initialPath={(savedId?.saved_id_path as string | null) ?? null} />
+            <p className="py-3 text-xs text-muted-foreground">
+              Get <Link href="/verify" className="font-medium text-primary hover:underline">verified</Link> and you won&apos;t need to send an I.D. at all: shops see the one the admin approved.
+            </p>
+          </Section>
+        )}
 
         <Section id="notifications" title="Notifications" icon={Bell}>
           <NotificationPreferences />
@@ -126,7 +138,10 @@ export default async function SettingsPage() {
           <InstallAppRow />
         </Section>
 
-        <Section id="legal" title="Legal" icon={FileText}>
+        <Section id="legal" title="About & Legal" icon={FileText}>
+          <Row icon={Info} label="About UniMerch" desc="What UniMerch is and who uses it">
+            <Link href="/about" className="text-sm font-medium text-primary hover:underline">View</Link>
+          </Row>
           <Row icon={FileText} label="Terms and Conditions" desc="The rules for buying and selling on UniMerch">
             <Link href="/terms" className="text-sm font-medium text-primary hover:underline">View</Link>
           </Row>

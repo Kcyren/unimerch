@@ -1,7 +1,7 @@
 import { createClient as createServiceClient } from "@supabase/supabase-js"
 import { createClient } from "@/lib/supabase/server"
 import { collegeLabel, programLabel } from "@/lib/campus-catalog"
-import { sizeQty, type FormColumn, type FormStock, type PreorderFormDef, type PreorderFormRow } from "@/lib/preorder-form-shape"
+import { cellText, splitVariant, type FormColumn, type FormStock, type PreorderFormDef, type PreorderFormRow } from "@/lib/preorder-form-shape"
 
 /**
  * Pre-order forms (scripts/29) — the online version of the shop's paper "Pre-Order" sheets, and the
@@ -136,7 +136,7 @@ export async function loadFormStock(productIds: string[]): Promise<FormStock> {
   ])
   const out: FormStock = {}
   for (const p of products ?? []) out[p.id as string] = { name: p.name as string, image: (p.image_url as string | null) ?? null, stock: Number(p.stock), sizes: [] }
-  for (const v of variants ?? []) out[v.product_id as string]?.sizes.push({ id: v.id as string, name: v.name as string, stock: Number(v.stock) })
+  for (const v of variants ?? []) out[v.product_id as string]?.sizes.push({ id: v.id as string, name: v.name as string, stock: Number(v.stock), ...splitVariant(v.name as string) })
   return out
 }
 
@@ -148,10 +148,10 @@ export function formRows(form: PreorderFormDef, purchases: PreorderPurchase[]): 
   for (const pu of purchases) {
     const mine = pu.lines.filter((l) => l.productId && ids.has(l.productId))
     if (mine.length === 0) continue
-    const parts = new Map<string, string[]>()
+    const parts = new Map<string, { variant: string | null; quantity: number }[]>()
     const quantities: Record<string, number> = {}
     for (const l of mine) {
-      parts.set(l.productId!, [...(parts.get(l.productId!) ?? []), sizeQty(l.variant, l.quantity)])
+      parts.set(l.productId!, [...(parts.get(l.productId!) ?? []), { variant: l.variant, quantity: l.quantity }])
       quantities[l.productId!] = (quantities[l.productId!] ?? 0) + l.quantity
     }
     const share = mine.reduce((n, l) => n + l.lineTotal, 0)
@@ -161,16 +161,38 @@ export function formRows(form: PreorderFormDef, purchases: PreorderPurchase[]): 
     rows.push({
       key: `${form.id}:${pu.orderId}`,
       orderId: pu.orderId, buyerName: pu.buyerName, course: pu.course, contact: pu.contact,
-      cells: Object.fromEntries([...parts].map(([id, p]) => [id, p.join(", ")])),
+      cells: Object.fromEntries([...parts].map(([id, p]) => [id, cellText(p)])),
       quantities,
       sizes: mine.map((l) => ({ productId: l.productId!, variantId: l.variantId, variant: l.variant, quantity: l.quantity })),
       quantity: mine.reduce((n, l) => n + l.quantity, 0),
       amountPaid, share, partial: amountPaid < share, plan: pu.plan,
       stage, status: pu.status,
-      // Queue: order of pre-ordering among those still waiting or ready (stays the same when filtered)
-      queueNo: stage === "claimed" ? null : ++queue,
+      // Queue: order of pre-ordering. Fixed: picking up does not renumber the people behind them
+      queueNo: ++queue,
       orderedAt: pu.orderedAt, pickupDate: pu.pickupDate, claimedAt: pu.claimedAt,
     })
   }
   return rows
+}
+
+/** Pre-orders placed but not paid yet (not on the form until they pay), per product: orders and units. */
+export async function loadAwaitingPayment(storeId: string): Promise<Map<string, { orders: number; units: number }>> {
+  const out = new Map<string, { orders: number; units: number }>()
+  const supabase = await createClient()
+  const { data, error } = await supabase.from("order_items")
+    .select("order_id, product_id, quantity, orders!inner(status, is_preorder, amount_paid)")
+    .eq("seller_id", storeId).eq("orders.is_preorder", true).eq("orders.status", "pending").limit(5000)
+  if (error) return out
+  const seen = new Map<string, Set<string>>()
+  for (const l of (data ?? []) as unknown as { order_id: string; product_id: string | null; quantity: number; orders: { amount_paid: number | null } | { amount_paid: number | null }[] }[]) {
+    const o = Array.isArray(l.orders) ? l.orders[0] : l.orders
+    if (!l.product_id || Number(o?.amount_paid ?? 0) > 0) continue
+    const cur = out.get(l.product_id) ?? { orders: 0, units: 0 }
+    const ids = seen.get(l.product_id) ?? new Set<string>()
+    if (!ids.has(l.order_id)) { ids.add(l.order_id); cur.orders++ }
+    cur.units += l.quantity
+    seen.set(l.product_id, ids)
+    out.set(l.product_id, cur)
+  }
+  return out
 }

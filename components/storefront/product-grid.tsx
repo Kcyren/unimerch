@@ -43,7 +43,7 @@ export function ProductGrid({
                   <p className="truncate text-sm font-medium text-foreground">{p.name}</p>
                   <p className="text-xs text-muted-foreground">{p.category} · {(p.stock ?? 0) > 0 ? `${p.stock} in stock` : p.badge}</p>
                 </div>
-                <p className="shrink-0 font-bold text-gold">₱{p.price.toLocaleString()}</p>
+                <p className="shrink-0 font-bold text-gold">{p.badge === "Interest Check" && !(p.price > 0) ? "Interest check" : `₱${p.price.toLocaleString()}`}</p>
               </>
             )
             return (
@@ -68,7 +68,7 @@ export function ProductGrid({
           ) : <span />}
           <span className="text-muted-foreground">Page {page} of {pages}</span>
           {page < pages ? (
-            <Link href={pageHref(page + 1)} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-muted">Next<ChevronRight className="size-4" /></Link>
+            <Link href={pageHref(page + 1)} className="inline-flex items-center gap-1 rounded-lg border border-primary bg-primary px-3 py-1.5 font-medium text-primary-foreground shadow-sm hover:bg-primary/85">Next<ChevronRight className="size-4" /></Link>
           ) : <span />}
         </nav>
       )}

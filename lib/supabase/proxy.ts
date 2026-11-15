@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { hasAcceptedTerms } from '@/lib/legal'
 import { canShopAsMember } from '@/lib/member-shopping'
+import { asSessionCookie } from './session-cookie'
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -35,7 +36,7 @@ export async function updateSession(request: NextRequest) {
           request,
         })
         cookiesToSet.forEach(({ name, value, options }) =>
-          supabaseResponse.cookies.set(name, value, options),
+          supabaseResponse.cookies.set(name, value, asSessionCookie(options)),
         )
       },
     },
@@ -60,13 +61,15 @@ export async function updateSession(request: NextRequest) {
     '/seller',
     '/bao',
     '/supply-office',
-    '/cashier',
+    '/supply-branch',
     '/admin',
     '/account',
   ]
   // Seller storefronts (/seller/{uuid}) are public; the rest of /seller is the Seller Dashboard.
   const isPublicStorefront = /^\/seller\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/?$/i.test(request.nextUrl.pathname)
-  const isProtected = !isPublicStorefront && protectedPrefixes.some((p) => request.nextUrl.pathname.startsWith(p))
+  // Guests can browse the marketplace; cart, checkout, orders, messages and account stay behind login.
+  const isPublicBrowse = /^\/marketplace(\/(product|categories|search|stores|help|cart)(\/.*)?)?\/?$/.test(request.nextUrl.pathname)
+  const isProtected = !isPublicStorefront && !isPublicBrowse && protectedPrefixes.some((p) => request.nextUrl.pathname.startsWith(p))
 
   if (
     // if the user is not logged in and a protected app path is accessed, redirect to the login page
@@ -153,7 +156,7 @@ export async function updateSession(request: NextRequest) {
           : '/seller',
         )
       }
-      const home = { verification: '/admin', supply_office: '/supply-office', cashier: '/cashier' }[primary]
+      const home = { verification: '/admin', supply_office: '/supply-office', cashier: '/supply-branch' }[primary]
       return redirectTo(home ?? '/')
     }
   }

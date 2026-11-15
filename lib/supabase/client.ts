@@ -1,5 +1,6 @@
 import { createBrowserClient } from '@supabase/ssr'
 import { createClient as createPlainClient } from '@supabase/supabase-js'
+import { asSessionCookie } from './session-cookie'
 
 function supabaseEnv() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -19,6 +20,27 @@ export function createClient() {
   return createBrowserClient(supabaseUrl, supabaseKey, {
     // Secure cookies in production; not in dev, so localhost still works.
     cookieOptions: { secure: process.env.NODE_ENV === 'production' },
+    // Session cookies (no expiry) so closing the browser signs the user out.
+    cookies: {
+      getAll() {
+        if (typeof document === 'undefined' || !document.cookie) return []
+        return document.cookie.split('; ').map((pair) => {
+          const i = pair.indexOf('=')
+          return { name: decodeURIComponent(pair.slice(0, i)), value: decodeURIComponent(pair.slice(i + 1)) }
+        })
+      },
+      setAll(cookiesToSet) {
+        cookiesToSet.forEach(({ name, value, options }) => {
+          const o = asSessionCookie(options)
+          let c = `${encodeURIComponent(name)}=${encodeURIComponent(value)}; path=${o.path ?? '/'}`
+          if (o.maxAge === 0) c += '; max-age=0'
+          if (o.domain) c += `; domain=${o.domain}`
+          if (o.sameSite) c += `; samesite=${typeof o.sameSite === 'string' ? o.sameSite : 'lax'}`
+          if (o.secure) c += '; secure'
+          document.cookie = c
+        })
+      },
+    },
   })
 }
 

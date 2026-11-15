@@ -25,17 +25,26 @@ type Report = {
   notes: string | null; submitted_by: string | null; status: string; bao_note: string | null; created_at: string
 }
 
-/** Sales reports sent to BAO by sellers, the Cashier and the Supply Office. */
-export default async function BaoReportsPage({ searchParams }: { searchParams: Promise<{ tab?: string; open?: string }> }) {
+/** Sales reports sent to BAO by sellers, Supply Office branches and the Main Supply Office. */
+export default async function BaoReportsPage({ searchParams }: { searchParams: Promise<{ tab?: string; open?: string; page?: string }> }) {
   const ctx = await requireDashboard("bao", "reports")
-  const { tab = "submitted", open } = await searchParams
+  const { tab = "submitted", open, page: pageRaw } = await searchParams
   const active = TABS.find((t) => t.key === tab) ?? TABS[0]
   const supabase = await createClient()
 
-  let query = supabase.from("sales_reports").select("*").order("created_at", { ascending: false }).limit(200)
+  const PAGE_SIZE = 10
+  let countQuery = supabase.from("sales_reports").select("id", { count: "exact", head: true })
+  countQuery = open ? countQuery.eq("id", open) : countQuery.eq("status", active.key)
+  const { count, error: countError } = await countQuery
+  const pages = Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE))
+  const requestedPage = Number(pageRaw)
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(pages, requestedPage) : 1
+  let query = supabase.from("sales_reports").select("*").order("created_at", { ascending: false }).order("id", { ascending: false })
   query = open ? query.eq("id", open) : query.eq("status", active.key)
-  const { data, error } = await query
+  const { data, error: reportError } = await query.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
+  const error = countError ?? reportError
   const reports = (data ?? []) as Report[]
+  const pageHref = (p: number) => `/bao/reports?tab=${active.key}&page=${p}`
   const [names, people] = await Promise.all([
     storeNames(supabase, reports.map((r) => r.store_id)),
     profilesById(supabase, reports.map((r) => r.submitted_by)),
@@ -54,7 +63,7 @@ export default async function BaoReportsPage({ searchParams }: { searchParams: P
         ))}
       </div>
 
-      {error && <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700">Reports aren&apos;t available yet ({error.message}). Run <code>scripts/15_bao_bi.sql</code>.</p>}
+      {error && <p className="mt-4 rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/15 p-3 text-sm text-amber-700 dark:text-amber-300">Reports aren&apos;t available ({error.message}). Ask the database administrator to check the setup; do not rerun old setup scripts on a live database.</p>}
 
       <div className="mt-4 space-y-3">
         {reports.length === 0 && !error && (
@@ -78,7 +87,7 @@ export default async function BaoReportsPage({ searchParams }: { searchParams: P
                 <span>Sales <strong className="tabular-nums">{peso(Number(r.gross_sales))}</strong></span>
                 <span>Royalty <strong className="tabular-nums text-amber-700 dark:text-gold">{peso(Number(r.royalty_due))}</strong></span>
                 <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize",
-                  r.status === "acknowledged" ? "bg-emerald-100 text-emerald-700" : r.status === "flagged" ? "bg-destructive/10 text-destructive" : "bg-amber-100 text-amber-800")}>{r.status}</span>
+                  r.status === "acknowledged" ? "bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : r.status === "flagged" ? "bg-destructive/10 text-destructive" : "bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300")}>{r.status}</span>
               </div>
             </summary>
 
@@ -132,6 +141,16 @@ export default async function BaoReportsPage({ searchParams }: { searchParams: P
             </div>
           </details>
         ))}
+        {!open && (count ?? 0) > PAGE_SIZE && (
+          <div className="flex items-center justify-between gap-3 pt-1 text-xs text-muted-foreground">
+            <span>{(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, count ?? 0)} of {count}</span>
+            <div className="flex items-center gap-1">
+              {page > 1 ? <Link href={pageHref(page - 1)} className="rounded-lg border border-border px-3 py-1.5 hover:bg-muted">Previous</Link> : <span className="rounded-lg border border-border px-3 py-1.5 opacity-40">Previous</span>}
+              <span className="px-2 tabular-nums">Page {page} of {pages}</span>
+              {page < pages ? <Link href={pageHref(page + 1)} className="rounded-lg border border-primary bg-primary px-3 py-1.5 font-medium text-primary-foreground shadow-sm hover:bg-primary/85">Next</Link> : <span className="rounded-lg border border-border px-3 py-1.5 opacity-40">Next</span>}
+            </div>
+          </div>
+        )}
       </div>
     </ManagementShell>
   )

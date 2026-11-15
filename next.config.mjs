@@ -20,6 +20,10 @@ const nextConfig = {
   images: {
     // Only Storage photos are optimized (components/ui/smart-image.tsx leaves other hosts as they are)
     remotePatterns: storageHost ? [{ protocol: "https", hostname: storageHost, pathname: "/storage/v1/object/public/**" }] : [],
+    // On IPv6-only networks (mobile data, some Wi-Fi) Supabase resolves to a NAT64 address (64:ff9b::…),
+    // which Next.js counts as "private" and refuses, so every photo shows as broken. Development only,
+    // and only for the Storage host above: production servers resolve Supabase normally.
+    dangerouslyAllowLocalIP: process.env.NODE_ENV !== "production",
     // Every upload gets a new file name, so a resized copy never goes stale: keep it 31 days
     minimumCacheTTL: 2678400,
   },
@@ -28,6 +32,14 @@ const nextConfig = {
   experimental: {
     // PWA: detect lost connections, retry navigations / Server Actions when back online (useOffline hook)
     useOffline: true,
+  },
+  // Old "Cashier" links (bookmarks, saved notifications) now live under the Supply Office branch
+  async redirects() {
+    return [
+      { source: "/cashier", destination: "/supply-branch", permanent: true },
+      { source: "/cashier/:path*", destination: "/supply-branch/:path*", permanent: true },
+      { source: "/admin/cashiers", destination: "/admin/branches", permanent: true },
+    ]
   },
   async headers() {
     return [

@@ -7,7 +7,7 @@ import { Bell, ChevronLeft, ChevronRight, Download, Loader2, Pencil, Printer, Se
 import { Button } from "@/components/ui/button"
 import { ProductThumb } from "@/components/ui/product-thumb"
 import type { FormStock, PreorderFormDef, PreorderFormRow, PreorderStage } from "@/lib/preorder-form-shape"
-import { markPreordersReady } from "@/app/preorder-form-actions"
+import { claimPreorder, markPreordersReady } from "@/app/preorder-form-actions"
 import type { ModuleKey } from "@/lib/modules"
 import { unwrap } from "@/lib/action-result"
 import { toast } from "@/components/ui/toaster"
@@ -50,6 +50,10 @@ function periodLabel(period: Period, r: [Date, Date] | null) {
   return `${r[0].toLocaleDateString("en-PH", { month: "short", day: "numeric" })} – ${fmtDay(last)}`
 }
 
+type StockGroup = { label: string; sizes: { key: string; size: string; stock: number }[] }
+/** Design / color groups shown per product before "Show more" */
+const VISIBLE_GROUPS = 2
+
 /** "M" size key of a line: product + size */
 const sizeKey = (productId: string, variantId: string | null) => `${productId}:${variantId ?? ""}`
 
@@ -66,12 +70,14 @@ function remarks(r: PreorderFormRow) {
  * them ready (they're notified). Picked-up orders move to History. Per day / week / month, with
  * search and filters; downloads as Excel, prints as PDF.
  */
-export function PreorderFormView({ form, storeName, rows: records, stock, module, editHref, initialQuery = "" }: {
+export function PreorderFormView({ form, storeName, rows: records, stock, awaiting = {}, module, editHref, initialQuery = "" }: {
   form: PreorderFormDef; storeName: string; rows: PreorderFormRow[]; stock: FormStock; module: ModuleKey; editHref: string; initialQuery?: string
+  /** Pre-orders placed but not paid yet, per product (not on the form until they pay) */
+  awaiting?: Record<string, { orders: number; units: number }>
 }) {
   const router = useRouter()
   const [tab, setTab] = useState<PreorderStage>("waitlist")
-  const [period, setPeriod] = useState<Period>("week")
+  const [period, setPeriod] = useState<Period>("all")
   const [anchor, setAnchor] = useState(() => new Date())
   const [query, setQuery] = useState(initialQuery)
   const [product, setProduct] = useState("")
@@ -100,6 +106,20 @@ export function PreorderFormView({ form, storeName, rows: records, stock, module
     return [...m]
   }, [products, stock, records])
 
+  // The size filter, grouped: product (and design / color) → short sizes
+  const sizeGroups = useMemo(() => {
+    const groups = new Map<string, [string, string][]>()
+    for (const [key, label] of sizeOptions) {
+      const [pid, vid] = key.split(":")
+      const p = products.find((x) => x.id === pid)
+      const s = vid ? stock[pid]?.sizes.find((x) => x.id === vid) : undefined
+      const group = s ? [p?.name, s.group].filter(Boolean).join(" · ") : vid ? "Other sizes" : "No size"
+      const short = s ? s.size || s.name : vid ? label : p?.name ?? label
+      groups.set(group, [...(groups.get(group) ?? []), [key, short]])
+    }
+    return [...groups]
+  }, [sizeOptions, products, stock])
+
   const stockOf = (key: string) => {
     const [pid, vid] = key.split(":")
     const st = stock[pid]
@@ -112,6 +132,28 @@ export function PreorderFormView({ form, storeName, rows: records, stock, module
     for (const r of records) if (r.stage === "waitlist") for (const s of r.sizes) m.set(sizeKey(s.productId, s.variantId), (m.get(sizeKey(s.productId, s.variantId)) ?? 0) + s.quantity)
     return m
   }, [records])
+  // Units already promised to buyers marked ready (held until they pick up)
+  const held = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const r of records) if (r.stage === "ready") for (const s of r.sizes) m.set(sizeKey(s.productId, s.variantId), (m.get(sizeKey(s.productId, s.variantId)) ?? 0) + s.quantity)
+    return m
+  }, [records])
+  /** Stock that can still be promised: in stock minus what's held for ready buyers */
+  const freeOf = (key: string) => Math.max(0, stockOf(key) - (held.get(key) ?? 0))
+  const unpaid = Object.values(awaiting).reduce((a, b) => ({ orders: a.orders + b.orders, units: a.units + b.units }), { orders: 0, units: 0 })
+  /** A product's sizes grouped by design / color, waiting-first so the busy groups show before "Show more" */
+  const stockGroups = (productId: string): StockGroup[] => {
+    const st = stock[productId]
+    if (!st?.sizes.length) return [{ label: "", sizes: [{ key: sizeKey(productId, null), size: "", stock: st?.stock ?? 0 }] }]
+    const m = new Map<string, StockGroup>()
+    for (const s of st.sizes) {
+      const g = m.get(s.group) ?? { label: s.group, sizes: [] }
+      g.sizes.push({ key: sizeKey(productId, s.id), size: s.size, stock: s.stock })
+      m.set(s.group, g)
+    }
+    const waitingOf = (g: StockGroup) => g.sizes.reduce((n, s) => n + (waiting.get(s.key) ?? 0), 0)
+    return [...m.values()].sort((a, b) => waitingOf(b) - waitingOf(a))
+  }
 
   const q = query.trim().toLowerCase()
   const matchesFilters = (r: PreorderFormRow) => {
@@ -135,23 +177,50 @@ export function PreorderFormView({ form, storeName, rows: records, stock, module
   const shortfalls = useMemo(() => {
     const need = new Map<string, number>()
     for (const r of records) if (selected.has(r.orderId) && r.stage === "waitlist") for (const s of r.sizes) need.set(sizeKey(s.productId, s.variantId), (need.get(sizeKey(s.productId, s.variantId)) ?? 0) + s.quantity)
-    return [...need].filter(([k, n]) => n > stockOf(k)).map(([k, n]) => `${sizeOptions.find(([key]) => key === k)?.[1] ?? "Item"}: ${n} needed, ${stockOf(k)} in stock`)
+    return [...need].filter(([k, n]) => n > freeOf(k)).map(([k, n]) => `${sizeOptions.find(([key]) => key === k)?.[1] ?? "Item"}: ${n} selected, ${freeOf(k)} free`)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, records, stock, sizeOptions])
+  }, [selected, records, stock, sizeOptions, held])
 
-  /** Selects waitlisted buyers of the chosen size, in queue order, as far as its stock goes */
+  /**
+   * Selects waitlisted buyers of the chosen size strictly in queue order, as far as its free stock goes.
+   * It stops at the first buyer who can't be fully served, so nobody behind them jumps the line.
+   */
   function fillStock() {
     if (!size) return
-    let left = stockOf(size)
+    let left = freeOf(size)
     const pick = new Set<string>()
+    let blocked: PreorderFormRow | null = null
     for (const r of ofTab.filter(matchesFilters).sort((a, b) => (a.queueNo ?? 0) - (b.queueNo ?? 0))) {
       const need = r.sizes.filter((s) => sizeKey(s.productId, s.variantId) === size).reduce((n, s) => n + s.quantity, 0)
-      if (need === 0 || need > left) continue
+      if (need === 0) continue
+      if (need > left) { blocked = r; break }
       left -= need
       pick.add(r.orderId)
     }
     setSelected(pick)
-    if (pick.size === 0) toast({ title: "Not enough stock for anyone in the queue yet", variant: "info" })
+    if (blocked) {
+      const need = blocked.sizes.filter((s) => sizeKey(s.productId, s.variantId) === size).reduce((n, s) => n + s.quantity, 0)
+      toast({
+        title: pick.size ? `${pick.size} buyer${pick.size === 1 ? "" : "s"} selected in queue order` : "Not enough free stock for the next buyer in line",
+        description: `Stopped at #${blocked.queueNo} ${blocked.buyerName}: needs ${need}, only ${left} free. You can still tick buyers yourself.`,
+        variant: "info",
+      })
+    } else if (pick.size === 0) toast({ title: "No one is waiting for this size", variant: "info" })
+  }
+
+  // 9. Picked up at the counter, right from the form
+  function claim(r: PreorderFormRow) {
+    const due = Math.max(0, r.share - r.amountPaid)
+    if (!window.confirm(`Mark #${r.queueNo} ${r.buyerName} as picked up?${due > 0 ? `\n\nCollect the balance of ${peso(due)} first.` : ""}\nCheck the buyer's I.D. before handing over the items.`)) return
+    start(async () => {
+      try {
+        unwrap(await claimPreorder({ module, orderId: r.orderId }))
+        toast({ title: `${r.buyerName} picked up their pre-order` })
+        router.refresh()
+      } catch (err) {
+        toast({ title: err instanceof Error ? err.message : "Couldn't mark it picked up.", variant: "error" })
+      }
+    })
   }
 
   function markReady() {
@@ -178,7 +247,7 @@ export function PreorderFormView({ form, storeName, rows: records, stock, module
       const tabLabel = TABS.find((t) => t.id === tab)!.label
       const ws = wb.addWorksheet(tabLabel.slice(0, 31))
       const fixedBefore = ["Queue No.", "Name", "Yr / Course", "Contact Number"]
-      const fixedAfter = ["Amount Paid", "Remarks", "Date"]
+      const fixedAfter = ["Amount Paid", "Balance Due", "Remarks", "Date"]
       const width = fixedBefore.length + products.length + fixedAfter.length
       ws.addRow([`${storeName} · Pre-order Form`]).font = { bold: true, size: 13 }
       ws.addRow([`${form.title} — ${tabLabel} — ${periodLabel(period, span)}`]).font = { italic: true }
@@ -198,16 +267,18 @@ export function PreorderFormView({ form, storeName, rows: records, stock, module
         const line = ws.addRow([
           r.queueNo ?? "", r.buyerName, r.course ?? "", r.contact ?? "",
           ...products.map((p) => r.cells[p.id] ?? ""),
-          r.amountPaid, remarks(r), fmtWhen(r.stage === "claimed" ? r.claimedAt ?? r.orderedAt : r.orderedAt),
+          r.amountPaid, Math.max(0, r.share - r.amountPaid), remarks(r), fmtWhen(r.stage === "claimed" ? r.claimedAt ?? r.orderedAt : r.orderedAt),
         ])
         line.getCell(fixedBefore.length + products.length + 1).numFmt = '"₱"#,##0.00'
-        line.eachCell({ includeEmpty: true }, (c) => { c.border = { top: { style: "hair" }, bottom: { style: "hair" }, left: { style: "thin" }, right: { style: "thin" } } })
+        line.getCell(fixedBefore.length + products.length + 2).numFmt = '"₱"#,##0.00'
+        line.eachCell({ includeEmpty: true }, (c) => { c.alignment = { vertical: "top", wrapText: true }; c.border = { top: { style: "hair" }, bottom: { style: "hair" }, left: { style: "thin" }, right: { style: "thin" } } })
       }
       const totals = ws.addRow(["", `Total · ${rows.length} buyer${rows.length === 1 ? "" : "s"}`, "", "",
         ...products.map((p) => rows.reduce((n, r) => n + (r.quantities[p.id] ?? 0), 0) || ""),
-        rows.reduce((n, r) => n + r.amountPaid, 0), "", ""])
+        rows.reduce((n, r) => n + r.amountPaid, 0), rows.reduce((n, r) => n + Math.max(0, r.share - r.amountPaid), 0), "", ""])
       totals.font = { bold: true }
       totals.getCell(fixedBefore.length + products.length + 1).numFmt = '"₱"#,##0.00'
+      totals.getCell(fixedBefore.length + products.length + 2).numFmt = '"₱"#,##0.00'
       ws.columns.forEach((col, i) => { col.width = i === 1 ? 26 : i === 0 ? 10 : i < fixedBefore.length ? 16 : i < fixedBefore.length + products.length ? 11 : i === width - 2 ? 30 : 18 })
       const buf = await wb.xlsx.writeBuffer()
       const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }))
@@ -223,7 +294,8 @@ export function PreorderFormView({ form, storeName, rows: records, stock, module
     }
   }
 
-  const colSpan = (selectable ? 8 : 7) + products.length
+  const colSpan = (selectable ? 9 : 8) + products.length
+  const dueOf = (r: PreorderFormRow) => Math.max(0, r.share - r.amountPaid)
   const dateOf = (r: PreorderFormRow) => fmtWhen(r.stage === "claimed" ? r.claimedAt ?? r.orderedAt : r.orderedAt)
   const emptyText = records.length === 0 ? "No paid pre-orders yet. Buyers appear here once they pay half or in full."
     : filtered ? "No buyers match your search or filters." : `No one ${tab === "claimed" ? "picked up" : "here"} in this period.`
@@ -236,44 +308,75 @@ export function PreorderFormView({ form, storeName, rows: records, stock, module
           <h2 id="stock-heading" className="text-sm font-semibold">Stock &amp; waitlist</h2>
           <p className="text-xs text-muted-foreground">Tap a size to see who&apos;s waiting for it</p>
         </div>
-        <div className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {products.map((p) => {
             const st = stock[p.id]
-            const sizes = st?.sizes.length ? st.sizes.map((s) => ({ key: sizeKey(p.id, s.id), name: s.name, stock: s.stock })) : [{ key: sizeKey(p.id, null), name: "", stock: st?.stock ?? 0 }]
+            const groups = stockGroups(p.id)
+            const totalStock = groups.reduce((n, g) => n + g.sizes.reduce((m, s) => m + s.stock, 0), 0)
+            const totalHeld = groups.reduce((n, g) => n + g.sizes.reduce((m, s) => m + (held.get(s.key) ?? 0), 0), 0)
+            const totalWaiting = groups.reduce((n, g) => n + g.sizes.reduce((m, s) => m + (waiting.get(s.key) ?? 0), 0), 0)
+            const variantCount = groups.reduce((n, g) => n + g.sizes.length, 0)
+            const renderGroup = (g: StockGroup) => {
+              const short = g.sizes.some((s) => (waiting.get(s.key) ?? 0) > freeOf(s.key))
+              return (
+                <div key={g.label || "_"} className={cn("rounded-lg px-2 py-1.5", short ? "bg-amber-50 dark:bg-amber-500/10" : "bg-muted/40")}>
+                  {g.label && <p className="mb-1 truncate text-[11px] font-semibold text-foreground" title={g.label}>{g.label}</p>}
+                  <div className="flex flex-wrap gap-1">
+                    {g.sizes.map((s) => {
+                      const w = waiting.get(s.key) ?? 0
+                      const h = held.get(s.key) ?? 0
+                      const free = freeOf(s.key)
+                      return (
+                        <button key={s.key} type="button" aria-pressed={size === s.key} title={`${s.size || "Stock"}: ${free} free${h ? ` (${s.stock} in stock, ${h} held for buyers marked ready)` : ""}${w ? `, ${w} waiting` : ""}`}
+                          onClick={() => { setSize(size === s.key ? "" : s.key); setTab("waitlist") }}
+                          className={cn("inline-flex items-center gap-1 rounded-md border bg-card px-1.5 py-0.5 text-[11px] tabular-nums transition-colors",
+                            size === s.key ? "border-primary ring-1 ring-primary" : w > free ? "border-amber-300 dark:border-amber-500/40" : "border-border hover:bg-muted")}>
+                          <span className="font-semibold">{s.size || "Stock"}</span>
+                          <span className={free > 0 ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground"}>{free}</span>
+                          {w > 0 && <span className="rounded bg-gold/30 px-1 font-semibold text-foreground">{w}w</span>}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            }
             return (
-              <div key={p.id} className="w-64 shrink-0 rounded-xl border border-border bg-card p-3 sm:w-auto sm:min-w-56 sm:max-w-sm">
+              <div key={p.id} className="rounded-xl border border-border bg-card p-3">
                 <div className="flex items-center gap-2.5">
                   <ProductThumb src={st?.image} alt={p.name} size="sm" />
-                  <p className="min-w-0 truncate text-sm font-semibold">{p.name}</p>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold">{p.name}</p>
+                    <p className="text-[11px] tabular-nums text-muted-foreground">
+                      <span className="font-semibold text-emerald-700 dark:text-emerald-400">{totalStock}</span> in stock{totalHeld > 0 && <> ({totalHeld} held)</>} · <span className="font-semibold text-foreground">{totalWaiting}</span> waiting
+                      {awaiting[p.id]?.orders ? <> · <span className="font-semibold text-foreground">{awaiting[p.id].orders}</span> unpaid</> : null}
+                      {variantCount > 1 && <> · {variantCount} variants</>}
+                    </p>
+                  </div>
                 </div>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {sizes.map((s) => {
-                    const w = waiting.get(s.key) ?? 0
-                    return (
-                      <button key={s.key} type="button" aria-pressed={size === s.key} onClick={() => { setSize(size === s.key ? "" : s.key); setTab("waitlist") }}
-                        className={cn("rounded-lg border px-2 py-1 text-left text-[11px] leading-tight transition-colors",
-                          size === s.key ? "border-primary bg-primary/10 ring-1 ring-primary"
-                            : w > s.stock ? "border-amber-300 bg-amber-50 hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/10" : "border-border hover:bg-muted")}>
-                        <span className="block text-xs font-semibold">{s.name || "Stock"}</span>
-                        <span className="tabular-nums text-muted-foreground">
-                          <span className={cn("font-semibold", s.stock > 0 ? "text-emerald-700 dark:text-emerald-400" : "text-foreground")}>{s.stock}</span> in stock
-                          {w > 0 && <> · <span className="font-semibold text-foreground">{w}</span> waiting</>}
-                        </span>
-                      </button>
-                    )
-                  })}
+                <div className="mt-2 space-y-1.5">
+                  {groups.slice(0, VISIBLE_GROUPS).map(renderGroup)}
+                  {groups.length > VISIBLE_GROUPS && (
+                    <details className="group">
+                      <summary className="cursor-pointer list-none text-xs font-medium text-primary hover:underline">
+                        <span className="group-open:hidden">Show {groups.length - VISIBLE_GROUPS} more</span><span className="hidden group-open:inline">Show less</span>
+                      </summary>
+                      <div className="mt-1.5 space-y-1.5">{groups.slice(VISIBLE_GROUPS).map(renderGroup)}</div>
+                    </details>
+                  )}
                 </div>
               </div>
             )
           })}
         </div>
+        <p className="mt-1.5 text-[11px] text-muted-foreground">Each size shows <span className="font-semibold">free stock</span> (not yet held for buyers marked ready) and <span className="font-semibold">waiting (w)</span>. Amber means more buyers are waiting than there is free stock.</p>
       </section>
 
       {/* Tools (not printed) */}
       <div className="space-y-3 print:hidden">
         <div role="tablist" aria-label="Form" className="flex gap-1 rounded-xl border border-border bg-muted/40 p-1">
           {TABS.map((t) => (
-            <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => { setTab(t.id); setSelected(new Set()) }}
+            <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => { setTab(t.id); setSelected(new Set()); setPeriod(t.id === "claimed" ? "month" : "all"); setAnchor(new Date()) }}
               className={cn("flex flex-1 items-center justify-center gap-1.5 rounded-lg px-1 py-1.5 text-sm font-medium transition-colors", tab === t.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
               <span className="truncate">{t.label}</span>
               {counts[t.id] > 0 && <span className={cn("min-w-5 rounded-full px-1.5 text-[11px] font-bold leading-5", t.id === "waitlist" ? "bg-gold text-primary" : "bg-muted text-muted-foreground")}>{counts[t.id]}</span>}
@@ -325,7 +428,11 @@ export function PreorderFormView({ form, storeName, rows: records, stock, module
             )}
             <select value={size} onChange={(e) => setSize(e.target.value)} aria-label="Size" className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-sm sm:flex-none">
               <option value="">All sizes</option>
-              {sizeOptions.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              {sizeGroups.map(([g, opts]) => (
+                <optgroup key={g} label={g}>
+                  {opts.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                </optgroup>
+              ))}
             </select>
           </div>
           {filtered && (
@@ -342,12 +449,18 @@ export function PreorderFormView({ form, storeName, rows: records, stock, module
             </p>
             {size && (
               <Button type="button" size="sm" variant="outline" className="gap-1.5 bg-card" onClick={fillStock}>
-                Fill from stock ({stockOf(size)})
+                Fill from stock ({freeOf(size)} free)
               </Button>
             )}
           </div>
         )}
       </div>
+
+      {unpaid.orders > 0 && (
+        <p className="rounded-xl border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground print:hidden">
+          <span className="font-semibold text-foreground">{unpaid.orders} pre-order{unpaid.orders === 1 ? "" : "s"} awaiting payment</span> ({unpaid.units} item{unpaid.units === 1 ? "" : "s"}). They join this form once they pay half or in full; see Orders to check their receipts.
+        </p>
+      )}
 
       {/* The form */}
       <section className="rounded-2xl border border-border bg-card print:rounded-none print:border-0">
@@ -386,14 +499,21 @@ export function PreorderFormView({ form, storeName, rows: records, stock, module
                         <p className="text-xs text-muted-foreground">{[r.course, r.contact].filter(Boolean).join(" · ") || "No course or contact number"}</p>
                         <div className="mt-2 flex flex-wrap gap-1.5">
                           {products.filter((p) => r.cells[p.id]).map((p) => (
-                            <span key={p.id} className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background py-0.5 pl-0.5 pr-2 text-xs">
-                              <ProductThumb src={stock[p.id]?.image} alt="" size="xs" className="size-6 rounded" />
-                              <span className="text-muted-foreground">{p.name}</span><span className="font-semibold tabular-nums">{r.cells[p.id]}</span>
+                            <span key={p.id} className="inline-flex max-w-full items-start gap-1.5 rounded-lg border border-border bg-background py-0.5 pl-0.5 pr-2 text-xs">
+                              <ProductThumb src={stock[p.id]?.image} alt="" size="xs" className="size-6 shrink-0 rounded" />
+                              <span className="min-w-0">
+                                <span className="block truncate text-muted-foreground">{p.name}</span>
+                                <span className="block whitespace-pre-line font-semibold tabular-nums">{r.cells[p.id]}</span>
+                              </span>
                             </span>
                           ))}
                         </div>
                         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                           <Remark r={r} /><span className="text-[11px] text-muted-foreground">{dateOf(r)}</span>
+                          {r.stage === "ready" && (
+                            <button type="button" disabled={pending} onClick={() => claim(r)}
+                              className="w-full rounded-lg bg-emerald-700 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60">Picked up{dueOf(r) > 0 ? ` · collect ${peso(dueOf(r))}` : ""}</button>
+                          )}
                         </div>
                       </div>
                     </Wrap>
@@ -420,6 +540,7 @@ export function PreorderFormView({ form, storeName, rows: records, stock, module
                 <th rowSpan={2} className="border-b border-border px-3 py-2 font-medium">Contact Number</th>
                 <th colSpan={products.length} className="border-x border-b border-border px-3 py-2 text-center font-medium">Size / Quantity (qty)</th>
                 <th rowSpan={2} className="border-b border-border px-3 py-2 text-right font-medium">Amount Paid</th>
+                <th rowSpan={2} className="border-b border-border px-3 py-2 text-right font-medium">Balance Due</th>
                 <th rowSpan={2} className="border-b border-border px-3 py-2 font-medium">Remarks</th>
                 <th rowSpan={2} className="border-b border-border px-3 py-2 font-medium">Date</th>
               </tr>
@@ -453,14 +574,21 @@ export function PreorderFormView({ form, storeName, rows: records, stock, module
                   <td className="px-3 py-2">{r.course ?? <span className="text-muted-foreground">—</span>}</td>
                   <td className="whitespace-nowrap px-3 py-2 tabular-nums">{r.contact ?? <span className="text-muted-foreground">—</span>}</td>
                   {products.map((p) => (
-                    <td key={p.id} className={cn("whitespace-nowrap px-2 py-2 text-center font-semibold tabular-nums", cellStart.has(p.id) ? "border-l border-border" : "border-l border-border/40")}>
+                    <td key={p.id} className={cn("max-w-56 whitespace-pre-line px-2 py-2 text-center text-xs font-semibold leading-snug tabular-nums", cellStart.has(p.id) ? "border-l border-border" : "border-l border-border/40")}>
                       {r.cells[p.id] ?? ""}
                     </td>
                   ))}
                   <td className="whitespace-nowrap border-l border-border px-3 py-2 text-right font-semibold tabular-nums">
-                    {peso(r.amountPaid)}{r.partial && <span className="block text-[11px] font-normal text-amber-700 dark:text-amber-300">half · {peso(r.share - r.amountPaid)} due</span>}
+                    {peso(r.amountPaid)}{r.partial && <span className="block text-[11px] font-normal text-muted-foreground">half paid</span>}
                   </td>
-                  <td className="px-3 py-2"><Remark r={r} /></td>
+                  <td className={cn("whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums", dueOf(r) > 0 ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground")}>{dueOf(r) > 0 ? peso(dueOf(r)) : "—"}</td>
+                  <td className="px-3 py-2">
+                    <Remark r={r} />
+                    {r.stage === "ready" && (
+                      <button type="button" disabled={pending} onClick={(e) => { e.stopPropagation(); claim(r) }}
+                        className="mt-1 block rounded-md bg-emerald-700 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-emerald-800 disabled:opacity-60 print:hidden">Picked up</button>
+                    )}
+                  </td>
                   <td className="whitespace-nowrap px-3 py-2 text-xs">{dateOf(r)}</td>
                 </tr>
               ))}
@@ -475,6 +603,7 @@ export function PreorderFormView({ form, storeName, rows: records, stock, module
                     </td>
                   ))}
                   <td className="border-l border-border px-3 py-2.5 text-right tabular-nums">{peso(rows.reduce((n, r) => n + r.amountPaid, 0))}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums text-amber-700 dark:text-amber-300">{peso(rows.reduce((n, r) => n + dueOf(r), 0))}</td>
                   <td colSpan={2} />
                 </tr>
               </tfoot>
@@ -489,12 +618,12 @@ export function PreorderFormView({ form, storeName, rows: records, stock, module
           <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-primary/20 bg-card/95 p-3 shadow-lg backdrop-blur">
             <p className="text-sm font-semibold">{selected.size} selected</p>
             <button type="button" onClick={() => setSelected(new Set())} className="text-xs font-medium text-muted-foreground hover:text-foreground hover:underline">Clear</button>
-            <Button type="button" size="sm" className="ml-auto gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700" disabled={pending} onClick={markReady}>
+            <Button type="button" size="sm" className="ml-auto gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800" disabled={pending} onClick={markReady}>
               {pending ? <Loader2 className="size-4 animate-spin" /> : <Bell className="size-4" />}Mark ready &amp; notify
             </Button>
             {shortfalls.length > 0 && (
               <p role="alert" className="w-full text-xs text-amber-700 dark:text-amber-300">
-                More than in stock: {shortfalls.join("; ")}. Stock isn&apos;t held, so whoever picks up first gets it and the rest go back to the waitlist when it runs out.
+                Not enough free stock: {shortfalls.join("; ")}. Stock already held for buyers marked ready can&apos;t be promised again. Add stock in Inventory or select fewer buyers.
               </p>
             )}
           </div>

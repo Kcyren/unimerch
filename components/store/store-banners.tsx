@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import Image from "@/components/ui/smart-image"
-import { CalendarClock, ImagePlus, Loader2, Megaphone, Pencil, Plus, Trash2, X } from "lucide-react"
+import { CalendarClock, Expand, ImagePlus, Loader2, Megaphone, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react"
 import { ManagementShell } from "@/components/management/management-shell"
 import { PageHeading } from "@/components/management/dashboard-ui"
 import { Button } from "@/components/ui/button"
@@ -12,9 +12,14 @@ import { createClient } from "@/lib/supabase/client"
 import type { DashboardCtx } from "@/lib/modules"
 import { cn } from "@/lib/utils"
 import { compressImage } from "@/lib/image-compress"
+import { PhotoViewer } from "@/components/ui/photo-viewer"
+import { BANNER_ASPECT_PHONE, BANNER_ASPECT_WIDE } from "@/components/marketplace/banner-carousel"
+import { BannerPlacer } from "./banner-placer"
 
-type Banner = { id: string; title: string; subtitle: string | null; image_url: string | null; link_url: string | null; starts_at: string; ends_at: string }
-type Draft = { id?: string; title: string; subtitle: string; image_url: string | null; link_url: string; starts_at: string; ends_at: string }
+type Banner = { id: string; title: string; subtitle: string | null; image_url: string | null; image_position?: string | null; link_url: string | null; starts_at: string; ends_at: string }
+type Draft = { id?: string; title: string; subtitle: string; image_url: string | null; image_position: string; link_url: string; starts_at: string; ends_at: string }
+const CENTER = "50% 50%"
+const COLUMNS = "id, title, subtitle, image_url, link_url, starts_at, ends_at"
 
 const MAX_DAYS = 90
 const MAX_BYTES = 5 * 1024 * 1024
@@ -42,12 +47,20 @@ export function StoreBanners({ ctx }: { ctx: DashboardCtx }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [now, setNow] = useState(0)
+  /** Photo opened full size */
+  const [viewing, setViewing] = useState<string | null>(null)
+  /** False until scripts/51 adds image placement */
+  const [canPlace, setCanPlace] = useState(true)
 
   const load = useCallback(async () => {
-    const { data, error: err } = await createClient().from("store_banners")
-      .select("id, title, subtitle, image_url, link_url, starts_at, ends_at").eq("seller_id", storeId).order("starts_at", { ascending: false })
+    const query = (columns: string) => createClient().from("store_banners")
+      .select(columns).eq("seller_id", storeId).order("starts_at", { ascending: false })
+    let { data, error: err } = await query(`${COLUMNS}, image_position`)
+    const placed = !(err && err.message.includes("image_position"))
+    if (!placed) ({ data, error: err } = await query(COLUMNS))
+    setCanPlace(placed)
     if (err) setError(err.message.includes("store_banners") ? "Banners aren't set up yet. Run scripts/26_reviews_banners_cart.sql in Supabase." : err.message)
-    else setBanners(data ?? [])
+    else setBanners((data ?? []) as unknown as Banner[])
     setNow(Date.now())
     setLoading(false)
   }, [storeId])
@@ -58,12 +71,12 @@ export function StoreBanners({ ctx }: { ctx: DashboardCtx }) {
     const start = new Date()
     const end = new Date(start.getTime() + 7 * 86_400_000)
     setError(null)
-    setDraft({ title: "", subtitle: "", image_url: null, link_url: `/seller/${storeId}`, starts_at: local(start), ends_at: local(end) })
+    setDraft({ title: "", subtitle: "", image_url: null, image_position: CENTER, link_url: `/seller/${storeId}`, starts_at: local(start), ends_at: local(end) })
   }
 
   function edit(b: Banner) {
     setError(null)
-    setDraft({ id: b.id, title: b.title, subtitle: b.subtitle ?? "", image_url: b.image_url, link_url: b.link_url ?? "", starts_at: local(new Date(b.starts_at)), ends_at: local(new Date(b.ends_at)) })
+    setDraft({ id: b.id, title: b.title, subtitle: b.subtitle ?? "", image_url: b.image_url, image_position: b.image_position ?? CENTER, link_url: b.link_url ?? "", starts_at: local(new Date(b.starts_at)), ends_at: local(new Date(b.ends_at)) })
   }
 
   async function upload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -79,7 +92,7 @@ export function StoreBanners({ ctx }: { ctx: DashboardCtx }) {
     const { error: err } = await supabase.storage.from("store-banners").upload(path, small, { contentType: small.type })
     setBusy(false)
     if (err) { setError(err.message); return }
-    setDraft({ ...draft, image_url: supabase.storage.from("store-banners").getPublicUrl(path).data.publicUrl })
+    setDraft({ ...draft, image_url: supabase.storage.from("store-banners").getPublicUrl(path).data.publicUrl, image_position: CENTER })
   }
 
   async function save(e: React.FormEvent) {
@@ -97,6 +110,7 @@ export function StoreBanners({ ctx }: { ctx: DashboardCtx }) {
     const row = {
       title: draft.title.trim(), subtitle: draft.subtitle.trim() || null, image_url: draft.image_url, link_url: link || null,
       starts_at: starts.toISOString(), ends_at: ends.toISOString(), updated_at: new Date().toISOString(),
+      ...(canPlace ? { image_position: draft.image_position } : {}),
     }
     const { error: err } = draft.id
       ? await supabase.from("store_banners").update(row).eq("id", draft.id)
@@ -134,15 +148,33 @@ export function StoreBanners({ ctx }: { ctx: DashboardCtx }) {
             <button type="button" onClick={() => setDraft(null)} className="rounded-lg p-1 text-muted-foreground hover:bg-muted" aria-label="Close"><X className="size-4" /></button>
           </div>
 
-          {/* Live preview */}
-          <div className="relative flex min-h-36 flex-col justify-end overflow-hidden rounded-xl bg-linear-to-br from-primary to-primary/80 p-5">
-            {draft.image_url && <Image src={draft.image_url} alt="" fill className="object-cover" sizes="600px" />}
-            {draft.image_url && <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/30 to-transparent" />}
-            <div className="relative">
+          {/* Live preview, in the same shapes buyers see. Drag the photo to choose what shows. */}
+          {draft.image_url ? (
+            <div className="space-y-2">
+              <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                <BannerPlacer src={draft.image_url} position={draft.image_position} onChange={(p) => setDraft({ ...draft, image_position: p })}
+                  aspectClass={BANNER_ASPECT_WIDE} label="On computers" title={draft.title} subtitle={draft.subtitle} />
+                <BannerPlacer src={draft.image_url} position={draft.image_position} onChange={(p) => setDraft({ ...draft, image_position: p })}
+                  aspectClass={BANNER_ASPECT_PHONE} label="On phones" title={draft.title} subtitle={draft.subtitle} />
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                <span>{canPlace ? "Drag the photo inside either frame to choose which part buyers see." : "Run scripts/51_banner_image_position.sql to save where the photo is placed. Until then it's centred."}</span>
+                {draft.image_position !== CENTER && (
+                  <button type="button" onClick={() => setDraft({ ...draft, image_position: CENTER })} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+                    <RotateCcw className="size-3" />Centre again
+                  </button>
+                )}
+                <button type="button" onClick={() => setViewing(draft.image_url)} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+                  <Expand className="size-3" />View full photo
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className={cn("relative flex flex-col justify-end overflow-hidden rounded-xl bg-linear-to-br from-primary to-primary/80 p-5", BANNER_ASPECT_WIDE)}>
               <p className="font-serif text-xl font-bold text-white">{draft.title || "Banner title"}</p>
               {draft.subtitle && <p className="mt-1 text-sm text-white/80">{draft.subtitle}</p>}
             </div>
-          </div>
+          )}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
@@ -173,7 +205,7 @@ export function StoreBanners({ ctx }: { ctx: DashboardCtx }) {
                   {busy ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}{draft.image_url ? "Replace image" : "Upload image"}
                   <input type="file" accept="image/jpeg,image/png,image/webp" onChange={upload} className="sr-only" />
                 </label>
-                {draft.image_url && <Button type="button" variant="ghost" size="sm" onClick={() => setDraft({ ...draft, image_url: null })}>Remove image</Button>}
+                {draft.image_url && <Button type="button" variant="ghost" size="sm" onClick={() => { if (window.confirm("Remove this banner image?")) setDraft({ ...draft, image_url: null }) }}>Remove image</Button>}
               </div>
             </div>
           </div>
@@ -197,9 +229,15 @@ export function StoreBanners({ ctx }: { ctx: DashboardCtx }) {
             const ph = phase(b, now)
             return (
               <div key={b.id} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3 shadow-sm sm:flex-row sm:items-center">
-                <div className="relative h-20 w-full shrink-0 overflow-hidden rounded-xl bg-linear-to-br from-primary to-primary/80 sm:w-48">
-                  {b.image_url && <Image src={b.image_url} alt="" fill className="object-cover" sizes="192px" />}
-                </div>
+                {b.image_url ? (
+                  <button type="button" onClick={() => setViewing(b.image_url)} aria-label={`View the photo for ${b.title}`}
+                    className={cn("group relative w-full shrink-0 overflow-hidden rounded-xl bg-muted sm:w-48", BANNER_ASPECT_WIDE)}>
+                    <Image src={b.image_url} alt="" fill className="object-cover" style={{ objectPosition: b.image_position ?? CENTER }} sizes="192px" />
+                    <span className="absolute bottom-1 right-1 rounded-full bg-black/55 p-1 text-white opacity-80 group-hover:opacity-100"><Expand className="size-3" /></span>
+                  </button>
+                ) : (
+                  <div className={cn("w-full shrink-0 rounded-xl bg-linear-to-br from-primary to-primary/80 sm:w-48", BANNER_ASPECT_WIDE)} />
+                )}
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="truncate font-semibold">{b.title}</p>
@@ -217,6 +255,7 @@ export function StoreBanners({ ctx }: { ctx: DashboardCtx }) {
           })
         )}
       </div>
+      {viewing && <PhotoViewer photos={[{ src: viewing, alt: "Banner photo" }]} initialIndex={0} onClose={() => setViewing(null)} />}
     </ManagementShell>
   )
 }

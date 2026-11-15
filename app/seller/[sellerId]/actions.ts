@@ -10,17 +10,20 @@ async function toggleFollowSellerImpl(sellerId: string) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error("Sign in to follow a seller.")
 
-  const { data: existing } = await supabase
+  const { data: existing, error: lookupError } = await supabase
     .from("seller_follows")
     .select("id")
     .eq("follower_id", user.id)
     .eq("seller_id", sellerId)
     .maybeSingle()
+  if (lookupError) throw new Error(lookupError.message)
 
   if (existing) {
-    await supabase.from("seller_follows").delete().eq("id", existing.id)
+    const { error } = await supabase.from("seller_follows").delete().eq("id", existing.id)
+    if (error) throw new Error(error.message)
   } else {
-    await supabase.from("seller_follows").insert({ follower_id: user.id, seller_id: sellerId })
+    const { error } = await supabase.from("seller_follows").insert({ follower_id: user.id, seller_id: sellerId })
+    if (error) throw new Error(error.message)
   }
 
   revalidatePath(`/seller/${sellerId}`)

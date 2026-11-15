@@ -9,6 +9,8 @@ import { ProductOptionsSheet } from "@/components/marketplace/product-options-sh
 import { RatingSummary } from "@/components/reviews/stars"
 import { priceRangeLabel } from "@/lib/variants"
 import { CAMPUS_LABELS, CAMPUS_SHORT_LABELS, type Campus } from "@/lib/roles"
+import { useProductSale } from "@/lib/sales-context"
+import { salePrice } from "@/lib/sales"
 
 export type ProductBadge = "Available" | "Pre-Order" | "Interest Check" | "Sold Out"
 
@@ -28,6 +30,22 @@ export type Product = {
   ratingCount?: number
   sold?: number
   stock?: number
+  /** Last day the seller sells this item (scripts/38) */
+  sellUntil?: string | null
+}
+
+/** "Ends today" / "Ends in 2 days" for items whose sale ends within a week. */
+/** "Ends today" / "Ends in 3 days"; interest checks and pre-orders always show when they close */
+function saleEndsLabel(until?: string | null, badge?: string) {
+  if (!until) return null
+  const ms = new Date(until).getTime() - Date.now()
+  if (!(ms > 0)) return null
+  const days = Math.ceil(ms / 86400e3)
+  if (days > 7) {
+    if (badge !== "Interest Check" && badge !== "Pre-Order") return null
+    return `Closes ${new Date(until).toLocaleDateString("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric" })}`
+  }
+  return days <= 1 ? "Ends today" : `Ends in ${days} days`
 }
 
 const BADGE_STYLES: Record<ProductBadge, string> = {
@@ -53,7 +71,7 @@ function BuyerActions({ product }: { product: Product }) {
         className={cn(
           "flex flex-1 items-center justify-center gap-1 rounded-lg py-1.5 text-xs font-semibold transition-all active:scale-95",
           added
-            ? "bg-emerald-100 text-emerald-700 border border-emerald-200"
+            ? "bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30"
             : "border border-primary/20 bg-primary/8 text-primary hover:bg-primary/15",
         )}
       >
@@ -80,6 +98,9 @@ function BuyerActions({ product }: { product: Product }) {
 
 /** `readOnly`: seller preview — no link to the buyer product page, no cart/buy buttons. */
 export function ProductCard({ product, readOnly = false }: { product: Product; readOnly?: boolean }) {
+  // A running store sale (scripts/53); its price only shows to buyers it applies to
+  const sale = useProductSale(product.id, product.sellerId)
+  const onSale = !!sale?.applies && product.badge !== "Interest Check"
   const content = (
     <>
       <div className="relative aspect-square w-full overflow-hidden bg-muted">
@@ -92,6 +113,17 @@ export function ProductCard({ product, readOnly = false }: { product: Product; r
             <MapPin className="size-3 shrink-0" aria-hidden />
             <span className="truncate">{CAMPUS_SHORT_LABELS[product.campus as Campus] ?? product.campus}</span>
             <span className="sr-only"> — {CAMPUS_LABELS[product.campus as Campus] ?? product.campus}</span>
+          </span>
+        )}
+        {sale && (
+          <span className={cn("absolute right-1.5 top-1.5 z-10 rounded-full px-2 py-0.5 text-[10px] font-bold text-white shadow", sale.applies ? "bg-rose-600" : "bg-rose-600/60")}
+            title={sale.sale.name}>
+            −{sale.sale.percent_off}%
+          </span>
+        )}
+        {saleEndsLabel(product.sellUntil, product.badge) && (
+          <span suppressHydrationWarning className="absolute bottom-1.5 left-1.5 z-10 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white shadow">
+            {saleEndsLabel(product.sellUntil, product.badge)}
           </span>
         )}
         {!readOnly && (
@@ -109,7 +141,17 @@ export function ProductCard({ product, readOnly = false }: { product: Product; r
         <RatingSummary avg={product.rating ?? 0} count={product.ratingCount ?? 0} />
 
         <div className="mt-auto pt-1">
-          <span className="text-sm font-bold text-gold sm:text-base">{priceRangeLabel(product.price, undefined, product.priceMax)}</span>
+          {onSale ? (
+            <span className="flex flex-wrap items-baseline gap-x-1.5">
+              <span className="text-sm font-bold text-rose-600 sm:text-base dark:text-rose-400">
+                {priceRangeLabel(salePrice(product.price, sale!.sale.percent_off), undefined, product.priceMax != null ? salePrice(product.priceMax, sale!.sale.percent_off) : null)}
+              </span>
+              <span className="text-[11px] text-muted-foreground line-through">{priceRangeLabel(product.price, undefined, product.priceMax)}</span>
+            </span>
+          ) : (
+            <span className="text-sm font-bold text-gold sm:text-base">{product.badge === "Interest Check" && !(product.price > 0) ? "Interest check" : priceRangeLabel(product.price, undefined, product.priceMax)}</span>
+          )}
+          {sale && <p className="truncate text-[10px] font-medium text-rose-600 dark:text-rose-400">{sale.sale.name}{!sale.applies && (sale.soldOut ? " · limit reached" : " · not for your account")}</p>}
         </div>
 
         <div className="flex items-center justify-between">
@@ -122,7 +164,8 @@ export function ProductCard({ product, readOnly = false }: { product: Product; r
         </div>
 
         {/* Buttons/divs only, never nested <a> */}
-        {!readOnly && <BuyerActions product={product} />}
+        {!readOnly && product.badge !== "Interest Check" && <BuyerActions product={product} />}
+        {!readOnly && product.badge === "Interest Check" && <p className="mt-2 text-xs text-muted-foreground">View to express interest</p>}
       </div>
     </>
   )

@@ -108,19 +108,20 @@ export default async function RoyaltyPage() {
           <table className="w-full min-w-140 text-sm">
             <thead><tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
               <th className="py-2 pr-3 font-medium">When</th><th className="py-2 pr-3 font-medium">Store</th><th className="py-2 pr-3 font-medium">Product</th>
-              <th className="py-2 pr-3 text-right font-medium">Qty × price</th><th className="py-2 pr-3 text-right font-medium">Royalty</th><th className="py-2 font-medium">Status</th></tr></thead>
+              <th className="py-2 pr-3 text-right font-medium">Qty</th><th className="py-2 pr-3 text-right font-medium">Price</th><th className="py-2 pr-3 text-right font-medium">Royalty</th><th className="py-2 font-medium">Status</th></tr></thead>
             <tbody>
               {recent.map((l, i) => (
                 <tr key={l.orderId + i} className="border-b border-border/60 last:border-0">
                   <td className="py-2 pr-3 text-xs text-muted-foreground">{formatOrderTime(l.createdAt)}</td>
                   <td className="py-2 pr-3">{names.get(l.storeId) ?? "—"}</td>
                   <td className="py-2 pr-3">{l.productName}</td>
-                  <td className="py-2 pr-3 text-right tabular-nums">{l.quantity} × {peso(l.unitPrice)}</td>
+                  <td className="py-2 pr-3 text-right tabular-nums">{l.quantity}</td>
+                  <td className="py-2 pr-3 text-right tabular-nums">{peso(l.unitPrice)}</td>
                   <td className="py-2 pr-3 text-right font-semibold tabular-nums">{peso(l.royaltyPerUnit * l.quantity)}</td>
                   <td className="py-2 text-xs">{EARNED_STATUSES.includes(l.status) ? "Earned" : `Pending · ${statusDef(l.status).label}`}</td>
                 </tr>
               ))}
-              {recent.length === 0 && <tr><td colSpan={6} className="py-6 text-center text-muted-foreground">No royalty-bearing sales yet.</td></tr>}
+              {recent.length === 0 && <tr><td colSpan={7} className="py-6 text-center text-muted-foreground">No royalty-bearing sales yet.</td></tr>}
             </tbody>
           </table>
         </CardContent>

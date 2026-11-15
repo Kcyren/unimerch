@@ -12,7 +12,7 @@ import { MODULES, type ModuleKey } from "@/lib/modules"
  */
 
 const REQUESTERS: ModuleKey[] = ["seller", "cashier"]
-const SETUP = "Supply requests need the latest scripts/31_supply_office_branches.sql and scripts/32_performance.sql. Ask the admin to run them in Supabase."
+const SETUP = "Supply requests are unavailable. Ask the database administrator to check the setup; do not rerun old setup scripts on a live database."
 const clean = (message: string) => (/supply_request|function .* does not exist|schema cache/i.test(message) ? SETUP : message)
 
 function refresh(id?: string) {

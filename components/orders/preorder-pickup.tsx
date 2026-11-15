@@ -1,11 +1,12 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useEffect, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { AlertTriangle, CalendarCheck, CalendarDays, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { createClient } from "@/lib/supabase/client"
+import { fullyBusy, periodLabel, type BusyPeriod } from "@/lib/busy-periods"
 import { peso } from "@/lib/order-status"
 
 /** Today / a deadline's day as YYYY-MM-DD in Philippine time */
@@ -16,22 +17,39 @@ const pretty = (ymd: string) => new Date(`${ymd}T00:00:00`).toLocaleDateString(u
  * Pre-orders (scripts/29): once the shop marks the pre-order Ready for Pick Up, the buyer chooses to
  * pick it up today or on a day up to the shop's deadline. Before that, it explains what comes next.
  */
-export function PreorderPickup({ order }: {
+export function PreorderPickup({ order, storeId }: {
   order: { id: string; status: string; total: number; amountPaid: number | null; pickupDate: string | null; pickupDeadline: string | null; paymentMethod: string }
+  storeId?: string | null
 }) {
   const router = useRouter()
   const [date, setDate] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
+  const [busyDays, setBusyDays] = useState<BusyPeriod[]>([])
+
+  // Days the shop is busy (scripts/33); older databases simply have none
+  useEffect(() => {
+    if (!storeId) return
+    createClient().from("seller_busy_dates").select("*").eq("store_id", storeId)
+      .gte("end_date", manilaDay(new Date())).then(({ data }) => setBusyDays((data ?? []) as BusyPeriod[]))
+  }, [storeId])
 
   const paid = order.amountPaid ?? 0
   const balance = Math.max(0, order.total - paid)
   const today = manilaDay(new Date())
-  const lastDay = order.pickupDeadline ? manilaDay(new Date(order.pickupDeadline)) : null
+  const deadlineDay = order.pickupDeadline ? manilaDay(new Date(order.pickupDeadline)) : null
+  // Only whole-day closures block a pick-up day; part-day ones are listed so the buyer can plan
+  const isBusy = (day: string) => busyDays.some((b) => fullyBusy(b, day))
+  const addDays = (ymd: string, n: number) => { const d = new Date(`${ymd}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+  // Every day in the window is busy: the buyer may schedule up to a week later
+  const windowFull = !order.pickupDate && !!deadlineDay && Array.from({ length: 15 }, (_, i) => addDays(today, i)).filter((d) => d <= deadlineDay).every(isBusy)
+  const lastDay = deadlineDay && windowFull ? addDays(deadlineDay, 7) : deadlineDay
   const missed = !!order.pickupDeadline && new Date(order.pickupDeadline) < new Date()
+  const busyLabel = busyDays.map((b) => periodLabel(b) + (b.note ? ` (${b.note})` : "")).join(", ")
 
   function choose(day: string) {
     setError(null)
+    if (isBusy(day)) { setError("The shop is busy on that day. Choose another day."); return }
     startTransition(async () => {
       const { error: err } = await createClient().rpc("set_preorder_pickup", { p_order: order.id, p_date: day })
       if (err) setError(err.message)
@@ -91,9 +109,12 @@ export function PreorderPickup({ order }: {
       ) : (
         <>
           <p className="flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-300"><CalendarDays className="size-4" />Your pre-order is ready. Choose your pick-up day</p>
-          <p className="mt-1 text-xs text-muted-foreground">Today or any day up to {lastDay ? pretty(lastDay) : "the shop's deadline"}.</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {windowFull ? `The shop is busy for your whole pick-up window, so you can schedule up to ${lastDay ? pretty(lastDay) : "a week later"}.` : `Today or any day up to ${lastDay ? pretty(lastDay) : "the shop's deadline"}.`}
+            {busyLabel && <span className="block">Shop busy: {busyLabel}. No penalty if you pick a free day.</span>}
+          </p>
           <div className="mt-3 flex flex-wrap items-end gap-2">
-            <Button size="sm" disabled={pending} onClick={() => choose(today)} className="gap-1 bg-emerald-600 text-white hover:bg-emerald-700">
+            <Button size="sm" disabled={pending} onClick={() => choose(today)} className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
               {pending ? <Loader2 className="size-3 animate-spin" /> : <CalendarCheck className="size-3" />}Pick up today
             </Button>
             <span className="text-xs text-muted-foreground">or</span>

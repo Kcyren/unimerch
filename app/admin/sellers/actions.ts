@@ -2,8 +2,11 @@
 
 import { createClient as createAdminClient } from "@supabase/supabase-js"
 import { redirect } from "next/navigation"
+import { revalidatePath } from "next/cache"
 import { assertDashboard } from "@/lib/dashboards"
+import { attempt } from "@/lib/action-result"
 import { logAudit } from "@/lib/admin"
+import { notifyUserFromServer } from "@/lib/notify-server"
 import { STORE_CAMPUSES, effectiveCampus, getCollege } from "@/lib/campus-catalog"
 import type { Campus } from "@/lib/roles"
 
@@ -36,18 +39,22 @@ async function insertOrganization(formData: FormData) {
   const email = (formData.get("email") as string)?.trim()
   const password = formData.get("password") as string
   const adminName = (formData.get("admin_name") as string)?.trim()
+  const sellerType = formData.get("seller_type")
 
   if (!orgName || !category || !campus || !email) throw new Error("Please fill in every required field.")
+  if (sellerType !== "organization" && sellerType !== "other") throw new Error("Choose whether this seller is a campus organization.")
   if (!STORE_CAMPUSES.includes(campus as Campus)) throw new Error("Select the organization's campus.")
   const college = department ? getCollege(department) : null
   if (department && !college) throw new Error("Select the college from the list.")
   if (college && effectiveCampus(college.campus) !== campus) throw new Error("That college isn't on the selected campus.")
+  const { error: classificationError } = await supabase.from("seller_royalty_classifications").select("store_id").limit(1)
+  if (classificationError) throw new Error(`Seller classification is unavailable. Run scripts/44_organization_royalty.sql first. ${classificationError.message}`)
 
   // ── Resolve the Main Admin account ───────────────────────────────────────
   let mainAdminId: string
   // Set only when we created a new login, so a later failure can remove it (otherwise a retry
   // fails with "email already registered")
-  let removeNewLogin: (() => Promise<unknown>) | null = null
+  let removeNewLogin: (() => Promise<{ error: { message: string } | null }>) | null = null
   if (adminMode === "existing") {
     const { data: found } = await supabase.rpc("find_user_by_email", { p_email: email })
     const match = Array.isArray(found) ? found[0] : found
@@ -56,7 +63,7 @@ async function insertOrganization(formData: FormData) {
   } else {
     if (!adminName) throw new Error("Enter the Main Admin's full name.")
     if (!password || password.length < 8) throw new Error("Password must be at least 8 characters.")
-    const serviceUrl = process.env.SUPABASE_URL
+    const serviceUrl = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
     if (!serviceUrl || !serviceKey) throw new Error("Missing service role configuration.")
     const admin = createAdminClient(serviceUrl, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } })
@@ -71,40 +78,57 @@ async function insertOrganization(formData: FormData) {
     mainAdminId = created.user.id
     const newId = mainAdminId
     removeNewLogin = () => admin.auth.admin.deleteUser(newId)
-    await admin.from("profiles").upsert(
+    const { error: profileError } = await admin.from("profiles").upsert(
       { id: mainAdminId, full_name: adminName, role: "buyer", affiliation: "external", campus },
       { onConflict: "id" },
     )
+    if (profileError) {
+      const { error: cleanupError } = await removeNewLogin()
+      if (cleanupError) throw new Error(`Could not create the profile (${profileError.message}) or remove the new login (${cleanupError.message}).`)
+      throw new Error(profileError.message)
+    }
   }
 
   // ── Store (organization) + its Seller Dashboard + Main Admin ─────────────
   try {
-    const { data: store, error: storeError } = await supabase
-      .from("seller_profiles")
-      .insert({ org_name: orgName, description, category, campus, ...(department ? { department } : {}), created_by: actorId, status: "active" })
-      .select("id")
-      .single()
-    if (storeError || !store) throw new Error(storeError?.message ?? "Failed to create the organization's store.")
-
-    const { data: dashboard, error: dashError } = await supabase
-      .from("dashboards")
-      .insert({ module: "seller", name: orgName, store_id: store.id, created_by: actorId })
-      .select("id")
-      .single()
-    if (dashError || !dashboard) throw new Error(dashError?.message ?? "Failed to create the Seller Dashboard.")
-
-    const { error: memberError } = await supabase
-      .from("dashboard_members")
-      .insert({ dashboard_id: dashboard.id, user_id: mainAdminId, is_main: true, added_by: actorId })
-    if (memberError) throw new Error(memberError.message)
+    const { error } = await supabase.rpc("create_classified_seller", {
+      p_name: orgName, p_description: description, p_category: category, p_campus: campus,
+      p_department: department, p_main_admin: mainAdminId, p_is_organization: sellerType === "organization",
+    })
+    if (error) throw new Error(error.message)
   } catch (err) {
-    if (removeNewLogin) await removeNewLogin().catch(() => {})
+    if (removeNewLogin) {
+      const { error: cleanupError } = await removeNewLogin()
+      if (cleanupError) throw new Error(`Seller creation failed; the new login could not be removed: ${cleanupError.message}. Original error: ${err instanceof Error ? err.message : String(err)}`)
+    }
     throw err
   }
 
+  await notifyUserFromServer(mainAdminId, `You're now the Main Admin of ${orgName}`,
+    "Your Seller Dashboard is ready. Open it from your account menu to set up your storefront and add products.", "/")
   await logAudit(supabase, actorId, {
     userId: mainAdminId,
     action: "seller_created",
     reason: `${orgName} — Main Admin ${email}${adminMode === "new" ? " (new login)" : ""}`,
+  })
+}
+
+export async function updateSellerClassification(formData: FormData) {
+  return attempt(async () => {
+    const { supabase, userId } = await assertDashboard("verification", "organizations")
+    const storeId = String(formData.get("store_id") ?? "")
+    const campus = String(formData.get("campus") ?? "")
+    const sellerType = formData.get("seller_type")
+    if (!storeId || !STORE_CAMPUSES.includes(campus as Campus) || (sellerType !== "organization" && sellerType !== "other")) {
+      throw new Error("Select a valid seller type and campus.")
+    }
+    const { error } = await supabase.rpc("set_seller_royalty_classification", {
+      p_store: storeId, p_is_organization: sellerType === "organization", p_campus: campus,
+    })
+    if (error) throw new Error(error.message)
+    await logAudit(supabase, userId, { action: "seller_classification_updated", reason: `${storeId}: ${sellerType}, ${campus}` })
+    revalidatePath("/admin/sellers")
+    revalidatePath("/seller", "layout")
+    revalidatePath("/marketplace", "layout")
   })
 }

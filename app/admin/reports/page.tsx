@@ -10,6 +10,7 @@ import { formatDateTime, profilesById } from "@/lib/admin"
 import { cn } from "@/lib/utils"
 import { ActionForm } from "@/components/ui/action-form"
 import { collegeLabel, describeAllowed, programLabel } from "@/lib/campus-catalog"
+import { PagedRows } from "@/components/ui/paged-rows"
 
 const REASON_LABELS: Record<string, string> = {
   dummy_account: "Dummy / fake account",
@@ -71,7 +72,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       </div>
 
       {error && (
-        <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700">
+        <p className="mt-4 rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/15 p-3 text-sm text-amber-700 dark:text-amber-300">
           Reports aren&apos;t available yet ({error.message}). Run <code>scripts/12_profile_rules.sql</code> in Supabase.
         </p>
       )}
@@ -82,7 +83,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             <Flag className="mx-auto mb-2 size-8 text-muted-foreground/40" />No {active.label.toLowerCase()} reports.
           </div>
         )}
-        {reports.map((r) => {
+        <PagedRows variant="plain" pageSize={5} items={reports.map((r) => {
           const user = people.get(r.reported_user)
           const reporter = people.get(r.reporter_id)
           return (
@@ -94,7 +95,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     <VerifiedBadge verified={user?.is_identity_verified} affiliation={user?.affiliation} />
                     <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-semibold capitalize text-destructive">{user?.account_status ?? "active"}</span>
                     {(counts.get(r.reported_user) ?? 0) > 1 && (
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">{counts.get(r.reported_user)} reports</span>
+                      <span className="rounded-full bg-amber-100 dark:bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">{counts.get(r.reported_user)} reports</span>
                     )}
                   </p>
                   <p className="mt-1 text-sm"><strong>{REASON_LABELS[r.reason] ?? r.reason}</strong>{r.details ? ` — ${r.details}` : ""}</p>
@@ -125,7 +126,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               </div>
             </div>
           )
-        })}
+        })} />
       </div>
     </ManagementShell>
   )

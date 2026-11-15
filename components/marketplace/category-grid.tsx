@@ -41,23 +41,22 @@ export function CategoryGrid() {
           See all
         </Link>
       </div>
-      {/* Gold section divider */}
-      <div className="mb-4 mt-1.5 h-px bg-gradient-to-r from-gold/60 via-gold/20 to-transparent" />
+      <div className="mb-4 mt-1.5 h-px bg-gold/70" />
 
       <div className="grid grid-cols-4 gap-3 sm:grid-cols-6 lg:grid-cols-6">
         {CATEGORIES.map(({ label, icon: Icon, slug }) => (
           <Link
             key={label}
             href={slug?.startsWith("#") ? `/marketplace/categories${slug}` : slug ? `/marketplace/categories/${slug}` : "/marketplace/categories"}
-            className="group flex flex-col items-center gap-2"
+            className="group flex h-24 flex-col items-center justify-start gap-2"
           >
             <div className={cn(
-              "flex size-12 items-center justify-center rounded-2xl bg-gold shadow-sm transition-all",
+              "flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gold shadow-sm transition-all",
               "group-hover:scale-110 group-hover:shadow-md group-hover:shadow-gold/20 active:scale-95",
             )}>
               <Icon className="size-5 text-primary" strokeWidth={2} />
             </div>
-            <span className="text-center text-[11px] font-medium leading-tight text-foreground/80 group-hover:text-primary">
+            <span className="line-clamp-2 w-full min-h-[2lh] text-center text-[11px] font-medium leading-tight text-foreground/80 group-hover:text-primary">
               {label}
             </span>
           </Link>

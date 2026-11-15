@@ -62,7 +62,34 @@ with checks(script, what, applied) as (values
      and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'orders' and column_name = 'pickup_date')
      and exists (select 1 from storage.buckets where id = 'preorder-ids')),
   ('30_guest_restriction.sql',      'restricted products can allow guests',
-     coalesce(pg_get_functiondef(to_regprocedure('public.viewer_role_allowed(text[])')) like '%guest%', false))
+     coalesce(pg_get_functiondef(to_regprocedure('public.viewer_role_allowed(text[])')) like '%guest%', false)),
+  ('46_store_collections.sql',      'store_collections table (storefront categories)',
+     to_regclass('public.store_collections') is not null),
+  ('47_product_change_requests.sql', 'product_change_requests table (live product edits/deletes)',
+     to_regclass('public.product_change_requests') is not null),
+  ('48_preorder_reminders_limits.sql', 'products.preorder_limit',
+     exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'products' and column_name = 'preorder_limit')),
+  ('49_verification_fix_items.sql', 'verification_requests.fix_items',
+     exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'verification_requests' and column_name = 'fix_items')),
+  ('50_saved_id_and_id_fixes.sql',  'profiles.saved_id_path + reject_preorder_id()',
+     exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'profiles' and column_name = 'saved_id_path')
+     and to_regprocedure('public.reject_preorder_id(uuid, text)') is not null),
+  ('51_banner_image_position.sql',  'store_banners.image_position',
+     exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'store_banners' and column_name = 'image_position')),
+  ('52_busy_times_notify.sql',      'seller_busy_dates.start_time + busy notifications',
+     exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'seller_busy_dates' and column_name = 'start_time')
+     and to_regprocedure('public.notify_busy_period()') is not null),
+  ('53_store_sales.sql',            'store_sales tables + order_items.sale_id',
+     to_regclass('public.store_sales') is not null and to_regclass('public.store_sale_products') is not null
+     and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'order_items' and column_name = 'sale_id')),
+  ('54_sale_follower_alerts.sql',   'notify_sale_followers() + Sale alerts setting',
+     to_regprocedure('public.notify_sale_followers()') is not null
+     and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'notification_preferences' and column_name = 'promotions')),
+  ('55_max_per_buyer.sql',          'products.max_per_buyer + per-buyer check',
+     exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'products' and column_name = 'max_per_buyer')
+     and to_regprocedure('public.check_max_per_buyer()') is not null),
+  ('56_more_nav_badges.sql',        'menu numbers for Support Chat, products to fix, out of stock',
+     coalesce(pg_get_functiondef(to_regprocedure('public.nav_badges(uuid)')) like '%''support''%', false))
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,

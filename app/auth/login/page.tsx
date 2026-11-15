@@ -6,7 +6,8 @@ import { BrandPanel } from "@/components/auth/brand-panel"
 import { LoginForm } from "@/components/auth/login-form"
 import Link from "next/link"
 
-export default async function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ email?: string; expired?: string }> }) {
+  const { email, expired } = await searchParams
   const supabase = await createClient()
   const {
     data: { user },
@@ -18,7 +19,7 @@ export default async function LoginPage() {
     // Phones/tablets: curved maroon hero with the seal, form card below (unchanged).
     // Desktop (lg+): split layout like sign-up — brand panel left, form right, all on one screen.
     // dvh, not vh: on phones 100vh is taller than the visible area (browser bars), which made the page scroll
-    <main className="relative flex min-h-dvh flex-col overflow-hidden bg-background lg:grid lg:h-dvh lg:min-h-160 lg:grid-cols-2">
+    <main className="relative flex min-h-dvh flex-col bg-background lg:grid lg:h-dvh lg:min-h-0 lg:grid-cols-2">
       <BrandPanel />
 
       {/* "contents" keeps the phone layout exactly as before; on desktop this becomes the form column */}
@@ -43,10 +44,10 @@ export default async function LoginPage() {
           </div>
         </div>
 
-        <div className="relative z-10 mx-auto flex w-full max-w-sm flex-1 flex-col px-6 pb-4 sm:pb-6 lg:max-w-md lg:justify-center lg:px-0 lg:pb-0">
+        <div className="relative z-10 mx-auto flex w-full max-w-sm flex-1 flex-col px-6 pb-4 sm:pb-6 lg:max-w-md lg:px-0 lg:pb-0">
           <UniMerchWordmark size="md" showSeal={false} className="mt-12 sm:mt-16 lg:hidden" />
 
-          <section className="mt-4 rounded-2xl border border-border bg-card p-4 shadow-lg shadow-primary/5 sm:mt-7 sm:p-5 lg:mt-0 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
+          <section className="mt-4 rounded-2xl border border-border bg-card p-4 shadow-lg shadow-primary/5 sm:mt-7 sm:p-5 lg:mt-auto lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
             <div className="mb-3 text-center sm:mb-4 lg:mb-8 lg:text-left">
               <p className="hidden text-sm font-medium text-primary lg:block">Welcome back</p>
               <h1 className="font-serif text-lg font-semibold lg:mt-1 lg:text-3xl lg:tracking-tight">
@@ -55,7 +56,7 @@ export default async function LoginPage() {
               </h1>
               <p className="mt-0.5 text-sm text-muted-foreground lg:mt-2">Sign in to continue to the marketplace</p>
             </div>
-            <LoginForm />
+            <LoginForm defaultEmail={email ?? ""} savedSessionExpired={expired === "1"} />
           </section>
 
           <p className="mx-auto mt-3 max-w-xs text-pretty text-center text-xs text-muted-foreground sm:mt-5 lg:mx-0 lg:mt-8 lg:max-w-none lg:rounded-xl lg:bg-muted/50 lg:px-4 lg:py-3 lg:text-left max-lg:[@media(max-height:700px)]:hidden">

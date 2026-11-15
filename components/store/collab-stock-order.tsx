@@ -17,11 +17,11 @@ const peso = (n: number) => `₱${n.toLocaleString("en-PH", { minimumFractionDig
 
 /**
  * Main Supply Office → an organization's collaboration product: units and price per size become a
- * stock order, already quoted with the royalty (rate × price per logo unit × units). The
+ * stock order at the quoted price without royalty. The
  * organization is told to pay; the stock is added when the order is completed in Special Orders.
  */
-export function CollabStockOrder({ productId, productName, image, storeName, logo, rate, sizes }: {
-  productId: string; productName: string; image?: string | null; storeName: string; logo: boolean; rate: number; sizes: Size[]
+export function CollabStockOrder({ productId, productName, image, storeName, logo, sizes }: {
+  productId: string; productName: string; image?: string | null; storeName: string; logo: boolean; sizes: Size[]
 }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -42,7 +42,6 @@ export function CollabStockOrder({ productId, productName, image, storeName, log
   const priced = chosen.every((l) => Number.isFinite(l.p) && l.p >= 0)
   const units = chosen.reduce((n, l) => n + l.q, 0)
   const items = chosen.reduce((n, l) => n + (Number.isFinite(l.p) ? l.p * l.q : 0), 0)
-  const royalty = logo ? chosen.reduce((n, l) => n + (Number.isFinite(l.p) ? (Math.round(l.p * rate) / 100) * l.q : 0), 0) : 0
 
   function close() { setOpen(false); setError(null) }
   function send() {
@@ -73,7 +72,7 @@ export function CollabStockOrder({ productId, productName, image, storeName, log
         footer={<>
           <div className="mr-auto text-sm">
             <p className="text-xs text-muted-foreground">{units} unit{units === 1 ? "" : "s"} · they pay</p>
-            <p className="font-serif text-lg font-bold tabular-nums text-gold">{peso(items + royalty)}</p>
+            <p className="font-serif text-lg font-bold tabular-nums text-gold">{peso(items)}</p>
           </div>
           <Button variant="outline" onClick={close} disabled={pending}>Cancel</Button>
           <Button className="gap-1.5" disabled={pending || chosen.length === 0 || !priced || (fulfilment === "delivery" && !address.trim())} onClick={send}>
@@ -113,7 +112,7 @@ export function CollabStockOrder({ productId, productName, image, storeName, log
           <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note to the organization (optional)" aria-label="Note" className="h-10 w-full rounded-lg border border-input bg-background px-3" />
           <dl className="space-y-1 rounded-xl bg-muted/40 px-3 py-2.5">
             <div className="flex justify-between"><dt className="text-muted-foreground">Items</dt><dd className="tabular-nums">{peso(items)}</dd></div>
-            <div className="flex justify-between"><dt className="text-muted-foreground">{logo ? `Royalty (${rate}% per unit × units)` : "Royalty (no logo)"}</dt><dd className="tabular-nums">{peso(royalty)}</dd></div>
+            <div className="flex justify-between"><dt className="text-muted-foreground">Royalty on new collaboration orders</dt><dd className="tabular-nums">{peso(0)}</dd></div>
           </dl>
           {error && <p role="alert" className="flex items-start gap-1.5 text-destructive"><AlertCircle className="mt-0.5 size-4 shrink-0" />{error}</p>}
         </div>

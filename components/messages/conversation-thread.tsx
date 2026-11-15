@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import Image from "@/components/ui/smart-image"
+import { PhotoViewer } from "@/components/ui/photo-viewer"
 import Link from "next/link"
 import { ArrowLeft, BadgeCheck, ImagePlus, Loader2, Lock, LockOpen, Package, Send, ShieldCheck, ShoppingBag, Store, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { checkSendLimit } from "@/lib/send-limit"
 import { createClient } from "@/lib/supabase/client"
 import { storefrontHref } from "@/lib/storefront-theme"
 import { AFFILIATION_LABELS, type Affiliation } from "@/lib/roles"
@@ -45,6 +47,7 @@ export function ConversationThread({ conversationId, perspective, onActivity, on
   const [uploading, setUploading] = useState(false)
   const [picker, setPicker] = useState<BuyableProduct[] | null>(null)
   const [statusBusy, setStatusBusy] = useState(false)
+  const [photo, setPhoto] = useState<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const onActivityRef = useRef(onActivity)
@@ -62,18 +65,25 @@ export function ConversationThread({ conversationId, perspective, onActivity, on
     if (!data) { setError("This conversation doesn't exist or you no longer have access to it."); return }
     const d = data as ConversationDetails
     // variations is free-form jsonb; anything but a list of strings is treated as "no variants"
-    if (d.product) d.product.variations = Array.isArray(d.product.variations) ? d.product.variations.filter((v) => typeof v === "string") : []
+    if (d.product) {
+      const { data: current, error } = await createClient().from("products").select("status, sell_until").eq("id", d.product.id).maybeSingle()
+      if (error) { setError(`Could not check the product: ${error.message}`); return }
+      // Keep the item tagged even after it's unlisted, so both sides still know what the chat is about
+      if (!current || current.status !== "approved" || (current.sell_until && new Date(current.sell_until) <= new Date())) d.product.available = false
+      d.product.variations = Array.isArray(d.product.variations) ? d.product.variations.filter((v) => typeof v === "string") : []
+    }
     setDetails(d)
   }, [conversationId])
 
   // Product cards: fetch any products referenced by messages that we haven't loaded yet
   const loadProducts = useCallback(async (ids: string[]) => {
     if (ids.length === 0) return
-    const { data } = await createClient().from("products").select("id, name, price, image_url, badge, stock, variations, status").in("id", ids)
+    const { data, error } = await createClient().from("products").select("id, name, price, image_url, badge, stock, variations, status, sell_until").in("id", ids)
+    if (error) { setError(`Could not load shared products: ${error.message}`); return }
     setProducts((prev) => {
       const next = { ...prev }
       for (const p of data ?? []) {
-        next[p.id] = { ...p, price: Number(p.price), variations: Array.isArray(p.variations) ? p.variations.filter((v: unknown) => typeof v === "string") : [], available: p.status === "approved" }
+        next[p.id] = { ...p, price: Number(p.price), variations: Array.isArray(p.variations) ? p.variations.filter((v: unknown) => typeof v === "string") : [], available: p.status === "approved" && (!p.sell_until || new Date(p.sell_until) > new Date()) }
       }
       return next
     })
@@ -94,7 +104,11 @@ export function ConversationThread({ conversationId, perspective, onActivity, on
       if (cancelled) return
       if (err) setError(chatSetupError(err.message))
       const rows = ((data ?? []) as ChatMessage[]).reverse()
-      setMessages(rows)
+      // Merge so a message sent while this loads (or an optimistic one) is never wiped by the fetch
+      setMessages((prev) => {
+        const ids = new Set(rows.map((r) => r.id))
+        return [...rows, ...prev.filter((m) => !ids.has(m.id))]
+      })
       setLoading(false)
       loadProducts([...new Set(rows.filter((m) => m.product_id).map((m) => m.product_id as string))])
       markRead()
@@ -126,36 +140,41 @@ export function ConversationThread({ conversationId, perspective, onActivity, on
     }
   }, [conversationId, asStore, loadDetails, loadProducts, markRead])
 
+  // Jump straight to the latest message when the thread opens; glide for new ones after that
+  const scrolledOnce = useRef(false)
   useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" })
-  }, [messages.length])
+    const list = listRef.current
+    if (!list || loading) return
+    list.scrollTo({ top: list.scrollHeight, behavior: scrolledOnce.current ? "smooth" : "auto" })
+    scrolledOnce.current = true
+  }, [messages.length, loading])
 
   async function insertMessage(fields: Pick<ChatMessage, "kind"> & Partial<Pick<ChatMessage, "content" | "image_url" | "product_id">>) {
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) { setError("Your session expired. Sign in again."); return false }
-    // Optimistic: show the message immediately, swap in the stored row when it comes back
-    const tempId = `temp-${crypto.randomUUID()}`
+    if (!asStore) {
+      const wait = checkSendLimit(`chat-${user.id}`)
+      if (wait) { setError(wait); return false }
+    }
+    // Optimistic: the client picks the row id, so the realtime copy and this one are the same message
+    const tempId = crypto.randomUUID()
     const temp: ChatMessage = {
       id: tempId, conversation_id: conversationId, sender_id: user.id, from_store: asStore, kind: fields.kind,
       content: fields.content ?? null, image_url: fields.image_url ?? null, product_id: fields.product_id ?? null,
       is_read: false, created_at: new Date().toISOString(), pending: true,
     }
     setMessages((prev) => [...prev, temp])
-    const { data, error: err } = await supabase
+    const { error: err } = await supabase
       .from("conversation_messages")
-      .insert({ conversation_id: conversationId, sender_id: user.id, from_store: asStore, ...fields })
-      .select(MESSAGE_COLUMNS)
-      .single()
+      .insert({ id: tempId, conversation_id: conversationId, sender_id: user.id, from_store: asStore, ...fields })
     if (err) {
       setMessages((prev) => prev.filter((m) => m.id !== tempId))
       setError(chatSetupError(err.message))
       return false
     }
-    setMessages((prev) => {
-      const without = prev.filter((m) => m.id !== tempId)
-      return without.some((m) => m.id === data.id) ? without : [...without, data as ChatMessage]
-    })
+    // Saved: keep the message on screen (never depends on reading the row back)
+    setMessages((prev) => prev.map((m) => (m.id === tempId ? { ...m, pending: false } : m)))
     setError(null)
     onActivityRef.current?.()
     return true
@@ -192,8 +211,10 @@ export function ConversationThread({ conversationId, perspective, onActivity, on
   async function openPicker() {
     if (!details) return
     setPicker([])
-    const { data } = await createClient().from("products").select("id, name, price, image_url, badge, stock, variations, status")
-      .eq("seller_id", details.store.id).eq("status", "approved").order("created_at", { ascending: false }).limit(50)
+    const { data, error } = await createClient().from("products").select("id, name, price, image_url, badge, stock, variations, status")
+      .eq("seller_id", details.store.id).eq("status", "approved")
+      .or(`sell_until.is.null,sell_until.gt.${new Date().toISOString()}`).order("created_at", { ascending: false }).limit(50)
+    if (error) { setError(`Could not load products: ${error.message}`); setPicker(null); return }
     setPicker((data ?? []).map((p) => ({ ...p, price: Number(p.price), variations: Array.isArray(p.variations) ? p.variations : [], available: true })))
   }
 
@@ -236,7 +257,7 @@ export function ConversationThread({ conversationId, perspective, onActivity, on
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1 truncate text-sm font-semibold">
             {!asStore && details ? <Link href={storefrontHref(details.store.id)} className="truncate hover:underline">{otherName}</Link> : otherName}
-            {asStore && details?.buyer.verified && <BadgeCheck className="size-4 shrink-0 text-emerald-600" aria-label="Verified buyer" />}
+            {asStore && details?.buyer.verified && <BadgeCheck className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-label="Verified buyer" />}
           </p>
           {details && (
             <p className="truncate text-xs text-muted-foreground">
@@ -272,7 +293,7 @@ export function ConversationThread({ conversationId, perspective, onActivity, on
               {asStore && details && ` · ${details.buyer.orders_with_store} completed order${details.buyer.orders_with_store === 1 ? "" : "s"} with your store`}
             </p>
           </div>
-          {!asStore && details && (
+          {!asStore && details && product.available && (
             <div className="w-40 shrink-0 sm:w-48"><ChatBuyButton product={product} sellerId={details.store.id} storeName={storeName} compact /></div>
           )}
         </div>
@@ -292,13 +313,13 @@ export function ConversationThread({ conversationId, perspective, onActivity, on
             return (
               <div key={m.id} className={cn("flex flex-col", mine ? "items-end" : "items-start")}>
                 {m.kind === "image" && m.image_url ? (
-                  <a href={m.image_url} target="_blank" rel="noopener noreferrer" className={cn("block overflow-hidden rounded-2xl border border-border", m.pending && "opacity-60")}>
+                  <button type="button" onClick={() => setPhoto(m.image_url)} aria-label="View photo sent in chat" className={cn("block overflow-hidden rounded-2xl border border-border", m.pending && "opacity-60")}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={m.image_url} alt="Photo sent in chat" className="max-h-64 max-w-[16rem] object-cover" />
-                  </a>
+                  </button>
                 ) : m.kind === "product" ? (
                   <div className={cn("w-64 overflow-hidden rounded-2xl border border-border bg-card", m.pending && "opacity-60")}>
-                    {shared ? (
+                    {shared && (asStore || shared.available) ? (
                       <>
                         <Link href={`/marketplace/product/${shared.id}`} className="flex gap-3 p-3 hover:bg-muted/40">
                           <div className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-muted">
@@ -390,6 +411,7 @@ export function ConversationThread({ conversationId, perspective, onActivity, on
       <p className="flex items-center justify-center gap-1 bg-card pb-2 text-[10px] text-muted-foreground">
         <ShieldCheck className="size-3" />Keep chats and payments on UniMerch. We can&apos;t help with deals made elsewhere.
       </p>
+      {photo && <PhotoViewer photos={[{ src: photo, alt: "Photo sent in chat" }]} initialIndex={0} onClose={() => setPhoto(null)} />}
     </div>
   )
 }

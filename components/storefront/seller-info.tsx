@@ -4,6 +4,7 @@ import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
 import { ACCENTS, storefrontHref, type Storefront } from "@/lib/storefront"
 import { formatJoinDate } from "@/components/storefront/seller-header"
 import { cn } from "@/lib/utils"
+import { ShopClosedNotice } from "@/components/orders/shop-closed-notice"
 
 /** About the seller: description, facts and the seller's own categories. */
 export function SellerInfo({
@@ -44,6 +45,7 @@ export function SellerInfo({
           )}
           <div className="flex items-center gap-2"><Users className="size-3.5" /><dd>{followers} follower{followers === 1 ? "" : "s"}</dd></div>
         </dl>
+        <ShopClosedNotice storeId={storefront.id} className="mt-4" />
       </div>
 
       <nav aria-label="Seller categories" className="rounded-2xl border border-border bg-card p-5">

@@ -30,7 +30,7 @@ export default async function SellerAnalyticsPage() {
 
   return (
     <ManagementShell ctx={ctx}>
-      <PageHeading title="Analytics" description="Sales trends, royalty and best-selling products for your store only." />
+      <PageHeading title="Analytics" description={ctx.royaltyOrganization === false ? "Sales trends and best-selling products for your store." : "Sales trends, royalty and best-selling products for your store only."} />
       <div className="mt-6 space-y-6">
         <StatGrid stats={stats} />
 
@@ -64,7 +64,7 @@ export default async function SellerAnalyticsPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-gold/20 bg-gold/5">
+        {ctx.royaltyOrganization !== false && <Card className="border-gold/20 bg-gold/5">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 font-serif text-base"><Award className="size-4 text-gold" /> Logo Royalty Summary</CardTitle>
           </CardHeader>
@@ -75,7 +75,7 @@ export default async function SellerAnalyticsPage() {
             />
             <p className="mt-3 text-xs text-muted-foreground">Official-logo products only. Royalty is deducted from your earnings and goes to BAO.</p>
           </CardContent>
-        </Card>
+        </Card>}
       </div>
     </ManagementShell>
   )

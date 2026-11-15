@@ -50,6 +50,7 @@ type ProfileRow = {
   account_status: string | null
   department: string | null
   course: string | null
+  avatar_url?: string | null
 }
 
 /** The user's profiles row (one query per request, shared by every caller). */
@@ -57,7 +58,7 @@ export const getProfileRow = cache(async (userId: string): Promise<ProfileRow | 
   const supabase = await createClient()
   const { data, error } = await supabase
     .from("profiles")
-    .select("full_name, role, affiliation, verification_status, is_identity_verified, campus, account_status, department, course")
+    .select("full_name, role, affiliation, verification_status, is_identity_verified, campus, account_status, department, course, avatar_url")
     .eq("id", userId)
     .maybeSingle()
   return error ? null : (data as ProfileRow | null)

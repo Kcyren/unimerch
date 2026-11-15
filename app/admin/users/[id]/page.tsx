@@ -5,11 +5,12 @@ import { createClient } from "@/lib/supabase/server"
 import { ManagementShell } from "@/components/management/management-shell"
 import { PageHeading } from "@/components/management/dashboard-ui"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { ProfileDetails } from "@/components/admin/profile-details"
+import { DocumentPreview, ProfileDetails } from "@/components/admin/profile-details"
 import { DeleteUserButton } from "@/components/admin/delete-user-button"
 import { Building2, Crown, History, ClipboardList, ShieldCheck, UserX } from "lucide-react"
-import { updateAccountStatus } from "../../verification-actions"
-import { ACTION_LABELS, formatDateTime, profilesById } from "@/lib/admin"
+import { createMissingProfile, updateAccountStatus } from "../../verification-actions"
+import { createClient as createServiceClient } from "@supabase/supabase-js"
+import { ACTION_LABELS, formatDateTime, profilesById, signedDocUrl } from "@/lib/admin"
 import { MODULES, type ModuleKey } from "@/lib/modules"
 import { ActionForm } from "@/components/ui/action-form"
 import { BackLink } from "@/components/navigation/history-nav"
@@ -20,19 +21,67 @@ const FIELD_LABELS: Record<string, string> = {
   account_status: "Account status", verification_status: "Verification status", is_identity_verified: "Verified",
 }
 
+/** A login with no profile row: show what the login has, and let the admin create the profile (no 404). */
+async function MissingProfile({ ctx, id }: { ctx: Awaited<ReturnType<typeof requireDashboard>>; id: string }) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound()
+  const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !key) notFound()
+  const service = createServiceClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } })
+  const { data, error } = await service.auth.admin.getUserById(id)
+  if (!data?.user) {
+    return (
+      <ManagementShell ctx={ctx}>
+        <BackLink href="/admin/users" className="mb-3 -ml-2 rounded-lg px-2 py-1.5 font-medium text-foreground hover:bg-muted" />
+        <PageHeading title="Account not found" description={error ? `The login couldn't be read: ${error.message}. Check that SUPABASE_SERVICE_ROLE_KEY belongs to this Supabase project.` : "This account no longer exists."} />
+      </ManagementShell>
+    )
+  }
+  const u = data.user
+  const meta = (u.user_metadata ?? {}) as Record<string, unknown>
+  const name = (typeof meta.full_name === "string" && meta.full_name) || (typeof meta.name === "string" && meta.name) || u.email || "Unnamed user"
+  return (
+    <ManagementShell ctx={ctx}>
+      <BackLink href="/admin/users" className="mb-3 -ml-2 rounded-lg px-2 py-1.5 font-medium text-foreground hover:bg-muted" />
+      <PageHeading title={name} description="This login has no profile yet, so only its sign-in details are shown." />
+      <Card className="mt-5 max-w-lg">
+        <CardContent className="space-y-3 pt-5 text-sm">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+            <dt className="text-muted-foreground">Email</dt><dd className="break-all font-medium">{u.email ?? "—"}</dd>
+            <dt className="text-muted-foreground">Signed in with</dt><dd>{((u.app_metadata?.providers as string[] | undefined) ?? [u.app_metadata?.provider ?? "email"]).join(", ")}</dd>
+            <dt className="text-muted-foreground">Created</dt><dd>{formatDateTime(u.created_at)}</dd>
+            <dt className="text-muted-foreground">Last sign-in</dt><dd>{u.last_sign_in_at ? formatDateTime(u.last_sign_in_at) : "—"}</dd>
+          </dl>
+          <ActionForm action={createMissingProfile}>
+            <input type="hidden" name="user_id" value={id} />
+            <button type="submit" className="h-9 w-full rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90">Create profile (as a guest)</button>
+          </ActionForm>
+          <p className="text-xs text-muted-foreground">Creates a basic guest profile from the sign-up name. The user can then fill in their details, and you can manage the account here.</p>
+        </CardContent>
+      </Card>
+    </ManagementShell>
+  )
+}
+
 export default async function UserDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const ctx = await requireDashboard("verification", "users")
   const supabase = await createClient()
 
   const users = await profilesById(supabase, [id])
-  const user = users.get(id)
-  if (!user) notFound()
+  // Other people's profiles may be hidden from the admin's own access: read with the server key
+  // (the Verification Admin check above already passed)
+  let user = users.get(id)
+  const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+  const service = url && key ? createServiceClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } }) : null
+  if (!user && service) user = (await profilesById(service, [id])).get(id)
+  if (!user) return <MissingProfile ctx={ctx} id={id} />
 
   const [changes, logs, requests, memberships] = await Promise.all([
     supabase.from("profile_change_log").select("id, changed_by, field, old_value, new_value, created_at").eq("user_id", id).order("created_at", { ascending: false }).limit(100),
     supabase.from("verification_audit_log").select("id, actor_id, action, reason, created_at").eq("user_id", id).order("created_at", { ascending: false }).limit(50),
-    supabase.from("verification_requests").select("id, status, claimed_affiliation, created_at").eq("user_id", id).order("created_at", { ascending: false }),
+    supabase.from("verification_requests").select("id, status, claimed_affiliation, created_at, document_url, cor_url").eq("user_id", id).order("created_at", { ascending: false }),
     supabase.from("dashboard_members").select("is_main, permissions, dashboards(id, module, name)").eq("user_id", id),
   ])
   const dashboardsOfUser = ((memberships.data ?? []) as unknown as { is_main: boolean; permissions: string[] | null; dashboards: { id: string; module: ModuleKey; name: string } | null }[])
@@ -40,6 +89,12 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
   const people = await profilesById(supabase, [
     ...(changes.data ?? []).map((c) => c.changed_by),
     ...(logs.data ?? []).map((l) => l.actor_id),
+  ])
+  // Documents on file: the approved request, or the latest one when none was approved
+  const docRequest = (requests.data ?? []).find((r) => r.status === "approved") ?? (requests.data ?? [])[0] ?? null
+  const [idUrl, corUrl] = await Promise.all([
+    signedDocUrl(supabase, docRequest?.document_url ?? null),
+    signedDocUrl(supabase, docRequest?.cor_url ?? null),
   ])
   const who = (actorId: string | null) =>
     !actorId ? "System" : actorId === id ? "User" : people.get(actorId)?.full_name ?? "Admin"
@@ -50,7 +105,30 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
       <PageHeading title={user.full_name || "Unnamed user"} description="Full profile, account standing, dashboard memberships and change history." />
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[1.2fr_1fr]">
-        <ProfileDetails profile={user} />
+        <div className="space-y-5">
+          <ProfileDetails profile={user} />
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 font-serif text-base"><ShieldCheck className="size-4 text-primary" />Documents on file</CardTitle>
+              {docRequest && (
+                <p className="text-xs text-muted-foreground">
+                  From the {docRequest.status === "approved" ? "approved" : "latest"} request · <span className="capitalize">{docRequest.status.replace(/_/g, " ")}</span> · {formatDateTime(docRequest.created_at)}{" · "}
+                  <Link href={`/admin/queue/${docRequest.id}`} className="font-medium text-primary hover:underline">Open request</Link>
+                </p>
+              )}
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {!docRequest ? <p className="text-sm text-muted-foreground">No I.D. or COR submitted yet. This account is a guest.</p> : (
+                <>
+                  <DocumentPreview label="School / employee I.D." url={idUrl} path={docRequest.document_url} />
+                  {(docRequest.claimed_affiliation === "student" || docRequest.cor_url) && (
+                    <DocumentPreview label="Certificate of Registration (COR)" url={corUrl} path={docRequest.cor_url} />
+                  )}
+                </>
+              )}
+            </CardContent>
+          </Card>
+        </div>
 
         <div className="space-y-5">
           <Card>

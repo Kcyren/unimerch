@@ -10,7 +10,7 @@ export function ProductControl({ id, status, pulledReason }: { id: string; statu
         {pulledReason && <p className="text-[11px] text-destructive">Pulled: {pulledReason}</p>}
         <ActionForm action={restoreProduct}>
           <input type="hidden" name="product_id" value={id} />
-          <button type="submit" className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50">
+          <button type="submit" className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 dark:border-emerald-500/30 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/15">
             <RotateCcw className="size-3" /> Restore
           </button>
         </ActionForm>

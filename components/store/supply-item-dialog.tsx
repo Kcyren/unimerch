@@ -165,7 +165,7 @@ export function SupplyItemDialog({ open, onClose, onSave, initial, kinds, catalo
                           placeholder="Size (optional)" aria-label="Size" className="h-8 w-32 text-sm" />
                         <Qty label={l.size || "this size"} value={l.qty} onChange={(v) => set({ lines: draft.lines.map((x) => (x.key === l.key ? { ...x, qty: v } : x)) })} />
                         {draft.lines.length > 1 && (
-                          <button type="button" onClick={() => set({ lines: draft.lines.filter((x) => x.key !== l.key) })} aria-label="Remove size" className="rounded-md p-1 text-muted-foreground hover:bg-muted"><X className="size-4" /></button>
+                          <button type="button" onClick={() => { if (window.confirm("Remove this size?")) set({ lines: draft.lines.filter((x) => x.key !== l.key) }) }} aria-label="Remove size" className="rounded-md p-1 text-muted-foreground hover:bg-muted"><X className="size-4" /></button>
                         )}
                       </li>
                     ))}
@@ -203,7 +203,7 @@ export function SupplyItemDialog({ open, onClose, onSave, initial, kinds, catalo
           )}
           {draft.kind === "custom" && (
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.usesLogo} onChange={(e) => set({ usesLogo: e.target.checked })} className="size-4 accent-primary" />
-              Uses the official university logo <span className="text-xs text-muted-foreground">(royalty applies)</span></label>
+              Uses the official university logo</label>
           )}
           {allowMarketplace && (draft.kind === "custom" || (draft.kind === "modified" && product)) && (
             <label className="flex items-start gap-2 rounded-xl border border-border p-3 text-sm">

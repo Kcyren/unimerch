@@ -7,6 +7,8 @@ import { validateFullName } from "@/lib/profile-rules"
 import { PAYMENT_METHOD_MODE, parsePaymentModes } from "@/lib/product-pricing"
 import { loadVariants } from "@/lib/variants"
 import { canShopAsMember } from "@/lib/member-shopping"
+import { loadRunningSales, saleUnitsUsed } from "@/lib/sales-data"
+import { saleBlock, salePieces, salePrice } from "@/lib/sales"
 
 type OrderItem = {
   id: string
@@ -37,7 +39,7 @@ async function submitOrderImpl(args: {
 
   // Buyers need a real, complete profile and an account in good standing to order.
   const [{ data: buyer }, { data: memberRows }] = await Promise.all([
-    supabase.from("profiles").select("full_name, contact, account_status, is_identity_verified, affiliation").eq("id", user.id).maybeSingle(),
+    supabase.from("profiles").select("full_name, contact, account_status, is_identity_verified, affiliation, campus, department").eq("id", user.id).maybeSingle(),
     supabase.from("dashboard_members").select("dashboards(module)").eq("user_id", user.id),
   ])
   // Plain accounts buy, and so do verified students / faculty / staff on store dashboards.
@@ -58,11 +60,11 @@ async function submitOrderImpl(args: {
   type ProductRow = {
     id: string; seller_id: string; name: string; price: number; royalty_amount: number | null; royalty_percentage?: number | null
     is_royalty_product: boolean; image_url: string | null; stock: number; badge: string
-    variations?: unknown; payment_modes?: unknown
+    variations?: unknown; payment_modes?: unknown; sell_until: string | null
   }
   const loadProducts = async (columns: string) =>
     (await supabase.from("products").select(columns).in("id", productIds).eq("status", "approved")) as unknown as { data: ProductRow[] | null; error: { message: string } | null }
-  const baseColumns = "id, seller_id, name, price, royalty_amount, royalty_percentage, is_royalty_product, image_url, stock, badge, variations"
+  const baseColumns = "id, seller_id, name, price, royalty_amount, royalty_percentage, is_royalty_product, image_url, stock, badge, variations, sell_until"
   // payment_modes arrives with scripts/27
   let { data: products, error: productsError } = await loadProducts(`${baseColumns}, payment_modes`)
   if (productsError && /payment_modes/.test(productsError.message)) {
@@ -70,8 +72,10 @@ async function submitOrderImpl(args: {
   }
 
   if (productsError || !products || products.length !== new Set(productIds).size) {
-    throw new Error("One or more products are no longer available.")
+    throw new Error(productsError ? `Could not check product availability: ${productsError.message}` : "One or more products are no longer available.")
   }
+  const unavailable = products.find((p) => p.badge === "Interest Check" || p.badge === "Sold Out" || (p.sell_until && new Date(p.sell_until).getTime() <= Date.now()))
+  if (unavailable) throw new Error(`${unavailable.name} is no longer available for purchase.`)
 
   // One shop per checkout: the buyer pays one seller one amount (cart and checkout enforce this too).
   if (new Set(products.map((product) => product.seller_id)).size > 1) {
@@ -90,6 +94,7 @@ async function submitOrderImpl(args: {
   // Each product allows walk-in payment, online payment or both; the chosen method must suit every item.
   const mode = PAYMENT_METHOD_MODE[args.paymentMethod]
   if (!mode) throw new Error("Choose a payment method.")
+  if (args.paymentMethod === "gcash" && !args.receiptUrl?.trim()) throw new Error("Upload your payment receipt before placing the order.")
   const notAllowed = products.find((product) => !parsePaymentModes(product.payment_modes).includes(mode))
   if (notAllowed) {
     throw new Error(`${notAllowed.name} can only be paid ${mode === "online" ? "at the store (walk-in)" : "online"}.`)
@@ -99,24 +104,35 @@ async function submitOrderImpl(args: {
   // Paid online in full or half (paid pre-orders are served first), or walk-in at the counter.
   // The pick-up day is chosen later, once the shop marks the pre-order ready.
   const isPreOrder = products.some((product) => product.badge === "Pre-Order")
-  let preOrder: { idPath: string; plan: "full" | "half" | null } | null = null
+  let preOrder: { idPath: string | null; plan: "full" | "half" | null } | null = null
   if (isPreOrder) {
     if (products.some((product) => product.badge !== "Pre-Order")) throw new Error("Check out pre-order items on their own.")
-    const idPath = (args.idPath ?? "").trim()
-    if (!idPath.startsWith(`${shopIds[0]}/${user.id}/`)) throw new Error("Upload a photo of your I.D. so the shop can check it.")
-    const plan = mode === "online" ? (args.paymentPlan === "half" ? "half" : "full") : null
+    // Verified buyers don't upload again: the shop sees the I.D. the Verification Admin approved
+    const rawIdPath = (args.idPath ?? "").trim()
+    const idPath = buyer?.is_identity_verified && !rawIdPath ? null : rawIdPath
+    if (idPath !== null && !idPath.startsWith(`${shopIds[0]}/${user.id}/`)) throw new Error("Upload a photo of your I.D. so the shop can check it.")
+    // The pre-order seller decides the downpayment (scripts/33); shops without the setting take full payment
+    const { data: shopRow, error: shopError } = await supabase.from("seller_profiles").select("preorder_downpayment").eq("id", shopIds[0]).maybeSingle()
+    if (shopError && !/preorder_downpayment/.test(shopError.message)) throw new Error(`Could not check the shop's payment settings: ${shopError.message}`)
+    if (!shopError && !shopRow) throw new Error("Could not find the shop's payment settings.")
+    const downpayment = shopError ? 100 : Number(shopRow?.preorder_downpayment ?? 100)
+    if (mode === "online" && downpayment === 0 && args.paymentPlan !== "half" && args.paymentPlan !== "full") {
+      throw new Error("Choose whether to pay half or the full amount.")
+    }
+    const plan = mode === "online" ? (downpayment === 50 ? "half" : downpayment === 0 && args.paymentPlan === "half" ? "half" : "full") : null
     preOrder = { idPath, plan }
   }
 
   const productById = new Map(products.map((product) => [product.id, product]))
   // Each size is its own variant with its own price and stock (scripts/28; null before that script)
   const variantsByProduct = await loadVariants(supabase, productIds)
+  if (!variantsByProduct) throw new Error("Could not check product options and stock. Please try again or contact the administrator.")
   // Stock is checked per variant (or per product when it has none): add up repeated lines first
   const wanted = new Map<string, number>()
   const resolved = args.items.map((item) => {
     const product = productById.get(item.id)!
     if (!Number.isInteger(item.quantity) || item.quantity < 1) throw new Error(`Choose a quantity for ${product.name}.`)
-    const variants = variantsByProduct?.get(product.id) ?? []
+    const variants = variantsByProduct.get(product.id) ?? []
     // Older carts may only carry the size name
     const variant = variants.length
       ? variants.find((v) => v.id === item.variantId) ?? variants.find((v) => !item.variantId && v.name === item.variant)
@@ -128,7 +144,14 @@ async function submitOrderImpl(args: {
     wanted.set(key, (wanted.get(key) ?? 0) + item.quantity)
     return { item, product, variant }
   })
-  const orderItems = resolved.map(({ item, product, variant }) => {
+  // Store sales (scripts/53): the server decides who gets the sale price and for how many pieces.
+  // Pieces over a per-buyer or total limit become a second line at the normal price.
+  const sales = await loadRunningSales(supabase, productIds)
+  const saleUsed = new Map<string, { total: number; mine: number }>()
+  for (const sale of new Set(sales.values())) {
+    if (sale.max_per_buyer != null || sale.max_units != null) saleUsed.set(sale.id, await saleUnitsUsed(supabase, sale.id))
+  }
+  const orderItems = resolved.flatMap(({ item, product, variant }) => {
     const available = variant ? variant.stock : product.stock
     if (product.badge !== "Pre-Order" && available < (wanted.get(variant?.id ?? product.id) ?? 0)) {
       throw new Error(`${product.name}${variant ? ` (${variant.name})` : ""} does not have enough stock.`)
@@ -136,23 +159,34 @@ async function submitOrderImpl(args: {
     // The buyer pays the price of the exact variant chosen. For official-logo products a royalty (like a
     // tax) is taken from the seller's earnings and goes to BAO — recorded per unit, from the price paid.
     const linePrice = variant ? variant.price : Number(product.price)
-    const royalty = !product.is_royalty_product ? 0
+    const royaltyFor = (paid: number) => !product.is_royalty_product ? 0
       : product.royalty_percentage != null
-        ? Math.round(linePrice * (Number(product.royalty_percentage) / 100) * 100) / 100
+        ? Math.round(paid * (Number(product.royalty_percentage) / 100) * 100) / 100
         : Number(product.royalty_amount ?? 0)
-    return {
+    const line = (quantity: number, paid: number, saleId?: string) => ({
       product_id: product.id,
       seller_id: product.seller_id as string,
-      quantity: item.quantity,
-      unit_price: linePrice,
+      quantity,
+      unit_price: paid,
       original_price: linePrice,
-      royalty_amount: royalty,
+      royalty_amount: royaltyFor(paid),
       variant: variant?.name ?? item.variant ?? null,
       ...(variant ? { variant_id: variant.id } : {}),
+      ...(saleId ? { sale_id: saleId } : {}),
       product_name: product.name,
       product_image_url: product.image_url,
       pre_order: product.badge === "Pre-Order",
-    }
+    })
+    const sale = sales.get(product.id)
+    if (!sale || saleBlock(sale, buyer) || sale.store_id !== product.seller_id) return [line(item.quantity, linePrice)]
+    const used = saleUsed.get(sale.id) ?? { total: 0, mine: 0 }
+    const onSale = salePieces(sale, item.quantity, used)
+    // Count these pieces before the next line of the same sale is priced
+    saleUsed.set(sale.id, { total: used.total + onSale, mine: used.mine + onSale })
+    return [
+      ...(onSale > 0 ? [line(onSale, salePrice(linePrice, sale.percent_off), sale.id)] : []),
+      ...(item.quantity - onSale > 0 ? [line(item.quantity - onSale, linePrice)] : []),
+    ]
   })
 
   // One order per store: each store confirms, prepares and hands over its own items.
@@ -181,7 +215,7 @@ async function submitOrderImpl(args: {
     const pickup = { seller_id: storeId, pickup_location: store?.pickup_location ?? null, pickup_notes: store?.pickup_notes ?? null }
     // Pre-order: the shop checks the I.D. first; no pick-up deadline until it's ready
     const attempts = preOrder
-      ? [{ ...base, ...pickup, is_preorder: true, payment_plan: preOrder.plan, buyer_id_path: preOrder.idPath, id_status: "pending" }]
+      ? [{ ...base, ...pickup, is_preorder: true, payment_plan: preOrder.plan, buyer_id_path: preOrder.idPath, id_status: preOrder.idPath ? "pending" : "approved" }]
       // Older databases lack scripts/13 (pickup columns): retry with fewer columns.
       : [{ ...base, ...pickup }, base]
     let order: { id: string } | null = null
@@ -207,7 +241,11 @@ async function submitOrderImpl(args: {
       rows = rows.map(({ original_price: _o, royalty_amount: _r, ...rest }) => rest)
       ;({ error: itemsError } = await supabase.from("order_items").insert(rows))
     }
-    if (itemsError) throw new Error(itemsError.message)
+    if (itemsError) {
+      const { error: cleanupError } = await supabase.rpc("discard_empty_pending_order", { p_order: order.id })
+      if (cleanupError) throw new Error(`${itemsError.message} The incomplete order could not be removed: ${cleanupError.message}`)
+      throw new Error(itemsError.message)
+    }
     orderIds.push(order!.id)
   }
 

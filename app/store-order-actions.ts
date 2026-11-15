@@ -24,7 +24,7 @@ const STORE_MODULES: ModuleKey[] = ["seller", "cashier", "supply_office"]
 
 /** Service-role client — used only AFTER the caller's store membership has been checked. */
 function serviceClient() {
-  const url = process.env.SUPABASE_URL
+  const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !key) throw new Error("Missing service role configuration.")
   return createServiceClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } })
@@ -52,10 +52,10 @@ async function getBuyerIdentityImpl(orderId: string, module: ModuleKey): Promise
       return !!p?.is_restricted
     })
     .map((i) => i.product_name)
-  if (restrictedItems.length === 0) throw new Error("This order has no restricted items from your store.")
-
-  const { data: order } = await supabase.from("orders").select("buyer_id").eq("id", orderId).maybeSingle()
+  // Restricted items, or a pre-order from a verified buyer (who didn't upload an I.D. at checkout)
+  const { data: order } = await supabase.from("orders").select("buyer_id, is_preorder").eq("id", orderId).eq("seller_id", storeId).maybeSingle()
   if (!order?.buyer_id) throw new Error("Order not found")
+  if (restrictedItems.length === 0 && !order.is_preorder) throw new Error("This order has no restricted items from your store.")
 
   const service = serviceClient()
 

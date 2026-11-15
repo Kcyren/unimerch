@@ -1,4 +1,5 @@
 import {
+  BadgePercent,
   LayoutDashboard, ShieldCheck, Users, AlertOctagon, Store, ClipboardList, Building2,
   CheckSquare, BarChart2, FileText, Settings, Boxes, ShoppingCart, Package,
   Tag, CreditCard, MessageCircle, MessagesSquare, Megaphone, Wallet, Globe, UserCog, Flag, Coins, ReceiptText, HandCoins, ClipboardCheck, Warehouse, Truck, type LucideIcon,
@@ -12,7 +13,8 @@ import {
 export type ModuleKey = "verification" | "bao" | "supply_office" | "cashier" | "seller"
 
 /** `short`: one-word label for the mobile bottom tabs (defaults to `label`). */
-export type ModulePage = { perm: string | null; label: string; short?: string; href: string; icon: LucideIcon }
+/** `group`: a small heading in the desktop sidebar where the group changes (pages are listed most important first) */
+export type ModulePage = { group?: string; perm: string | null; label: string; short?: string; href: string; icon: LucideIcon }
 
 export type ModuleDef = {
   key: ModuleKey
@@ -28,14 +30,15 @@ export const MODULES: Record<ModuleKey, ModuleDef> = {
     basePath: "/admin",
     pages: [
       { perm: null,            label: "Dashboard",           href: "/admin",            icon: LayoutDashboard },
-      { perm: "queue",         label: "Verification Queue",  short: "Queue", href: "/admin/queue",      icon: ShieldCheck },
-      { perm: "users",         label: "User Management",     short: "Users", href: "/admin/users",      icon: Users },
-      { perm: "duplicates",    label: "Duplicate Detection", short: "Duplicates", href: "/admin/duplicates", icon: AlertOctagon },
-      { perm: "reports",       label: "Reported Accounts",   short: "Reports", href: "/admin/reports",    icon: Flag },
-      { perm: "organizations", label: "Seller Management",   short: "Sellers", href: "/admin/sellers",    icon: Store },
-      { perm: "cashiers",      label: "Supply Office Branches", short: "Branches", href: "/admin/cashiers",   icon: Wallet },
-      { perm: "logs",          label: "Activity Logs",       short: "Logs", href: "/admin/logs",       icon: ClipboardList },
-      { perm: "dashboards",    label: "Dashboard Admins",    short: "Admins", href: "/admin/dashboards", icon: Building2 },
+      { group: "To do", perm: "queue",         label: "Verification Queue",  short: "Queue", href: "/admin/queue",      icon: ShieldCheck },
+      { group: "To do", perm: "reports",       label: "Reported Accounts",   short: "Reports", href: "/admin/reports",    icon: Flag },
+      { group: "To do", perm: null,            label: "Support Chat",        short: "Support", href: "/admin/support",    icon: MessageCircle },
+      { group: "Accounts", perm: "users",         label: "User Management",     short: "Users", href: "/admin/users",      icon: Users },
+      { group: "Accounts", perm: "duplicates",    label: "Duplicate Detection", short: "Duplicates", href: "/admin/duplicates", icon: AlertOctagon },
+      { group: "Stores", perm: "organizations", label: "Seller Management",   short: "Sellers", href: "/admin/sellers",    icon: Store },
+      { group: "Stores", perm: "cashiers",      label: "Supply Office Branches", short: "Branches", href: "/admin/branches",   icon: Wallet },
+      { group: "Setup & logs", perm: "dashboards",    label: "Dashboard Admins",    short: "Admins", href: "/admin/dashboards", icon: Building2 },
+      { group: "Setup & logs", perm: "logs",          label: "Activity Logs",       short: "Logs", href: "/admin/logs",       icon: ClipboardList },
     ],
   },
   bao: {
@@ -44,16 +47,16 @@ export const MODULES: Record<ModuleKey, ModuleDef> = {
     basePath: "/bao",
     pages: [
       { perm: null,          label: "Dashboard",          href: "/bao",             icon: LayoutDashboard },
-      { perm: "analytics",   label: "BI Analytics", short: "Analytics",       href: "/bao/analytics",   icon: BarChart2 },
-      { perm: "royalty",     label: "Royalty Earnings", short: "Royalty",   href: "/bao/royalty",     icon: Coins },
-      { perm: "royalty",     label: "Royalty Remittances", short: "Remittances", href: "/bao/remittances", icon: HandCoins },
-      { perm: "sellers",     label: "Seller Monitoring", short: "Sellers",  href: "/bao/sellers",     icon: Store },
-      { perm: "marketplace", label: "Marketplace",        href: "/bao/browse",      icon: Store },
-      { perm: "marketplace", label: "Product Monitor", short: "Monitor",    href: "/bao/marketplace", icon: Globe },
-      { perm: "approvals",   label: "Product Approvals", short: "Approvals",  href: "/bao/approvals",   icon: CheckSquare },
-      { perm: "reports",     label: "Sales Reports", short: "Reports",      href: "/bao/reports",     icon: FileText },
-      { perm: "logs",        label: "Operational Logs", short: "Logs",   href: "/bao/logs",        icon: ClipboardList },
-      { perm: "settings",    label: "Royalty Settings", short: "Settings",   href: "/bao/settings",    icon: Settings },
+      { group: "To do", perm: "approvals",   label: "Product Approvals", short: "Approvals",  href: "/bao/approvals",   icon: CheckSquare },
+      { group: "Marketplace", perm: "marketplace", label: "Product Monitor", short: "Monitor",    href: "/bao/marketplace", icon: Globe },
+      { group: "Marketplace", perm: "marketplace", label: "Marketplace",        href: "/bao/browse",      icon: Store },
+      { group: "Marketplace", perm: "sellers",     label: "Seller Monitoring", short: "Sellers",  href: "/bao/sellers",     icon: Store },
+      { group: "Money & reports", perm: "royalty",     label: "Royalty Remittances", short: "Remittances", href: "/bao/remittances", icon: HandCoins },
+      { group: "Money & reports", perm: "royalty",     label: "Royalty Earnings", short: "Royalty",   href: "/bao/royalty",     icon: Coins },
+      { group: "Money & reports", perm: "reports",     label: "Sales Reports", short: "Reports",      href: "/bao/reports",     icon: FileText },
+      { group: "Money & reports", perm: "analytics",   label: "BI Analytics", short: "Analytics",       href: "/bao/analytics",   icon: BarChart2 },
+      { group: "Setup & logs", perm: "logs",        label: "Operational Logs", short: "Logs",   href: "/bao/logs",        icon: ClipboardList },
+      { group: "Setup & logs", perm: "settings",    label: "Royalty Settings", short: "Settings",   href: "/bao/settings",    icon: Settings },
     ],
   },
   supply_office: {
@@ -62,39 +65,38 @@ export const MODULES: Record<ModuleKey, ModuleDef> = {
     basePath: "/supply-office",
     pages: [
       { perm: null,         label: "Dashboard",        href: "/supply-office",            icon: LayoutDashboard },
-      { perm: "storefront", label: "Storefront",       href: "/supply-office/shop",       icon: Store },
-      { perm: "storefront", label: "Banners",          href: "/supply-office/banners",    icon: Megaphone },
-      { perm: "orders",     label: "Orders",           href: "/supply-office/orders",     icon: ShoppingCart },
-      { perm: "orders",     label: "Pre-order Forms", short: "Pre-orders", href: "/supply-office/preorders", icon: ClipboardCheck },
-      { perm: "messages",   label: "Buyer Messages", short: "Messages",   href: "/supply-office/messages",   icon: MessageCircle },
-      { perm: "products",   label: "Products",         href: "/supply-office/products",   icon: Package },
-      { perm: "inventory",  label: "Inventory",        href: "/supply-office/inventory",  icon: Boxes },
-      { perm: "inventory",  label: "Branch & Collab Inventory", short: "Branches", href: "/supply-office/branch-inventory", icon: Warehouse },
-      { perm: "supply",     label: "Special Orders", short: "Special",   href: "/supply-office/special-orders", icon: Truck },
-      { perm: "restricted", label: "Restricted Items", short: "Restricted", href: "/supply-office/restricted", icon: ShieldCheck },
-      { perm: "reports",    label: "Sales Reports", short: "Reports",    href: "/supply-office/reports",    icon: FileText },
-      { perm: "reports",    label: "Royalty",          href: "/supply-office/royalty",    icon: HandCoins },
-      { perm: "settings",   label: "Settings",         href: "/supply-office/settings",   icon: Settings },
+      { group: "Daily", perm: "orders",     label: "Orders",           href: "/supply-office/orders",     icon: ShoppingCart },
+      { group: "Daily", perm: "orders",     label: "Pre-order Forms", short: "Pre-orders", href: "/supply-office/preorders", icon: ClipboardCheck },
+      { group: "Daily", perm: "messages",   label: "Buyer Messages", short: "Messages",   href: "/supply-office/messages",   icon: MessageCircle },
+      { group: "Products & stock", perm: "products",   label: "Products",         href: "/supply-office/products",   icon: Package },
+      { group: "Products & stock", perm: "inventory",  label: "Inventory",        href: "/supply-office/inventory",  icon: Boxes },
+      { group: "Products & stock", perm: "inventory",  label: "Branch & Collab Inventory", short: "Branches", href: "/supply-office/branch-inventory", icon: Warehouse },
+      { group: "Products & stock", perm: "supply",     label: "Special Orders", short: "Special",   href: "/supply-office/special-orders", icon: Truck },
+      { group: "Products & stock", perm: "restricted", label: "Restricted Items", short: "Restricted", href: "/supply-office/restricted", icon: ShieldCheck },
+      { group: "Shop", perm: "products",   label: "Sales & Discounts", short: "Sales", href: "/supply-office/sales", icon: BadgePercent },
+      { group: "Shop", perm: "storefront", label: "Storefront",       href: "/supply-office/shop",       icon: Store },
+      { group: "Shop", perm: "storefront", label: "Banners",          href: "/supply-office/banners",    icon: Megaphone },
+      { group: "Reports", perm: "reports",    label: "Sales Reports", short: "Reports",    href: "/supply-office/reports",    icon: FileText },
     ],
   },
   cashier: {
     key: "cashier",
-    name: "Supply Office",
-    basePath: "/cashier",
+    name: "Supply Office Branch",
+    basePath: "/supply-branch",
     pages: [
-      { perm: null,         label: "Dashboard",           href: "/cashier",            icon: LayoutDashboard },
-      { perm: "storefront", label: "Storefront",          href: "/cashier/shop",       icon: Store },
-      { perm: "storefront", label: "Banners",             href: "/cashier/banners",    icon: Megaphone },
-      { perm: "orders",     label: "Orders",              href: "/cashier/orders",     icon: ShoppingCart },
-      { perm: "orders",     label: "Pre-order Forms", short: "Pre-orders", href: "/cashier/preorders", icon: ClipboardCheck },
-      { perm: "messages",   label: "Buyer Messages", short: "Messages",      href: "/cashier/messages",   icon: MessageCircle },
-      { perm: "products",   label: "Products",            href: "/cashier/products",   icon: Package },
-      { perm: "inventory",  label: "Inventory",           href: "/cashier/inventory",  icon: Boxes },
-      { perm: "supply",     label: "Supply Requests", short: "Supply", href: "/cashier/supply-requests", icon: Truck },
-      { perm: "restricted", label: "Restricted Items", short: "Restricted",    href: "/cashier/restricted", icon: ShieldCheck },
-      { perm: "payments",   label: "Transaction History", short: "History", href: "/cashier/payments",   icon: CreditCard },
-      { perm: "reports",    label: "Sales Reports", short: "Reports",       href: "/cashier/reports",    icon: FileText },
-      { perm: "settings",   label: "Settings",            href: "/cashier/settings",   icon: Settings },
+      { perm: null,         label: "Dashboard",           href: "/supply-branch",            icon: LayoutDashboard },
+      { group: "Daily", perm: "orders",     label: "Orders",              href: "/supply-branch/orders",     icon: ShoppingCart },
+      { group: "Daily", perm: "orders",     label: "Pre-order Forms", short: "Pre-orders", href: "/supply-branch/preorders", icon: ClipboardCheck },
+      { group: "Daily", perm: "messages",   label: "Buyer Messages", short: "Messages",      href: "/supply-branch/messages",   icon: MessageCircle },
+      { group: "Products & stock", perm: "products",   label: "Products",            href: "/supply-branch/products",   icon: Package },
+      { group: "Products & stock", perm: "inventory",  label: "Inventory",           href: "/supply-branch/inventory",  icon: Boxes },
+      { group: "Products & stock", perm: "supply",     label: "Supply Requests", short: "Supply", href: "/supply-branch/supply-requests", icon: Truck },
+      { group: "Products & stock", perm: "restricted", label: "Restricted Items", short: "Restricted",    href: "/supply-branch/restricted", icon: ShieldCheck },
+      { group: "Shop", perm: "products",   label: "Sales & Discounts", short: "Sales", href: "/supply-branch/sales", icon: BadgePercent },
+      { group: "Shop", perm: "storefront", label: "Storefront",          href: "/supply-branch/shop",       icon: Store },
+      { group: "Shop", perm: "storefront", label: "Banners",             href: "/supply-branch/banners",    icon: Megaphone },
+      { group: "Money & reports", perm: "payments",   label: "Transaction History", short: "History", href: "/supply-branch/payments",   icon: CreditCard },
+      { group: "Money & reports", perm: "reports",    label: "Sales Reports", short: "Reports",       href: "/supply-branch/reports",    icon: FileText },
     ],
   },
   seller: {
@@ -103,20 +105,20 @@ export const MODULES: Record<ModuleKey, ModuleDef> = {
     basePath: "/seller",
     pages: [
       { perm: null,         label: "Dashboard",   href: "/seller",           icon: LayoutDashboard },
-      { perm: "storefront", label: "Storefront",  href: "/seller/shop",      icon: Store },
-      { perm: "storefront", label: "Banners",     href: "/seller/banners",   icon: Megaphone },
-      { perm: "products",   label: "Products",    href: "/seller/products",  icon: Tag },
-      { perm: "orders",     label: "Orders",      href: "/seller/orders",    icon: ReceiptText },
-      { perm: "orders",     label: "Pre-order Forms", short: "Pre-orders", href: "/seller/preorders", icon: ClipboardCheck },
-      { perm: "inventory",  label: "Inventory",   href: "/seller/inventory", icon: Boxes },
-      { perm: "supply",     label: "Supply Requests", short: "Supply", href: "/seller/supply-requests", icon: Truck },
-      { perm: "analytics",  label: "Analytics",   href: "/seller/analytics", icon: BarChart2 },
-      { perm: "reports",    label: "Sales Reports", short: "Reports", href: "/seller/reports", icon: FileText },
-      { perm: "reports",    label: "Royalty",     href: "/seller/royalty",   icon: HandCoins },
-      { perm: "payments",   label: "Payments",    href: "/seller/payments",  icon: CreditCard },
-      { perm: "messages",   label: "Buyer Messages", short: "Messages", href: "/seller/messages", icon: MessageCircle },
-      { perm: "messages",   label: "BAO Messages", short: "BAO Chat", href: "/seller/chat",      icon: MessagesSquare },
-      { perm: "settings",   label: "Settings",    href: "/seller/settings",  icon: Settings },
+      { group: "Daily", perm: "orders",     label: "Orders",      href: "/seller/orders",    icon: ReceiptText },
+      { group: "Daily", perm: "orders",     label: "Pre-order Forms", short: "Pre-orders", href: "/seller/preorders", icon: ClipboardCheck },
+      { group: "Daily", perm: "messages",   label: "Buyer Messages", short: "Messages", href: "/seller/messages", icon: MessageCircle },
+      { group: "Products & stock", perm: "products",   label: "Products",    href: "/seller/products",  icon: Tag },
+      { group: "Products & stock", perm: "inventory",  label: "Inventory",   href: "/seller/inventory", icon: Boxes },
+      { group: "Shop", perm: "products",   label: "Sales & Discounts", short: "Sales", href: "/seller/sales", icon: BadgePercent },
+      { group: "Shop", perm: "storefront", label: "Storefront",  href: "/seller/shop",      icon: Store },
+      { group: "Shop", perm: "storefront", label: "Banners",     href: "/seller/banners",   icon: Megaphone },
+      { group: "Money & reports", perm: "payments",   label: "Payments",    href: "/seller/payments",  icon: CreditCard },
+      { group: "Money & reports", perm: "reports",    label: "Sales Reports", short: "Reports", href: "/seller/reports", icon: FileText },
+      { group: "Money & reports", perm: "analytics",  label: "Analytics",   href: "/seller/analytics", icon: BarChart2 },
+      { group: "Money & reports", perm: "reports",    label: "Royalty",     href: "/seller/royalty",   icon: HandCoins },
+      { group: "More", perm: "supply",     label: "Supply Requests", short: "Supply", href: "/seller/supply-requests", icon: Truck },
+      { group: "More", perm: "messages",   label: "BAO Messages", short: "BAO Chat", href: "/seller/chat",      icon: MessagesSquare },
     ],
   },
 }
@@ -156,6 +158,8 @@ export type DashboardCtx = {
   dashboardId: string
   dashboardName: string
   storeId: string | null
+  /** null means an existing seller has not yet been classified. */
+  royaltyOrganization?: boolean | null
   isMain: boolean
   permissions: string[]
   dashboards: DashboardSummary[]

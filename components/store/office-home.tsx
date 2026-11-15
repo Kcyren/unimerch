@@ -20,7 +20,7 @@ const MOVEMENT_LABELS: Record<string, string> = {
 type Product = { id: string; name: string; stock: number; status: string; badge: string; is_restricted: boolean | null; allowed_roles: string[] | null }
 
 /**
- * Overview for an office store dashboard (Supply Office, Cashier branches) — everything comes from
+ * Overview for an office store dashboard (Supply Office and its branches) — everything comes from
  * that store's own records: stock, low-stock alerts, units sold, stock movement, restricted items.
  */
 export async function OfficeHome({ ctx, title, description }: { ctx: DashboardCtx; title: string; description: string }) {
@@ -98,7 +98,7 @@ export async function OfficeHome({ ctx, title, description }: { ctx: DashboardCt
                       <td className="py-2 pr-3 text-xs text-muted-foreground">{formatDateTime(m.created_at)}</td>
                       <td className="py-2 pr-3">{m.product_name ?? "—"}</td>
                       <td className="py-2 pr-3">{MOVEMENT_LABELS[m.reason] ?? m.reason}</td>
-                      <td className={cn("py-2 text-right font-semibold tabular-nums", m.change < 0 ? "text-destructive" : "text-emerald-700")}>{m.change > 0 ? `+${m.change}` : m.change}</td>
+                      <td className={cn("py-2 text-right font-semibold tabular-nums", m.change < 0 ? "text-destructive" : "text-emerald-700 dark:text-emerald-300")}>{m.change > 0 ? `+${m.change}` : m.change}</td>
                     </tr>
                   ))}
                 </tbody>

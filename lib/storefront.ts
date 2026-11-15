@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server"
 import type { Product } from "@/components/marketplace/product-card"
 import { withPriceRange } from "@/lib/variants"
 import { ACCENTS, DEFAULT_THEME, type StorefrontTheme } from "@/lib/storefront-theme"
+import { validPosition } from "@/lib/image-position"
 
 export { ACCENTS, storefrontHref } from "@/lib/storefront-theme"
 export type { StorefrontAccent, StorefrontLayout, StorefrontTheme } from "@/lib/storefront-theme"
@@ -47,6 +48,7 @@ function parseTheme(raw: unknown): StorefrontTheme {
     layout: t.layout === "list" ? "list" : "grid",
     showBanner: t.showBanner !== false,
     tagline: typeof t.tagline === "string" && t.tagline.trim() ? t.tagline.trim() : null,
+    bannerPosition: validPosition(t.bannerPosition),
   }
 }
 
@@ -111,19 +113,23 @@ export type StorefrontProduct = Product & { category: string }
 export async function getStorefrontProducts(
   supabase: Supabase,
   storefront: Pick<Storefront, "id" | "name" | "campus">,
-  { category, page = 1 }: { category?: string | null; page?: number },
+  { category, page = 1, productIds }: { category?: string | null; page?: number; productIds?: string[] | null },
 ) {
+  if (productIds && productIds.length === 0) return { products: [] as StorefrontProduct[], total: 0 }
   const from = (page - 1) * STOREFRONT_PAGE_SIZE
   let query = supabase
     .from("products")
     .select("id, name, price, final_price, is_royalty_product, image_url, badge, stock, category", { count: "exact" })
     .eq("seller_id", storefront.id)
     .eq("status", "approved")
+    .or(`sell_until.is.null,sell_until.gt.${new Date().toISOString()}`)
     .order("created_at", { ascending: false })
     .range(from, from + STOREFRONT_PAGE_SIZE - 1)
   if (category) query = query.eq("category", category)
+  if (productIds) query = query.in("id", productIds)
 
-  const { data, count } = await query
+  const { data, count, error } = await query
+  if (error) throw new Error(`Could not load store products: ${error.message}`)
   const products: StorefrontProduct[] = (data ?? []).map((p) => ({
     id: p.id,
     name: p.name,
@@ -141,10 +147,46 @@ export async function getStorefrontProducts(
 
 /** The seller's own categories (from their approved products) with product counts. */
 export async function getStorefrontCategories(supabase: Supabase, sellerId: string) {
-  const { data } = await supabase.from("products").select("category").eq("seller_id", sellerId).eq("status", "approved")
+  const { data, error } = await supabase.from("products").select("category").eq("seller_id", sellerId).eq("status", "approved")
+    .or(`sell_until.is.null,sell_until.gt.${new Date().toISOString()}`)
+  if (error) throw new Error(`Could not load store categories: ${error.message}`)
   const counts = new Map<string, number>()
   for (const { category } of data ?? []) if (category) counts.set(category, (counts.get(category) ?? 0) + 1)
   return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([name, count]) => ({ name, count }))
+}
+
+export type StoreCollection = { id: string; name: string; productIds: string[] }
+
+/**
+ * The store's own named categories (scripts/46) with the products in each, in the seller's order.
+ * Empty until the script is run.
+ */
+export async function getStoreCollections(supabase: Supabase, storeId: string): Promise<StoreCollection[]> {
+  const { data, error } = await supabase
+    .from("store_collections")
+    .select("id, name, position, store_collection_items(product_id, position)")
+    .eq("store_id", storeId)
+    .order("position")
+    .order("created_at")
+  if (error) return []
+  return (data ?? []).map((c) => ({
+    id: c.id as string,
+    name: c.name as string,
+    productIds: ((c.store_collection_items ?? []) as { product_id: string; position: number }[])
+      .sort((a, b) => a.position - b.position).map((i) => i.product_id),
+  }))
+}
+
+/** Buyers' view: the categories that have live products, with counts */
+export async function getStorefrontCollections(supabase: Supabase, storeId: string) {
+  const collections = await getStoreCollections(supabase, storeId)
+  if (collections.length === 0) return []
+  const { data } = await supabase.from("products").select("id").eq("seller_id", storeId).eq("status", "approved")
+    .or(`sell_until.is.null,sell_until.gt.${new Date().toISOString()}`)
+  const live = new Set((data ?? []).map((p) => p.id as string))
+  return collections
+    .map((c) => ({ ...c, productIds: c.productIds.filter((id) => live.has(id)) }))
+    .filter((c) => c.productIds.length > 0)
 }
 
 /**
@@ -162,7 +204,7 @@ export async function manageStorefrontHref(supabase: Supabase, sellerId: string,
   const dash = (data ?? [])[0] as { id: string; module: string } | undefined
   if (!dash) return null
   // Straight into the storefront editor
-  if (dash.module === "cashier") return `/dashboards/switch?id=${dash.id}&next=${encodeURIComponent("/cashier/shop?edit=1")}`
+  if (dash.module === "cashier") return `/dashboards/switch?id=${dash.id}&next=${encodeURIComponent("/supply-branch/shop?edit=1")}`
   if (dash.module === "supply_office") return "/supply-office/shop?edit=1"
   return `/dashboards/switch?id=${dash.id}&next=${encodeURIComponent("/seller/shop?edit=1")}`
 }

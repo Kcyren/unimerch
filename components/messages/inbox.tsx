@@ -20,13 +20,15 @@ const FILTERS: { id: "all" | "unread" | ConversationStatus; label: string }[] = 
  * Conversation list + thread. Buyers see their conversations with stores; store staff
  * (`storeId` set) see the store's conversations with buyers. `?c=<id>` selects a conversation.
  */
-export function Inbox({ perspective, storeId, basePath, initialId, emptyHint }: {
+export function Inbox({ perspective, storeId, basePath, initialId, emptyHint, heightClass }: {
   perspective: "buyer" | "store"
   storeId?: string | null
   /** Page path used to keep ?c= in the address bar */
   basePath: string
   initialId?: string | null
   emptyHint?: React.ReactNode
+  /** Height of the whole chat box; it must fit under the page's own header so only the lists scroll */
+  heightClass?: string
 }) {
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
   const [loading, setLoading] = useState(true)
@@ -70,7 +72,7 @@ export function Inbox({ perspective, storeId, basePath, initialId, emptyHint }: 
   })
 
   return (
-    <div className="flex h-[calc(100dvh-11rem)] min-h-112 overflow-hidden rounded-2xl border border-border bg-card shadow-sm lg:h-[calc(100dvh-9rem)]">
+    <div className={cn("flex min-h-96 overflow-hidden rounded-2xl border border-border bg-card shadow-sm", heightClass ?? "h-[calc(100dvh-11rem)] lg:h-[calc(100dvh-9rem)]")}>
       {/* Conversation list (hidden on mobile while a thread is open) */}
       <aside className={cn("flex w-full flex-col border-border lg:w-80 lg:shrink-0 lg:border-r", activeId && "hidden lg:flex")} aria-label="Conversations">
         <div className="space-y-2 border-b border-border p-3">
@@ -144,7 +146,7 @@ export function Inbox({ perspective, storeId, basePath, initialId, emptyHint }: 
       </aside>
 
       {/* Thread */}
-      <section className={cn("min-w-0 flex-1", !activeId && "hidden lg:block")}>
+      <section className={cn("flex min-h-0 min-w-0 flex-1 flex-col", !activeId && "hidden lg:flex")}>
         {activeId ? (
           <ConversationThread key={activeId} conversationId={activeId} perspective={perspective} onActivity={load} onBack={() => select(null)} />
         ) : (

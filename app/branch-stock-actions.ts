@@ -15,7 +15,7 @@ const SETUP = "Branch stock requests need the latest scripts/31_supply_office_br
 const setupError = (message: string) => (/branch_stock_requests|review_branch_request|main_adjust_branch_stock|collab_stock|function .* does not exist/i.test(message) ? SETUP : message)
 
 function refresh() {
-  revalidatePath("/cashier/inventory")
+  revalidatePath("/supply-branch/inventory")
   revalidatePath("/supply-office/branch-inventory")
 }
 

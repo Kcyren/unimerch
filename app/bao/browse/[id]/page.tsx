@@ -1,5 +1,4 @@
 import Link from "next/link"
-import Image from "@/components/ui/smart-image"
 import { notFound } from "next/navigation"
 import { requireDashboard } from "@/lib/dashboards"
 import { createClient } from "@/lib/supabase/server"
@@ -7,16 +6,18 @@ import { ManagementShell } from "@/components/management/management-shell"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ProductControl } from "@/components/bao/product-control"
 import { FlagViolationForm } from "@/components/bao/flag-violation-form"
-import { Package, ShieldAlert, Store } from "lucide-react"
+import { ShieldAlert, Store } from "lucide-react"
 import { peso } from "@/lib/analytics"
-import { loadVariants } from "@/lib/variants"
+import { loadVariants, priceRangeLabel } from "@/lib/variants"
+import { ProductVariantSelector } from "@/components/bao/product-variant-selector"
+import { ProductReviewPhotos } from "@/components/bao/product-review-photos"
 import { BackLink } from "@/components/navigation/history-nav"
 import { describeAllowed } from "@/lib/campus-catalog"
 
 type ProductRow = {
   id: string; name: string; description: string | null; category: string; price: number; stock: number; badge: string; status: string
   image_url: string | null; images?: string[] | null; variations?: unknown; seller_id: string
-  is_restricted: boolean | null; allowed_roles: string[] | null; is_royalty_product: boolean | null; royalty_amount: number | null; pulled_reason?: string | null
+  is_restricted: boolean | null; allowed_roles: string[] | null; has_logo: boolean | null; is_royalty_product: boolean | null; royalty_amount: number | null; pulled_reason?: string | null
 }
 
 /** A product as BAO reviews it: details and description, with pull-out and flag-the-seller controls. No buying. */
@@ -33,34 +34,23 @@ export default async function BaoProductReviewPage({ params }: { params: Promise
     supabase.from("seller_profiles").select("id, org_name, category, status").eq("id", product.seller_id).maybeSingle(),
     supabase.from("store_violations").select("reason, severity, product_name, created_at").eq("store_id", product.seller_id).order("created_at", { ascending: false }).limit(5),
   ])
-  const images = [product.image_url, ...(Array.isArray(product.images) ? product.images : [])].filter((x, i, a): x is string => !!x && a.indexOf(x) === i)
   const variations = Array.isArray(product.variations) ? (product.variations as string[]) : []
   // Each size with its own price, stock and SKU (scripts/28)
-  const variants = (await loadVariants(supabase, [product.id]))?.get(product.id) ?? []
+  const variantMap = await loadVariants(supabase, [product.id])
+  if (!variantMap) throw new Error("Could not load product variants.")
+  const variants = variantMap.get(product.id) ?? []
+  const images = [...new Set([product.image_url, ...(Array.isArray(product.images) ? product.images : []), ...variants.map((variant) => variant.imageUrl)].filter((url): url is string => typeof url === "string" && !!url))]
 
   return (
     <ManagementShell ctx={ctx}>
       <BackLink href="/bao/browse" className="mb-3 -ml-2 rounded-lg px-2 py-1.5 font-medium text-foreground hover:bg-muted" />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_1.1fr]">
-        <div className="space-y-3">
-          <div className="relative aspect-square overflow-hidden rounded-2xl bg-muted">
-            {images[0] ? <Image src={images[0]} alt={product.name} fill className="object-cover" sizes="(max-width: 1024px) 100vw, 45vw" /> : <Package className="m-auto mt-24 size-16 text-muted-foreground/30" />}
-          </div>
-          {images.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto">
-              {images.slice(1).map((src) => (
-                <div key={src} className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-muted"><Image src={src} alt="" fill className="object-cover" sizes="64px" /></div>
-              ))}
-            </div>
-          )}
-        </div>
-
+      <ProductReviewPhotos name={product.name} images={images} variants={variants} badge={product.badge}>
         <div className="space-y-4">
           <div>
             <p className="text-xs uppercase tracking-wide text-muted-foreground">{product.category} · {product.badge} · status: {product.status}</p>
             <h1 className="mt-1 font-serif text-2xl font-semibold">{product.name}</h1>
-            <p className="mt-1 text-2xl font-bold text-gold">{peso(Number(product.price))}</p>
+            <p className="mt-1 text-2xl font-bold text-gold">{priceRangeLabel(Number(product.price), variants)}</p>
             <p className="text-sm text-muted-foreground">{product.stock} in stock</p>
           </div>
 
@@ -69,11 +59,9 @@ export default async function BaoProductReviewPage({ params }: { params: Promise
             <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">{product.description || "No description provided."}</p>
           </section>
 
+          {variants.length ? <ProductVariantSelector variants={variants} badge={product.badge} /> : <div className="rounded-lg bg-muted/40 px-3 py-2 text-sm"><p className="text-xs text-muted-foreground">Variations</p><p>{variations.length ? variations.join(", ") : "None"}</p></div>}
           <dl className="grid grid-cols-2 gap-2 text-sm">
-            <div className="rounded-lg bg-muted/40 px-3 py-2"><dt className="text-xs text-muted-foreground">Variations</dt><dd>{variants.length
-              ? <ul className="mt-0.5 space-y-0.5">{variants.map((v) => <li key={v.id}>{v.name} · {peso(v.price)} · {v.stock} in stock{v.sku ? ` · SKU ${v.sku}` : ""}</li>)}</ul>
-              : variations.length ? variations.join(", ") : "None"}</dd></div>
-            <div className="rounded-lg bg-muted/40 px-3 py-2"><dt className="text-xs text-muted-foreground">Official logo</dt><dd>{product.is_royalty_product ? `Yes · ${peso(Number(product.royalty_amount ?? 0))} royalty per sale` : "No"}</dd></div>
+            <div className="rounded-lg bg-muted/40 px-3 py-2"><dt className="text-xs text-muted-foreground">Official logo</dt><dd>{product.has_logo ? `Yes · ${product.is_royalty_product ? `${peso(Number(product.royalty_amount ?? 0))} royalty per sale` : "no royalty on new sales"}` : "No"}</dd></div>
             <div className="col-span-2 rounded-lg bg-muted/40 px-3 py-2"><dt className="text-xs text-muted-foreground">Restricted to</dt>
               <dd>{product.is_restricted ? describeAllowed(product.allowed_roles) : "Everyone"}</dd></div>
           </dl>
@@ -112,7 +100,7 @@ export default async function BaoProductReviewPage({ params }: { params: Promise
             </CardContent>
           </Card>
         </div>
-      </div>
+      </ProductReviewPhotos>
     </ManagementShell>
   )
 }

@@ -61,7 +61,7 @@ export function ListRowsSkeleton({ rows = 4, className }: { rows?: number; class
 }
 
 /**
- * Dashboard pages (Verification Admin, BAO, Supply Office, Cashier, Seller, My Account) while their
+ * Dashboard pages (Verification Admin, BAO, Supply Office, Supply Office Branch, Seller, My Account) while their
  * data loads: the same frame as the dashboard — sidebar, top bar, title, stat cards and a list.
  */
 export function DashboardSkeleton({ label = "Loading the dashboard" }: { label?: string }) {

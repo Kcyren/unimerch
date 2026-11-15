@@ -91,8 +91,10 @@ export function NotificationCenter() {
   }
 
   async function remove(id: string) {
+    if (!window.confirm("Delete this notification?")) return
+    const { error: err } = await createClient().from("notifications").delete().eq("id", id)
+    if (err) { setError(`Could not delete notification: ${err.message}`); return }
     setItems((list) => list.filter((n) => n.id !== id))
-    await createClient().from("notifications").delete().eq("id", id)
   }
 
   async function clearRead() {
@@ -100,7 +102,9 @@ export function NotificationCenter() {
     setBusy(true)
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
-    if (user) await supabase.from("notifications").delete().eq("user_id", user.id).not("read_at", "is", null)
+    if (!user) { setError("Sign in to delete notifications."); setBusy(false); return }
+    const { error: err } = await supabase.from("notifications").delete().eq("user_id", user.id).not("read_at", "is", null)
+    if (err) { setError(`Could not delete notifications: ${err.message}`); setBusy(false); return }
     setItems((list) => list.filter((n) => !n.read_at))
     setBusy(false)
   }

@@ -12,10 +12,13 @@ import { SellerProductCarousel } from "@/components/storefront/seller-product-ca
 import { getStorefront, storefrontHref } from "@/lib/storefront"
 import { loadVariants } from "@/lib/variants"
 import { BackLink } from "@/components/navigation/history-nav"
+import { InterestButton } from "@/components/marketplace/interest-button"
+import { Clock } from "lucide-react"
+import { untilLabel } from "@/lib/manila-time"
 
 const BADGE_STYLES: Record<string, string> = {
-  "Available":      "bg-emerald-100 text-emerald-700 border border-emerald-200",
-  "Pre-Order":      "bg-gold/15 text-amber-700 border border-gold/30",
+  "Available":      "bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30",
+  "Pre-Order":      "bg-gold/15 text-amber-700 dark:text-amber-300 border border-gold/30",
   "Interest Check": "bg-primary/10 text-primary border border-primary/20",
   "Sold Out":       "bg-muted text-muted-foreground border border-border",
 }
@@ -24,16 +27,18 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   const { id } = await params
   const supabase = await createClient()
 
-  const { data: product } = await supabase
+  const { data: product, error: productError } = await supabase
     .from("products")
-    .select("id, name, description, category, price, final_price, is_royalty_product, image_url, badge, stock, seller_id, variations")
+    .select("id, name, description, category, price, final_price, is_royalty_product, image_url, images, badge, stock, seller_id, variations, sell_until")
     .eq("id", id)
     .eq("status", "approved")
     .maybeSingle()
 
   // notFound() also covers restricted products the signed-in viewer isn't verified for — the
   // "approved products are public" RLS policy in scripts/5_seller_ecosystem.sql simply omits the row.
+  if (productError) throw new Error(`Could not load product: ${productError.message}`)
   if (!product) notFound()
+  if (product.sell_until && new Date(product.sell_until) <= new Date()) notFound()
 
   // Everything else only needs the product, so it is fetched together rather than one after another.
   //  • The seller is the store that owns this product (products.seller_id) — never the viewer.
@@ -41,7 +46,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   //    script, sizes are names only and share the product's price and stock.
   //  • price_max / rating_avg / rating_count arrive with scripts/28 and 26 — separate queries so older
   //    databases still load the page.
-  const [storefront, variantMap, { data: range }, { data: rating }, { data: relatedRows }] = await Promise.all([
+  const [storefront, variantMap, { data: range }, { data: rating }, { data: relatedRows, error: relatedError }, { data: { user } }] = await Promise.all([
     getStorefront(supabase, product.seller_id),
     loadVariants(supabase, [product.id]),
     supabase.from("products").select("price_max").eq("id", product.id).maybeSingle(),
@@ -51,9 +56,35 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
       .select("id, name, price, final_price, is_royalty_product, image_url, stock")
       .eq("seller_id", product.seller_id)
       .eq("status", "approved")
+      .or(`sell_until.is.null,sell_until.gt.${new Date().toISOString()}`)
       .neq("id", product.id)
       .limit(10),
+    supabase.auth.getUser(),
   ])
+  if (relatedError) throw new Error(`Could not load related products: ${relatedError.message}`)
+  const interestResult = product.badge === "Interest Check" && user
+    ? await supabase.from("product_interests").select("product_id").eq("product_id", product.id).eq("user_id", user.id).maybeSingle()
+    : null
+  if (interestResult?.error) throw new Error(`Could not load your interest: ${interestResult.error.message}`)
+  // Pre-order limit (scripts/48): how many slots are left. Ignored before the script.
+  let slotsLeft: number | null = null
+  if (product.badge === "Pre-Order") {
+    const { data: lim } = await supabase.from("products").select("preorder_limit").eq("id", product.id).maybeSingle()
+    if (lim?.preorder_limit) {
+      const { data: taken } = await supabase.rpc("preorder_taken", { p_product: product.id })
+      if (typeof taken === "number") slotsLeft = Math.max(0, Number(lim.preorder_limit) - taken)
+    }
+  }
+  // Max per buyer (scripts/55): the limit and, signed in, how many this buyer can still get
+  let perBuyer: { max: number; left: number | null } | null = null
+  if (product.badge !== "Interest Check") {
+    const { data: lim, error: limError } = await supabase.from("products").select("max_per_buyer").eq("id", product.id).maybeSingle()
+    if (!limError && lim?.max_per_buyer) {
+      const max = Number(lim.max_per_buyer)
+      const { data: had } = user ? await supabase.rpc("bought_by_me", { p_product: product.id }) : { data: null }
+      perBuyer = { max, left: typeof had === "number" ? Math.max(0, max - had) : null }
+    }
+  }
   const sellerName = storefront?.name ?? "Campus Seller"
   const sellerHref = storefrontHref(product.seller_id)
   // Buyers pay the listed price; the logo royalty is deducted from the seller's earnings and goes to BAO.
@@ -74,18 +105,37 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
       <BackLink href="/marketplace" className="mb-6" />
 
       <ProductPurchasePanel
+        images={Array.isArray(product.images) ? product.images.filter((u: unknown): u is string => typeof u === "string" && !!u) : []}
         product={{
           id: product.id, name: product.name, seller: sellerName, sellerId: product.seller_id,
           price: displayPrice, priceMax: range?.price_max != null ? Number(range.price_max) : null,
           image: product.image_url ?? "/placeholder.jpg", badge: product.badge as "Available" | "Pre-Order" | "Interest Check" | "Sold Out",
         }}
         options={{ variants, legacySizes: variants.length ? [] : variations, stock: product.stock }}
+        maxQty={perBuyer ? perBuyer.left ?? perBuyer.max : undefined}
+        interest={product.badge === "Interest Check" ? <InterestButton productId={product.id} signedIn={!!user} initialInterest={!!interestResult?.data} /> : undefined}
         header={
           <div>
             <span className={cn("inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", BADGE_STYLES[product.badge] ?? BADGE_STYLES["Available"])}>
               {product.badge}
             </span>
             <h1 className="mt-2 font-serif text-2xl font-semibold tracking-tight text-foreground">{product.name}</h1>
+            {product.sell_until && (
+              <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-foreground">
+                <Clock className="size-4 text-gold" />
+                {product.badge === "Interest Check" ? "Interest check open until" : product.badge === "Pre-Order" ? "Pre-orders open until" : "Available until"} {untilLabel(product.sell_until)}
+              </p>
+            )}
+            {perBuyer && (
+              <p className={cn("mt-1 text-sm", perBuyer.left === 0 ? "font-semibold text-destructive" : "text-muted-foreground")}>
+                Limit: {perBuyer.max} per buyer{perBuyer.left === 0 ? " · you've reached it" : perBuyer.left !== null && perBuyer.left < perBuyer.max ? ` · you can still get ${perBuyer.left}` : ""}
+              </p>
+            )}
+            {slotsLeft !== null && (
+              <p className={cn("mt-1 text-sm font-semibold", slotsLeft === 0 ? "text-destructive" : "text-amber-700 dark:text-amber-300")}>
+                {slotsLeft === 0 ? "Pre-orders are full" : `Only ${slotsLeft} pre-order slot${slotsLeft === 1 ? "" : "s"} left`}
+              </p>
+            )}
             {rating && rating.rating_count > 0 && (
               <a href="#reviews" className="mt-1 inline-flex items-center gap-1.5 text-sm hover:underline">
                 <Stars value={Number(rating.rating_avg)} size="xs" />

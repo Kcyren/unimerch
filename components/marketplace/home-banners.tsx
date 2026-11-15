@@ -5,12 +5,11 @@ import { BannerCarousel, type HomeBanner } from "./banner-carousel"
 /** Loads banners that are running right now (RLS only returns those inside their start/end window). */
 export async function HomeBanners() {
   const supabase = await createClient()
-  const { data } = await supabase
-    .from("store_banners")
-    .select("id, title, subtitle, image_url, link_url, seller_id, ends_at")
-    .order("ends_at", { ascending: true })
-    .limit(10)
-  const rows = data ?? [] // empty until scripts/26 runs
+  const query = (columns: string) => supabase.from("store_banners").select(columns).order("ends_at", { ascending: true }).limit(10)
+  let { data, error } = await query("id, title, subtitle, image_url, image_position, link_url, seller_id, ends_at")
+  // image_position arrives with scripts/51; until then show photos centred
+  if (error) ({ data, error } = await query("id, title, subtitle, image_url, link_url, seller_id, ends_at"))
+  const rows = (data ?? []) as unknown as { id: string; title: string; subtitle: string | null; image_url: string | null; image_position?: string | null; link_url: string | null; seller_id: string; ends_at: string }[] // empty until scripts/26 runs
 
   const storeIds = [...new Set(rows.map((b) => b.seller_id as string))]
   const { data: stores } = storeIds.length
@@ -23,6 +22,8 @@ export async function HomeBanners() {
     title: b.title,
     subtitle: b.subtitle,
     image_url: b.image_url,
+    image_position: b.image_position ?? null,
+    ends_at: b.ends_at,
     href: b.link_url || storefrontHref(b.seller_id),
     store: names.get(b.seller_id) ?? null,
   }))

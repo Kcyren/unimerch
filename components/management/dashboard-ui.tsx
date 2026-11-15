@@ -137,7 +137,7 @@ const STATUS_MAP: Record<StatusType, string> = {
   approved:   "bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300",
   rejected:   "bg-destructive/10 text-destructive border border-destructive/20",
   paid:       "bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300",
-  unpaid:     "bg-amber-100 text-amber-700 border border-amber-200",
+  unpaid:     "bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30",
   processing: "bg-primary/10 text-primary border border-primary/20",
   completed:  "bg-muted text-muted-foreground border border-border",
   low:        "bg-destructive/10 text-destructive border border-destructive/20",

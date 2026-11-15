@@ -7,7 +7,7 @@ import type { PickProduct, SupplyAttachment, SupplyItem, SupplyRequest } from "@
  * for the Main Supply Office. Row-level security decides what each side can read.
  */
 
-export const SUPPLY_SETUP = "Supply requests need the latest scripts/31_supply_office_branches.sql and scripts/32_performance.sql. Ask the admin to run them in Supabase."
+export const SUPPLY_SETUP = "Supply requests are unavailable. Ask the database administrator to check the setup; do not rerun old setup scripts on a live database."
 
 type Row = Omit<SupplyRequest, "requester_name" | "items" | "attachments"> & { attachments: unknown; supply_request_items?: SupplyItem[] }
 
@@ -56,11 +56,11 @@ export async function getSupplyRequest(id: string): Promise<{ request: SupplyReq
   return { request, error: null }
 }
 
-async function toPickProducts(rows: { id: string; name: string; price: number; image_url: string | null; is_royalty_product?: boolean }[]): Promise<PickProduct[]> {
+async function toPickProducts(rows: { id: string; name: string; price: number; image_url: string | null; has_logo?: boolean }[]): Promise<PickProduct[]> {
   const supabase = await createClient()
   const variants = (await loadVariants(supabase, rows.map((r) => r.id))) ?? new Map()
   return rows.map((p) => ({
-    id: p.id, name: p.name, price: Number(p.price), image: p.image_url, logo: !!p.is_royalty_product,
+    id: p.id, name: p.name, price: Number(p.price), image: p.image_url, logo: !!p.has_logo,
     sizes: (variants.get(p.id) ?? []).map((v: { id: string; name: string; price: number }) => ({ id: v.id, name: v.name, price: Number(v.price) })),
   }))
 }
@@ -70,16 +70,16 @@ export async function mainCatalog(): Promise<PickProduct[]> {
   const supabase = await createClient()
   const { data: mainStore } = await supabase.rpc("main_supply_store")
   if (!mainStore) return []
-  const { data } = await supabase.from("products").select("id, name, price, image_url, is_royalty_product")
+  const { data } = await supabase.from("products").select("id, name, price, image_url, has_logo")
     .eq("seller_id", mainStore as string).eq("status", "approved").order("name").limit(500)
-  return toPickProducts((data ?? []) as { id: string; name: string; price: number; image_url: string | null; is_royalty_product: boolean }[])
+  return toPickProducts((data ?? []) as { id: string; name: string; price: number; image_url: string | null; has_logo: boolean }[])
 }
 
 /** An organization's collaboration products (their stock is ordered from the Main office). */
 export async function collabProducts(storeId: string): Promise<PickProduct[]> {
   const supabase = await createClient()
-  const { data, error } = await supabase.from("products").select("id, name, price, image_url, is_royalty_product")
+  const { data, error } = await supabase.from("products").select("id, name, price, image_url, has_logo")
     .eq("seller_id", storeId).eq("supply_office_collab", true).neq("status", "draft").order("name")
   if (error) return []
-  return toPickProducts((data ?? []) as { id: string; name: string; price: number; image_url: string | null; is_royalty_product: boolean }[])
+  return toPickProducts((data ?? []) as { id: string; name: string; price: number; image_url: string | null; has_logo: boolean }[])
 }

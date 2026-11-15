@@ -27,9 +27,11 @@ export type ProductFilters = {
   inStock?: boolean
   sort?: SortKey
   limit?: number
+  /** Skip this many products (infinite scroll) */
+  offset?: number
 }
 
-type Row = { id: string; name: string; price: number; image_url: string | null; badge: string; stock: number; seller_id: string; rating_avg?: number; rating_count?: number; sold_count?: number; price_max?: number | null }
+type Row = { id: string; name: string; price: number; image_url: string | null; badge: string; stock: number; seller_id: string; rating_avg?: number; rating_count?: number; sold_count?: number; price_max?: number | null; sell_until?: string | null }
 
 /** Strips characters that would break a PostgREST `or()` filter. */
 export function cleanTerm(q: string) {
@@ -58,8 +60,10 @@ export async function findProducts(supabase: Supabase, f: ProductFilters): Promi
   const run = (extended: boolean) => {
     let q = supabase
       .from("products")
-      .select(`id, name, price, image_url, badge, stock, seller_id${extended ? ", rating_avg, rating_count, sold_count, price_max" : ""}`)
+      .select(`id, name, price, image_url, badge, stock, seller_id${extended ? ", rating_avg, rating_count, sold_count, price_max" : ""}, sell_until`)
       .eq("status", "approved")
+    // Products the seller stopped selling (sell_until passed) leave the marketplace; scripts/38
+    q = q.or(`sell_until.is.null,sell_until.gt.${new Date().toISOString()}`)
     const term = f.q ? cleanTerm(f.q) : ""
     if (term) q = q.or(`name.ilike.%${term}%,description.ilike.%${term}%,category.ilike.%${term}%`)
     if (f.category) q = q.eq("category", f.category)
@@ -73,12 +77,14 @@ export async function findProducts(supabase: Supabase, f: ProductFilters): Promi
     else if (sort === "price_desc") q = q.order("price", { ascending: false })
     else if (extended && sort === "rating") q = q.order("rating_avg", { ascending: false }).order("rating_count", { ascending: false })
     else if (extended && sort === "popular") q = q.order("sold_count", { ascending: false })
-    return q.order("created_at", { ascending: false }).limit(f.limit ?? 60)
+    const from = f.offset ?? 0
+    return q.order("created_at", { ascending: false }).order("id").range(from, from + (f.limit ?? 60) - 1)
   }
 
   let { data, error } = await run(true)
   const extended = !error
-  if (error) ({ data } = await run(false))
+  if (error && !/sell_until/.test(error.message)) ({ data, error } = await run(false))
+  if (error) throw new Error(`Could not load products: ${error.message}`)
   const rows = (data ?? []) as unknown as Row[]
 
   const sellerIds = [...new Set(rows.map((p) => p.seller_id))]
@@ -102,6 +108,7 @@ export async function findProducts(supabase: Supabase, f: ProductFilters): Promi
     ratingCount: p.rating_count ?? 0,
     sold: p.sold_count ?? 0,
     priceMax: p.price_max != null ? Number(p.price_max) : null,
+    sellUntil: p.sell_until ?? null,
   }))
   return extended ? products : withPriceRange(supabase, products)
 }

@@ -8,6 +8,7 @@ import { findDuplicateGroups } from "@/lib/admin"
 import { updateAccountStatus } from "../verification-actions"
 import { cn } from "@/lib/utils"
 import { ActionForm } from "@/components/ui/action-form"
+import { PagedRows } from "@/components/ui/paged-rows"
 
 export default async function DuplicatesPage() {
   const ctx = await requireDashboard("verification", "duplicates")
@@ -33,7 +34,7 @@ export default async function DuplicatesPage() {
             No duplicate I.D. numbers found.
           </div>
         )}
-        {groups.map((g) => (
+        <PagedRows variant="plain" pageSize={5} items={groups.map((g) => (
           <div key={g.idNumber} className="rounded-2xl border border-destructive/20 bg-card p-4">
             <p className="flex items-center gap-2 font-semibold text-foreground">
               <AlertOctagon className="size-4 text-destructive" />
@@ -47,7 +48,7 @@ export default async function DuplicatesPage() {
                     <Link href={`/admin/users/${a.userId}`} className="font-medium text-foreground hover:text-primary hover:underline">{a.name ?? "Unnamed user"}</Link>
                     <p className="text-xs text-muted-foreground">
                       {a.source === "profile" ? "On profile" : "In verification request"} ·{" "}
-                      <span className={cn("capitalize", a.verified && "font-semibold text-emerald-600")}>{a.verified ? "verified" : a.status.replace(/_/g, " ")}</span>
+                      <span className={cn("capitalize", a.verified && "font-semibold text-emerald-600 dark:text-emerald-400")}>{a.verified ? "verified" : a.status.replace(/_/g, " ")}</span>
                     </p>
                   </div>
                   <ActionForm action={updateAccountStatus} className="flex items-center gap-2">
@@ -62,7 +63,7 @@ export default async function DuplicatesPage() {
               ))}
             </ul>
           </div>
-        ))}
+        ))} />
       </div>
     </ManagementShell>
   )

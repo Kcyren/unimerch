@@ -6,8 +6,8 @@
  * asked once on /auth/accept-terms (lib/supabase/proxy.ts sends them there). Raise TERMS_VERSION
  * whenever the Terms or Privacy Policy change in a way people must agree to again.
  */
-export const TERMS_VERSION = "2026-10-08"
-export const TERMS_UPDATED = "October 8, 2026"
+export const TERMS_VERSION = "2026-11-10"
+export const TERMS_UPDATED = "November 10, 2026"
 
 export function hasAcceptedTerms(meta: Record<string, unknown> | null | undefined) {
   return meta?.terms_version === TERMS_VERSION

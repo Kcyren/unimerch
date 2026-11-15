@@ -37,7 +37,8 @@ export function PreorderFormEditor({ module, basePath, products, initial }: {
   const known = new Map(products.map((p) => [p.id, p]))
   for (const c of initial?.columns ?? []) for (const p of c.products) if (!known.has(p.id)) known.set(p.id, { id: p.id, name: `${p.name} (deleted)`, preOrder: false, image: null })
   const used = new Set(cells.flat())
-  const available = products.filter((p) => !used.has(p.id))
+  // Only Pre-Order items can be added: Available items are bought from stock and appear in Orders, not on a form
+  const available = products.filter((p) => p.preOrder && !used.has(p.id))
 
   const setCell = (i: number, ids: string[]) => setCells((all) => all.map((c, j) => (j === i ? ids : c)))
 
@@ -82,13 +83,14 @@ export function PreorderFormEditor({ module, basePath, products, initial }: {
         <div>
           <p className="text-sm font-medium">Size / Quantity (qty) cells *</p>
           <p className="text-xs text-muted-foreground">Each cell covers one or more products. A buyer&apos;s Medium × 2 is written as <span className="font-semibold text-foreground">M-2</span> under that product.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Only <span className="font-semibold text-foreground">Pre-Order</span> items are listed. Available items are bought from stock and appear in Orders, not on a pre-order form.</p>
           <ol className="mt-3 space-y-3">
             {cells.map((cell, i) => (
               <li key={i} className="rounded-xl border border-border bg-card p-3">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Cell {i + 1}</p>
                   {cells.length > 1 && (
-                    <button type="button" onClick={() => setCells((all) => all.filter((_, j) => j !== i))} aria-label={`Remove cell ${i + 1}`}
+                    <button type="button" onClick={() => { if (window.confirm("Remove this section from the form?")) setCells((all) => all.filter((_, j) => j !== i)) }} aria-label={`Remove cell ${i + 1}`}
                       className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="size-4" /></button>
                   )}
                 </div>
@@ -97,13 +99,14 @@ export function PreorderFormEditor({ module, basePath, products, initial }: {
                     <li key={id} className="flex items-center gap-2.5 rounded-lg border border-border bg-background p-1.5 pr-2">
                       <ProductThumb src={known.get(id)?.image} alt="" size="sm" />
                       <span className="min-w-0 flex-1 truncate text-sm font-medium">{known.get(id)?.name ?? "Product"}</span>
-                      <button type="button" onClick={() => setCell(i, cell.filter((x) => x !== id))} aria-label={`Remove ${known.get(id)?.name ?? "product"}`}
+                      {known.get(id) && !known.get(id)!.preOrder && <span className="shrink-0 rounded-full bg-muted px-1.5 text-[10px] font-semibold text-muted-foreground" title="Its buyers won't appear on this form">Not a pre-order item</span>}
+                      <button type="button" onClick={() => { if (window.confirm(`Remove "${known.get(id)?.name ?? "product"}" from this form?`)) setCell(i, cell.filter((x) => x !== id)) }} aria-label={`Remove ${known.get(id)?.name ?? "product"}`}
                         className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-destructive"><X className="size-4" /></button>
                     </li>
                   ))}
                 </ul>
                 <Button type="button" size="sm" variant="outline" className="mt-2 w-full gap-1.5 border-dashed" disabled={available.length === 0} onClick={() => setPicking(i)}>
-                  <Plus className="size-4" />{available.length ? (cell.length ? "Add another product" : "Add a product") : "All products are in a cell"}
+                  <Plus className="size-4" />{available.length ? (cell.length ? "Add another product" : "Add a product") : products.some((p) => p.preOrder) ? "All pre-order items are in a cell" : "No pre-order items yet"}
                 </Button>
               </li>
             ))}
@@ -170,8 +173,8 @@ export function PreorderFormEditor({ module, basePath, products, initial }: {
               </tbody>
             </table>
           </div>
-          {products.length === 0 && (
-            <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground"><Package className="size-4" />Add products to your store first.</p>
+          {!products.some((p) => p.preOrder) && (
+            <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground"><Package className="size-4" />Add a product with Listing Type &ldquo;Pre-Order&rdquo; first.</p>
           )}
         </div>
       </section>

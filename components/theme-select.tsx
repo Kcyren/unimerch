@@ -6,7 +6,7 @@ import { getTheme, setTheme, subscribeTheme } from "@/lib/theme"
 import { cn } from "@/lib/utils"
 
 /** Current theme; renders "light" on the server and before hydration (the default). */
-function useTheme() {
+export function useTheme() {
   return useSyncExternalStore(subscribeTheme, getTheme, () => "light" as const)
 }
 

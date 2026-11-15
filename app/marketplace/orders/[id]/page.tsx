@@ -6,6 +6,8 @@ import { getBuyerOrders } from "@/lib/orders"
 import { OrderHeader, OrderProductCard, OrderStepper, OrderTimeline, PickupLocationCard } from "@/components/orders/order-parts"
 import { OrderChat } from "@/components/orders/order-chat"
 import { PreorderPickup } from "@/components/orders/preorder-pickup"
+import { ShopClosedNotice } from "@/components/orders/shop-closed-notice"
+import { ReplacePreorderId } from "@/components/orders/replace-preorder-id"
 import { ReorderButton } from "@/components/orders/reorder-button"
 import { ReviewForm } from "@/components/reviews/review-form"
 import { Button } from "@/components/ui/button"
@@ -26,6 +28,15 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const originalTotal = order.items.reduce((sum, i) => sum + i.originalPrice * i.quantity, 0)
   const discount = Math.max(0, originalTotal - order.total)
   const isPast = ["completed", "cancelled", "refunded"].includes(order.status)
+  // Pre-order I.D. the shop couldn't accept (scripts/50): the buyer sends a new one here
+  let idFix: { reason: string | null; savedIdPath: string | null } | null = null
+  if (order.isPreorder && order.status === "pending" && order.store?.id) {
+    const { data: idRow } = await supabase.from("orders").select("id_status, id_reject_reason").eq("id", order.id).maybeSingle()
+    if (idRow?.id_status === "rejected") {
+      const { data: saved } = await supabase.from("profiles").select("saved_id_path").eq("id", user.id).maybeSingle()
+      idFix = { reason: (idRow.id_reject_reason as string | null) ?? null, savedIdPath: (saved?.saved_id_path as string | null) ?? null }
+    }
+  }
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6">
@@ -53,7 +64,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         </section>
 
         <div className="space-y-4">
-          {order.isPreorder && <PreorderPickup order={order} />}
+          {idFix && order.store && <ReplacePreorderId orderId={order.id} storeId={order.store.id} userId={user.id} reason={idFix.reason} savedIdPath={idFix.savedIdPath} />}
+          {order.store && !(["completed", "cancelled", "refunded"] as string[]).includes(order.status) && <ShopClosedNotice storeId={order.store.id} storeName={order.store.name} />}
+          {order.isPreorder && <PreorderPickup order={order} storeId={order.store?.id} />}
           <PickupLocationCard location={order.pickupLocation} notes={order.pickupNotes} storeHours={order.storeHours} deadline={order.pickupDeadline} />
 
           {/* Product summary */}

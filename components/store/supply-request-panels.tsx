@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Banknote, Check, Landmark, Loader2, PackageCheck, Pencil, Smartphone, Truck, Upload, X } from "lucide-react"
+import { Banknote, Check, Loader2, PackageCheck, Pencil, Smartphone, Truck, Upload, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ProductThumb } from "@/components/ui/product-thumb"
@@ -31,7 +31,7 @@ function useRun() {
 /** Requester: edit / cancel before it's paid, and pay the quote. */
 export function RequesterPanel({ request: r, module, basePath, storeId }: { request: SupplyRequest; module: ModuleKey; basePath: string; storeId: string }) {
   const { pending, error, run } = useRun()
-  const [method, setMethod] = useState<"gcash" | "bank" | "cash">("gcash")
+  const [method, setMethod] = useState<"gcash" | "cash">("gcash")
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const [reference, setReference] = useState("")
@@ -60,10 +60,10 @@ export function RequesterPanel({ request: r, module, basePath, storeId }: { requ
     <div className="space-y-3">
       {r.status === "approved" && (
         <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/60 p-4 dark:border-blue-500/20 dark:bg-blue-500/5">
-          <p className="text-sm font-semibold">Pay {pesoFmt(r.total)} to confirm the order <span className="font-normal text-muted-foreground">(includes {pesoFmt(r.royalty_total)} royalty)</span></p>
+          <p className="text-sm font-semibold">Pay {pesoFmt(r.total)} to confirm the order {Number(r.royalty_total) > 0 && <span className="font-normal text-muted-foreground">(includes {pesoFmt(r.royalty_total)} previous royalty)</span>}</p>
           {r.payment_method === "cash" && <p className="text-xs text-muted-foreground">You chose to pay at the Main Supply Office counter. Pay there, or switch to online below.</p>}
-          <div role="radiogroup" aria-label="Payment method" className="grid grid-cols-3 gap-1 rounded-lg bg-card p-1">
-            {([["gcash", "GCash", Smartphone], ["bank", "Bank", Landmark], ["cash", "At the counter", Banknote]] as const).map(([v, l, Icon]) => (
+          <div role="radiogroup" aria-label="Payment method" className="grid grid-cols-2 gap-1 rounded-lg bg-card p-1">
+            {([["gcash", "GCash", Smartphone], ["cash", "At the counter", Banknote]] as const).map(([v, l, Icon]) => (
               <button key={v} type="button" role="radio" aria-checked={method === v} onClick={() => setMethod(v)}
                 className={cn("flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-medium", method === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>
                 <Icon className="size-3.5" />{l}
@@ -108,7 +108,7 @@ export function RequesterPanel({ request: r, module, basePath, storeId }: { requ
 }
 
 /** Main Supply Office: review with a quote, confirm payment, and move the order along. */
-export function MainPanel({ request: r, royaltyRate }: { request: SupplyRequest; royaltyRate: number }) {
+export function MainPanel({ request: r }: { request: SupplyRequest }) {
   const { pending, error, run } = useRun()
   const [prices, setPrices] = useState<Record<string, string>>(Object.fromEntries(r.items.map((i) => [i.id, i.unit_price == null ? "" : String(i.unit_price)])))
   const [fee, setFee] = useState(String(r.delivery_fee || ""))
@@ -118,7 +118,6 @@ export function MainPanel({ request: r, royaltyRate }: { request: SupplyRequest;
   const unit = (id: string) => Number.parseFloat(prices[id])
   const priced = r.items.every((i) => Number.isFinite(unit(i.id)) && unit(i.id) >= 0)
   const itemsTotal = r.items.reduce((n, i) => n + (Number.isFinite(unit(i.id)) ? unit(i.id) * i.quantity : 0), 0)
-  const royalty = r.items.reduce((n, i) => n + (i.uses_logo && Number.isFinite(unit(i.id)) ? Math.round(unit(i.id) * royaltyRate) / 100 * i.quantity : 0), 0)
   const feeNum = r.fulfilment === "delivery" ? Number.parseFloat(fee) || 0 : 0
 
   const review = (decision: "approve" | "changes" | "decline") => run(async () => unwrap(await reviewSupplyRequest({
@@ -134,7 +133,7 @@ export function MainPanel({ request: r, royaltyRate }: { request: SupplyRequest;
         <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/50 p-4 dark:border-amber-500/20 dark:bg-amber-500/5">
           <div>
             <p className="text-sm font-semibold">Send a quote</p>
-            <p className="text-xs text-muted-foreground">Set the price per unit of each line. The royalty is added for official-logo items.</p>
+            <p className="text-xs text-muted-foreground">Set the price per unit of each line. New Supply Office quotes do not include royalty.</p>
           </div>
           <ul className="divide-y divide-border rounded-lg border border-border bg-card text-sm">
             {r.items.map((i) => (
@@ -157,14 +156,13 @@ export function MainPanel({ request: r, royaltyRate }: { request: SupplyRequest;
           )}
           <dl className="space-y-0.5 text-sm">
             <div className="flex justify-between"><dt className="text-muted-foreground">Items</dt><dd className="tabular-nums">{pesoFmt(itemsTotal)}</dd></div>
-            <div className="flex justify-between"><dt className="text-muted-foreground">Royalty ({royaltyRate}% per logo unit × units)</dt><dd className="tabular-nums">{pesoFmt(royalty)}</dd></div>
             {feeNum > 0 && <div className="flex justify-between"><dt className="text-muted-foreground">Delivery</dt><dd className="tabular-nums">{pesoFmt(feeNum)}</dd></div>}
-            <div className="flex justify-between font-semibold"><dt>Total to pay</dt><dd className="tabular-nums">{pesoFmt(itemsTotal + royalty + feeNum)}</dd></div>
+            <div className="flex justify-between font-semibold"><dt>Total to pay</dt><dd className="tabular-nums">{pesoFmt(itemsTotal + feeNum)}</dd></div>
           </dl>
           <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Note to the requester (needed when asking for changes)"
             className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm" />
           <div className="flex flex-wrap gap-2">
-            <Button disabled={pending || !priced} onClick={() => review("approve")} className="gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700">
+            <Button disabled={pending || !priced} onClick={() => review("approve")} className="gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800">
               {pending ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}Approve &amp; send quote
             </Button>
             <Button variant="outline" disabled={pending || !note.trim()} onClick={() => review("changes")}>Ask for changes</Button>
@@ -183,7 +181,7 @@ export function MainPanel({ request: r, royaltyRate }: { request: SupplyRequest;
           ) : <p className="text-xs text-muted-foreground">{r.payment_method === "cash" ? "They'll pay at the counter." : "Waiting for the requester to pay."} Mark it paid when you receive it.</p>}
           <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (optional)" className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm" />
           <div className="flex flex-wrap gap-2">
-            <Button disabled={pending} onClick={() => advance("paid", "Marked paid")} className="gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700"><Banknote className="size-4" />Mark paid</Button>
+            <Button disabled={pending} onClick={() => advance("paid", "Marked paid")} className="gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800"><Banknote className="size-4" />Mark paid</Button>
             {r.status === "payment_review" && <Button variant="outline" disabled={pending} onClick={() => advance("reject_payment", "Payment sent back")}>Not confirmed</Button>}
             {r.status === "approved" && <Button variant="outline" disabled={pending} onClick={() => { if (window.confirm("Decline this request?")) review("decline") }} className="border-destructive/30 text-destructive hover:bg-destructive/5">Decline</Button>}
           </div>
@@ -204,7 +202,7 @@ export function MainPanel({ request: r, royaltyRate }: { request: SupplyRequest;
               ? <Button disabled={pending} onClick={() => advance("out_for_delivery", "Requester told it's on the way")} className="gap-1.5"><Truck className="size-4" />Out for delivery</Button>
               : <Button disabled={pending} onClick={() => advance("ready", "Requester told it's ready")} className="gap-1.5"><PackageCheck className="size-4" />Ready for pick-up</Button>)}
             <Button disabled={pending} onClick={() => { if (window.confirm("Mark it completed? Collab stock and marketplace drafts are added to the requester now.")) advance("completed", "Completed") }}
-              className="gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700"><Check className="size-4" />{r.fulfilment === "delivery" ? "Delivered" : "Picked up"} — complete</Button>
+              className="gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800"><Check className="size-4" />{r.fulfilment === "delivery" ? "Delivered" : "Picked up"} — complete</Button>
           </div>
         </div>
       )}

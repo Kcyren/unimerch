@@ -1,16 +1,16 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import Image from "@/components/ui/smart-image"
-import { AlertTriangle, Lock, PackageSearch, Settings, LogOut, ChevronRight, Edit2, Check, Loader2 } from "lucide-react"
+import { AlertTriangle, Lock, PackageSearch, Settings, LogOut, ChevronRight, Edit2, Check, Loader2, Camera, Trash2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
-import { resetTheme } from "@/lib/theme"
+import { signOutToLogin } from "@/lib/saved-accounts"
 import { PHONE_OTP_ENABLED } from "@/lib/features"
 import { VerifiedBadge } from "@/components/verified-badge"
 import { PhoneVerification } from "@/components/account/phone-verification"
@@ -36,6 +36,9 @@ export default function AccountPage() {
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saveNotice, setSaveNotice] = useState<string | null>(null)
   const [confirmFields, setConfirmFields] = useState<string[] | null>(null)
+  const [photoBusy, setPhotoBusy] = useState(false)
+  const [photoError, setPhotoError] = useState<string | null>(null)
+  const photoInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     const supabase = createClient()
@@ -96,11 +99,37 @@ export default function AccountPage() {
     setEditing(false)
   }
 
-  async function handleSignOut() {
+  async function changePhoto(file: File | null) {
+    if (!file) return
+    setPhotoError(null)
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { setPhotoError("Use a JPG, PNG or WebP image."); return }
+    if (file.size > 3 * 1024 * 1024) { setPhotoError("Photo must be 3 MB or smaller."); return }
+    setPhotoBusy(true)
     const supabase = createClient()
-    await supabase.auth.signOut()
-    resetTheme()
-    router.push("/auth/login")
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) { setPhotoBusy(false); return }
+    const path = `${user.id}/avatar-${Date.now()}.${file.type.split("/")[1]}`
+    const { error: upErr } = await supabase.storage.from("product-images").upload(path, file, { contentType: file.type })
+    if (upErr) { setPhotoError(upErr.message); setPhotoBusy(false); return }
+    const url = supabase.storage.from("product-images").getPublicUrl(path).data.publicUrl
+    const { error } = await supabase.from("profiles").update({ avatar_url: url }).eq("id", user.id)
+    setPhotoBusy(false)
+    if (error) { setPhotoError(error.message); return }
+    setProfile((p) => (p ? { ...p, avatar_url: url } : p))
+    router.refresh()
+  }
+
+  async function removePhoto() {
+    if (!window.confirm("Remove your profile photo?")) return
+    setPhotoError(null)
+    setPhotoBusy(true)
+    const supabase = createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) { setPhotoBusy(false); return }
+    const { error } = await supabase.from("profiles").update({ avatar_url: null }).eq("id", user.id)
+    setPhotoBusy(false)
+    if (error) { setPhotoError(error.message); return }
+    setProfile((p) => (p ? { ...p, avatar_url: null } : p))
     router.refresh()
   }
 
@@ -121,14 +150,29 @@ export default function AccountPage() {
     <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6">
       {/* Profile header */}
       <div className="mb-6 flex items-center gap-4 rounded-2xl bg-linear-to-br from-primary to-primary/80 px-5 py-6 shadow-md">
-        <div className="relative flex size-16 shrink-0 items-center justify-center rounded-full bg-primary-foreground/15 text-xl font-bold text-primary-foreground ring-2 ring-gold/40">
-          {profile?.avatar_url ? <Image src={profile.avatar_url} alt="" fill className="rounded-full object-cover" sizes="64px" /> : initials}
+        <div className="relative shrink-0">
+          <div className="relative flex size-16 items-center justify-center rounded-full bg-primary-foreground/15 text-xl font-bold text-primary-foreground ring-2 ring-gold/40">
+            {profile?.avatar_url ? <Image src={profile.avatar_url} alt="" fill className="rounded-full object-cover" sizes="64px" /> : initials}
+            {photoBusy && <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40"><Loader2 className="size-5 animate-spin" /></span>}
+          </div>
+          <button type="button" onClick={() => photoInput.current?.click()} disabled={photoBusy} aria-label="Change profile photo"
+            className="absolute -bottom-1 -right-1 flex size-7 items-center justify-center rounded-full bg-gold text-primary shadow ring-2 ring-primary disabled:opacity-50">
+            <Camera className="size-3.5" />
+          </button>
+          <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
+            onChange={(e) => { void changePhoto(e.target.files?.[0] ?? null); e.target.value = "" }} />
         </div>
         <div className="flex-1 min-w-0">
           <p className="font-serif text-lg font-semibold text-primary-foreground">{profile?.full_name || "Loading…"}</p>
           <VerifiedBadge verified={verify.verified} affiliation={profile?.affiliation} className="mt-1" />
           {profile?.department && <p className="mt-1 text-sm text-primary-foreground/70">{collegeLabel(profile.department, { short: true })}{profile.course ? ` · ${programLabel(profile.course, { short: true })}` : ""}</p>}
           <p className="mt-0.5 text-xs text-gold/80">{profile?.email}</p>
+          {profile?.avatar_url && (
+            <button type="button" onClick={removePhoto} disabled={photoBusy} className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-primary-foreground/70 hover:text-primary-foreground hover:underline disabled:opacity-50">
+              <Trash2 className="size-3" />Remove photo
+            </button>
+          )}
+          {photoError && <p role="alert" className="mt-1 text-[11px] text-red-200">{photoError}</p>}
         </div>
         <button onClick={() => { setForm(editableForm(profile)); setEditing(true); setSaveNotice(null) }} className="shrink-0 rounded-lg p-2 text-primary-foreground/70 hover:bg-primary-foreground/10">
           <Edit2 className="size-4" />
@@ -216,7 +260,7 @@ export default function AccountPage() {
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground/50" />
               </Link>
             ))}
-            <button onClick={handleSignOut} className="flex w-full items-center gap-4 rounded-xl border border-destructive/20 bg-card p-4 shadow-sm transition-all hover:border-destructive/40 hover:bg-destructive/5 hover:shadow-md active:scale-[0.99]">
+            <button onClick={signOutToLogin} className="flex w-full items-center gap-4 rounded-xl border border-destructive/20 bg-card p-4 shadow-sm transition-all hover:border-destructive/40 hover:bg-destructive/5 hover:shadow-md active:scale-[0.99]">
               <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-destructive/10"><LogOut className="size-4 text-destructive" /></div>
               <div className="flex-1 min-w-0 text-left"><p className="text-sm font-medium text-destructive">Sign Out</p><p className="text-xs text-muted-foreground">Sign out of your account</p></div>
               <ChevronRight className="size-4 shrink-0 text-muted-foreground/50" />
@@ -227,7 +271,7 @@ export default function AccountPage() {
       {confirmFields && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setConfirmFields(null)}>
           <div role="alertdialog" aria-modal="true" aria-labelledby="reverify-title" className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-card p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
-            <h2 id="reverify-title" className="flex items-center gap-2 font-serif text-lg font-semibold"><AlertTriangle className="size-5 text-amber-600" />Re-verification required</h2>
+            <h2 id="reverify-title" className="flex items-center gap-2 font-serif text-lg font-semibold"><AlertTriangle className="size-5 text-amber-600 dark:text-amber-400" />Re-verification required</h2>
             <p className="mt-2 text-sm text-muted-foreground">You changed: <strong className="text-foreground">{confirmFields.join(", ")}</strong>.</p>
             <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
               <li>Your <strong>verified badge will be removed</strong> right away.</li>
@@ -236,7 +280,7 @@ export default function AccountPage() {
             </ul>
             <div className="mt-5 flex gap-3">
               <Button variant="outline" className="flex-1" onClick={() => setConfirmFields(null)}>Keep my details</Button>
-              <Button disabled={saving} className="flex-1 gap-2 bg-amber-600 text-white hover:bg-amber-700" onClick={() => handleSave(true)}>
+              <Button disabled={saving} className="flex-1 gap-2 bg-amber-700 text-white hover:bg-amber-800" onClick={() => handleSave(true)}>
                 {saving && <Loader2 className="size-4 animate-spin" />}Save &amp; re-verify
               </Button>
             </div>

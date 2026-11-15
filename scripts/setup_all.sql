@@ -1,8 +1,11 @@
 -- ============================================================
--- UniMerch — COMPLETE DATABASE SETUP (all scripts, in order)
+-- UniMerch — initial database setup (scripts through 43)
 -- Paste this WHOLE file into the Supabase SQL Editor and click Run.
--- Safe to re-run: every step checks what already exists.
--- Generated from scripts 00, 1–5, 7–13, 15, 17–20 and 22–32. Afterwards run 14_appoint_verification_admin.sql
+-- For a new database only: older scripts below can rewrite historical royalty snapshots.
+-- Do not re-run this file on a database with existing orders or remittances.
+-- After setup, run 44 through 56 separately, in number order (44_organization_royalty.sql …
+-- 56_more_nav_badges.sql). scripts/check_setup.sql shows which ones a database still needs.
+-- Also run 14_appoint_verification_admin.sql
 -- with your admin email to make that account the Verification Admin's Main Admin.
 -- ============================================================
 
@@ -17,8 +20,36 @@
 -- Run in Supabase SQL Editor (paste the WHOLE file). Safe to re-run any time.
 -- ============================================================
 
+-- The profiles table itself (fresh projects don't have it yet).
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade
+);
+alter table public.profiles enable row level security;
+
+drop policy if exists "users read own profile" on public.profiles;
+create policy "users read own profile" on public.profiles for select using (auth.uid() = id);
+drop policy if exists "users insert own profile" on public.profiles;
+create policy "users insert own profile" on public.profiles for insert with check (auth.uid() = id);
+drop policy if exists "users update own profile" on public.profiles;
+create policy "users update own profile" on public.profiles for update using (auth.uid() = id);
+
+-- Every new sign-up gets a profile row.
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id) values (new.id) on conflict (id) do nothing;
+  return new;
+end;
+$$;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute procedure public.handle_new_user();
+
+-- Profiles for accounts that already exist
+insert into public.profiles (id) select id from auth.users on conflict (id) do nothing;
+
 alter table public.profiles add column if not exists full_name            text;
-alter table public.profiles add column if not exists role                 text not null default 'buyer';
+alter table public.profiles add column if not exists role                   text not null default 'buyer';
 alter table public.profiles add column if not exists affiliation          text not null default 'external';
 alter table public.profiles add column if not exists verification_status  text not null default 'unverified';
 alter table public.profiles add column if not exists is_identity_verified boolean not null default false;
@@ -5422,3 +5453,655 @@ where schemaname in ('public', 'storage')
     or (coalesce(qual, '') || ' ' || coalesce(with_check, '')) ~ '(?<![[:alnum:]_.])(public\.)?store_access\([a-z_]'
   )
 order by tablename, policyname;
+
+
+-- ############################################################
+-- ## 33_busy_days_downpayment.sql
+-- ############################################################
+
+-- ============================================================
+-- UniMerch — pre-order busy days, seller-chosen downpayment, 3% royalty
+-- Run in Supabase SQL Editor AFTER 32_performance.sql. Paste the WHOLE file. Safe to re-run.
+--
+--   • seller_profiles.preorder_downpayment — 50 or 100 (% paid online), chosen by the pre-order seller
+--   • seller_busy_dates                    — days (or ranges) the shop can't serve pick-ups; the seller sets and cancels them
+--   • set_preorder_pickup()                — buyers can't choose a busy day; if every day in the window is busy, they may choose up to 7 days later
+--   • expire_overdue_preorders()           — a pick-up deadline that falls on a busy day moves to the next free day: no cancellation, no penalty
+--   • bao_settings                         — royalty back to 3%
+-- ============================================================
+
+alter table public.seller_profiles add column if not exists preorder_downpayment integer not null default 100;
+alter table public.seller_profiles drop constraint if exists seller_preorder_downpayment_check;
+alter table public.seller_profiles add constraint seller_preorder_downpayment_check check (preorder_downpayment in (50, 100));
+
+-- ── Busy days ─────────────────────────────────────────────────────────────
+create table if not exists public.seller_busy_dates (
+  id         uuid primary key default gen_random_uuid(),
+  store_id   uuid not null references public.seller_profiles(id) on delete cascade,
+  start_date date not null,
+  end_date   date not null,
+  note       text,
+  created_at timestamptz not null default now(),
+  check (end_date >= start_date and end_date - start_date <= 31)
+);
+create index if not exists seller_busy_dates_store_idx on public.seller_busy_dates(store_id, end_date);
+alter table public.seller_busy_dates enable row level security;
+
+drop policy if exists "anyone can see busy days" on public.seller_busy_dates;
+create policy "anyone can see busy days" on public.seller_busy_dates for select using (true);
+
+drop policy if exists "shops manage their busy days" on public.seller_busy_dates;
+create policy "shops manage their busy days" on public.seller_busy_dates for all
+  using (public.store_access(store_id, 'orders')) with check (public.store_access(store_id, 'orders'));
+
+create or replace function public.store_busy(p_store uuid, p_day date)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.seller_busy_dates where store_id = p_store and p_day between start_date and end_date);
+$$;
+grant execute on function public.store_busy(uuid, date) to authenticated;
+
+-- ── The buyer picks a pick-up day (never a busy one) ──────────────────────
+create or replace function public.set_preorder_pickup(p_order uuid, p_date date)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  o public.orders;
+  today date := (now() at time zone 'Asia/Manila')::date;
+  last_day date;
+  dash record;
+begin
+  select * into o from public.orders where id = p_order and buyer_id = auth.uid() for update;
+  if not found then raise exception 'Order not found.'; end if;
+  if not o.is_preorder or o.status <> 'ready_for_pickup' then
+    raise exception 'You can choose a pick-up day once your pre-order is ready for pick up.';
+  end if;
+  if o.pickup_deadline is not null and o.pickup_deadline < now() then
+    raise exception 'The pick-up period has ended. Message the shop.';
+  end if;
+  last_day := coalesce((o.pickup_deadline at time zone 'Asia/Manila')::date, today + 7);
+  -- The shop is busy for the whole window: the buyer may schedule up to a week later
+  if o.pickup_date is null and not exists (
+    select 1 from generate_series(today, last_day, interval '1 day') d where not public.store_busy(o.seller_id, d::date)
+  ) then
+    last_day := last_day + 7;
+  end if;
+  if p_date is null or p_date < today or p_date > last_day then
+    raise exception 'Choose a day from today up to %.', to_char(last_day, 'Mon DD');
+  end if;
+  if public.store_busy(o.seller_id, p_date) then
+    raise exception 'The shop is busy on that day. Choose another day.';
+  end if;
+  update public.orders
+  set pickup_date = p_date, pickup_deadline = (p_date::timestamp + time '23:59:59') at time zone 'Asia/Manila'
+  where id = p_order;
+  select * into dash from public.store_dashboard_path(o.seller_id);
+  if dash.dashboard_id is not null then
+    perform public.notify_dashboard(dash.dashboard_id, 'orders', 'order',
+      'Pick-up day set · #' || upper(left(o.id::text, 8)),
+      'The buyer will pick up their pre-order on ' || to_char(p_date, 'Dy, Mon DD') || '.', dash.base || '/orders');
+  end if;
+end;
+$$;
+grant execute on function public.set_preorder_pickup(uuid, date) to authenticated;
+
+-- ── Missed pick-up day: a busy shop never causes a cancellation or a penalty ──
+create or replace function public.expire_overdue_preorders()
+returns integer language plpgsql security definer set search_path = public as $$
+declare
+  o record;
+  n integer := 0;
+  fee numeric;
+  shop text;
+  d date;
+  guard integer;
+begin
+  -- 1. Deadlines that fall on a busy day move to the next free day
+  for o in
+    select ord.id, ord.buyer_id, ord.seller_id, ord.pickup_date,
+           (ord.pickup_deadline at time zone 'Asia/Manila')::date as deadline_day
+    from public.orders ord
+    where (ord.is_preorder or ord.pickup_date is not null) and ord.pickup_deadline is not null and ord.pickup_deadline < now()
+      and ord.status in ('pending', 'ready_for_pickup')
+      and public.store_busy(ord.seller_id, (ord.pickup_deadline at time zone 'Asia/Manila')::date)
+    for update of ord skip locked
+  loop
+    d := o.deadline_day;
+    guard := 0;
+    while public.store_busy(o.seller_id, d) and guard < 60 loop d := d + 1; guard := guard + 1; end loop;
+    update public.orders
+    set pickup_deadline = (d::timestamp + time '23:59:59') at time zone 'Asia/Manila',
+        pickup_date = case when o.pickup_date is not null then d else null end
+    where id = o.id;
+    perform public.notify_user(o.buyer_id, 'order', 'Pick-up day moved',
+      format('The shop is busy on your pick-up day, so it was moved to %s. No penalty applies.', to_char(d, 'Dy, Mon DD')),
+      '/marketplace/orders/' || o.id);
+  end loop;
+
+  -- 2. Everything else that's overdue is discarded (with the penalty when it was ready)
+  for o in
+    select ord.id, ord.buyer_id, ord.seller_id, ord.status from public.orders ord
+    where (ord.is_preorder or ord.pickup_date is not null) and ord.pickup_deadline is not null and ord.pickup_deadline < now()
+      and ord.status in ('pending', 'ready_for_pickup')
+      and coalesce(ord.amount_paid, 0) <= 0
+      and not exists (select 1 from public.order_status_history h where h.order_id = ord.id and h.status in ('paid', 'partially_paid'))
+    for update of ord skip locked
+  loop
+    update public.orders set status = 'cancelled' where id = o.id;
+    if o.status = 'ready_for_pickup' then
+      select preorder_penalty, org_name into fee, shop from public.seller_profiles where id = o.seller_id;
+      if coalesce(fee, 0) > 0 then
+        insert into public.buyer_penalties (buyer_id, store_id, order_id, amount)
+        values (o.buyer_id, o.seller_id, o.id, fee)
+        on conflict (order_id) do nothing;
+        perform public.notify_user(o.buyer_id, 'order', 'Pre-order not picked up',
+          format('Your pre-order from %s wasn''t picked up by your pick-up day, so it was cancelled and a ₱%s penalty was added. Pay it to order from this shop again.', coalesce(shop, 'the shop'), fee),
+          '/marketplace/account#penalties');
+      end if;
+    end if;
+    n := n + 1;
+  end loop;
+  return n;
+end;
+$$;
+revoke all on function public.expire_overdue_preorders() from public, anon;
+grant execute on function public.expire_overdue_preorders() to authenticated;
+
+-- ── Royalty: 3% ───────────────────────────────────────────────────────────
+update public.bao_settings set global_royalty_percentage = 3 where id = 1 and global_royalty_percentage is distinct from 3;
+
+notify pgrst, 'reload schema';
+
+
+-- ############################################################
+-- ## 34_branch_names.sql
+-- ############################################################
+
+-- ============================================================
+-- UniMerch — "Cashier" is gone: Supply Office (main) + Supply Office Branches per campus
+-- Run in Supabase SQL Editor AFTER 33_busy_days_downpayment.sql. Paste the WHOLE file. Safe to re-run.
+--
+--   • Branch dashboards:  "Supply Office — Bulan Campus"  →  "Supply Office Branch — Bulan Campus"
+--   • Branch stores:      "University Supply Office — …"  →  "Supply Office Branch — …"
+--   • Links:              branch pages moved from /cashier to /supply-branch (existing links redirect)
+--   • The internal module key stays 'cashier' (it's never shown to anyone).
+-- ============================================================
+
+-- Branch dashboards and their stores
+update public.dashboards
+set name = regexp_replace(name, '^(University )?Supply Office( —)', 'Supply Office Branch\2')
+where module = 'cashier' and name ~ '^(University )?Supply Office —' and name not like 'Supply Office Branch%';
+
+update public.seller_profiles sp
+set org_name = regexp_replace(sp.org_name, '^University Supply Office( —)', 'Supply Office Branch\1'),
+    category = case when sp.category = 'University Supply Office' then 'Supply Office Branch' else sp.category end,
+    description = case when sp.description = 'Official university supply office store' then 'Official supply office branch store' else sp.description end
+from public.dashboards d
+where d.module = 'cashier' and d.store_id = sp.id
+  and (sp.org_name ~ '^University Supply Office —' or sp.category = 'University Supply Office' or sp.description = 'Official university supply office store');
+
+-- New branches get a "Supply Office Branch" store
+create or replace function public.ensure_dashboard_store()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.module in ('seller','cashier') and new.store_id is null then
+    insert into public.seller_profiles (org_name, status, created_by, campus, category)
+    values (new.name, 'active', auth.uid(), new.campus, case when new.module = 'cashier' then 'Supply Office Branch' end)
+    returning id into new.store_id;
+  end if;
+  return new;
+end;
+$$;
+
+-- Where a store's dashboard lives (used by notifications)
+create or replace function public.store_dashboard_path(p_store uuid)
+returns table (dashboard_id uuid, base text)
+language sql security definer set search_path = public stable as $$
+  select d.id, case d.module when 'cashier' then '/supply-branch' when 'supply_office' then '/supply-office' else '/seller' end
+  from public.dashboards d where d.store_id = p_store limit 1;
+$$;
+
+-- Notification links inside any function that still points at the old branch path
+do $$
+declare
+  f record;
+  def text;
+begin
+  for f in
+    select p.oid from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.prokind = 'f' and pg_get_functiondef(p.oid) like '%/cashier/%'
+  loop
+    def := replace(pg_get_functiondef(f.oid), '/cashier/', '/supply-branch/');
+    execute def;
+  end loop;
+end $$;
+
+-- Links already saved in notifications
+update public.notifications set href = replace(href, '/cashier', '/supply-branch') where href like '/cashier%';
+
+notify pgrst, 'reload schema';
+
+-- Check: every Supply Office Branch
+select d.name, d.campus, d.scope from public.dashboards d where d.module = 'cashier' order by d.campus, d.name;
+
+
+-- ############################################################
+-- ## 35_support_chat.sql
+-- ############################################################
+
+-- ============================================================
+-- UniMerch — Chat Support: users chat with the Verification Admin inside the system.
+-- Run in Supabase SQL Editor AFTER 34_branch_names.sql. Paste the WHOLE file. Safe to re-run.
+-- ============================================================
+
+create table if not exists public.support_threads (
+  id              uuid primary key default gen_random_uuid(),
+  user_id         uuid not null references auth.users(id) on delete cascade,
+  topic           text not null default 'Other',
+  status          text not null default 'open' check (status in ('open','resolved')),
+  last_message    text,
+  last_message_at timestamptz not null default now(),
+  created_at      timestamptz not null default now()
+);
+
+create table if not exists public.support_messages (
+  id         uuid primary key default gen_random_uuid(),
+  thread_id  uuid not null references public.support_threads(id) on delete cascade,
+  sender_id  uuid not null references auth.users(id) on delete cascade,
+  from_admin boolean not null default false,
+  content    text not null check (length(trim(content)) > 0),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists support_threads_user_idx on public.support_threads(user_id, last_message_at desc);
+create index if not exists support_messages_thread_idx on public.support_messages(thread_id, created_at);
+
+alter table public.support_threads enable row level security;
+alter table public.support_messages enable row level security;
+
+drop policy if exists "support threads read" on public.support_threads;
+create policy "support threads read" on public.support_threads for select
+  using (user_id = auth.uid() or public.module_access('verification'));
+
+drop policy if exists "support threads open" on public.support_threads;
+create policy "support threads open" on public.support_threads for insert
+  with check (user_id = auth.uid());
+
+drop policy if exists "support threads update" on public.support_threads;
+create policy "support threads update" on public.support_threads for update
+  using (user_id = auth.uid() or public.module_access('verification'));
+
+drop policy if exists "support messages read" on public.support_messages;
+create policy "support messages read" on public.support_messages for select
+  using (exists (select 1 from public.support_threads t where t.id = thread_id
+                 and (t.user_id = auth.uid() or public.module_access('verification'))));
+
+drop policy if exists "support messages send" on public.support_messages;
+create policy "support messages send" on public.support_messages for insert
+  with check (
+    sender_id = auth.uid() and exists (
+      select 1 from public.support_threads t where t.id = thread_id
+      and ((not from_admin and t.user_id = auth.uid()) or (from_admin and public.module_access('verification')))
+    )
+  );
+
+-- Keep the thread summary current, reopen it on a new message, and notify the other side.
+create or replace function public.after_support_message()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  t record;
+  dash record;
+begin
+  select * into t from public.support_threads where id = new.thread_id;
+  update public.support_threads
+  set last_message = left(new.content, 120), last_message_at = new.created_at, status = 'open'
+  where id = new.thread_id;
+
+  if new.from_admin then
+    perform public.notify_user(t.user_id, 'message', 'Support replied', left(new.content, 120), '/marketplace/support?t=' || t.id);
+  else
+    for dash in select id from public.dashboards where module = 'verification' loop
+      perform public.notify_dashboard(dash.id, null, 'message', 'Support request: ' || t.topic, left(new.content, 120), '/admin/support?t=' || t.id);
+    end loop;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists after_support_message on public.support_messages;
+create trigger after_support_message after insert on public.support_messages
+  for each row execute procedure public.after_support_message();
+
+do $$ begin
+  alter publication supabase_realtime add table public.support_messages;
+exception when duplicate_object then null; when undefined_object then null; end $$;
+do $$ begin
+  alter publication supabase_realtime add table public.support_threads;
+exception when duplicate_object then null; when undefined_object then null; end $$;
+
+notify pgrst, 'reload schema';
+
+
+-- ############################################################
+-- ## 36_variant_options.sql
+-- ############################################################
+
+-- ============================================================
+-- UniMerch — Variant options (Design / Color / Size …) for the variant matrix
+-- Run in Supabase SQL Editor AFTER 35_support_chat.sql. Paste the WHOLE file. Safe to re-run.
+--
+--   product_variants.options  — {"Design":"Seal","Color":"Beige","Size":"Standard"} for each variant.
+--   The variant's name is still its combination label ("Seal / Beige / Standard"), so carts, orders and
+--   stock keep working unchanged.
+-- ============================================================
+
+alter table public.product_variants add column if not exists options jsonb;
+
+notify pgrst, 'reload schema';
+
+
+-- ############################################################
+-- ## 37_bao_payment_options.sql
+-- ############################################################
+
+-- ============================================================
+-- UniMerch — how sellers pay BAO (royalty remittance): GCash (BAO's QR) or manual (at BAO's office).
+-- Bank transfer is removed. Run in Supabase SQL Editor AFTER 36_variant_options.sql. Safe to re-run.
+-- ============================================================
+
+create table if not exists public.bao_payment_options (
+  id                  integer primary key default 1 check (id = 1),
+  gcash_enabled       boolean not null default false,
+  gcash_number        text,
+  gcash_account_name  text,
+  gcash_qr_url        text,
+  manual_enabled      boolean not null default true,
+  manual_location     text,
+  manual_instructions text,
+  updated_at          timestamptz not null default now()
+);
+
+insert into public.bao_payment_options (id) values (1) on conflict (id) do nothing;
+
+alter table public.bao_payment_options enable row level security;
+
+drop policy if exists "anyone signed in reads bao payment options" on public.bao_payment_options;
+create policy "anyone signed in reads bao payment options" on public.bao_payment_options
+  for select to authenticated using (true);
+
+drop policy if exists "bao manages payment options" on public.bao_payment_options;
+create policy "bao manages payment options" on public.bao_payment_options
+  for all to authenticated
+  using ((select public.module_access('bao', 'settings')))
+  with check ((select public.module_access('bao', 'settings')));
+
+-- Remittance method: 'manual' joins 'gcash' ('bank' stays valid only for old rows).
+do $$
+declare c record;
+begin
+  for c in
+    select conname from pg_constraint
+    where conrelid = 'public.royalty_remittances'::regclass and contype = 'c'
+      and pg_get_constraintdef(oid) ilike '%method%' and pg_get_constraintdef(oid) ilike '%gcash%'
+  loop
+    execute format('alter table public.royalty_remittances drop constraint %I', c.conname);
+  end loop;
+  alter table public.royalty_remittances
+    add constraint royalty_remittances_method_check check (method in ('gcash', 'manual', 'bank'));
+end $$;
+
+-- The remittance function only accepts the options BAO has switched on.
+do $$
+declare def text; fixed text;
+begin
+  select pg_get_functiondef(p.oid) into def
+  from pg_proc p where p.proname = 'submit_royalty_remittance' and p.pronamespace = 'public'::regnamespace limit 1;
+  if def is null then raise exception 'submit_royalty_remittance not found: run scripts/32_performance.sql first.'; end if;
+  fixed := replace(def,
+    $a$if p_method not in ('gcash', 'bank') then raise exception 'Choose GCash or bank transfer.'; end if;$a$,
+    $b$if not exists (select 1 from public.bao_payment_options o where o.id = 1
+         and ((p_method = 'gcash' and o.gcash_enabled) or (p_method = 'manual' and o.manual_enabled))) then
+      raise exception 'Choose one of the payment options BAO accepts.';
+    end if;$b$);
+  if fixed <> def then execute fixed; end if;
+end $$;
+
+notify pgrst, 'reload schema';
+
+
+-- ############################################################
+-- ## 38_both_downpayment_sell_until.sql
+-- ############################################################
+
+-- ============================================================
+-- UniMerch — "both" downpayment choice for pre-orders + "sell until" date for products.
+-- Run in Supabase SQL Editor AFTER 37_bao_payment_options.sql. Safe to re-run.
+-- ============================================================
+
+-- seller_profiles.preorder_downpayment: 50 = 50% only, 100 = full only, 0 = buyer chooses (50% or full)
+alter table public.seller_profiles drop constraint if exists seller_preorder_downpayment_check;
+alter table public.seller_profiles add constraint seller_preorder_downpayment_check check (preorder_downpayment in (0, 50, 100));
+
+-- products.sell_until: the seller's last selling moment; empty = sold until the seller removes it
+alter table public.products add column if not exists sell_until timestamptz;
+create index if not exists products_sell_until_idx on public.products (sell_until) where sell_until is not null;
+
+notify pgrst, 'reload schema';
+
+
+-- ############################################################
+-- ## 39_chat_spam_limits.sql
+-- ############################################################
+
+-- ============================================================
+-- UniMerch — anti-spam limits for chat. Run in Supabase SQL Editor. Safe to re-run.
+-- Buyers/senders: max 5 messages per 15 seconds, 40 per 10 minutes, and the same text
+-- cannot be sent twice within 1 minute. Store staff replies and admin support replies are not limited.
+-- ============================================================
+
+create or replace function public.limit_conversation_messages()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.kind = 'system' or new.from_store then return new; end if;
+  if (select count(*) from public.conversation_messages
+      where sender_id = new.sender_id and not from_store and created_at > now() - interval '15 seconds') >= 5 then
+    raise exception 'You are sending messages too fast. Please wait a few seconds.';
+  end if;
+  if (select count(*) from public.conversation_messages
+      where sender_id = new.sender_id and not from_store and created_at > now() - interval '10 minutes') >= 40 then
+    raise exception 'Message limit reached. Please try again in a few minutes.';
+  end if;
+  if new.kind = 'text' and exists (
+      select 1 from public.conversation_messages
+      where sender_id = new.sender_id and conversation_id = new.conversation_id and kind = 'text'
+        and content = new.content and created_at > now() - interval '1 minute') then
+    raise exception 'You already sent that message.';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists limit_conversation_messages on public.conversation_messages;
+create trigger limit_conversation_messages before insert on public.conversation_messages
+  for each row execute procedure public.limit_conversation_messages();
+
+create or replace function public.limit_support_messages()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.from_admin then return new; end if;
+  if (select count(*) from public.support_messages
+      where sender_id = new.sender_id and not from_admin and created_at > now() - interval '15 seconds') >= 5 then
+    raise exception 'You are sending messages too fast. Please wait a few seconds.';
+  end if;
+  if (select count(*) from public.support_messages
+      where sender_id = new.sender_id and not from_admin and created_at > now() - interval '10 minutes') >= 40 then
+    raise exception 'Message limit reached. Please try again in a few minutes.';
+  end if;
+  if exists (
+      select 1 from public.support_messages
+      where sender_id = new.sender_id and thread_id = new.thread_id and content = new.content
+        and created_at > now() - interval '1 minute') then
+    raise exception 'You already sent that message.';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists limit_support_messages on public.support_messages;
+create trigger limit_support_messages before insert on public.support_messages
+  for each row execute procedure public.limit_support_messages();
+
+notify pgrst, 'reload schema';
+
+
+-- ############################################################
+-- ## 40_sale_end_notifications.sql
+-- ############################################################
+
+-- ============================================================
+-- UniMerch — tell sellers when a product's "sell until" date has passed.
+-- Run in Supabase SQL Editor AFTER 38_both_downpayment_sell_until.sql. Safe to re-run.
+-- The seller portals call notify_ended_sales() when the Products page opens, so no scheduler is needed.
+-- ============================================================
+
+alter table public.products add column if not exists sale_end_notified boolean not null default false;
+
+-- A seller who extends the date should be told again when the new date passes
+create or replace function public.reset_sale_end_notified()
+returns trigger language plpgsql as $$
+begin
+  if new.sell_until is distinct from old.sell_until then new.sale_end_notified := false; end if;
+  return new;
+end;
+$$;
+drop trigger if exists reset_sale_end_notified on public.products;
+create trigger reset_sale_end_notified before update of sell_until on public.products
+  for each row execute procedure public.reset_sale_end_notified();
+
+create or replace function public.notify_ended_sales()
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  p record;
+begin
+  for p in
+    select pr.id, pr.name, pr.seller_id
+    from public.products pr
+    where pr.sell_until is not null and pr.sell_until <= now() and not pr.sale_end_notified
+      and pr.seller_id in (
+        select d.store_id from public.dashboards d
+        join public.dashboard_members m on m.dashboard_id = d.id
+        where m.user_id = auth.uid()
+      )
+  loop
+    insert into public.notifications (user_id, kind, title, body, href)
+    select m.user_id, 'product', 'Sale ended: ' || p.name,
+           'The "sell until" date passed, so this item left the marketplace. Edit the product to extend it.',
+           case d.module when 'cashier' then '/supply-branch' when 'supply_office' then '/supply-office' else '/seller' end || '/products'
+    from public.dashboards d
+    join public.dashboard_members m on m.dashboard_id = d.id
+    where d.store_id = p.seller_id;
+    update public.products set sale_end_notified = true where id = p.id;
+  end loop;
+end;
+$$;
+grant execute on function public.notify_ended_sales() to authenticated;
+
+notify pgrst, 'reload schema';
+
+
+-- ############################################################
+-- ## 41_royalty_rate_new_sales_only.sql
+-- ############################################################
+
+-- ============================================================
+-- UniMerch — a new royalty rate only affects products still on sale.
+-- Run in Supabase SQL Editor AFTER 40_sale_end_notifications.sql. Safe to re-run.
+--
+-- When BAO changes the rate:
+--   • official-logo products (the stock still left to sell) move to the new rate, and so does every
+--     order placed from then on;
+--   • orders and sales that already exist (pending, paid, remitted or not) keep the rate and the
+--     royalty amount they were placed with.
+-- Before this script a rate change also rewrote every sale not yet remitted (scripts/32).
+-- ============================================================
+
+create or replace function public.apply_royalty_rate()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.global_royalty_percentage is distinct from old.global_royalty_percentage then
+    update public.products set royalty_percentage = new.global_royalty_percentage
+    where is_royalty_product and royalty_percentage is distinct from new.global_royalty_percentage;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists apply_royalty_rate on public.bao_settings;
+create trigger apply_royalty_rate after update on public.bao_settings
+  for each row execute procedure public.apply_royalty_rate();
+
+-- Product deletion requests and BAO notifications (scripts/42 and 43).
+alter table public.products add column if not exists delete_requested_at timestamptz;
+alter table public.products add column if not exists delete_request_reason text;
+create index if not exists products_delete_requested_idx on public.products (delete_requested_at) where delete_requested_at is not null;
+
+create or replace function public.notify_product_deletion()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  bao uuid;
+  store_name text;
+  product_name text;
+  store_id uuid;
+  notice_title text;
+begin
+  if tg_op = 'UPDATE' then
+    if new.delete_requested_at is null or old.delete_requested_at is not null then
+      return new;
+    end if;
+    product_name := new.name;
+    store_id := new.seller_id;
+    notice_title := 'Product deletion requested';
+  else
+    if current_setting('unimerch.store_product_delete', true) is distinct from 'yes'
+      or old.status not in ('draft', 'pending') or auth.uid() is null
+      or not public.store_access(old.seller_id, 'products') then
+      return old;
+    end if;
+    product_name := old.name;
+    store_id := old.seller_id;
+    notice_title := 'Product deleted by store';
+  end if;
+  select coalesce(nullif(trim(sp.org_name), ''), d.name, 'Unknown store')
+    into store_name from public.seller_profiles sp
+    left join public.dashboards d on d.store_id = sp.id where sp.id = store_id;
+  for bao in select id from public.dashboards where module = 'bao' loop
+    perform public.notify_dashboard(bao, 'approvals', 'product', notice_title,
+      coalesce(store_name, 'Unknown store') || ': ' || product_name, '/bao/approvals');
+  end loop;
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists notify_product_deletion_request on public.products;
+create trigger notify_product_deletion_request after update of delete_requested_at on public.products
+  for each row execute procedure public.notify_product_deletion();
+drop trigger if exists notify_product_deleted_by_store on public.products;
+create trigger notify_product_deleted_by_store after delete on public.products
+  for each row execute procedure public.notify_product_deletion();
+
+create or replace function public.delete_store_product(p_product uuid, p_store uuid)
+returns uuid language plpgsql security invoker set search_path = public as $$
+declare
+  deleted_id uuid;
+begin
+  if auth.uid() is null or not public.store_access(p_store, 'products') then
+    raise exception 'You do not have permission to delete this product.';
+  end if;
+  perform set_config('unimerch.store_product_delete', 'yes', true);
+  delete from public.products
+    where id = p_product and seller_id = p_store and status in ('draft', 'pending')
+    returning id into deleted_id;
+  return deleted_id;
+end;
+$$;
+
+notify pgrst, 'reload schema';

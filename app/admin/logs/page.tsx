@@ -6,6 +6,7 @@ import { PageHeading } from "@/components/management/dashboard-ui"
 import { ACTION_LABELS, formatDateTime, profilesById } from "@/lib/admin"
 import { AFFILIATION_LABELS, type Affiliation } from "@/lib/roles"
 import { cn } from "@/lib/utils"
+import { PagedRows } from "@/components/ui/paged-rows"
 
 /**
  * Activity Logs — user account management only: new sign-ups, verification submissions and the
@@ -123,14 +124,13 @@ export default async function ActivityLogsPage({ searchParams }: { searchParams:
       </div>
 
       {error && (
-        <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700">
+        <p className="mt-4 rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/15 p-3 text-sm text-amber-700 dark:text-amber-300">
           Some activity could not be loaded ({error.message}). Run <code>scripts/9_admin_modules.sql</code> in Supabase.
         </p>
       )}
 
       <div className="mt-4 overflow-x-auto rounded-2xl border border-border bg-card">
-        <table className="w-full min-w-160 text-left text-sm">
-          <thead>
+        <PagedRows pageSize={15} sizes tableClassName="min-w-160 text-left" head={<thead>
             <tr className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
               <th className="px-4 py-2.5 font-medium">When</th>
               <th className="px-4 py-2.5 font-medium">Account</th>
@@ -138,12 +138,7 @@ export default async function ActivityLogsPage({ searchParams }: { searchParams:
               <th className="px-4 py-2.5 font-medium">By</th>
               <th className="px-4 py-2.5 font-medium">Details</th>
             </tr>
-          </thead>
-          <tbody>
-            {entries.length === 0 && !error && (
-              <tr><td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">No activity recorded yet.</td></tr>
-            )}
-            {entries.map((e) => (
+          </thead>} empty={<p className="px-4 py-8 text-center text-sm text-muted-foreground">No activity recorded yet.</p>} items={entries.map((e) => (
               <tr key={e.id} className="border-b border-border/60 last:border-0">
                 <td className="whitespace-nowrap px-4 py-2.5 text-xs text-muted-foreground">{formatDateTime(e.at)}</td>
                 <td className="px-4 py-2.5">
@@ -154,9 +149,7 @@ export default async function ActivityLogsPage({ searchParams }: { searchParams:
                 <td className="px-4 py-2.5 text-muted-foreground">{e.actorId ? people.get(e.actorId)?.full_name ?? "Admin" : "The user"}</td>
                 <td className="px-4 py-2.5 text-xs text-muted-foreground">{e.details || "—"}</td>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            ))} />
       </div>
     </ManagementShell>
   )

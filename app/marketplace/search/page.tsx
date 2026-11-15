@@ -194,6 +194,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             {products.length === 0 ? (
               <p className="mt-3 rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
                 No products match these filters. Try removing some.
+                <Link href="/marketplace/search" className="mx-auto mt-3 flex w-fit rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted">Clear filters</Link>
               </p>
             ) : (
               <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">

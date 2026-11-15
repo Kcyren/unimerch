@@ -11,8 +11,8 @@ export default async function NewSellerPage() {
     <ManagementShell ctx={ctx}>
       <BackLink href="/admin/sellers" className="mb-4 -ml-2 rounded-lg px-2 py-1.5 font-medium text-foreground hover:bg-muted" />
       <PageHeading
-        title="Create Organization"
-        description="Register an accredited organization. It gets its own storefront and Seller Dashboard; you appoint the dashboard's Main Admin."
+        title="Create seller"
+        description="Create a seller storefront and dashboard, choose its campus and seller type, and appoint its Main Admin."
       />
       <div className="mt-6 max-w-lg">
         <CreateSellerForm />

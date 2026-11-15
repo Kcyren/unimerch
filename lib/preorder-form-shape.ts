@@ -15,7 +15,7 @@ export type PreorderFormRow = {
   buyerName: string
   course: string | null
   contact: string | null
-  /** product id → e.g. "M-2, L-1" */
+  /** product id → e.g. "M-2, L-1"; one line per design/color: "White: M-2, L-1\nBlue: S-1" */
   cells: Record<string, string>
   /** product id → units */
   quantities: Record<string, number>
@@ -36,7 +36,28 @@ export type PreorderFormRow = {
 }
 
 /** Stock of a form's products: product id → total and per size */
-export type FormStock = Record<string, { name: string; image: string | null; stock: number; sizes: { id: string; name: string; stock: number }[] }>
+export type FormStock = Record<string, { name: string; image: string | null; stock: number; sizes: { id: string; name: string; stock: number; group: string; size: string }[] }>
+
+/** "SORSU / White / M" → { group: "SORSU / White", size: "M" }; "M" → { group: "", size: "M" } */
+export function splitVariant(name: string | null): { group: string; size: string } {
+  const parts = (name ?? "").split(" / ").map((p) => p.trim()).filter(Boolean)
+  if (parts.length <= 1) return { group: "", size: shortSize(parts[0] ?? "") }
+  return { group: parts.slice(0, -1).join(" / "), size: shortSize(parts[parts.length - 1]) }
+}
+
+function shortSize(v: string) {
+  return SIZE_CODES[v.toLowerCase()] ?? v
+}
+
+/** A product's ordered lines as a short cell: sizes grouped under their design / color */
+export function cellText(lines: { variant: string | null; quantity: number }[]): string {
+  const groups = new Map<string, string[]>()
+  for (const l of lines) {
+    const { group, size } = splitVariant(l.variant)
+    groups.set(group, [...(groups.get(group) ?? []), size ? `${size}-${l.quantity}` : String(l.quantity)])
+  }
+  return [...groups].map(([g, parts]) => (g ? `${g}: ${parts.join(", ")}` : parts.join(", "))).join("\n")
+}
 
 const SIZE_CODES: Record<string, string> = {
   "extra small": "XS", "x-small": "XS", xsmall: "XS", small: "S", medium: "M", large: "L",

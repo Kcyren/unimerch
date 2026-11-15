@@ -5,7 +5,7 @@ import { BackLink } from "@/components/navigation/history-nav"
 import { PreorderFormsIndex, type FormRecord, type FormSummary } from "@/components/store/preorder-forms-index"
 import { PreorderFormView } from "@/components/store/preorder-form-view"
 import { PreorderFormEditor, type PickableProduct } from "@/components/store/preorder-form-editor"
-import { formRows, loadFormStock, loadForms, loadPurchases } from "@/lib/preorder-forms"
+import { formRows, loadAwaitingPayment, loadFormStock, loadForms, loadPurchases } from "@/lib/preorder-forms"
 import { createClient } from "@/lib/supabase/server"
 import { MODULES, type DashboardCtx } from "@/lib/modules"
 
@@ -56,8 +56,11 @@ export async function PreorderFormsPage({ ctx }: { ctx: DashboardCtx }) {
 export async function PreorderFormPage({ ctx, formId, query }: { ctx: DashboardCtx; formId: string; query?: string }) {
   if (!isUuid(formId)) notFound()
   const storeId = ctx.storeId ?? ""
-  const [{ forms, error }, { purchases, error: purchaseError }] = await Promise.all([loadForms(storeId), loadPurchases(storeId)])
+  const supabase = await createClient()
+  await supabase.rpc("notify_pickup_reminders").then(() => {}, () => {}) // scripts/48; ignored until it is run
+  const [{ forms, error }, { purchases, error: purchaseError }, awaitingMap] = await Promise.all([loadForms(storeId), loadPurchases(storeId), loadAwaitingPayment(storeId)])
   const form = forms.find((f) => f.id === formId)
+  const awaiting = Object.fromEntries([...awaitingMap].filter(([id]) => form?.columns.some((c) => c.products.some((p) => p.id === id))))
   if (!error && !form) notFound()
   const stock = form ? await loadFormStock(form.columns.flatMap((c) => c.products.map((p) => p.id))) : {}
   const base = MODULES[ctx.module].basePath
@@ -68,7 +71,7 @@ export async function PreorderFormPage({ ctx, formId, query }: { ctx: DashboardC
       <PageHeading title={form?.title ?? "Pre-order Form"} description="Who pre-ordered which size, in queue order, how much they paid, and whether it's ready or picked up." />
       {problem || !form
         ? <SetupNotice message={problem ?? "Form not found."} />
-        : <PreorderFormView form={form} storeName={ctx.dashboardName} rows={formRows(form, purchases)} stock={stock} module={ctx.module}
+        : <PreorderFormView form={form} storeName={ctx.dashboardName} rows={formRows(form, purchases)} stock={stock} awaiting={awaiting} module={ctx.module}
             editHref={`${base}/preorders/${form.id}/edit`} initialQuery={query} />}
     </ManagementShell>
   )

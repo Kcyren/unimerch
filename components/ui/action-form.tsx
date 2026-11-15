@@ -13,11 +13,13 @@ export function ActionForm({
   action,
   className,
   onSubmit,
+  confirmMessage,
   children,
 }: {
   action: (formData: FormData) => Promise<ActionResult<unknown>>
   className?: string
   onSubmit?: React.FormEventHandler<HTMLFormElement>
+  confirmMessage?: string
   children: React.ReactNode
 }) {
   const [state, formAction] = useActionState(
@@ -25,7 +27,10 @@ export function ActionForm({
     null,
   )
   return (
-    <form action={formAction} onSubmit={onSubmit} className={className}>
+    <form action={formAction} onSubmit={(event) => {
+      if (confirmMessage && !window.confirm(confirmMessage)) { event.preventDefault(); return }
+      onSubmit?.(event)
+    }} className={className}>
       {children}
       {state && !state.ok && (
         <p role="alert" className={cn("flex w-full basis-full items-start gap-1.5 text-xs text-destructive")}>

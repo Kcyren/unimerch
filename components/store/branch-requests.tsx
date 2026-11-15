@@ -239,7 +239,7 @@ function RequestRow({ r, mode, branchName }: { r: BranchRequest; mode: "branch" 
               <Button size="sm" onClick={() => setOpen(true)} className="gap-1.5">{restock ? "Review & send" : "Review return"}</Button>
             ) : (
               <Button size="sm" variant="ghost" disabled={pending} className="h-7 px-2 text-xs text-muted-foreground"
-                onClick={() => run(async () => unwrap(await withdrawBranchRequest(r.id)), "Request withdrawn")}>Withdraw</Button>
+                onClick={() => { if (window.confirm("Withdraw this request?")) run(async () => unwrap(await withdrawBranchRequest(r.id)), "Request withdrawn") }}>Withdraw</Button>
             )}
           </div>
         )}
@@ -254,7 +254,7 @@ function RequestRow({ r, mode, branchName }: { r: BranchRequest; mode: "branch" 
             detail={<>{restock ? "Asked for" : "Returning"} {r.quantity} · {when(r.created_at)}</>} />}
           footer={<>
             <Button variant="outline" disabled={pending} onClick={() => review("decline")} className="gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/5"><X className="size-4" />Decline</Button>
-            <Button disabled={pending || !(Number(qty) >= 1)} onClick={() => review(restock ? "fulfil" : "approve")} className="ml-auto gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700">
+            <Button disabled={pending || !(Number(qty) >= 1)} onClick={() => review(restock ? "fulfil" : "approve")} className="ml-auto gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800">
               {pending ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}{restock ? `Send ${qty || 0}` : "Approve return"}
             </Button>
           </>}>

@@ -46,6 +46,7 @@ export function VerifyForm({
   defaultCampus,
   defaultBirthday,
   onSubmitted,
+  previous = null,
 }: {
   userId: string
   defaultAffiliation: Affiliation
@@ -57,7 +58,17 @@ export function VerifyForm({
   defaultBirthday?: string | null
   /** When set, called after a successful submit instead of redirecting to /verify/submitted. */
   onSubmitted?: () => void
+  /**
+   * The declined / sent-back request (scripts/49). Documents the reviewer did NOT ask to fix can be
+   * kept, so a student told "wrong COR" only uploads a new COR.
+   */
+  previous?: { id: string; documentUrl: string | null; corUrl: string | null; fixItems: string[] } | null
 }) {
+  const fix = new Set(previous?.fixItems ?? [])
+  // Only when the reviewer said what to fix; an unspecified decline asks for everything again
+  const canKeep = (kind: "id" | "cor") => !!previous && fix.size > 0 && !fix.has(kind) && !!(kind === "id" ? previous.documentUrl : previous.corUrl)
+  const [keepId, setKeepId] = useState(() => canKeep("id"))
+  const [keepCor, setKeepCor] = useState(() => canKeep("cor"))
   const router = useRouter()
     const [affiliation, setAffiliation] = useState<Affiliation>(
     defaultAffiliation === "external" ? "student" : defaultAffiliation,
@@ -108,11 +119,11 @@ export function VerifyForm({
       setError(placeError)
       return
     }
-    if (!idFile) {
+    if (!idFile && !keepId) {
       setError("Please attach your school / employee I.D.")
       return
     }
-    if (needsCor && !corFile) {
+    if (needsCor && !corFile && !keepCor) {
       setError("Students must also attach their Certificate of Registration (COR).")
       return
     }
@@ -144,15 +155,16 @@ export function VerifyForm({
     }
 
     let uploadMessage = ""
-    const idPath = await upload("id", idFile)
-    const corPath = needsCor && corFile ? await upload("cor", corFile) : null
+    // Kept documents reuse last time's file instead of uploading again
+    const idPath = keepId ? previous!.documentUrl : idFile ? await upload("id", idFile) : null
+    const corPath = !needsCor ? null : keepCor ? previous!.corUrl : corFile ? await upload("cor", corFile) : null
     if (!idPath || (needsCor && !corPath)) {
       setError(`Could not upload your documents${uploadMessage ? ` (${uploadMessage})` : ""}. Please try again.`)
       setLoading(false)
       return
     }
 
-    const { error: insertError } = await supabase.from("verification_requests").insert({
+    const row: Record<string, unknown> = {
       user_id: userId,
       full_name: fullName.trim(),
       student_employee_id: studentId.trim(),
@@ -163,7 +175,11 @@ export function VerifyForm({
       cor_url: corPath,
       claimed_affiliation: affiliation,
       status: "pending",
-    })
+    }
+    let { error: insertError } = await supabase.from("verification_requests").insert(previous ? { ...row, previous_request: previous.id } : row)
+    if (insertError && /previous_request/.test(insertError.message)) {
+      ;({ error: insertError } = await supabase.from("verification_requests").insert(row)) // before scripts/49
+    }
 
     if (insertError) {
       setError(`Your documents uploaded but we couldn't submit the request (${insertError.message}). Please try again.`)
@@ -201,6 +217,18 @@ export function VerifyForm({
           <AlertCircle className="size-4" />
           <AlertDescription>{error}</AlertDescription>
         </Alert>
+      )}
+
+      {fix.size > 0 && (
+        <div className="rounded-lg border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+          <p className="font-semibold">Please fix:</p>
+          <ul className="mt-1 list-disc pl-5">
+            {fix.has("id") && <li>Your School / employee I.D.: upload a new photo</li>}
+            {fix.has("cor") && <li>Your Certificate of Registration (COR): upload a new one</li>}
+            {fix.has("details") && <li>Your details: check your name, I.D. number and course</li>}
+          </ul>
+          {(canKeep("id") || canKeep("cor")) && <p className="mt-1 text-xs">Everything else you sent last time is kept, so you don&apos;t need to upload it again.</p>}
+        </div>
       )}
 
       <div className="flex flex-col gap-2">
@@ -266,6 +294,10 @@ export function VerifyForm({
         file={idFile}
         onPick={(f) => { const err = validate(f); setError(err); if (!err) setIdFile(f) }}
         onClear={() => setIdFile(null)}
+        mustReplace={fix.has("id")}
+        kept={keepId}
+        onReplaceKept={() => setKeepId(false)}
+        onKeep={canKeep("id") ? () => { setKeepId(true); setIdFile(null) } : undefined}
       />
 
       {needsCor && (
@@ -274,6 +306,10 @@ export function VerifyForm({
           file={corFile}
           onPick={(f) => { const err = validate(f); setError(err); if (!err) setCorFile(f) }}
           onClear={() => setCorFile(null)}
+          mustReplace={fix.has("cor")}
+          kept={keepCor}
+          onReplaceKept={() => setKeepCor(false)}
+          onKeep={canKeep("cor") ? () => { setKeepCor(true); setCorFile(null) } : undefined}
         />
       )}
 
@@ -306,16 +342,42 @@ function DocPicker({
   file,
   onPick,
   onClear,
+  mustReplace = false,
+  kept = false,
+  onReplaceKept,
+  onKeep,
 }: {
   label: string
   file: File | null
   onPick: (f: File) => void
   onClear: () => void
+  /** The reviewer asked for a new one */
+  mustReplace?: boolean
+  /** Using the file sent last time */
+  kept?: boolean
+  onReplaceKept?: () => void
+  /** Go back to last time's file */
+  onKeep?: () => void
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
+  if (kept) {
+    return (
+      <div className="flex flex-col gap-2">
+        <Label>{label}</Label>
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-300/60 bg-emerald-50 px-4 py-3 dark:border-emerald-500/30 dark:bg-emerald-500/10">
+          <div className="flex min-w-0 items-center gap-3">
+            <FileText className="size-5 shrink-0 text-emerald-700 dark:text-emerald-400" />
+            <p className="text-sm">Using the one you sent last time</p>
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={onReplaceKept}>Replace</Button>
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="flex flex-col gap-2">
-      <Label>{label}</Label>
+      <Label>{label}{mustReplace && <span className="ml-2 rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-semibold text-destructive">Upload a new one</span>}</Label>
+      {onKeep && !file && <button type="button" onClick={onKeep} className="self-start text-xs font-medium text-primary hover:underline">Keep the one I sent last time</button>}
       <input
         ref={inputRef}
         type="file"
@@ -336,7 +398,7 @@ function DocPicker({
             type="button"
             variant="ghost"
             size="icon"
-            onClick={() => { onClear(); if (inputRef.current) inputRef.current.value = "" }}
+            onClick={() => { if (window.confirm("Remove this file?")) { onClear(); if (inputRef.current) inputRef.current.value = "" } }}
             aria-label="Remove file"
           >
             <X className="size-4" />

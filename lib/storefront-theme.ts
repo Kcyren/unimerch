@@ -9,6 +9,8 @@ export type StorefrontTheme = {
   layout: StorefrontLayout
   showBanner: boolean
   tagline: string | null
+  /** Which part of the cover photo shows ("x% y%", lib/image-position.ts); null = centred */
+  bannerPosition?: string | null
 }
 
 export const DEFAULT_THEME: StorefrontTheme = { accent: "maroon", layout: "grid", showBanner: true, tagline: null }

@@ -70,12 +70,24 @@ UniMerch centralizes campus selling under university oversight. Every product is
 - Store pages, store directory, follow stores, product reviews and ratings
 - Cart that syncs across devices, checkout with GCash / bank receipt upload or walk-in payment
 - Pre-orders with a pick-up date, ID check at the counter, and a penalty for unclaimed pre-orders
+- Checkout requires a successfully uploaded GCash receipt and a successful variant stock check. For pre-orders, the shop can require half or full payment or let the buyer choose.
 - Order tracking, reorder, in-app chat with sellers, and live notifications
 - Restricted items shown only to eligible buyers (verified student / faculty / staff, or guest)
 
 **For sellers (organizations)**
 - Customizable storefront (logo, banner, accent color, layout) with a live preview
 - Add and edit products with sizes, prices, stock, photos, payment options and restrictions
+- For Design / Color / Size products, choose a design and color, select its sizes, and enter stock and a group photo in the same section. Photos apply to all sizes of that design and color; products with only design or color group photos by that option. Existing differing photos remain until replaced. Select sizes separately for bulk stock. Zero stock means sold out. Page through sizes when there are more than six; pricing can also be set per design.
+- New design/color groups start without sizes. Complete the price and stock for newly selected sizes before switching groups; optional photos and SKUs can be added later. The read-only overview shows the groups, sizes and photo assignments currently in the editor. Changes are saved only when the product or sizes are saved.
+- The list at the bottom of the variant editor names combinations that still need a valid price or stock. Zero stock is valid; blank stock is also allowed for pre-orders and stock managed by the Main Supply Office.
+- Drafts treat ₱0 as an unfinished price. Their displayed range uses entered positive prices and flags missing ones; every variant must have a price of at least ₱0.01 before submission for review.
+- In the marketplace, a photo shared by multiple variants does not automatically choose a size. Buyers select their options before ordering; mixed photos are not previewed as if they were one shared photo.
+- Buyer product pages and purchase sheets show design, color, size and other options in order. Choices that do not match earlier selections or are out of stock are disabled; pre-orders can be selected without current stock.
+- Product photos in the marketplace and BAO review, chat photos, and supply-request design photos open in a centered in-app viewer. Use the arrows to browse, zoom to inspect, and Escape or Close to return.
+- In BAO product review, product and variant photos appear inside the product card. See the product's total stock and expand the variant list for totals per design and color, plus each option's price and stock. Colors without a photo show "No photo added" and cannot open a photo viewer. BAO reviews these values without changing stock.
+- Seller inventory groups variants by design and color, with each option's price, stock and stock-update action. Collaboration stock continues to be ordered from the Main Supply Office. BAO Product Monitor shows the same variant details read-only and retains its pull-out and restore controls.
+- On the BAO product-details page, select design, color and size in order to inspect the matching price and stock; unavailable combinations are disabled. The full variant list remains available for reviewing sold-out options.
+- BAO product-details photos follow the selected design and color when matching variants share a photo. Otherwise the current image stays visible with a warning. A gallery photo selects its design and color only when those matches are unambiguous and available; size remains a separate choice.
 - Orders, payments, inventory, banners, buyer chat and a chat with the BAO
 - Sales reports sent to the BAO, and official-logo royalty remittance
 
@@ -154,7 +166,7 @@ NEXT_PUBLIC_PHONE_OTP_ENABLED=false
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase public (anon / publishable) key |
-| `SUPABASE_URL` | Same project URL, used by server code |
+| `SUPABASE_URL` | Optional. Same project URL for server code; falls back to `NEXT_PUBLIC_SUPABASE_URL` |
 | `SUPABASE_SERVICE_ROLE_KEY` | **Secret.** Server-only key used for admin tasks such as creating seller logins and changing store login emails. Never expose it in the browser. |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Optional, enables Google sign-in |
 | `NEXT_PUBLIC_PHONE_OTP_ENABLED` | `true` once an SMS provider is connected; phone numbers then need a 6-digit code |

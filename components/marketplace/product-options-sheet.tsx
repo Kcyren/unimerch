@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation"
 import { Loader2, Minus, Plus, ShoppingCart, X, Zap } from "lucide-react"
 import { useCart, type CartItem } from "@/lib/cart-context"
 import { BUY_NOW_CHECKOUT, setBuyNowItem } from "@/lib/buy-now"
-import { VariantPicker, describeSelection, usePurchaseOptions, type PurchaseOptions, type Selection } from "@/components/marketplace/variant-picker"
+import { VariantPicker, describeSelection, usePurchaseOptions, usesOptionRows, type PurchaseOptions, type Selection } from "@/components/marketplace/variant-picker"
 import { cn } from "@/lib/utils"
 
 export type SheetProduct = {
@@ -74,6 +74,7 @@ export function ProductOptionsSheet({
   const { options, failed } = usePurchaseOptions(product.id, product.options)
   const [sel, setSel] = useState<Selection>({ variant: null, legacySize: null })
   const [quantity, setQuantity] = useState(1)
+  const [preview, setPreview] = useState<string | null>(null)
 
   // Escape closes; the page behind doesn't scroll while the sheet is open
   useEffect(() => {
@@ -118,7 +119,7 @@ export function ProductOptionsSheet({
         {/* Selected variant: image, exact price (or range), stock, SKU */}
         <div className="flex gap-3 pr-8">
           <div className="relative size-20 shrink-0 overflow-hidden rounded-xl border border-border bg-muted">
-            <Image src={d.image || "/placeholder.jpg"} alt={product.name} fill className="object-cover" sizes="80px" />
+            <Image src={preview || d.image || "/placeholder.jpg"} alt={product.name} fill className="object-cover" sizes="80px" />
           </div>
           <div className="flex min-w-0 flex-col justify-end">
             <p className="line-clamp-2 text-sm font-medium text-foreground">{product.name}</p>
@@ -127,17 +128,17 @@ export function ProductOptionsSheet({
           </div>
         </div>
 
-        {failed && <p className="mt-4 text-sm text-destructive">This product is no longer available.</p>}
+        {failed && <p role="alert" className="mt-4 text-sm text-destructive">Could not load product options. The product may be unavailable; please try again.</p>}
         {!options && !failed && <Loader2 className="mx-auto my-6 size-6 animate-spin text-primary" />}
 
         {options && (
           <>
             {(d.hasVariants || options.legacySizes.length > 0) && (
               <div className="mt-4 border-t border-border pt-3">
-                <p className="mb-2 text-xs font-semibold text-muted-foreground">
+                <p className={cn("mb-2 text-xs font-semibold text-muted-foreground", usesOptionRows(options) && "hidden")}>
                   Size {sel.variant || sel.legacySize ? <span className="text-foreground">· {sel.variant?.name ?? sel.legacySize}</span> : <span className="text-amber-700 dark:text-amber-300">· choose one</span>}
                 </p>
-                <VariantPicker options={options} selection={sel} preOrder={d.preOrder} onSelect={(s) => { setSel(s); setQuantity(1) }} />
+                <VariantPicker options={options} selection={sel} preOrder={d.preOrder} onPreview={setPreview} onSelect={(s) => { setSel(s); setPreview(null); setQuantity(1) }} />
               </div>
             )}
 
@@ -150,7 +151,7 @@ export function ProductOptionsSheet({
               className={cn("mt-4 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground",
                 mode === "buy" ? "bg-primary text-primary-foreground hover:bg-primary/90" : "bg-gold text-primary hover:bg-gold/85")}>
               {mode === "buy" ? <Zap className="size-4" /> : <ShoppingCart className="size-4" />}
-              {d.soldOut ? "Out of stock" : d.needsChoice ? "Select a size"
+              {d.soldOut ? "Out of stock" : d.needsChoice ? "Choose options"
                 : `${mode === "buy" ? "Buy Now" : "Add to Cart"} · ₱${(d.price * qty).toLocaleString()}`}
             </button>
           </>

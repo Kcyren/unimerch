@@ -37,7 +37,7 @@ export default async function VerifyPage() {
 
   const { data: latestRequest } = await supabase
     .from("verification_requests")
-    .select("id, status, review_reason, created_at")
+    .select("*") // fix_items arrives with scripts/49
     .eq("user_id", user.id)
     .order("created_at", { ascending: false })
     .limit(1)
@@ -120,6 +120,12 @@ export default async function VerifyPage() {
                   defaultCampus={campus}
                   defaultCourse={course}
                   defaultBirthday={birthday}
+                  previous={latestRequest && ["rejected", "needs_resubmission"].includes(latestRequest.status) ? {
+                    id: latestRequest.id as string,
+                    documentUrl: (latestRequest.document_url as string | null) ?? null,
+                    corUrl: (latestRequest.cor_url as string | null) ?? null,
+                    fixItems: Array.isArray(latestRequest.fix_items) ? (latestRequest.fix_items as string[]) : [],
+                  } : null}
                 />
               )}
             </CardContent>

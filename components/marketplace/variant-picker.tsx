@@ -4,6 +4,8 @@ import { useEffect, useState } from "react"
 import { createClient } from "@/lib/supabase/client"
 import type { CartItem } from "@/lib/cart-context"
 import { loadVariants, type Variant } from "@/lib/variants"
+import { sharedVariantPhoto } from "@/lib/variant-photo-selection"
+import { availableOption, changeOption } from "@/lib/variant-choice"
 import { cn } from "@/lib/utils"
 
 /**
@@ -21,11 +23,12 @@ export type PurchaseOptions = {
 /** Loads a product's variants, falling back to its legacy sizes and stock. */
 export async function loadPurchaseOptions(productId: string): Promise<PurchaseOptions | null> {
   const supabase = createClient()
-  const { data } = await supabase.from("products").select("stock, variations").eq("id", productId).maybeSingle()
-  if (!data) return null
+  const { data, error } = await supabase.from("products").select("stock, variations, badge, sell_until").eq("id", productId).eq("status", "approved").maybeSingle()
+  if (error || !data || data.badge === "Interest Check" || (data.sell_until && new Date(data.sell_until) <= new Date())) return null
   const map = await loadVariants(supabase, [productId])
+  if (!map) return null
   const legacy = Array.isArray(data.variations) ? data.variations.filter((v: unknown): v is string => typeof v === "string") : []
-  return { variants: map?.get(productId) ?? [], legacySizes: map?.get(productId)?.length ? [] : legacy, stock: Number(data.stock ?? 0) }
+  return { variants: map.get(productId) ?? [], legacySizes: map.get(productId)?.length ? [] : legacy, stock: Number(data.stock ?? 0) }
 }
 
 export function usePurchaseOptions(productId: string, given?: PurchaseOptions) {
@@ -75,26 +78,81 @@ export function describeSelection(
   }
 }
 
+/** Option names in display order: Design first, then others (Color...), Size last. */
+export function optionNames(variants: Variant[]): string[] {
+  const names: string[] = []
+  for (const v of variants) for (const k of Object.keys(v.options ?? {})) if (!names.includes(k)) names.push(k)
+  const rank = (n: string) => { const l = n.trim().toLowerCase(); return l === "design" ? 0 : l === "color" ? 1 : l === "size" ? 2 : 3 }
+  return names.map((n, i) => ({ n, i })).sort((a, b) => rank(a.n) - rank(b.n) || a.i - b.i).map((x) => x.n)
+}
+export const usesOptionRows = (options: PurchaseOptions) => {
+  const names = Object.keys(options.variants[0]?.options ?? {})
+  return names.length > 0 && options.variants.every((v) =>
+    Object.keys(v.options ?? {}).length === names.length && names.every((name) => !!v.options[name]))
+}
+
 /** Size buttons; sold-out sizes are shown but can't be picked (pre-orders aren't limited by stock). */
 export function VariantPicker({
   options,
   selection,
   onSelect,
   preOrder,
+  onPreview,
 }: {
   options: PurchaseOptions
   selection: Selection
   onSelect: (sel: Selection) => void
   preOrder: boolean
+  /** Called with the photo of a tapped option value (or null) so the page can show it before every option is chosen */
+  onPreview?: (url: string | null) => void
 }) {
+  const [partial, setPartial] = useState<Record<string, string>>({})
   const chip = (key: string, label: string, active: boolean, disabled: boolean, onClick: () => void) => (
     <button key={key} type="button" role="radio" aria-checked={active} disabled={disabled} onClick={onClick}
-      className={cn("rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors",
+      className={cn("inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors",
         active ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-foreground hover:border-primary/40",
         disabled && "cursor-not-allowed border-dashed text-muted-foreground line-through opacity-60 hover:border-border")}>
       {label}
     </button>
   )
+  if (usesOptionRows(options)) {
+    const names = optionNames(options.variants)
+    const chosen = selection.variant ? selection.variant.options : partial
+    const buyable = (v: Variant) => preOrder || v.stock > 0
+    function choose(name: string, value: string) {
+      const next = changeOption(names, chosen, name, value)
+      const matches = (v: Variant, want: Record<string, string>) => Object.entries(want).every(([k, x]) => v.options[k] === x)
+      const candidates = options.variants.filter((v) => matches(v, next))
+      const best = names.every((n) => next[n]) ? candidates.find(buyable) : undefined
+      const preview = best ? best.imageUrl : sharedVariantPhoto(candidates)
+      if (best) { setPartial({}); onSelect({ variant: best, legacySize: null }) }
+      else { setPartial(next); if (selection.variant) onSelect({ variant: null, legacySize: null }) }
+      onPreview?.(preview)
+    }
+    return (
+      <div className="flex flex-col gap-3">
+        <p className="text-xs text-muted-foreground">Choose options in order. Gray options are unavailable for the choices above{preOrder ? "." : " or out of stock."}</p>
+        {names.map((name) => {
+          const values = [...new Set(options.variants.map((v) => v.options[name]).filter(Boolean))]
+          return (
+            <div key={name}>
+              <p className="mb-1.5 text-xs font-semibold text-muted-foreground">
+                {name}: {chosen[name] ? <span className="text-foreground">{chosen[name]}</span> : <span className="text-amber-700 dark:text-amber-300">choose one</span>}
+              </p>
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={name}>
+                {values.map((value) => {
+                  const priorNames = names.slice(0, names.indexOf(name))
+                  const prior = Object.fromEntries(priorNames.filter((n) => chosen[n]).map((n) => [n, chosen[n]]))
+                  const disabled = priorNames.some((n) => !chosen[n]) || !availableOption(options.variants, name, value, prior, preOrder)
+                  return chip(value, value, chosen[name] === value, disabled, () => choose(name, value))
+                })}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    )
+  }
   if (options.variants.length) {
     return (
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Size">

@@ -16,6 +16,8 @@ import {
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { compressImage } from "@/lib/image-compress"
+import { BannerPlacer } from "@/components/store/banner-placer"
+import { CENTER } from "@/lib/image-position"
 
 type ShopProfile = {
   org_name: string; description: string; gcash_number: string
@@ -26,6 +28,8 @@ type ShopProfile = {
   store_hours: string | null; claim_window_days: number
   /** Penalty for an unclaimed pre-order (scripts/29) */
   preorder_penalty?: number
+  /** Share of a pre-order paid online up front: 50 or 100 (scripts/33) */
+  preorder_downpayment?: number
   theme: StorefrontTheme
 }
 
@@ -42,7 +46,7 @@ const textareaClass =
   "mt-1.5 w-full resize-none rounded-lg border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
 
 const BASE_COLUMNS = "org_name, description, gcash_number, gcash_qr_url, bank_qr_url, bank_account_name, bank_account_number"
-const ALL_COLUMNS = `${BASE_COLUMNS}, logo_url, banner_url, theme, pickup_location, pickup_notes, store_hours, claim_window_days, preorder_penalty`
+const ALL_COLUMNS = `${BASE_COLUMNS}, logo_url, banner_url, theme, pickup_location, pickup_notes, store_hours, claim_window_days, preorder_penalty, preorder_downpayment`
 
 /**
  * Storefront editor (opened from the Storefront page's "Edit storefront"). Grouped sections with
@@ -61,6 +65,7 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
   const [pickupAvailable, setPickupAvailable] = useState(true)
   const [hoursAvailable, setHoursAvailable] = useState(true)
   const [penaltyAvailable, setPenaltyAvailable] = useState(true)
+  const [downpaymentAvailable, setDownpaymentAvailable] = useState(true)
 
   useEffect(() => {
     if (!storeId) return
@@ -74,12 +79,12 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
           const { data, error: err } = await supabase.from("seller_profiles").select(cols).eq("id", storeId).maybeSingle()
           return err ? null : (data as Record<string, unknown> | null)
         }
-        const [base, branding, pickup, hours, penalty] = await Promise.all([
+        const [base, branding, pickup, hours, penalty, downpayment] = await Promise.all([
           pick(BASE_COLUMNS), pick("logo_url, banner_url, theme"), pick("pickup_location, pickup_notes"),
-          pick("store_hours, claim_window_days"), pick("preorder_penalty"),
+          pick("store_hours, claim_window_days"), pick("preorder_penalty"), pick("preorder_downpayment"),
         ])
-        setBrandingAvailable(!!branding); setPickupAvailable(!!pickup); setHoursAvailable(!!hours); setPenaltyAvailable(!!penalty)
-        row = base ? { ...base, ...branding, ...pickup, ...hours, ...penalty } : null
+        setBrandingAvailable(!!branding); setPickupAvailable(!!pickup); setHoursAvailable(!!hours); setPenaltyAvailable(!!penalty); setDownpaymentAvailable(!!downpayment)
+        row = base ? { ...base, ...branding, ...pickup, ...hours, ...penalty, ...downpayment } : null
       }
       const next: Partial<ShopProfile> = row ? {
         ...(row as Partial<ShopProfile>),
@@ -135,14 +140,15 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
     setSaving(true)
     setError(null)
     // Section 8 — QR upload logic: mark the e-wallet QR active once any QR image is on file.
-    const qrStatus = shop.gcash_qr_url || shop.bank_qr_url ? "active" : "inactive"
-    const { logo_url, banner_url, theme: shopTheme, pickup_location, pickup_notes, store_hours, claim_window_days, preorder_penalty, ...rest } = shop
+    const qrStatus = shop.gcash_qr_url ? "active" : "inactive"
+    const { logo_url, banner_url, theme: shopTheme, pickup_location, pickup_notes, store_hours, claim_window_days, preorder_penalty, preorder_downpayment, ...rest } = shop
     const payload = {
       ...rest,
       ...(brandingAvailable ? { logo_url, banner_url, theme: shopTheme ?? DEFAULT_THEME } : {}),
       ...(pickupAvailable ? { pickup_location: pickup_location?.trim() || null, pickup_notes: pickup_notes?.trim() || null } : {}),
       ...(hoursAvailable ? { store_hours: store_hours?.trim() || null, claim_window_days: Math.min(7, Math.max(3, Math.round(Number(claim_window_days) || 7))) } : {}),
       ...(penaltyAvailable ? { preorder_penalty: Math.min(10000, Math.max(0, Math.round((Number(preorder_penalty) || 0) * 100) / 100)) } : {}),
+      ...(downpaymentAvailable ? { preorder_downpayment: preorder_downpayment === 50 ? 50 : preorder_downpayment === 0 ? 0 : 100 } : {}),
       org_name: shop.org_name.trim(),
       qr_status: qrStatus,
       qr_updated_at: new Date().toISOString(),
@@ -210,8 +216,24 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
                 <ImageField label="Logo" hint="Square, at least 256 × 256" url={shop.logo_url ?? null} kind="logo" shape="square"
                   disabled={!brandingAvailable} uploading={uploading} onUpload={upload} onRemove={() => set({ logo_url: null })} />
                 <ImageField label="Banner" hint="Wide, about 1500 × 400" url={shop.banner_url ?? null} kind="banner" shape="wide"
-                  disabled={!brandingAvailable} uploading={uploading} onUpload={upload} onRemove={() => set({ banner_url: null })} />
+                  disabled={!brandingAvailable} uploading={uploading} onUpload={(k, f) => { setTheme({ bannerPosition: null }); return upload(k, f) }} onRemove={() => set({ banner_url: null })} />
               </div>
+              {/* Choose which part of the cover shows, in the same shapes buyers see (stored in theme) */}
+              {shop.banner_url && brandingAvailable && (
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">Cover placement</p>
+                  <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                    <BannerPlacer src={shop.banner_url} position={theme.bannerPosition ?? CENTER} onChange={(p) => setTheme({ bannerPosition: p })}
+                      aspectClass="aspect-[6/1]" label="On computers" title="" subtitle="" plain />
+                    <BannerPlacer src={shop.banner_url} position={theme.bannerPosition ?? CENTER} onChange={(p) => setTheme({ bannerPosition: p })}
+                      aspectClass="aspect-[11/4]" label="On phones" title="" subtitle="" plain />
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Drag the photo inside either frame to choose which part buyers see.
+                    {theme.bannerPosition && theme.bannerPosition !== CENTER && <> <button type="button" onClick={() => setTheme({ bannerPosition: null })} className="font-medium text-primary hover:underline">Centre again</button></>}
+                  </p>
+                </div>
+              )}
 
               <fieldset disabled={!brandingAvailable}>
                 <legend className="text-sm font-medium">Accent color</legend>
@@ -291,12 +313,28 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
                         : "Run scripts/29_preorder_id_penalties.sql in Supabase to enable pre-order penalties."}
                     </Hint>
                   </div>
+                  <div>
+                    <Label htmlFor="preorder_downpayment">Pre-order downpayment</Label>
+                    <select id="preorder_downpayment" disabled={!downpaymentAvailable}
+                      className="mt-1.5 h-9 w-52 rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
+                      value={shop.preorder_downpayment === 50 ? 50 : shop.preorder_downpayment === 0 ? 0 : 100} onChange={(e) => set({ preorder_downpayment: Number(e.target.value) })}>
+                      <option value={100}>100% (full payment)</option>
+                      <option value={50}>50% downpayment</option>
+                      <option value={0}>Both (buyer chooses)</option>
+                    </select>
+                    <Hint>
+                      {downpaymentAvailable
+                        ? "What buyers pay online when they pre-order. With 50%, the balance is paid before they claim it. With Both, the buyer picks 50% or full at checkout."
+                        : "Run scripts/33_busy_days_downpayment.sql in Supabase to enable this."}
+                    </Hint>
+                  </div>
                 </div>
+                <p className="mt-4 text-xs text-muted-foreground">Busy or closed days are set on the <span className="font-medium text-foreground">Orders</span> page.</p>
               </div>
             </Section>
 
             {/* ── Payments ── */}
-            <Section id="payments" icon={Wallet} title="Payments" description="How buyers pay you online. Add at least one QR code so buyers can pay by GCash or bank transfer.">
+            <Section id="payments" icon={Wallet} title="Payments" description="How buyers pay you online. Add your GCash QR code so buyers can pay online; walk-in cash is always available.">
               <div className="grid gap-5 md:grid-cols-2">
                 <div className="space-y-4 rounded-xl border border-border p-4">
                   <h3 className="flex items-center gap-2 text-sm font-semibold"><QrCode className="size-4 text-gold" />GCash</h3>
@@ -308,22 +346,7 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
                   <ImageField label="GCash QR code" url={shop.gcash_qr_url ?? null} kind="gcash" shape="qr"
                     uploading={uploading} onUpload={upload} onRemove={() => set({ gcash_qr_url: null })} />
                 </div>
-                <div className="space-y-4 rounded-xl border border-border p-4">
-                  <h3 className="flex items-center gap-2 text-sm font-semibold"><QrCode className="size-4 text-primary" />Bank transfer</h3>
-                  <div>
-                    <Label htmlFor="bank_account_name">Account name</Label>
-                    <Input id="bank_account_name" className="mt-1.5" placeholder="Juan Dela Cruz"
-                      value={shop.bank_account_name ?? ""} onChange={(e) => set({ bank_account_name: e.target.value })} />
-                  </div>
-                  <div>
-                    <Label htmlFor="bank_account_number">Account number</Label>
-                    <Input id="bank_account_number" inputMode="numeric" className="mt-1.5" placeholder="0000 0000 0000"
-                      value={shop.bank_account_number ?? ""} onChange={(e) => set({ bank_account_number: e.target.value })} />
-                  </div>
-                  <ImageField label="Bank QR code" url={shop.bank_qr_url ?? null} kind="bank" shape="qr"
-                    uploading={uploading} onUpload={upload} onRemove={() => set({ bank_qr_url: null })} />
-                </div>
-              </div>
+</div>
             </Section>
           </div>
         )}
@@ -335,7 +358,7 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
               <p className={cn("flex items-center gap-2 text-sm", error ? "text-destructive" : "text-muted-foreground")} role={error ? "alert" : "status"}>
                 {error ? <><AlertCircle className="size-4 shrink-0" />{error}</>
                   : dirty ? <><span className="size-2 rounded-full bg-amber-500" />You have unsaved changes</>
-                  : <><Check className="size-4 text-emerald-600" />All changes saved</>}
+                  : <><Check className="size-4 text-emerald-600 dark:text-emerald-400" />All changes saved</>}
               </p>
               <div className="flex gap-2">
                 <Button type="button" variant="outline" onClick={cancel} disabled={saving}>Cancel</Button>
@@ -399,7 +422,7 @@ function ImageField({ label, hint, url, kind, shape, disabled = false, uploading
       {url && !busy && (
         <div className="mt-2 flex gap-2">
           <Button type="button" size="sm" variant="outline" className="gap-1.5" disabled={disabled} onClick={() => ref.current?.click()}><Upload className="size-3.5" />Replace</Button>
-          <Button type="button" size="sm" variant="ghost" className="gap-1.5 text-destructive hover:text-destructive" disabled={disabled} onClick={onRemove}><X className="size-3.5" />Remove</Button>
+          <Button type="button" size="sm" variant="ghost" className="gap-1.5 text-destructive hover:text-destructive" disabled={disabled} onClick={() => { if (window.confirm(`Remove ${label}?`)) onRemove() }}><X className="size-3.5" />Remove</Button>
         </div>
       )}
     </div>

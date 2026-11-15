@@ -1,20 +1,21 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState, Fragment } from "react"
 import Image from "@/components/ui/smart-image"
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
-import { createClient } from "@/lib/supabase/client"
-import { resetTheme } from "@/lib/theme"
+import { usePathname } from "next/navigation"
+import { signOutToLogin } from "@/lib/saved-accounts"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Menu, X, LogOut, ChevronsUpDown, Check, Crown, UserCog, ShoppingBag, ChevronRight, BadgeCheck } from "lucide-react"
+import { ProfileMenu } from "@/components/account/profile-menu"
 import { NotificationBell } from "@/components/notifications/notification-bell"
+import { ThemeToggle } from "@/components/theme-select"
 import { LiveAlerts } from "@/components/notifications/live-alerts"
 import { HistoryButtons } from "@/components/navigation/history-nav"
 import { badgeText, useBadges } from "@/components/navigation/use-badges"
-import { getNavBadges } from "@/app/nav-badge-actions"
+import { getDashboardTotals, getNavBadges } from "@/app/nav-badge-actions"
 import {
   MODULES, MEMBERS_PAGE, canUse, dashboardHref, membersHref,
   type DashboardCtx, type ModuleKey, type ModulePage,
@@ -26,9 +27,9 @@ const BOTTOM_TABS: Partial<Record<ModuleKey, string[]>> = {
   seller: ["/seller", "/seller/orders", "/seller/shop", "/seller/inventory", "/seller/analytics"],
   bao: ["/bao", "/bao/approvals", "/bao/browse", "/bao/royalty", "/bao/reports"],
   supply_office: ["/supply-office", "/supply-office/orders", "/supply-office/products", "/supply-office/inventory", "/supply-office/shop"],
-  cashier: ["/cashier", "/cashier/orders", "/cashier/shop", "/cashier/products", "/cashier/inventory"],
+  cashier: ["/supply-branch", "/supply-branch/orders", "/supply-branch/shop", "/supply-branch/products", "/supply-branch/inventory"],
 }
-const HIGHLIGHT_TABS = new Set(["/seller/shop", "/cashier/shop"])
+const HIGHLIGHT_TABS = new Set(["/seller/shop", "/supply-branch/shop"])
 
 export function ManagementShell({
   ctx,
@@ -37,20 +38,22 @@ export function ManagementShell({
   ctx: DashboardCtx
   children: React.ReactNode
 }) {
-  const router = useRouter()
   const pathname = usePathname()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [switcherOpen, setSwitcherOpen] = useState(false)
+  const tone = "dark" as const
 
   const moduleDef = MODULES[ctx.module]
   const fullName = ctx.fullName
   const email = ctx.email
-  const nav: Pick<ModulePage, "label" | "short" | "href" | "icon">[] = [
-    ...moduleDef.pages.filter((p) => canUse(ctx, p.perm)),
-    ...(ctx.isMain ? [{ label: MEMBERS_PAGE.label, href: membersHref(ctx.module), icon: MEMBERS_PAGE.icon }] : []),
+  const nav: Pick<ModulePage, "group" | "label" | "short" | "href" | "icon">[] = [
+    ...moduleDef.pages.filter((p) => canUse(ctx, p.perm)).map((p) =>
+      p.href.endsWith("/royalty") && (ctx.module === "supply_office" || (ctx.module === "seller" && ctx.royaltyOrganization === false))
+        ? { ...p, label: "Previous royalty", short: "Previous royalty" } : p),
+    ...(ctx.isMain ? [{ group: "Account", label: MEMBERS_PAGE.label, href: membersHref(ctx.module), icon: MEMBERS_PAGE.icon }] : []),
     // Members who also shop reach the marketplace from "Shop as buyer" above the menu; everyone's
     // password lives on the shared My Account page.
-    { label: "My Account", short: "Account", href: "/account", icon: UserCog },
+    { group: "Account", label: "My Account", short: "Account", href: "/account", icon: UserCog },
   ]
   const canSwitch = ctx.dashboards.length > 1 || !!ctx.canShop
   const homeHref = moduleDef.basePath
@@ -67,14 +70,27 @@ export function ManagementShell({
   const badgeOf = (href: string) => (href.startsWith(moduleDef.basePath + "/") ? badges[href.slice(moduleDef.basePath.length + 1)] ?? 0 : 0)
   // Something waiting on a page that's only in the menu (not a bottom tab): a dot on the menu button
   const hiddenWaiting = nav.some((n) => badgeOf(n.href) > 0 && !bottomTabs.some((t) => t.href === n.href))
+  // Everything waiting here, and in the user's other dashboards (shown in the switcher)
+  const waiting = nav.filter((n) => badgeOf(n.href) > 0)
+  const total = waiting.reduce((n, item) => n + badgeOf(item.href), 0)
+  const otherIds = ctx.dashboards.filter((d) => d.id !== ctx.dashboardId).map((d) => d.id)
+  const otherTotals = useBadges(otherIds.length ? `dash-totals:${otherIds.join(",")}` : null, () => getDashboardTotals(otherIds))
+  const othersWaiting = otherIds.reduce((n, id) => n + (otherTotals[id] ?? 0), 0)
 
-  async function signOut() {
-    const supabase = createClient()
-    await supabase.auth.signOut()
-    resetTheme()
-    router.push("/auth/login")
-    router.refresh()
-  }
+  // Visible without opening anything: "(5) UniMerch" in the browser tab, and a number on the
+  // installed app's icon (where the device supports it)
+  useEffect(() => {
+    const apply = () => {
+      const base = document.title.replace(/^\(\d+\+?\)\s*/, "")
+      document.title = total > 0 ? `(${badgeText(total)}) ${base}` : base
+    }
+    apply()
+    const t = setTimeout(apply, 300) // after Next.js sets the new page's title
+    const device = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> }
+    if (total > 0) device.setAppBadge?.(total).catch(() => {})
+    else device.clearAppBadge?.().catch(() => {})
+    return () => clearTimeout(t)
+  }, [total, pathname])
 
   const initials =
     (fullName || email)
@@ -104,6 +120,10 @@ export function ManagementShell({
             <p className="text-[11px] font-semibold uppercase tracking-widest text-primary-foreground/50">{moduleDef.name}</p>
             <p className="truncate text-sm font-semibold text-primary-foreground">{ctx.dashboardName}</p>
           </div>
+          {othersWaiting > 0 && (
+            <span className="min-w-5 shrink-0 rounded-full bg-gold px-1.5 text-center text-[11px] font-bold leading-5 text-primary" aria-label={`${othersWaiting} waiting in your other dashboards`}
+              title="Waiting in your other dashboards">{badgeText(othersWaiting)}</span>
+          )}
           {canSwitch && <ChevronsUpDown className="size-4 shrink-0 text-primary-foreground/60" />}
         </button>
         {switcherOpen && canSwitch && (
@@ -115,6 +135,9 @@ export function ManagementShell({
                   <span className="block truncate font-medium">{d.name}</span>
                   <span className="block text-[11px] text-muted-foreground">{MODULES[d.module].name}{d.isMain ? " · Main Admin" : ""}</span>
                 </span>
+                {d.id !== ctx.dashboardId && (otherTotals[d.id] ?? 0) > 0 && (
+                  <span className="min-w-5 rounded-full bg-primary px-1.5 text-center text-[11px] font-bold leading-5 text-primary-foreground" aria-label={`${otherTotals[d.id]} waiting`}>{badgeText(otherTotals[d.id])}</span>
+                )}
                 {d.id === ctx.dashboardId && <Check className="size-4 text-primary" />}
               </a>
             ))}
@@ -156,11 +179,15 @@ export function ManagementShell({
 
       {/* Nav */}
       <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto py-3 px-2">
-        {nav.map((item) => {
+        {nav.map((item, i) => {
           const active = isActive(item.href)
           const Icon = item.icon
+          // A small heading where a new group starts (pages are listed most important first)
+          const heading = item.group && item.group !== nav[i - 1]?.group ? item.group : null
           return (
-            <Link key={item.href + item.label} href={item.href}
+            <Fragment key={item.href + item.label}>
+            {heading && <p className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-widest text-primary-foreground/45">{heading}</p>}
+            <Link href={item.href}
               onClick={() => setDrawerOpen(false)}
               className={cn(
                 "group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
@@ -177,6 +204,7 @@ export function ManagementShell({
                   aria-label={`${badgeOf(item.href)} waiting`}>{badgeText(badgeOf(item.href))}</span>
               )}
             </Link>
+            </Fragment>
           )
         })}
       </nav>
@@ -195,7 +223,7 @@ export function ManagementShell({
             {ctx.isMain && <Crown className="size-3 text-gold" />}{roleLabel}
           </p>
         </div>
-        <Button variant="ghost" size="icon" onClick={signOut} aria-label="Sign out"
+        <Button variant="ghost" size="icon" onClick={signOutToLogin} aria-label="Sign out"
           className="text-primary-foreground/60 hover:bg-primary-foreground/10 hover:text-primary-foreground">
           <LogOut className="size-4" />
         </Button>
@@ -233,41 +261,42 @@ export function ManagementShell({
       {/* ── Main content area ─────────────────────────────────────────────────── */}
       <div className="flex min-h-screen flex-col lg:pl-64 print:pl-0">
         {/* Top bar — desktop + mobile */}
-        <header className="sticky top-0 z-20 border-b border-border bg-card/95 shadow-sm backdrop-blur print:hidden">
-          <div className="flex h-14 items-center gap-3 px-4 sm:px-6">
+        <header className="sticky top-0 z-20 border-b border-primary bg-primary text-primary-foreground shadow-sm print:hidden">
+          <div className="flex h-14 items-center gap-1 px-3 sm:gap-3 sm:px-6">
             {/* Hamburger — mobile only */}
             <button onClick={() => setDrawerOpen(true)}
-              className="relative rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:hidden"
+              className="relative rounded-lg p-1.5 text-primary-foreground/80 transition-colors hover:bg-primary-foreground/10 hover:text-primary-foreground lg:hidden"
               aria-label={hiddenWaiting ? "Open menu — items waiting" : "Open menu"}>
               <Menu className="size-5" />
-              {hiddenWaiting && <span className="absolute right-1 top-1 size-2 rounded-full bg-destructive ring-2 ring-card" aria-hidden />}
+              {hiddenWaiting && <span className="absolute right-1 top-1 size-2 rounded-full bg-gold ring-2 ring-primary" aria-hidden />}
             </button>
-
-            {/* Back / Forward through the pages visited in this tab */}
-            <HistoryButtons fallbackHref={homeHref} className="-ml-1" />
 
             {/* Logo — always visible in header */}
             <Link href={homeHref} className="flex shrink-0 items-center gap-2">
               <Image src="/sorsu-seal.png" alt="SorSU seal" width={28} height={28} className="rounded-full ring-1 ring-border" />
-              <span className="font-serif text-sm font-semibold">
+              <span className="font-serif text-sm font-semibold text-primary-foreground">
                 Uni<span className="text-gold">Merch</span>
               </span>
             </Link>
 
-            <div className="ml-auto flex items-center gap-2">
+            {/* Back / Forward through the pages visited in this tab */}
+            <HistoryButtons fallbackHref={homeHref} tone={tone} />
+
+            <div className="ml-auto flex min-w-0 items-center gap-0.5 sm:gap-2">
               {/* Dashboard + membership level */}
-              <Badge variant="secondary" className="hidden sm:inline-flex text-xs">
+              <Badge variant="secondary" className="hidden max-w-48 truncate border-transparent bg-primary-foreground/15 text-xs text-primary-foreground sm:inline-flex">
                 {ctx.dashboardName} · {roleLabel}
               </Badge>
+              <ThemeToggle tone={tone} />
               {/* Notifications */}
-              <NotificationBell showAll={false} />
+              <NotificationBell showAll={false} tone={tone} />
               {/* Avatar + name */}
-              <div className="flex items-center gap-2.5">
-                <span className="flex size-8 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+              <ProfileMenu name={fullName} email={email} showName
+                items={[{ label: "My Account", href: "/account", icon: "profile" }]}>
+                <span className="flex size-8 items-center justify-center rounded-full bg-gold text-xs font-bold text-primary">
                   {initials}
                 </span>
-                <span className="hidden text-sm font-medium lg:block">{fullName?.split(" ")[0] || "User"}</span>
-              </div>
+              </ProfileMenu>
             </div>
           </div>
           {/* Gold accent line */}
@@ -276,6 +305,25 @@ export function ManagementShell({
 
         {/* Page content */}
         <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 overflow-x-clip px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:py-8 focus:outline-none print:p-0">
+          {/* Dashboard home: what's waiting, at a glance, without opening notifications */}
+          {pathname === homeHref && waiting.length > 0 && (
+            <section aria-label="Needs your attention" className="mb-5 rounded-2xl border border-gold/40 bg-gold/10 p-3 print:hidden">
+              <p className="px-1 text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-gold">Needs your attention · {total}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {waiting.map((item) => {
+                  const Icon = item.icon
+                  return (
+                    <Link key={item.href} href={item.href}
+                      className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-medium shadow-sm transition-colors hover:border-primary/40 hover:bg-primary/5">
+                      <Icon className="size-4 text-primary" />
+                      {item.label}
+                      <span className="min-w-6 rounded-full bg-primary px-1.5 text-center text-xs font-bold leading-6 text-primary-foreground">{badgeText(badgeOf(item.href))}</span>
+                    </Link>
+                  )
+                })}
+              </div>
+            </section>
+          )}
           {children}
         </main>
       </div>

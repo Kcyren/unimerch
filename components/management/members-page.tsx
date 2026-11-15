@@ -79,7 +79,7 @@ export async function MembersPage({ ctx }: { ctx: DashboardCtx }) {
                         Make Main Admin
                       </button>
                     </ActionForm>
-                    <ActionForm action={removeMember}>
+                    <ActionForm action={removeMember} confirmMessage={`Remove ${person?.full_name ?? "this member"} from this dashboard?`}>
                       <input type="hidden" name="dashboard_id" value={ctx.dashboardId} />
                       <input type="hidden" name="user_id" value={m.user_id} />
                       <button type="submit" className="inline-flex items-center gap-1 rounded-lg border border-destructive/30 px-3 py-1 text-xs font-semibold text-destructive hover:bg-destructive/10">

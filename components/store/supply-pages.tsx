@@ -5,13 +5,13 @@ import { ManagementShell } from "@/components/management/management-shell"
 import { Callout, PageHeading } from "@/components/management/dashboard-ui"
 import { BackLink } from "@/components/navigation/history-nav"
 import { ProductThumb } from "@/components/ui/product-thumb"
+import { PhotoPreviewGallery } from "@/components/ui/photo-viewer"
 import { SupplyRequestList } from "@/components/store/supply-request-list"
 import { SupplyRequestForm } from "@/components/store/supply-request-form"
 import { SupplyRequestChat } from "@/components/store/supply-request-chat"
 import { MainPanel, RequesterPanel } from "@/components/store/supply-request-panels"
 import { collabProducts, getSupplyRequest, listSupplyRequests, mainCatalog } from "@/lib/supply-requests"
 import { ITEM_KIND_LABEL, SUPPLY_STATUS, pesoFmt, requestCode, type SupplyItem, type SupplyRequest, type SupplyStatus } from "@/lib/supply-request-shape"
-import { getGlobalRoyaltyPercentage } from "@/lib/bao-settings"
 import { MODULES, type DashboardCtx } from "@/lib/modules"
 import { cn } from "@/lib/utils"
 
@@ -25,7 +25,7 @@ export async function SupplyRequestsPage({ ctx }: { ctx: DashboardCtx }) {
   return (
     <ManagementShell ctx={ctx}>
       <PageHeading title="Supply Requests"
-        description={`Order from the Main Supply Office: big orders for events, modified items, new designs like uniforms${ctx.module === "seller" ? ", and stock for your collaboration products" : ""}. They review it, send a quote (with royalty), and deliver or have it ready for pick-up once paid.`} />
+        description={`Order from the Main Supply Office: big orders for events, modified items, new designs like uniforms${ctx.module === "seller" ? ", and stock for your collaboration products" : ""}. They review it, send a quote, and deliver or have it ready for pick-up once paid.`} />
       {error ? <Notice message={error} /> : <SupplyRequestList requests={requests} mode="requester" hrefBase={`${base}/supply-requests`} newHref={`${base}/supply-requests/new`} />}
     </ManagementShell>
   )
@@ -59,7 +59,7 @@ export async function SpecialOrdersPage({ ctx }: { ctx: DashboardCtx }) {
   return (
     <ManagementShell ctx={ctx}>
       <PageHeading title="Special Orders"
-        description="Supply requests from organizations and Supply Office branches: big event orders, modified items, new designs and collaboration stock. Review them, send a quote with the royalty, confirm payment, then deliver or have them picked up." />
+        description="Review supply requests, send a quote, confirm payment, then deliver or have the order picked up. New quotes do not include royalty." />
       {error ? <Notice message={error} /> : <SupplyRequestList requests={requests} mode="main" hrefBase="/supply-office/special-orders" />}
     </ManagementShell>
   )
@@ -70,12 +70,12 @@ export async function SupplyRequestDetailPage({ ctx, id }: { ctx: DashboardCtx; 
   const asMain = ctx.module === "supply_office"
   const base = MODULES[ctx.module].basePath
   const listHref = asMain ? "/supply-office/special-orders" : `${base}/supply-requests`
-  const [{ request: r, error }, rate] = await Promise.all([getSupplyRequest(id), asMain ? getGlobalRoyaltyPercentage() : Promise.resolve(0)])
+  const { request: r, error } = await getSupplyRequest(id)
   if (!error && (!r || (!asMain && r.requester_store_id !== ctx.storeId))) notFound()
   return (
     <ManagementShell ctx={ctx}>
       <BackLink href={listHref} className="mb-3" />
-      {error || !r ? <Notice message={error ?? "Not found."} /> : <Detail r={r} ctx={ctx} asMain={asMain} rate={rate} />}
+      {error || !r ? <Notice message={error ?? "Not found."} /> : <Detail r={r} ctx={ctx} asMain={asMain} />}
     </ManagementShell>
   )
 }
@@ -116,7 +116,7 @@ function groupItems(items: SupplyItem[]) {
   return [...groups.values()]
 }
 
-function Detail({ r, ctx, asMain, rate }: { r: SupplyRequest; ctx: DashboardCtx; asMain: boolean; rate: number }) {
+function Detail({ r, ctx, asMain }: { r: SupplyRequest; ctx: DashboardCtx; asMain: boolean }) {
   const s = SUPPLY_STATUS[r.status]
   const images = r.attachments.filter((a) => a.kind === "image" && a.url)
   const docs = r.attachments.filter((a) => a.kind === "document")
@@ -147,7 +147,7 @@ function Detail({ r, ctx, asMain, rate }: { r: SupplyRequest; ctx: DashboardCtx;
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:items-start">
         {/* What to do now: first on phones, top right on desktops */}
         <div className="space-y-4 empty:hidden lg:col-start-2 lg:row-start-1">
-          {asMain ? <MainPanel request={r} royaltyRate={rate} /> : <RequesterPanel request={r} module={ctx.module} basePath={MODULES[ctx.module].basePath} storeId={ctx.storeId ?? ""} />}
+          {asMain ? <MainPanel request={r} /> : <RequesterPanel request={r} module={ctx.module} basePath={MODULES[ctx.module].basePath} storeId={ctx.storeId ?? ""} />}
           {!asMain && drafts.length > 0 && (
             <Callout tone="success" icon={PackageCheck}>
               {drafts.length} product draft{drafts.length === 1 ? " was" : "s were"} added to your Products with the delivered stock.{" "}
@@ -196,7 +196,7 @@ function Detail({ r, ctx, asMain, rate }: { r: SupplyRequest; ctx: DashboardCtx;
                 {r.delivery_fee > 0 && <div className="flex justify-between"><dt className="text-muted-foreground">Delivery</dt><dd className="tabular-nums">{pesoFmt(r.delivery_fee)}</dd></div>}
                 <div className="flex justify-between border-t border-border pt-1 text-base font-bold"><dt>Total</dt><dd className="tabular-nums text-gold">{pesoFmt(r.total)}</dd></div>
               </dl>
-            ) : <p className="mt-3 text-xs text-muted-foreground">Prices and the royalty are set in the Main Supply Office&apos;s quote.</p>}
+            ) : <p className="mt-3 text-xs text-muted-foreground">Prices are set in the Main Supply Office&apos;s quote.</p>}
           </section>
 
           <section className="rounded-2xl border border-border bg-card p-4 text-sm sm:p-5">
@@ -214,14 +214,7 @@ function Detail({ r, ctx, asMain, rate }: { r: SupplyRequest; ctx: DashboardCtx;
               <div className="mt-4 space-y-2 border-t border-border pt-3">
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Design files</p>
                 {images.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {images.map((a, i) => (
-                      <a key={i} href={a.url} target="_blank" rel="noreferrer" className="block size-24 overflow-hidden rounded-lg border border-border bg-muted">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={a.url} alt={a.name} className="size-full object-cover" />
-                      </a>
-                    ))}
-                  </div>
+                  <PhotoPreviewGallery photos={images.flatMap((a) => a.url ? [{ src: a.url, alt: a.name }] : [])} />
                 )}
                 {docs.length > 0 && (
                   <ul className="space-y-1">

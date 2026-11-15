@@ -25,7 +25,7 @@ export async function StorePayments({ ctx }: { ctx: DashboardCtx }) {
     const order = Array.isArray(item.orders) ? item.orders[0] : item.orders
     if (!order) continue
     const current: OrderRow = orders.get(order.id) ?? { ...order, total: Number(order.total), items: [] }
-    current.items.push(`${item.product_name} × ${item.quantity}`)
+    current.items.push(`${item.product_name} (Qty ${item.quantity})`)
     orders.set(order.id, current)
   }
   const rows = [...orders.values()]
@@ -59,7 +59,7 @@ export async function StorePayments({ ctx }: { ctx: DashboardCtx }) {
       <div className="mt-6 space-y-6">
         <StatGrid stats={stats} />
         {error && (
-          <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700">
+          <div className="flex items-center gap-2 rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/15 p-3 text-sm text-amber-700 dark:text-amber-300">
             <AlertTriangle className="size-4 shrink-0" />
             Could not load payments — run scripts/setup_all.sql in Supabase.
           </div>

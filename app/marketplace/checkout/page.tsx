@@ -10,7 +10,6 @@ import {
   CreditCard,
   QrCode,
   Banknote,
-  Building2,
   Upload,
   CheckCircle2,
   ChevronRight,
@@ -28,10 +27,14 @@ import { lineKey, useCart, type CartItem } from "@/lib/cart-context"
 import { clearBuyNowItem, shopKey, useBuyNowItem } from "@/lib/buy-now"
 import { PAYMENT_METHOD_MODE, PAYMENT_MODES, commonPaymentModes, parsePaymentModes, type PaymentMode } from "@/lib/product-pricing"
 import { submitOrder } from "./actions"
+import { useSaleQuote } from "@/lib/use-sale-quote"
+import { LinePrice, SavingsRow } from "@/components/marketplace/sale-price"
 import { validateFullName } from "@/lib/profile-rules"
 import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
 import { unwrap } from "@/lib/action-result"
 import { collegeLabel, describeAllowed, programLabel } from "@/lib/campus-catalog"
+import { uploadPaymentReceipt } from "@/lib/payment-receipt"
+import { copySavedIdForStore, idPhotoError, idPhotoUrl, saveIdToProfile, uploadIdForStore } from "@/lib/preorder-id"
 
 const BADGE_STYLES: Record<string, string> = {
   "Available":    "bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300",
@@ -42,7 +45,6 @@ const BADGE_STYLES: Record<string, string> = {
 const PAYMENT_METHODS = [
   { id: "gcash", label: "GCash (QR Code)", icon: QrCode,    recommended: true },
   { id: "cash",  label: "Cash (Walk-in)",  icon: Banknote },
-  { id: "bank",  label: "Bank Transfer",   icon: Building2 },
 ]
 
 export default function CheckoutPage({ searchParams }: { searchParams: Promise<{ buy?: string }> }) {
@@ -81,12 +83,34 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
   const methodAllowed = (id: string) => allowedModes.includes(PAYMENT_METHOD_MODE[id])
   const availableMethods = PAYMENT_METHODS.filter((m) => methodAllowed(m.id))
   const payment = methodAllowed(paymentChoice) ? paymentChoice : availableMethods[0]?.id ?? "cash"
-  const [preOrderStores, setPreOrderStores] = useState<{ id: string; name: string; storeHours: string | null; claimDays: number; location: string | null; penalty: number }[]>([])
+  const [preOrderStores, setPreOrderStores] = useState<{ id: string; name: string; storeHours: string | null; claimDays: number; location: string | null; penalty: number; downpayment: 0 | 50 | 100 }[]>([])
   // Pre-order paid online: the full amount or half now (paid pre-orders are served first)
-  const [paymentPlan, setPaymentPlan] = useState<"full" | "half">("full")
+  const [paymentPlan, setPaymentPlan] = useState<"full" | "half">("full") // set by the shop's downpayment, or picked by the buyer
+  const [planChoice, setPlanChoice] = useState(false) // the shop lets the buyer choose 50% or full
   const [idFile, setIdFile] = useState<File | null>(null)
   const [idPreview, setIdPreview] = useState<string | null>(null)
   const idRef = useRef<HTMLInputElement>(null)
+  // Verified buyers don't upload an I.D.: the shop sees the one the Verification Admin approved
+  const [verifiedBuyer, setVerifiedBuyer] = useState(false)
+  // Guests: an I.D. saved in Settings is attached automatically (scripts/50)
+  const [savedIdPath, setSavedIdPath] = useState<string | null>(null)
+  const [savedIdUrl, setSavedIdUrl] = useState<string | null>(null)
+  const [saveIdForNext, setSaveIdForNext] = useState(true)
+  useEffect(() => {
+    let active = true
+    const supabase = createClient()
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (!user) return
+      const { data } = await supabase.from("profiles").select("is_identity_verified").eq("id", user.id).maybeSingle()
+      if (active) setVerifiedBuyer(!!data?.is_identity_verified)
+      const { data: saved } = await supabase.from("profiles").select("saved_id_path").eq("id", user.id).maybeSingle() // errors before scripts/50
+      const path = (saved?.saved_id_path as string | null) ?? null
+      if (!active || !path) return
+      setSavedIdPath(path)
+      setSavedIdUrl(await idPhotoUrl(supabase, path))
+    })
+    return () => { active = false }
+  }, [])
   // Unpaid penalties with this checkout's shop block ordering from it (scripts/29)
   const [penaltyShops, setPenaltyShops] = useState<{ name: string; amount: number }[]>([])
   const [receipt, setReceipt] = useState<File | null>(null)
@@ -147,11 +171,15 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
     const ids = [...new Set(items.filter((i) => i.badge === "Pre-Order" && i.sellerId).map((i) => i.sellerId as string))]
     if (ids.length === 0) return
     const supabase = createClient()
-    type Row = { id: string; org_name: string | null; pickup_location?: string | null; store_hours?: string | null; claim_window_days?: number | null; preorder_penalty?: number | null }
+    type Row = { id: string; org_name: string | null; pickup_location?: string | null; store_hours?: string | null; claim_window_days?: number | null; preorder_penalty?: number | null; preorder_downpayment?: number | null }
     const load = async (columns: string) => (await supabase.from("seller_profiles").select(columns).in("id", ids)) as unknown as { data: Row[] | null; error: unknown }
-    // store_hours / claim_window_days arrive with scripts/22, preorder_penalty with scripts/29
-    load("id, org_name, pickup_location, store_hours, claim_window_days, preorder_penalty").then(async ({ data, error }) => {
-      const rows = error ? (await load("id, org_name, pickup_location, store_hours, claim_window_days")).data ?? (await load("id, org_name")).data : data
+    // store_hours / claim_window_days arrive with scripts/22, preorder_penalty with scripts/29, preorder_downpayment with scripts/33
+    load("id, org_name, pickup_location, store_hours, claim_window_days, preorder_penalty, preorder_downpayment").then(async ({ data, error }) => {
+      const rows = error
+        ? (await load("id, org_name, pickup_location, store_hours, claim_window_days, preorder_penalty")).data ?? (await load("id, org_name, pickup_location, store_hours, claim_window_days")).data ?? (await load("id, org_name")).data
+        : data
+      setPaymentPlan(rows?.[0]?.preorder_downpayment === 50 ? "half" : "full")
+      setPlanChoice(rows?.[0]?.preorder_downpayment === 0)
       setPreOrderStores((rows ?? []).map((s) => ({
         id: s.id,
         name: s.org_name ?? "Campus Seller",
@@ -159,6 +187,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
         claimDays: Math.min(7, Math.max(3, s.claim_window_days ?? 7)),
         location: s.pickup_location ?? null,
         penalty: Number(s.preorder_penalty ?? 10),
+        downpayment: s.preorder_downpayment === 50 ? 50 : s.preorder_downpayment === 0 ? 0 : 100,
       })))
     })
   }, [items])
@@ -180,9 +209,11 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
   }, [items])
 
   const preOrderShop = preOrderStores[0]
-  const preOrderReady = !hasPreOrder || !!idFile
+  const preOrderReady = !hasPreOrder || verifiedBuyer || !!idFile || !!savedIdPath
 
-  const subtotal = items.reduce((s, i) => s + i.price * i.quantity, 0)
+  // Store sales (scripts/53): the same prices the server will charge
+  const saleLines = useMemo(() => items.map((i) => ({ productId: i.id, sellerId: i.sellerId, unitPrice: i.price, quantity: i.quantity })), [items])
+  const { quotes, total: subtotal, saved } = useSaleQuote(saleLines)
   // What the buyer sends now: half of a pre-order when they chose to pay half online
   const payOnline = payment !== "cash"
   const halfNow = hasPreOrder && payOnline && paymentPlan === "half"
@@ -203,28 +234,22 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
     try {
       // Pre-order: the I.D. photo goes to private storage only this shop's staff can open
       let idPath: string | undefined
-      if (hasPreOrder && idFile) {
+      if (hasPreOrder && (idFile || (savedIdPath && !verifiedBuyer))) {
         const supabase = createClient()
         const { data: { user } } = await supabase.auth.getUser()
         const storeId = items[0].sellerId
         if (!user || !storeId) throw new Error("Please sign in again.")
-        const ext = idFile.name.split(".").pop() || "jpg"
-        idPath = `${storeId}/${user.id}/${crypto.randomUUID()}.${ext}`
-        const { error: idErr } = await supabase.storage.from("preorder-ids").upload(idPath, idFile, { contentType: idFile.type })
-        if (idErr) throw new Error("Your I.D. couldn't be uploaded. Please try again with a JPG or PNG under 5 MB.")
+        if (idFile) {
+          idPath = await uploadIdForStore(supabase, storeId, user.id, idFile, idFile.name)
+          // Keep it for next time (guests); a failure here doesn't stop the order
+          if (!verifiedBuyer && saveIdForNext) await saveIdToProfile(supabase, user.id, idFile, idFile.name, savedIdPath).catch(() => null)
+        } else if (savedIdPath) {
+          idPath = await copySavedIdForStore(supabase, savedIdPath, storeId, user.id)
+        }
       }
       let receiptUrl: string | undefined
-      if (receipt) {
-        // Upload receipt to Supabase Storage
-        const { createClient } = await import("@/lib/supabase/client")
-        const supabase = createClient()
-        const ext = receipt.name.split(".").pop() || "jpg"
-        const path = `receipts/${crypto.randomUUID()}.${ext}`
-        const { error: upErr } = await supabase.storage.from("order-receipts").upload(path, receipt)
-        if (!upErr) {
-          const { data: urlData } = supabase.storage.from("order-receipts").getPublicUrl(path)
-          receiptUrl = urlData.publicUrl
-        }
+      if (payment === "gcash" && receipt) {
+        receiptUrl = await uploadPaymentReceipt(createClient(), receipt)
       }
       const { orderIds } = unwrap(await submitOrder({ items: items.map((i) => ({ id: i.id, sellerId: i.sellerId, name: i.name, seller: i.seller, price: i.price, image: i.image, quantity: i.quantity, variant: i.variant, variantId: i.variantId })), paymentMethod: payment, receiptUrl, total: subtotal, ...(hasPreOrder ? { idPath, paymentPlan: payOnline ? paymentPlan : undefined } : {}) }))
       setPlaced(true)
@@ -386,7 +411,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
             <div className="mt-2 h-px bg-linear-to-r from-gold/40 to-transparent" />
             <div className="mt-4 space-y-4">
               {/* Order items — from cart context */}
-            {items.map((item) => (
+            {items.map((item, index) => (
                 <div key={lineKey(item)} className="flex gap-3">
                   <div className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-muted">
                     <Image src={item.image || "/placeholder.jpg"} alt={item.name} fill className="object-cover" sizes="64px" />
@@ -399,7 +424,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
                       <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", BADGE_STYLES[item.badge] ?? BADGE_STYLES["Available"])}>
                         {item.badge}
                       </span>
-                      <span className="text-sm font-bold text-gold">₱{(item.price * item.quantity).toLocaleString()}</span>
+                      {quotes[index] ? <LinePrice quote={quotes[index]} quantity={item.quantity} className="text-sm" /> : <span className="text-sm font-bold text-gold">₱{(item.price * item.quantity).toLocaleString()}</span>}
                     </div>
                   </div>
                 </div>
@@ -425,15 +450,36 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
                 </dl>
               )}
 
-              {/* 1. I.D. */}
-              <div className="mt-4">
+              {/* 1. I.D. (verified buyers: already on file; guests: their saved I.D.) */}
+              {!verifiedBuyer && savedIdPath && !idFile ? (
+                <div className="mt-4">
+                  <p className="text-sm font-medium text-foreground">Your I.D.</p>
+                  <div className="mt-2 flex items-center gap-3 rounded-xl border border-border p-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {savedIdUrl && <img src={savedIdUrl} alt="Your saved I.D." className="h-14 w-24 rounded-lg border border-border object-cover" />}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium">Using your saved I.D.</p>
+                      <p className="text-xs text-muted-foreground">Only this shop sees it. Change it anytime in Settings.</p>
+                    </div>
+                    <button type="button" onClick={() => idRef.current?.click()} className="shrink-0 text-xs font-medium text-primary hover:underline">Use a different photo</button>
+                  </div>
+                </div>
+              ) : null}
+              {verifiedBuyer && !idFile ? (
+                <div className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-300/60 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
+                  <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+                  <p><span className="font-semibold">Your verified I.D. is shared with the shop.</span> No need to upload one again.</p>
+                </div>
+              ) : (
+              <div className={cn("mt-4", !verifiedBuyer && savedIdPath && !idFile && "hidden")}>
                 <p className="text-sm font-medium text-foreground">Your I.D. *</p>
                 <p className="text-xs text-muted-foreground">A clear photo of your School ID or any valid I.D. The shop checks it before confirming your pre-order. Only this shop can see it.</p>
                 <input ref={idRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
                   onChange={(e) => {
                     const file = e.target.files?.[0]
                     if (!file) return
-                    if (file.size > 5 * 1024 * 1024) { setOrderError("Your I.D. photo must be under 5 MB."); return }
+                    const problem = idPhotoError(file)
+                    if (problem) { setOrderError(problem); return }
                     setIdFile(file)
                     setIdPreview(URL.createObjectURL(file))
                   }} />
@@ -451,7 +497,19 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
                     <span className="text-xs text-muted-foreground">JPG, PNG or WEBP, up to 5 MB</span>
                   </button>
                 )}
+                {idFile && !verifiedBuyer && (
+                  <label className="mt-2 flex items-center gap-2 text-xs">
+                    <input type="checkbox" className="size-4 accent-primary" checked={saveIdForNext} onChange={(e) => setSaveIdForNext(e.target.checked)} />
+                    Save this I.D. for next time
+                  </label>
+                )}
+                {!verifiedBuyer && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    <Link href="/verify" className="font-medium text-primary hover:underline">Get verified</Link> and you won&apos;t need to send an I.D. at all.
+                  </p>
+                )}
               </div>
+              )}
 
               {/* 2. How it works + penalty warning */}
               <ol className="mt-4 list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground">
@@ -509,25 +567,28 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
             {!allowedModes.includes("online") && (
               <p className="mt-3 text-xs text-muted-foreground">This store accepts walk-in payment only for these items.</p>
             )}
-            {/* Pre-order paid online: full or half now */}
+            {/* Pre-order paid online: the shop decides how much is paid now */}
             {hasPreOrder && payOnline && (
-              <div role="radiogroup" aria-label="How much to pay now" className="mt-4 grid gap-2 sm:grid-cols-2">
-                {([["full", "Pay in full", subtotal], ["half", "Pay half now", Math.round(subtotal * 50) / 100]] as const).map(([id, label, amount]) => (
-                  <button key={id} type="button" role="radio" aria-checked={paymentPlan === id} onClick={() => setPaymentPlan(id)}
-                    className={cn("rounded-xl border p-3 text-left transition-all",
-                      paymentPlan === id ? "border-primary bg-primary/5" : "border-border hover:border-primary/30 hover:bg-muted/50")}>
-                    <span className="block text-sm font-medium text-foreground">{label}</span>
-                    <span className="block font-serif text-lg font-bold text-gold">₱{amount.toLocaleString()}</span>
-                    <span className="block text-[11px] text-muted-foreground">{id === "half" ? "Pay the balance before you claim it" : "Nothing left to pay on pick-up"}</span>
-                  </button>
-                ))}
+              <div className="mt-4 rounded-xl border border-primary bg-primary/5 p-3">
+                {planChoice ? (
+                  <div role="radiogroup" aria-label="Pre-order payment" className="mb-2 grid grid-cols-2 gap-2">
+                    {([["half", "50% downpayment"], ["full", "Full payment"]] as const).map(([v, l]) => (
+                      <button key={v} type="button" role="radio" aria-checked={paymentPlan === v} onClick={() => setPaymentPlan(v)}
+                        className={cn("rounded-lg border px-3 py-2 text-xs font-medium", paymentPlan === v ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-muted")}>{l}</button>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="block text-sm font-medium text-foreground">{paymentPlan === "half" ? "50% downpayment" : "Full payment"} (set by {preOrderShop?.name ?? "the shop"})</span>
+                )}
+                <span className="block font-serif text-lg font-bold text-gold">₱{dueNow.toLocaleString()}</span>
+                <span className="block text-[11px] text-muted-foreground">{paymentPlan === "half" ? "Pay the balance before you claim it" : "Nothing left to pay on pick-up"}</span>
               </div>
             )}
             {payment === "cash" && (
               <p className="mt-3 flex items-start gap-2 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
                 <Banknote className="mt-0.5 size-4 shrink-0 text-primary" />
                 <span>{hasPreOrder
-                  ? "Pay in cash at the store's counter, in full or half, any time before you pick it up. Paid pre-orders are served first."
+                  ? "Pay in cash at the store's counter, any time before you pick it up. Paid pre-orders are served first."
                   : "Your order is reserved. Pay in cash at the store's counter, and the staff will mark it paid and hand over your items. Bring your I.D. and order number."}</span>
               </p>
             )}
@@ -635,6 +696,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
                   <span>Subtotal ({items.reduce((s, i) => s + i.quantity, 0)} items)</span>
                   <span>₱{subtotal.toLocaleString()}</span>
                 </div>
+                <SavingsRow saved={saved} />
                 <div className="flex justify-between text-muted-foreground">
                   <span>Shipping</span>
                   <span className="text-emerald-600 dark:text-emerald-400">Free</span>
