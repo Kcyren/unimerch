@@ -257,7 +257,7 @@ export function ConversationThread({ conversationId, perspective, onActivity, on
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1 truncate text-sm font-semibold">
             {!asStore && details ? <Link href={storefrontHref(details.store.id)} className="truncate hover:underline">{otherName}</Link> : otherName}
-            {asStore && details?.buyer.verified && <BadgeCheck className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-label="Verified buyer" />}
+            {asStore && details?.buyer.verified && <BadgeCheck className="size-4 shrink-0 text-emerald-700 dark:text-emerald-400" aria-label="Verified buyer" />}
           </p>
           {details && (
             <p className="truncate text-xs text-muted-foreground">

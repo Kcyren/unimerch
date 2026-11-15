@@ -117,7 +117,7 @@ export function BaoPaymentOptionsCard() {
           )}
         </div>
 
-        {message && <p role={message.ok ? "status" : "alert"} className={message.ok ? "text-xs text-emerald-600 dark:text-emerald-400" : "text-xs text-destructive"}>{message.text}</p>}
+        {message && <p role={message.ok ? "status" : "alert"} className={message.ok ? "text-xs text-emerald-700 dark:text-emerald-400" : "text-xs text-destructive"}>{message.text}</p>}
         <Button onClick={save} disabled={saving || uploading} className="gap-2">
           {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}Save payment options
         </Button>

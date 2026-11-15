@@ -116,7 +116,7 @@ export async function StorefrontOverview({ ctx, searchParams }: { ctx: Dashboard
                 <Link href={c.href ?? editHref}
                   className={cn("flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-card",
                     c.done ? "text-muted-foreground line-through" : "font-medium text-foreground")}>
-                  {c.done ? <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" /> : <Circle className="size-4 shrink-0 text-gold" />}
+                  {c.done ? <CheckCircle2 className="size-4 shrink-0 text-emerald-700 dark:text-emerald-400" /> : <Circle className="size-4 shrink-0 text-gold" />}
                   {c.label}
                 </Link>
               </li>

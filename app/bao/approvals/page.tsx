@@ -56,7 +56,7 @@ export default async function BaoApprovalsPage({ searchParams }: { searchParams:
       <div className="mt-5 grid grid-cols-3 gap-3">
         {[
           { label: "Pending",  count: pendingCount.count ?? "—",  icon: Clock, color: "text-amber-600 dark:text-amber-400" },
-          { label: "Approved", count: approvedCount.count ?? "—", icon: CheckCircle2, color: "text-emerald-600 dark:text-emerald-400" },
+          { label: "Approved", count: approvedCount.count ?? "—", icon: CheckCircle2, color: "text-emerald-700 dark:text-emerald-400" },
           { label: "Rejected", count: rejectedCount.count ?? "—", icon: XCircle, color: "text-destructive" },
         ].map((s) => (
           <Card key={s.label} className="border-primary/10 p-4">

@@ -66,7 +66,7 @@ export type Stat = {
 const ACCENT_STYLES = {
   gold:    { icon: "text-gold",    bg: "bg-gold/10",    value: "text-gold" },
   primary: { icon: "text-primary", bg: "bg-primary/10", value: "text-primary" },
-  green:   { icon: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-100/60 dark:bg-emerald-500/10", value: "text-emerald-700 dark:text-emerald-400" },
+  green:   { icon: "text-emerald-700 dark:text-emerald-400", bg: "bg-emerald-100/60 dark:bg-emerald-500/10", value: "text-emerald-700 dark:text-emerald-400" },
   red:     { icon: "text-destructive", bg: "bg-destructive/10", value: "text-destructive" },
 }
 

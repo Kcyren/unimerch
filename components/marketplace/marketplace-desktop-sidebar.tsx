@@ -48,7 +48,7 @@ export function MarketplaceDesktopSidebar({ dashboards = [] }: { dashboards?: Da
               className={cn(
                 "group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
                 active
-                  ? "bg-primary-foreground/12 text-gold"
+                  ? "bg-primary-foreground/12 text-amber-300"
                   : "text-primary-foreground/70 hover:bg-primary-foreground/8 hover:text-primary-foreground",
               )}
             >

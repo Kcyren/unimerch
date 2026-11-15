@@ -63,7 +63,7 @@ export default async function SellerMonitoringPage({ searchParams }: { searchPar
                     <Link href={`/bao/sellers/${s.store_id}`} className="flex items-center gap-2 font-medium hover:text-primary hover:underline">
                       <Store className="size-4 text-primary" />{s.seller_profiles?.org_name ?? s.name}
                     </Link>
-                    <span className={cn("ml-6 text-[10px] font-semibold capitalize", status === "active" ? "text-emerald-600 dark:text-emerald-400" : "text-destructive")}>{status}</span>
+                    <span className={cn("ml-6 text-[10px] font-semibold capitalize", status === "active" ? "text-emerald-700 dark:text-emerald-400" : "text-destructive")}>{status}</span>
                   </td>
                   <td className="px-4 py-2.5 text-muted-foreground">{s.module === "seller" ? s.seller_profiles?.category ?? "Organization" : MODULES[s.module].name}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums">{c.live} / {c.pending} / <span className={c.pulled ? "font-semibold text-destructive" : ""}>{c.pulled}</span></td>

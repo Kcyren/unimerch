@@ -6,7 +6,7 @@ declare
   bao uuid;
   store_name text;
   product_name text;
-  store_id uuid;
+  v_store uuid;
   notice_title text;
 begin
   if tg_op = 'UPDATE' then
@@ -14,7 +14,7 @@ begin
       return new;
     end if;
     product_name := new.name;
-    store_id := new.seller_id;
+    v_store := new.seller_id;
     notice_title := 'Product deletion requested';
   else
     if current_setting('unimerch.store_product_delete', true) is distinct from 'yes'
@@ -23,7 +23,7 @@ begin
       return old;
     end if;
     product_name := old.name;
-    store_id := old.seller_id;
+    v_store := old.seller_id;
     notice_title := 'Product deleted by store';
   end if;
 
@@ -31,7 +31,7 @@ begin
     into store_name
     from public.seller_profiles sp
     left join public.dashboards d on d.store_id = sp.id
-    where sp.id = store_id;
+    where sp.id = v_store;
 
   for bao in select id from public.dashboards where module = 'bao' loop
     perform public.notify_dashboard(bao, 'approvals', 'product', notice_title,

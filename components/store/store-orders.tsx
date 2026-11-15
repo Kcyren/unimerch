@@ -436,7 +436,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
       <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           { label: "Pending",          value: countActive("pending"),          color: "text-amber-600 dark:text-amber-400" },
-          { label: "Paid",             value: countActive("paid") + countActive("partially_paid"), color: "text-emerald-600 dark:text-emerald-400" },
+          { label: "Paid",             value: countActive("paid") + countActive("partially_paid"), color: "text-emerald-700 dark:text-emerald-400" },
           { label: "For Pick Up", value: countActive("ready_for_pickup"), color: "text-primary" },
           { label: "Completed",        value: orders.filter((o) => o.status === "completed").length, color: "text-foreground" },
         ].map((s) => (
@@ -451,7 +451,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
       {readyOrders.length > 0 && (
         <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 dark:border-emerald-500/20 dark:bg-emerald-500/5 p-4">
           <div className="flex items-center gap-2 mb-3">
-            <Bell className="size-4 text-emerald-600 dark:text-emerald-400" />
+            <Bell className="size-4 text-emerald-700 dark:text-emerald-400" />
             <p className="font-semibold text-emerald-800 dark:text-emerald-300 text-sm">{readyOrders.length} order{readyOrders.length > 1 ? "s" : ""} ready for pickup</p>
           </div>
           <div className="space-y-2">
@@ -606,7 +606,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                     <>
                       <p className="flex items-center gap-1 text-sm font-medium text-foreground">
                         <span className="truncate">{buyer.name || "No name"}</span>
-                        {buyer.verified && <BadgeCheck className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-label="Verified" />}
+                        {buyer.verified && <BadgeCheck className="size-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-label="Verified" />}
                         {buyer.accountStatus !== "active" && (
                           <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-semibold capitalize text-destructive">{buyer.accountStatus}</span>
                         )}

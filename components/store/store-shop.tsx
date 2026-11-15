@@ -358,7 +358,7 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
               <p className={cn("flex items-center gap-2 text-sm", error ? "text-destructive" : "text-muted-foreground")} role={error ? "alert" : "status"}>
                 {error ? <><AlertCircle className="size-4 shrink-0" />{error}</>
                   : dirty ? <><span className="size-2 rounded-full bg-amber-500" />You have unsaved changes</>
-                  : <><Check className="size-4 text-emerald-600 dark:text-emerald-400" />All changes saved</>}
+                  : <><Check className="size-4 text-emerald-700 dark:text-emerald-400" />All changes saved</>}
               </p>
               <div className="flex gap-2">
                 <Button type="button" variant="outline" onClick={cancel} disabled={saving}>Cancel</Button>

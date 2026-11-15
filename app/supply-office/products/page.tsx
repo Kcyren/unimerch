@@ -91,7 +91,7 @@ export default async function SupplyOfficeProductsPage({ searchParams }: { searc
         <AddProductModal sellerId={sellerId} module="supply_office" />
       </div>
       <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[{ label: "Total", value: counts.all, color: "text-foreground" }, { label: "Pending", value: counts.pending, color: "text-amber-600 dark:text-amber-400" }, { label: "Approved", value: counts.approved, color: "text-emerald-600 dark:text-emerald-400" }, { label: "Rejected", value: counts.rejected, color: "text-destructive" }].map((s) => (
+        {[{ label: "Total", value: counts.all, color: "text-foreground" }, { label: "Pending", value: counts.pending, color: "text-amber-600 dark:text-amber-400" }, { label: "Approved", value: counts.approved, color: "text-emerald-700 dark:text-emerald-400" }, { label: "Rejected", value: counts.rejected, color: "text-destructive" }].map((s) => (
           <Card key={s.label} className="border-primary/10 p-4">
             <p className="text-xs text-muted-foreground">{s.label}</p>
             <p className={cn("mt-1 font-serif text-2xl font-bold", s.color)}>{s.value}</p>

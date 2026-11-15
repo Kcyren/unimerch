@@ -48,7 +48,7 @@ export default async function DuplicatesPage() {
                     <Link href={`/admin/users/${a.userId}`} className="font-medium text-foreground hover:text-primary hover:underline">{a.name ?? "Unnamed user"}</Link>
                     <p className="text-xs text-muted-foreground">
                       {a.source === "profile" ? "On profile" : "In verification request"} ·{" "}
-                      <span className={cn("capitalize", a.verified && "font-semibold text-emerald-600 dark:text-emerald-400")}>{a.verified ? "verified" : a.status.replace(/_/g, " ")}</span>
+                      <span className={cn("capitalize", a.verified && "font-semibold text-emerald-700 dark:text-emerald-400")}>{a.verified ? "verified" : a.status.replace(/_/g, " ")}</span>
                     </p>
                   </div>
                   <ActionForm action={updateAccountStatus} className="flex items-center gap-2">

@@ -63,7 +63,7 @@ export default async function SellerProductsPage({ searchParams }: { searchParam
         {[
           { label: "Total",    value: counts.all,      color: "text-foreground" },
           { label: "Pending",  value: counts.pending,  color: "text-amber-600 dark:text-amber-400" },
-          { label: "Approved", value: counts.approved, color: "text-emerald-600 dark:text-emerald-400" },
+          { label: "Approved", value: counts.approved, color: "text-emerald-700 dark:text-emerald-400" },
           { label: "Rejected", value: counts.rejected, color: "text-destructive" },
         ].map((s) => (
           <Card key={s.label} className="border-primary/10 p-4">

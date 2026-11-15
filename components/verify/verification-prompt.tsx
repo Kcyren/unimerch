@@ -92,7 +92,7 @@ export function VerificationPrompt({ userId, state }: { userId: string; state: V
       </div>
       <ul className="mt-3 space-y-1 text-xs">
         {["Buy restricted, role-based items", "Show a Verified badge to sellers", "Reviewed by the Verification Admin"].map((t) => (
-          <li key={t} className="flex items-center gap-2"><BadgeCheck className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />{t}</li>
+          <li key={t} className="flex items-center gap-2"><BadgeCheck className="size-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" />{t}</li>
         ))}
       </ul>
       <div className="mt-4 flex gap-2">

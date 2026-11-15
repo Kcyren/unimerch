@@ -64,7 +64,7 @@ export function BurgerDrawer({
               className="rounded-full ring-1 ring-gold/60" />
             <div className="leading-tight">
               <p className="font-serif text-sm font-semibold text-primary-foreground">
-                Uni<span className="text-gold">Merch</span>
+                Uni<span className="text-amber-300">Merch</span>
               </p>
               <p className="text-[10px] text-primary-foreground/60">Sorsogon State University</p>
             </div>
@@ -83,7 +83,7 @@ export function BurgerDrawer({
             return (
               <Link key={href + label} href={href} onClick={onClose}
                 className={cn("group flex items-center gap-3 px-5 py-3 text-sm transition-colors",
-                  active ? "bg-primary-foreground/10 text-gold" : "text-primary-foreground/80 hover:bg-primary-foreground/8 hover:text-primary-foreground")}>
+                  active ? "bg-primary-foreground/10 text-amber-300" : "text-primary-foreground/80 hover:bg-primary-foreground/8 hover:text-primary-foreground")}>
                 <Icon className={cn("size-5 shrink-0", active ? "text-gold" : "text-gold/60 group-hover:text-gold/80")} />
                 <span className="flex-1 font-medium">{label}</span>
                 {badgeOf(href) > 0 && (

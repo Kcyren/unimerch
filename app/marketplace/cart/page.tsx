@@ -213,7 +213,7 @@ export default function CartPage({ searchParams }: { searchParams: Promise<{ reo
               <SavingsRow saved={saved} />
               <div className="flex justify-between text-muted-foreground">
                 <span>Shipping</span>
-                <span className="text-emerald-600 dark:text-emerald-400">Free / Walk-in</span>
+                <span className="text-emerald-700 dark:text-emerald-400">Free / Walk-in</span>
               </div>
               <div className="mt-3 border-t border-dashed border-border pt-3">
                 <div className="flex justify-between font-bold">

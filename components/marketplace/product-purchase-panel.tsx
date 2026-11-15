@@ -171,7 +171,7 @@ export function ProductPurchasePanel({
         )}
 
         {!interest && <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" aria-live="polite">
-          <span className={cn(d.soldOut ? "text-destructive" : d.needsChoice ? "text-muted-foreground" : "text-emerald-600 dark:text-emerald-400")}>{d.stockLabel}</span>
+          <span className={cn(d.soldOut ? "text-destructive" : d.needsChoice ? "text-muted-foreground" : "text-emerald-700 dark:text-emerald-400")}>{d.stockLabel}</span>
           {d.sku && <span className="text-xs text-muted-foreground">SKU: <span className="font-medium text-foreground">{d.sku}</span></span>}
         </div>}
 
@@ -185,7 +185,7 @@ export function ProductPurchasePanel({
         {interest ? <div className="space-y-2"><p className="text-sm text-muted-foreground">Let the seller know you are interested. This is not an order and no payment is required.</p>{interest}</div> : <div className="flex gap-2">
           <button type="button" onClick={add} disabled={blocked}
             className={cn("flex flex-1 items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground",
-              added ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" : "border border-primary/20 bg-primary/8 text-primary hover:bg-primary/15")}>
+              added ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" : "border border-primary/20 bg-primary/8 text-primary hover:bg-primary/15")}>
             {added ? <><Check className="size-4" />Added {added} to cart</> : d.soldOut ? "Sold Out" : d.needsChoice ? "Choose options" : <><ShoppingCart className="size-4" />Add to Cart</>}
           </button>
           <button type="button" onClick={buy} disabled={blocked}

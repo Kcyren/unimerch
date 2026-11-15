@@ -12,7 +12,7 @@ export function needs(...names: string[]) {
   test.skip(missing.length > 0, `Set ${missing.join(", ")} in .env.test (see docs/TESTING.md)`)
 }
 
-export async function signIn(page: Page, who: "BUYER" | "SELLER" | "ADMIN") {
+export async function signIn(page: Page, who: "BUYER" | "SELLER" | "ADMIN" | "BAO" | "GUEST") {
   needs(`TEST_${who}_EMAIL`, `TEST_${who}_PASSWORD`)
   await page.goto("/auth/login")
   await page.locator("#email").fill(process.env[`TEST_${who}_EMAIL`]!)
@@ -45,3 +45,24 @@ export function testPhoto(name = "test-photo.png") {
 
 /** Unique per run, so repeated runs never clash */
 export const runId = () => `e2e-${Date.now().toString(36)}`
+
+/** Buyer: Buy Now → walk-in (cash) → Place Order. Returns the new order's id. */
+export async function placeWalkInOrder(page: Page, productId = process.env.TEST_PRODUCT_ID!) {
+  await page.goto(`/marketplace/product/${productId}`)
+  await page.getByRole("button", { name: /buy now/i }).click()
+  await expect(page).toHaveURL(/\/marketplace\/checkout/)
+  await page.getByText("Cash (Walk-in)").first().click()
+  await page.getByRole("button", { name: /^place order/i }).first().click()
+  await page.waitForURL(/order-success\?orders=/, { timeout: 30_000 })
+  return new URL(page.url()).searchParams.get("orders")!.split(",")[0]
+}
+
+/** Seller's Orders page: the card of one order (found with the order-number search) */
+export async function sellerOrderCard(page: Page, orderId: string) {
+  const number = orderId.slice(0, 8)
+  await page.goto("/seller/orders")
+  await page.getByPlaceholder(/find an order/i).fill(number)
+  const card = page.locator("div.rounded-2xl, div.rounded-xl").filter({ hasText: `#${number}` }).filter({ has: page.getByRole("button", { name: /^cancel$/i }) }).last()
+  await expect(card).toBeVisible()
+  return card
+}

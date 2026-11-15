@@ -699,7 +699,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
                 <SavingsRow saved={saved} />
                 <div className="flex justify-between text-muted-foreground">
                   <span>Shipping</span>
-                  <span className="text-emerald-600 dark:text-emerald-400">Free</span>
+                  <span className="text-emerald-700 dark:text-emerald-400">Free</span>
                 </div>
                 <div className="flex justify-between text-muted-foreground">
                   <span>Payment Method</span>

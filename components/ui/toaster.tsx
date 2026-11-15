@@ -34,7 +34,7 @@ const EMPTY: ToastItem[] = []
 
 const ICON = { success: CheckCircle2, info: Info, error: AlertCircle }
 const TONE = {
-  success: "text-emerald-600 dark:text-emerald-400",
+  success: "text-emerald-700 dark:text-emerald-400",
   info: "text-primary dark:text-gold",
   error: "text-destructive",
 }

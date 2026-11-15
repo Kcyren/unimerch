@@ -63,3 +63,19 @@ This builds a copy of the app with the **test** settings, starts it on port 3100
 - Running `test_seed.sql` again tops up the test product's stock. Accounts are kept.
 - To test against an app that's already running: `TEST_BASE_URL=http://localhost:3000 pnpm test:e2e`
   (only with a dev server that points at the **test** database).
+
+## Automatic checks on GitHub
+
+Every push to GitHub runs `.github/workflows/ci.yml`. A red ✗ on a commit means something broke; GitHub
+emails you, and the **Actions** tab shows what.
+
+- **Always:** typecheck, lint, unit tests and a build.
+- **Click-through tests too**, once you add the test database's details to the repository:
+  1. **Settings → Secrets and variables → Actions → New repository secret**, one each:
+     - `TEST_SUPABASE_URL`, `TEST_SUPABASE_ANON_KEY`, `TEST_SUPABASE_SERVICE_ROLE_KEY`: the TEST
+       project's values
+     - `TEST_PASSWORD`: `UniTest#2026`
+     - `TEST_PRODUCT_ID`: the same id as in `.env.test`
+  2. On the **Variables** tab of the same page, add `RUN_E2E` = `true`.
+
+These are the test project's keys, never the real project's.

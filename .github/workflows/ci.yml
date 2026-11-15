@@ -1,0 +1,76 @@
+# Runs on every push and pull request: if anything breaks, GitHub marks the commit with a red ✗
+# and emails you. Free for public repositories, and private ones get free minutes each month.
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    name: Typecheck, lint, unit tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec tsc --noEmit -p .
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
+        env:
+          # Building needs a Supabase address; the test project's is used (nothing is written)
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.TEST_SUPABASE_URL || 'https://example.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.TEST_SUPABASE_ANON_KEY || 'build-only' }}
+
+  click-through:
+    name: Click-through tests (test database)
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Only once the test database's details are saved as repository secrets (docs/TESTING.md)
+    if: ${{ vars.RUN_E2E == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Test settings from secrets
+        run: |
+          cat > .env.test <<EOF
+          NEXT_PUBLIC_SUPABASE_URL=${{ secrets.TEST_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY=${{ secrets.TEST_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY=${{ secrets.TEST_SUPABASE_SERVICE_ROLE_KEY }}
+          TEST_BUYER_EMAIL=test-buyer@example.com
+          TEST_SELLER_EMAIL=test-seller@example.com
+          TEST_ADMIN_EMAIL=test-admin@example.com
+          TEST_BAO_EMAIL=test-bao@example.com
+          TEST_GUEST_EMAIL=test-guest@example.com
+          TEST_BUYER_PASSWORD=${{ secrets.TEST_PASSWORD }}
+          TEST_SELLER_PASSWORD=${{ secrets.TEST_PASSWORD }}
+          TEST_ADMIN_PASSWORD=${{ secrets.TEST_PASSWORD }}
+          TEST_BAO_PASSWORD=${{ secrets.TEST_PASSWORD }}
+          TEST_GUEST_PASSWORD=${{ secrets.TEST_PASSWORD }}
+          TEST_PRODUCT_ID=${{ secrets.TEST_PRODUCT_ID }}
+          EOF
+      - run: pnpm test:e2e --project=desktop
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7

@@ -1,0 +1,43 @@
+import { expect, test } from "@playwright/test"
+import { needs, placeWalkInOrder, sellerOrderCard, signIn } from "./helpers"
+
+// The whole life of a walk-in order: buyer orders → seller takes the cash → prepares → hands over.
+test("seller receives payment, prepares and completes an order", async ({ browser }) => {
+  needs("TEST_PRODUCT_ID")
+  const buyer = await browser.newPage()
+  await signIn(buyer, "BUYER")
+  const orderId = await placeWalkInOrder(buyer)
+
+  const seller = await browser.newPage()
+  await signIn(seller, "SELLER")
+  let card = await sellerOrderCard(seller, orderId)
+  await card.getByRole("button", { name: /receive payment/i }).click()
+  await card.getByRole("spinbutton").fill("100")
+  await card.getByRole("button", { name: /paid — prepare items/i }).click()
+  await expect(card.getByRole("button", { name: /mark for pick up/i })).toBeVisible()
+  await card.getByRole("button", { name: /mark for pick up/i }).click()
+  card = await sellerOrderCard(seller, orderId)
+  await card.getByRole("button", { name: /mark completed/i }).click()
+
+  // The buyer's order shows it was completed
+  await buyer.goto(`/marketplace/orders/${orderId}`)
+  await expect(buyer.getByText(/completed/i).first()).toBeVisible()
+})
+
+// Cancelling: the seller cancels, the buyer sees it cancelled.
+test("seller cancels an order and the buyer sees it", async ({ browser }) => {
+  needs("TEST_PRODUCT_ID")
+  const buyer = await browser.newPage()
+  await signIn(buyer, "BUYER")
+  const orderId = await placeWalkInOrder(buyer)
+
+  const seller = await browser.newPage()
+  await signIn(seller, "SELLER")
+  seller.on("dialog", (d) => d.accept())
+  const card = await sellerOrderCard(seller, orderId)
+  await card.getByRole("button", { name: /^cancel$/i }).click()
+  await expect(seller.getByText(`#${orderId.slice(0, 8)}`)).toHaveCount(0, { timeout: 15_000 })
+
+  await buyer.goto(`/marketplace/orders/${orderId}`)
+  await expect(buyer.getByText(/cancelled/i).first()).toBeVisible()
+})
