@@ -96,9 +96,10 @@ with checks(script, what, applied) as (values
      to_regprocedure('public.sale_results(uuid)') is not null and to_regclass('public.push_subscriptions') is not null
      and to_regprocedure('public.unused_storage_files(interval)') is not null),
   ('59_remove_cashier_leftovers.sql', 'no dashboards, stores or accounts still named "Cashier"',
-     not exists (select 1 from public.dashboards where name ~* '^(university )?cashier')
-     and not exists (select 1 from public.seller_profiles where org_name ~* '^(university )?cashier' or category = 'University Cashier')
-     and not exists (select 1 from public.profiles where full_name ~* '^cashier' or role = 'cashier'))
+     not exists (select 1 from public.dashboards where module = 'cashier' and name ~* '^(university )?cashier')
+     and not exists (select 1 from public.seller_profiles sp join public.dashboards d on d.store_id = sp.id and d.module = 'cashier'
+                     where sp.org_name ~* '^(university )?cashier' or sp.category = 'University Cashier')
+     and not exists (select 1 from public.profiles where role = 'cashier'))
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,

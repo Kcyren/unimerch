@@ -22,7 +22,17 @@
 -- ============================================================
 
 do $$
+declare
+  missing text;
 begin
+  -- The test database must be fully set up first (setup_all.sql runs scripts 00–58)
+  select string_agg(t, ', ') into missing
+  from unnest(array['seller_royalty_classifications', 'store_collections', 'product_change_requests',
+                    'store_sales', 'push_subscriptions']) t
+  where to_regclass('public.' || t) is null;
+  if missing is not null then
+    raise exception 'The database setup is incomplete (missing: %). Run scripts/check_setup.sql to see which numbered scripts are MISSING, run those in order, then run this file again. Nothing was changed.', missing;
+  end if;
   if exists (select 1 from public.orders limit 1)
      and not exists (select 1 from auth.users where email like 'test-%@example.com') then
     raise exception 'This looks like the REAL database (it has orders and no test accounts). Run this only on the test project.';
