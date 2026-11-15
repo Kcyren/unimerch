@@ -125,7 +125,7 @@ export function SupportChat({ asAdmin = false, initialId = null }: { asAdmin?: b
                     </span>
                     <span className="shrink-0 text-right">
                       <span className="block text-[10px] text-muted-foreground">{chatTime(t.last_message_at)}</span>
-                      <span className={cn("rounded-full px-1.5 py-px text-[9px] font-semibold", t.status === "resolved" ? "bg-muted text-muted-foreground" : "bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300")}>{t.status === "resolved" ? "Resolved" : "Open"}</span>
+                      <span className={cn("rounded-full px-1.5 py-px text-[10px] font-semibold", t.status === "resolved" ? "bg-muted text-muted-foreground" : "bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300")}>{t.status === "resolved" ? "Resolved" : "Open"}</span>
                     </span>
                   </button>
                 </li>

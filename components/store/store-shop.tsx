@@ -409,7 +409,7 @@ function ImageField({ label, hint, url, kind, shape, disabled = false, uploading
     <div>
       <p className="text-sm font-medium">{label}</p>
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-      <input ref={ref} type="file" accept="image/*" className="sr-only" tabIndex={-1}
+      <input ref={ref} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-label={`Upload ${label.toLowerCase()}`}
         onChange={(e) => { const f = e.target.files?.[0]; if (f) onUpload(kind, f); e.target.value = "" }} />
       <button type="button" disabled={disabled || busy} onClick={() => ref.current?.click()} aria-label={url ? `Replace ${label.toLowerCase()}` : `Upload ${label.toLowerCase()}`}
         className={cn("relative mt-2 flex items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-border bg-muted/30 transition-colors hover:border-primary/50 disabled:opacity-50", box)}>

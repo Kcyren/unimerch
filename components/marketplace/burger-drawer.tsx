@@ -101,14 +101,14 @@ export function BurgerDrawer({
           <InstallAppMenuItem onDone={onClose} />
           {dashboards.length > 0 && (
             <>
-              <p className="px-5 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-widest text-primary-foreground/45">My dashboards</p>
+              <p className="px-5 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-widest text-primary-foreground/70">My dashboards</p>
               {dashboards.map((d) => (
                 <a key={d.id} href={dashboardHref(d)} onClick={onClose}
                   className="group flex items-center gap-3 px-5 py-3 text-sm text-primary-foreground/80 hover:bg-primary-foreground/8 hover:text-primary-foreground">
                   <Building2 className="size-5 shrink-0 text-gold/60 group-hover:text-gold/80" />
                   <span className="min-w-0 flex-1 leading-tight">
                     <span className="block truncate font-medium">{d.name}</span>
-                    <span className="block text-[11px] text-primary-foreground/50">{MODULES[d.module].name}{d.isMain ? " · Main Admin" : ""}</span>
+                    <span className="block text-[11px] text-primary-foreground/70">{MODULES[d.module].name}{d.isMain ? " · Main Admin" : ""}</span>
                   </span>
                   <ChevronRight className="size-4 opacity-30 group-hover:opacity-60" />
                 </a>
@@ -118,7 +118,7 @@ export function BurgerDrawer({
         </nav>
 
         <div className="border-t border-primary-foreground/10 px-5 py-4 flex items-center justify-between">
-          <p className="text-xs text-primary-foreground/40">UniMerch v1.0 · Bulan Campus</p>
+          <p className="text-xs text-primary-foreground/70">UniMerch v1.0 · Bulan Campus</p>
           <button onClick={signOutToLogin}
             className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-primary-foreground/60 transition-colors hover:bg-primary-foreground/10 hover:text-primary-foreground">
             <LogOut className="size-4" /> Sign out

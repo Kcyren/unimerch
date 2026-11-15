@@ -16,7 +16,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
         perspective="buyer"
         basePath="/marketplace/messages"
         initialId={c ?? null}
-        emptyHint={<>No conversations yet. Open a product and tap <span className="font-medium text-foreground">Message Seller</span>. <Link href="/marketplace" className="text-primary hover:underline">Browse products</Link></>}
+        emptyHint={<>No conversations yet. Open a product and tap <span className="font-medium text-foreground">Message Seller</span>. <Link href="/marketplace" className="text-primary underline underline-offset-2">Browse products</Link></>}
       />
     </div>
   )

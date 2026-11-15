@@ -18,6 +18,12 @@ export async function signIn(page: Page, who: "BUYER" | "SELLER" | "ADMIN") {
   await page.locator("#email").fill(process.env[`TEST_${who}_EMAIL`]!)
   await page.locator("#password").fill(process.env[`TEST_${who}_PASSWORD`]!)
   await page.locator("form button[type=submit]").first().click()
+  // After signing in, the app offers to remember this login on the device: decline it
+  const later = page.getByRole("button", { name: /maybe later/i })
+  await Promise.race([
+    later.waitFor({ state: "visible", timeout: 30_000 }).then(() => later.click()),
+    page.waitForURL((url) => !url.pathname.startsWith("/auth/login"), { timeout: 30_000 }),
+  ]).catch(() => {})
   await page.waitForURL((url) => !url.pathname.startsWith("/auth/login"), { timeout: 30_000 })
   // A fresh test account may be asked to accept the terms once
   if (page.url().includes("/auth/accept-terms")) {

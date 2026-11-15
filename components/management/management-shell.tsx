@@ -117,14 +117,14 @@ export function ManagementShell({
           aria-expanded={switcherOpen}
         >
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-primary-foreground/50">{moduleDef.name}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-primary-foreground/75">{moduleDef.name}</p>
             <p className="truncate text-sm font-semibold text-primary-foreground">{ctx.dashboardName}</p>
           </div>
           {othersWaiting > 0 && (
             <span className="min-w-5 shrink-0 rounded-full bg-gold px-1.5 text-center text-[11px] font-bold leading-5 text-primary" aria-label={`${othersWaiting} waiting in your other dashboards`}
               title="Waiting in your other dashboards">{badgeText(othersWaiting)}</span>
           )}
-          {canSwitch && <ChevronsUpDown className="size-4 shrink-0 text-primary-foreground/60" />}
+          {canSwitch && <ChevronsUpDown className="size-4 shrink-0 text-primary-foreground/80" />}
         </button>
         {switcherOpen && canSwitch && (
           <div className="absolute inset-x-3 top-full z-10 mt-1 overflow-hidden rounded-xl border border-border bg-card text-foreground shadow-xl">
@@ -171,7 +171,7 @@ export function ManagementShell({
           <BadgeCheck className="size-5 shrink-0 text-gold/80" />
           <span className="min-w-0 flex-1 leading-tight">
             <span className="block text-sm font-medium">Get verified to shop</span>
-            <span className="block text-[11px] text-primary-foreground/55">Verified students &amp; staff can also buy</span>
+            <span className="block text-[11px] text-primary-foreground/80">Verified students &amp; staff can also buy</span>
           </span>
           <ChevronRight className="size-4 shrink-0 opacity-60 group-hover:opacity-100" />
         </Link>
@@ -186,14 +186,14 @@ export function ManagementShell({
           const heading = item.group && item.group !== nav[i - 1]?.group ? item.group : null
           return (
             <Fragment key={item.href + item.label}>
-            {heading && <p className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-widest text-primary-foreground/45">{heading}</p>}
+            {heading && <p className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-widest text-primary-foreground/75">{heading}</p>}
             <Link href={item.href}
               onClick={() => setDrawerOpen(false)}
               className={cn(
                 "group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
                 active
-                  ? "bg-primary-foreground/12 text-gold"
-                  : "text-primary-foreground/75 hover:bg-primary-foreground/8 hover:text-primary-foreground",
+                  ? "bg-primary-foreground/12 text-amber-300"
+                  : "text-primary-foreground/90 hover:bg-primary-foreground/8 hover:text-primary-foreground",
               )}
             >
               {active && <span className="absolute inset-y-1.5 left-0 w-0.5 rounded-r-full bg-gold" />}
@@ -219,12 +219,12 @@ export function ManagementShell({
         </span>
         <div className="min-w-0 flex-1 leading-tight">
           <p className="truncate text-sm font-medium text-primary-foreground">{fullName || "Staff"}</p>
-          <p className="flex items-center gap-1 truncate text-xs text-primary-foreground/60">
+          <p className="flex items-center gap-1 truncate text-xs text-primary-foreground/80">
             {ctx.isMain && <Crown className="size-3 text-gold" />}{roleLabel}
           </p>
         </div>
         <Button variant="ghost" size="icon" onClick={signOutToLogin} aria-label="Sign out"
-          className="text-primary-foreground/60 hover:bg-primary-foreground/10 hover:text-primary-foreground">
+          className="text-primary-foreground/80 hover:bg-primary-foreground/10 hover:text-primary-foreground">
           <LogOut className="size-4" />
         </Button>
       </div>
@@ -252,7 +252,7 @@ export function ManagementShell({
       )}>
         <Button variant="ghost" size="icon" onClick={() => setDrawerOpen(false)}
           aria-label="Close menu"
-          className="absolute right-2 top-3 z-10 text-primary-foreground/70 hover:bg-primary-foreground/10">
+          className="absolute right-2 top-3 z-10 text-primary-foreground/85 hover:bg-primary-foreground/10">
           <X className="size-4" />
         </Button>
         {SidebarContent}
@@ -275,7 +275,7 @@ export function ManagementShell({
             <Link href={homeHref} className="flex shrink-0 items-center gap-2">
               <Image src="/sorsu-seal.png" alt="SorSU seal" width={28} height={28} className="rounded-full ring-1 ring-border" />
               <span className="font-serif text-sm font-semibold text-primary-foreground">
-                Uni<span className="text-gold">Merch</span>
+                Uni<span className="text-amber-300">Merch</span>
               </span>
             </Link>
 

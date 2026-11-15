@@ -174,7 +174,7 @@ export default function AccountPage() {
           )}
           {photoError && <p role="alert" className="mt-1 text-[11px] text-red-200">{photoError}</p>}
         </div>
-        <button onClick={() => { setForm(editableForm(profile)); setEditing(true); setSaveNotice(null) }} className="shrink-0 rounded-lg p-2 text-primary-foreground/70 hover:bg-primary-foreground/10">
+        <button onClick={() => { setForm(editableForm(profile)); setEditing(true); setSaveNotice(null) }} aria-label="Edit profile" title="Edit profile" className="shrink-0 rounded-lg p-2 text-primary-foreground/80 hover:bg-primary-foreground/10">
           <Edit2 className="size-4" />
         </button>
       </div>

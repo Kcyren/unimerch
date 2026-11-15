@@ -616,7 +616,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
                     <div className="text-center">
                       <QrCode className="mx-auto size-16 text-primary/30" />
                       <p className="mt-1 text-[10px] font-medium text-muted-foreground">QR Code Placeholder</p>
-                      <p className="text-[9px] text-muted-foreground">Seller hasn&apos;t uploaded an e-wallet QR yet</p>
+                      <p className="text-[10px] text-muted-foreground">Seller hasn&apos;t uploaded an e-wallet QR yet</p>
                     </div>
                   </div>
                 )}

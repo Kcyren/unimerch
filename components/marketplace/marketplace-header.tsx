@@ -68,7 +68,7 @@ export function MarketplaceHeader({
             <Image src="/sorsu-seal.png" alt="SorSU seal" width={32} height={32}
               className="rounded-full ring-1 ring-primary-foreground/30" />
             <span className="hidden font-serif text-sm font-semibold text-primary-foreground sm:inline lg:text-base">
-              Uni<span className="text-gold">Merch</span>
+              Uni<span className="text-amber-300">Merch</span>
             </span>
           </Link>
 
@@ -120,7 +120,7 @@ export function MarketplaceHeader({
 
             {/* Avatar */}
             {isGuest ? (
-              <Link href="/auth/login" className="ml-1 rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-primary transition-colors hover:bg-gold/90">
+              <Link href="/auth/login" className="ml-1 rounded-lg bg-amber-300 px-3 py-1.5 text-xs font-bold text-primary transition-colors hover:bg-amber-200">
                 Log in
               </Link>
             ) : <ProfileMenu name={fullName} email={email} avatarUrl={avatarUrl} initials={initials} buttonClassName="ml-1"
@@ -131,7 +131,7 @@ export function MarketplaceHeader({
                 { label: "Settings", href: "/marketplace/settings", icon: "settings" },
               ]}>
               <span
-                className="relative flex size-8 items-center justify-center rounded-full bg-gold text-xs font-bold text-primary"
+                className="relative flex size-8 items-center justify-center rounded-full bg-amber-300 text-xs font-bold text-primary"
                 title={isVerified ? `Verified ${AFFILIATION_LABELS[affiliation as Affiliation] ?? ""}`.trim() : "Guest — not verified"}
               >
                 {avatarUrl ? <Image src={avatarUrl} alt="" fill sizes="32px" className="rounded-full object-cover" /> : initials}

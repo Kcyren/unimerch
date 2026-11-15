@@ -65,14 +65,14 @@ export function MarketplaceDesktopSidebar({ dashboards = [] }: { dashboards?: Da
 
       {dashboards.length > 0 && (
         <div className="px-2 pb-3">
-          <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-widest text-primary-foreground/45">My dashboards</p>
+          <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-widest text-primary-foreground/70">My dashboards</p>
           {dashboards.map((d) => (
             <a key={d.id} href={dashboardHref(d)}
               className="group flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-primary-foreground/75 hover:bg-primary-foreground/8 hover:text-primary-foreground">
               <Building2 className="size-4 shrink-0 text-gold/60 group-hover:text-gold/80" />
               <span className="min-w-0 flex-1 leading-tight">
                 <span className="block truncate font-medium">{d.name}</span>
-                <span className="block text-[10px] text-primary-foreground/50">{MODULES[d.module].name}{d.isMain ? " · Main Admin" : ""}</span>
+                <span className="block text-[10px] text-primary-foreground/70">{MODULES[d.module].name}{d.isMain ? " · Main Admin" : ""}</span>
               </span>
             </a>
           ))}
@@ -81,7 +81,7 @@ export function MarketplaceDesktopSidebar({ dashboards = [] }: { dashboards?: Da
 
       <div className="h-px bg-gradient-to-r from-gold/40 to-transparent mx-3" />
       <div className="px-4 py-3">
-        <p className="text-[10px] text-primary-foreground/40">UniMerch · Bulan Campus</p>
+        <p className="text-[10px] text-primary-foreground/70">UniMerch · Bulan Campus</p>
       </div>
     </aside>
   )

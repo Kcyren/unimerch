@@ -6,6 +6,8 @@ import { ProductGrid } from "@/components/marketplace/product-grid"
 export default function MarketplacePage() {
   return (
     <div className="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6">
+      {/* The page's main heading, for screen readers (the banners and sections are the visual start) */}
+      <h1 className="sr-only">UniMerch marketplace</h1>
       <HomeBanners />
       <CategoryGrid />
       <ProductGrid title="Campus Marketplace" />

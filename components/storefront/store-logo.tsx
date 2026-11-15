@@ -84,7 +84,7 @@ export function StoreLogo({ logoUrl, storeName, manageStoreId }: { logoUrl: stri
 
   return (
     <div ref={wrapRef} className="absolute inset-0">
-      <button type="button" onClick={onTap} disabled={!tappable} aria-label={label} aria-haspopup={manage && logoUrl ? "menu" : undefined} aria-expanded={manage && logoUrl ? !!menu : undefined}
+      <button type="button" onClick={onTap} disabled={!tappable} aria-label={manage && !logoUrl ? undefined : label} aria-haspopup={manage && logoUrl ? "menu" : undefined} aria-expanded={manage && logoUrl ? !!menu : undefined}
         className="group relative flex size-full items-center justify-center disabled:cursor-default">
         {logoUrl ? <Image src={logoUrl} alt={`${storeName} logo`} fill className="object-cover" sizes="96px" />
           : manage ? <span className="flex flex-col items-center gap-0.5 text-[10px] font-semibold text-primary"><ImagePlus className="size-6" />Add logo</span>
@@ -98,7 +98,7 @@ export function StoreLogo({ logoUrl, storeName, manageStoreId }: { logoUrl: stri
       </button>
 
       {manage && (
-        <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1}
+        <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1} aria-label="Upload a shop logo"
           onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) upload(f) }} />
       )}
 

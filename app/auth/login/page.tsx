@@ -63,7 +63,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             Browsing and buying are open to everyone. Verification only unlocks restricted, role-based items.
           </p>
 
-          <p className="mt-auto pt-3 text-center sm:pt-6 lg:mt-8 lg:pt-0 lg:text-left max-lg:[@media(max-height:700px)]:hidden text-xs text-muted-foreground/60">
+          <p className="mt-auto pt-3 text-center sm:pt-6 lg:mt-8 lg:pt-0 lg:text-left max-lg:[@media(max-height:700px)]:hidden text-xs text-muted-foreground">
             <Link href="/terms" className="hover:text-foreground hover:underline">Terms</Link>{" · "}
             <Link href="/privacy" className="hover:text-foreground hover:underline">Privacy</Link>{" · "}
             Est. 2026 · Bulan, Sorsogon

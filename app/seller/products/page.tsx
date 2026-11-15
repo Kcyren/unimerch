@@ -108,12 +108,12 @@ export default async function SellerProductsPage({ searchParams }: { searchParam
                       <span className="truncate">{product.status === "approved" && product.sell_until && new Date(product.sell_until) <= new Date() ? "Sale ended" : s.label}</span>
                     </div>
                     {product.is_restricted && (
-                      <span className="absolute left-1.5 top-1.5 flex items-center gap-1 rounded-full bg-black/60 px-1.5 py-0.5 text-[9px] font-semibold text-white">
+                      <span className="absolute left-1.5 top-1.5 flex items-center gap-1 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white">
                         <Lock className="size-2.5" /> Restricted
                       </span>
                     )}
                     {product.is_royalty_product && (
-                      <span className="absolute right-1.5 top-1.5 flex items-center gap-1 rounded-full bg-gold px-1.5 py-0.5 text-[9px] font-semibold text-primary">
+                      <span className="absolute right-1.5 top-1.5 flex items-center gap-1 rounded-full bg-gold px-1.5 py-0.5 text-[10px] font-semibold text-primary">
                         <Award className="size-2.5" /> {product.royalty_percentage}% royalty
                       </span>
                     )}

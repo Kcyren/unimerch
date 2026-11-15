@@ -87,8 +87,9 @@ export function ProfileMenu({ name, email, subtitle, avatarUrl, initials, items,
 
   return (
     <div ref={ref} className="relative">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} aria-label="Account menu"
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}
         className={cn("flex items-center gap-2.5 rounded-full", buttonClassName)}>
+        <span className="sr-only">Account menu: </span>
         {children}
         {showName && <span className="hidden text-sm font-medium lg:block">{name?.split(" ")[0] || "User"}</span>}
       </button>

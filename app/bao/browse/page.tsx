@@ -66,8 +66,8 @@ export default async function BaoBrowsePage({ searchParams }: { searchParams: Pr
             <div className="relative aspect-square bg-muted">
               {p.image_url ? <Image src={p.image_url} alt={p.name} fill className="object-cover" sizes="(max-width: 640px) 50vw, 20vw" /> : <Package className="m-auto mt-12 size-10 text-muted-foreground/30" />}
               <div className="absolute left-1.5 top-1.5 flex flex-wrap gap-1">
-                {p.has_logo && <span className="rounded-full bg-gold px-1.5 py-0.5 text-[9px] font-semibold text-primary">Logo</span>}
-                {p.is_restricted && <span className="rounded-full bg-black/60 px-1.5 py-0.5 text-[9px] font-semibold text-white">Restricted</span>}
+                {p.has_logo && <span className="rounded-full bg-gold px-1.5 py-0.5 text-[10px] font-semibold text-primary">Logo</span>}
+                {p.is_restricted && <span className="rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white">Restricted</span>}
               </div>
             </div>
             <div className="flex flex-1 flex-col gap-0.5 p-3">

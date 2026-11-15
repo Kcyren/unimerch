@@ -123,7 +123,7 @@ export function MiniBarChart({
             className="w-full rounded-t-sm transition-all"
             style={{ height: `${Math.round((v / max) * 72)}px`, background: color, opacity: 0.85 }}
           />
-          {labels && <span className="text-[9px] text-muted-foreground truncate w-full text-center">{labels[i]}</span>}
+          {labels && <span className="text-[10px] text-muted-foreground truncate w-full text-center">{labels[i]}</span>}
         </div>
       ))}
     </div>

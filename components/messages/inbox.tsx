@@ -133,7 +133,7 @@ export function Inbox({ perspective, storeId, basePath, initialId, emptyHint, he
                             {c.unread > 99 ? "99+" : c.unread}
                           </span>
                         ) : (
-                          <span className={cn("shrink-0 rounded-full px-1.5 py-px text-[9px] font-semibold", STATUS_STYLE[c.status])}>{STATUS_LABEL[c.status]}</span>
+                          <span className={cn("shrink-0 rounded-full px-1.5 py-px text-[10px] font-semibold", STATUS_STYLE[c.status])}>{STATUS_LABEL[c.status]}</span>
                         )}
                       </div>
                     </div>
@@ -154,7 +154,7 @@ export function Inbox({ perspective, storeId, basePath, initialId, emptyHint, he
             <MessageCircle className="mb-3 size-10 text-muted-foreground/30" />
             <p>Select a conversation to start chatting.</p>
             {perspective === "buyer" && (
-              <p className="mt-1 text-xs">Have a question about a product? Tap <span className="font-medium text-foreground">Message Seller</span> on its page. Questions about an order go in the <Link href="/marketplace/orders" className="text-primary hover:underline">order&apos;s chat</Link>.</p>
+              <p className="mt-1 text-xs">Have a question about a product? Tap <span className="font-medium text-foreground">Message Seller</span> on its page. Questions about an order go in the <Link href="/marketplace/orders" className="text-primary underline underline-offset-2">order&apos;s chat</Link>.</p>
             )}
           </div>
         )}

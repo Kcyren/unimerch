@@ -116,7 +116,7 @@ export function SellerChatPanel({ products, storeId, teamIds }: { products: Prod
             </div>
             <div className="min-w-0">
               <p className={cn("truncate text-xs text-foreground", unread[p.id] ? "font-bold" : "font-medium")}>{p.name}</p>
-              <span className={cn("mt-0.5 inline-block rounded-full px-1.5 py-0.5 text-[9px] font-bold", STATUS_COLORS[p.status] ?? STATUS_COLORS.pending)}>
+              <span className={cn("mt-0.5 inline-block rounded-full px-1.5 py-0.5 text-[10px] font-bold", STATUS_COLORS[p.status] ?? STATUS_COLORS.pending)}>
                 {p.status}
               </span>
             </div>
