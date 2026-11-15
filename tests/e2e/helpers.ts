@@ -32,6 +32,12 @@ export async function signIn(page: Page, who: "BUYER" | "SELLER" | "ADMIN" | "BA
     await page.waitForURL((url) => !url.pathname.startsWith("/auth/accept-terms"))
   }
   await expect(page).not.toHaveURL(/\/auth\//)
+  // Guests are invited to verify about a second after a page opens: answer "Remind me tomorrow" once
+  if (who === "GUEST") {
+    await page.goto("/marketplace")
+    const later = page.getByRole("button", { name: /remind me tomorrow/i })
+    await later.waitFor({ state: "visible", timeout: 5_000 }).then(() => later.click()).catch(() => {})
+  }
 }
 
 /** A tiny PNG made on the fly, for upload fields */
@@ -52,7 +58,7 @@ export async function placeWalkInOrder(page: Page, productId = process.env.TEST_
   await page.getByRole("button", { name: /buy now/i }).click()
   await expect(page).toHaveURL(/\/marketplace\/checkout/)
   await page.getByText("Cash (Walk-in)").first().click()
-  await page.getByRole("button", { name: /^place order/i }).first().click()
+  await page.getByRole("button", { name: /^place order/i }).filter({ visible: true }).first().click()
   await page.waitForURL(/order-success\?orders=/, { timeout: 30_000 })
   return new URL(page.url()).searchParams.get("orders")!.split(",")[0]
 }

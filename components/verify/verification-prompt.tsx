@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { BadgeCheck, ShieldCheck, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toaster"
@@ -11,6 +11,9 @@ import type { VerificationState } from "@/components/verify/verification-nav"
 const REMIND_AFTER_MS = 24 * 60 * 60 * 1000
 const remindKey = (userId: string) => `unimerch-verify-remind-${userId}`
 const lastStateKey = (userId: string) => `unimerch-verify-state-${userId}`
+
+/** Pages where someone is paying or has just ordered: never interrupt them there */
+const BUYING = /^\/marketplace\/(cart|checkout|order-success)(\/|$)/
 
 const read = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const write = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch {} }
@@ -23,6 +26,8 @@ const write = (k: string, v: string) => { try { localStorage.setItem(k, v) } cat
  */
 export function VerificationPrompt({ userId, state }: { userId: string; state: VerificationState }) {
   const router = useRouter()
+  const pathname = usePathname()
+  const buying = BUYING.test(pathname ?? "")
   const [open, setOpen] = useState(false)
   const applyRef = useRef<HTMLButtonElement>(null)
 
@@ -34,13 +39,13 @@ export function VerificationPrompt({ userId, state }: { userId: string; state: V
       if (last && last !== "verified") toast({ title: "You're verified!", description: "Restricted items for your role are now unlocked." })
       return
     }
-    if (state !== "none") return
+    if (state !== "none" || buying) return
     const until = Number(read(remindKey(userId)) ?? 0)
     if (Date.now() < until) return
     // A moment after the page appears, so it doesn't feel like it's blocking the page
     const t = setTimeout(() => setOpen(true), 900)
     return () => clearTimeout(t)
-  }, [state, userId])
+  }, [state, userId, buying])
 
   useEffect(() => {
     if (!open) return
@@ -64,7 +69,7 @@ export function VerificationPrompt({ userId, state }: { userId: string; state: V
     router.push("/verify")
   }
 
-  if (!open) return null
+  if (!open || buying) return null
   return (
     <aside role="dialog" aria-labelledby="verify-prompt-title" aria-describedby="verify-prompt-desc"
       className="fixed bottom-20 right-3 z-70 w-[calc(100%-1.5rem)] max-w-sm rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-2xl animate-in fade-in slide-in-from-right-6 sm:right-5 lg:bottom-5">

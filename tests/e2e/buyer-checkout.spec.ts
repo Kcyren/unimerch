@@ -11,7 +11,7 @@ test("buyer places a walk-in order", async ({ page }) => {
   await expect(page).toHaveURL(/\/marketplace\/checkout/)
 
   await page.getByText("Cash (Walk-in)").first().click()
-  await page.getByRole("button", { name: /^place order/i }).first().click()
+  await page.getByRole("button", { name: /^place order/i }).filter({ visible: true }).first().click()
 
   // Success: the order confirmation page (the server priced it; the database checked the price)
   await expect(page).toHaveURL(/order-success|\/marketplace\/orders/, { timeout: 30_000 })

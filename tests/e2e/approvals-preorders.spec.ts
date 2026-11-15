@@ -73,7 +73,7 @@ test("guest pre-orders with an I.D. and the shop approves the I.D.", async ({ br
   // The I.D. photo (a fresh upload, or the saved one if the guest has it)
   const idInput = guest.locator('input[type=file][accept*="image/jpeg"]').first()
   if (await idInput.count()) await idInput.setInputFiles(testPhoto("id.png"))
-  await guest.getByRole("button", { name: /^pre-order/i }).first().click()
+  await guest.getByRole("button", { name: /^pre-order/i }).filter({ visible: true }).first().click()
   await guest.waitForURL(/order-success\?orders=/, { timeout: 30_000 })
   const orderId = new URL(guest.url()).searchParams.get("orders")!.split(",")[0]
 

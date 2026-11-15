@@ -40,8 +40,9 @@ test("seller adds stock in Inventory", async ({ page }) => {
   // Earlier runs add products, so find it with the search box first
   await page.getByPlaceholder(/search products/i).fill("Test Shirt for Click-Through Tests")
   await page.getByPlaceholder(/search products/i).press("Enter")
-  const row = page.locator("div.rounded-xl").filter({ hasText: "Test Shirt for Click-Through Tests" }).filter({ has: page.getByRole("button", { name: /update stock/i }) }).last()
-  await row.getByRole("button", { name: /update stock/i }).click()
+  // The search leaves just this product, so its Update stock button is the only one
+  await expect(page.getByText("Total stock for this product")).toHaveCount(1)
+  await page.getByRole("button", { name: /update stock/i }).first().click()
   await page.getByPlaceholder(/e\.g\. 20/i).fill("5")
   await page.getByRole("button", { name: /^save$/i }).click()
   await expect(page.getByRole("status").filter({ hasText: /saved/i }).first()).toBeVisible({ timeout: 15_000 })
