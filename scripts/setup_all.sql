@@ -1,6 +1,7 @@
 -- ============================================================
 -- UniMerch — full database setup for a NEW, empty Supabase project (scripts 00 through 58)
--- Paste this WHOLE file into the Supabase SQL Editor and click Run. Then run
+-- This file is large (~450 KB). The SQL Editor may not take it in one paste: run the same content
+-- as small parts instead, in order: scripts/setup/part-01.sql … part-06.sql. Then run
 -- 14_appoint_verification_admin.sql with your admin email to make that account the Verification
 -- Admin's Main Admin, and scripts/check_setup.sql to confirm every row says "ok".
 -- NEW databases only: some older parts rewrite historical royalty snapshots. On an existing

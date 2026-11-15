@@ -10,8 +10,11 @@ The click-through tests place real orders, so they use a **separate test databas
 
 1. **Make a test Supabase project.** At [supabase.com](https://supabase.com), click *New project*
    (free), and name it `unimerch-test`. It can be under a separate Supabase account.
-2. **Build its database.** In that project's *SQL Editor*, paste the whole `scripts/setup_all.sql`
-   and click **Run**.
+2. **Build its database.** In that project's *SQL Editor*, run the files in `scripts/setup/` **in
+   order**: `part-01.sql`, then `part-02.sql`, up to `part-06.sql`.
+   - For each one: open it in VS Code, Ctrl+A, Ctrl+C, paste into a new SQL Editor tab, then **Run**.
+   - Each should end with "Success". If one shows an error, stop and send the message.
+   - They're `setup_all.sql` split into small pieces: one ~450 KB paste is too big for the editor.
 3. **Add the test accounts and data.** Still in the test project's SQL Editor, paste the whole
    `scripts/test_seed.sql` and click **Run**.
    - It creates the 7 test logins below with their dashboards, plus one live product.
