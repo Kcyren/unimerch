@@ -19,6 +19,8 @@ import { saleAudience, saleUnitsUsed } from "@/lib/sales-data"
 
 type Product = { id: string; name: string; image_url: string | null; price: number; price_max: number | null; badge: string }
 type Sale = StoreSale & { product_ids: string[]; used?: number }
+/** What a sale did (scripts/58): orders, pieces, money taken and discount given (cancelled orders excluded) */
+type SaleResult = { orders: number; pieces: number; revenue: number; discount: number }
 type Draft = {
   id?: string
   started: boolean
@@ -65,6 +67,7 @@ export function StoreSales({ ctx }: { ctx: DashboardCtx }) {
   const [notice, setNotice] = useState<string | null>(null)
   const [now, setNow] = useState(0)
   const [viewing, setViewing] = useState<string | null>(null)
+  const [results, setResults] = useState<Map<string, SaleResult>>(new Map())
 
   const load = useCallback(async () => {
     const supabase = createClient()
@@ -80,6 +83,10 @@ export function StoreSales({ ctx }: { ctx: DashboardCtx }) {
     // Pieces sold at the sale price, for sales that are live or over
     const withUsed = await Promise.all(rows.map(async (s) => saleStatus(s) === "scheduled" ? s : { ...s, used: (await saleUnitsUsed(supabase, s.id)).total }))
     setSales(withUsed)
+    // Results per sale; empty until scripts/58 runs
+    const { data: res } = await supabase.rpc("sale_results", { p_store: storeId })
+    setResults(new Map(((res ?? []) as { sale_id: string; orders: number; pieces: number; revenue: number; discount: number }[])
+      .map((r) => [r.sale_id, { orders: Number(r.orders), pieces: Number(r.pieces), revenue: Number(r.revenue), discount: Number(r.discount) }])))
     setProducts(((prods ?? []) as Product[]).map((p) => ({ ...p, price: Number(p.price), price_max: p.price_max == null ? null : Number(p.price_max) })))
   }, [storeId])
 
@@ -218,7 +225,20 @@ export function StoreSales({ ctx }: { ctx: DashboardCtx }) {
                           <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><CalendarClock className="size-3.5" />{fmt(s.starts_at)} → {s.ended_early_at ? `ended ${fmt(s.ended_early_at)}` : fmt(s.ends_at)}</p>
                           <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground"><Users className="size-3.5" />{audience ? `For ${audience}` : "Everyone"}
                             {s.max_per_buyer && ` · max ${s.max_per_buyer} per buyer`}{s.max_units && ` · first ${s.max_units} pieces`}
-                            {s.used != null && ` · ${s.used} sold at sale price`}</p>
+                          </p>
+                          {g !== "scheduled" && (() => {
+                            const r = results.get(s.id) ?? { orders: 0, pieces: s.used ?? 0, revenue: 0, discount: 0 }
+                            return (
+                              <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                                {[["Orders", String(r.orders)], ["Pieces sold", String(r.pieces)], ["Revenue", peso(r.revenue)], ["Discount given", peso(r.discount)]].map(([k, v]) => (
+                                  <div key={k} className="rounded-lg bg-muted/50 px-2.5 py-1.5">
+                                    <dt className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{k}</dt>
+                                    <dd className="text-sm font-bold tabular-nums">{v}</dd>
+                                  </div>
+                                ))}
+                              </dl>
+                            )
+                          })()}
                         </div>
                         {g !== "ended" && (
                           <div className="flex gap-1">

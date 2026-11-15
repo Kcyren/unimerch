@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { createClient } from "@/lib/supabase/client"
+import { PushToggle } from "@/components/notifications/push-toggle"
 
 type Prefs = { order_updates: boolean; messages: boolean; promotions: boolean }
 
@@ -62,6 +63,7 @@ export function NotificationPreferences() {
           </label>
         </div>
       ))}
+      <PushToggle />
       {status && <p className="pt-2 text-xs text-muted-foreground" role="status">{status}</p>}
     </>
   )

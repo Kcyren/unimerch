@@ -6,6 +6,7 @@ import { PageHeading, StatGrid, type Stat } from "@/components/management/dashbo
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ShieldCheck, UserCheck, Users, AlertOctagon, Store, ClipboardList, ChevronRight, Building2, Flag, Wallet } from "lucide-react"
 import { canUse } from "@/lib/modules"
+import { StorageCleanup } from "@/components/admin/storage-cleanup"
 import { ACTION_LABELS, findDuplicateGroups, formatDateTime, profilesById } from "@/lib/admin"
 
 const SECTIONS = [
@@ -86,6 +87,7 @@ export default async function AdminPage() {
           )}
         </CardContent>
       </Card>
+      {ctx.isMain && <div className="mt-6"><StorageCleanup /></div>}
     </ManagementShell>
   )
 }

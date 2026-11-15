@@ -10,6 +10,7 @@ import { NameChange } from "@/components/account/name-change"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import Link from "next/link"
 import { ThemeSwitch } from "@/components/theme-select"
+import { PushToggle } from "@/components/notifications/push-toggle"
 
 /**
  * My Account for dashboard accounts (Verification Admin, BAO, Supply Office, Supply Office Branch, Seller).
@@ -43,6 +44,10 @@ export default async function AccountPage() {
             <div><p className="font-medium">Dark mode</p><p className="text-xs text-muted-foreground">Easier on the eyes at night. Saved on this device.</p></div>
             <ThemeSwitch />
           </CardContent>
+        </Card>
+        <Card className="border-primary/10">
+          <CardHeader className="pb-2"><CardTitle className="font-serif text-sm">Notifications</CardTitle></CardHeader>
+          <CardContent className="py-0"><PushToggle /></CardContent>
         </Card>
         <Card className="border-primary/10">
           <CardHeader className="pb-2"><CardTitle className="font-serif text-sm">Change Password</CardTitle></CardHeader>

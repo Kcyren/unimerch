@@ -89,7 +89,12 @@ with checks(script, what, applied) as (values
      exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'products' and column_name = 'max_per_buyer')
      and to_regprocedure('public.check_max_per_buyer()') is not null),
   ('56_more_nav_badges.sql',        'menu numbers for Support Chat, products to fix, out of stock',
-     coalesce(pg_get_functiondef(to_regprocedure('public.nav_badges(uuid)')) like '%''support''%', false))
+     coalesce(pg_get_functiondef(to_regprocedure('public.nav_badges(uuid)')) like '%''support''%', false)),
+  ('57_order_price_guard.sql',      'the database checks every order price',
+     to_regprocedure('public.check_order_item_price()') is not null and to_regprocedure('public.guard_new_order()') is not null),
+  ('58_results_unread_cleanup_push.sql', 'sale results, BAO Messages unread, photo cleanup, phone push',
+     to_regprocedure('public.sale_results(uuid)') is not null and to_regclass('public.push_subscriptions') is not null
+     and to_regprocedure('public.unused_storage_files(interval)') is not null)
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,

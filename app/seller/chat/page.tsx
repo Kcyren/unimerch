@@ -1,5 +1,3 @@
-"use server"
-
 import { requireDashboard } from "@/lib/dashboards"
 import { createClient } from "@/lib/supabase/server"
 import { ManagementShell } from "@/components/management/management-shell"
@@ -11,11 +9,11 @@ export default async function SellerChatPage() {
   const sellerId = ctx.storeId ?? ""
   const supabase = await createClient()
 
-  const { data: products } = await supabase
-    .from("products")
-    .select("id, name, status, image_url")
-    .eq("seller_id", sellerId)
-    .order("created_at", { ascending: false })
+  const [{ data: products }, { data: members }] = await Promise.all([
+    supabase.from("products").select("id, name, status, image_url").eq("seller_id", sellerId).order("created_at", { ascending: false }),
+    // Everyone on this store's team: their messages are the store's side of the chat
+    supabase.from("dashboard_members").select("user_id").eq("dashboard_id", ctx.dashboardId),
+  ])
 
   return (
     <ManagementShell ctx={ctx}>
@@ -24,7 +22,7 @@ export default async function SellerChatPage() {
         description="Messages from the Business Affairs Office about your product submissions."
       />
       <div className="mt-6">
-        <SellerChatPanel products={products ?? []} sellerId={ctx.userId} />
+        <SellerChatPanel products={products ?? []} storeId={sellerId} teamIds={[ctx.userId, ...(members ?? []).map((m) => m.user_id as string)]} />
       </div>
     </ManagementShell>
   )

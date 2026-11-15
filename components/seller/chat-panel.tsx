@@ -16,16 +16,30 @@ const STATUS_COLORS: Record<string, string> = {
   rejected: "bg-destructive/10 text-destructive",
 }
 
-export function SellerChatPanel({ products, sellerId }: { products: Product[]; sellerId: string }) {
+export function SellerChatPanel({ products, storeId, teamIds }: { products: Product[]; storeId: string; teamIds: string[] }) {
+  // Messages from anyone on the store's team are "ours"; the rest come from BAO
+  const team = new Set(teamIds)
+  // Unread BAO notes per product (scripts/58); opening a product marks its notes read
+  const [unread, setUnread] = useState<Record<string, number>>({})
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(products[0] ?? null)
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState("")
   const [sending, setSending] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
 
+  // The product that opens first is being read already, so it never shows a number
+  const firstId = products[0]?.id
+  useEffect(() => {
+    createClient().rpc("bao_unread_by_product", { p_store: storeId }).then(({ data }) => {
+      if (data) setUnread(Object.fromEntries((data as { product_id: string; unread: number }[]).filter((r) => r.product_id !== firstId).map((r) => [r.product_id, Number(r.unread)])))
+    })
+  }, [storeId, firstId])
+
   useEffect(() => {
     if (!selectedProduct) return
     const supabase = createClient()
+    const markRead = () => supabase.rpc("mark_bao_messages_read", { p_product: selectedProduct.id }).then(() => {}, () => {})
+    markRead()
 
     async function loadMessages() {
       const { data } = await supabase
@@ -41,7 +55,7 @@ export function SellerChatPanel({ products, sellerId }: { products: Product[]; s
     const channel = supabase
       .channel(`product-messages-${selectedProduct.id}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "product_messages", filter: `product_id=eq.${selectedProduct.id}` },
-        (payload) => setMessages((m) => [...m, payload.new as Message])
+        (payload) => { setMessages((m) => [...m, payload.new as Message]); markRead() }
       )
       .subscribe()
 
@@ -87,7 +101,7 @@ export function SellerChatPanel({ products, sellerId }: { products: Product[]; s
         {products.map((p) => (
           <button
             key={p.id}
-            onClick={() => setSelectedProduct(p)}
+            onClick={() => { setSelectedProduct(p); setUnread((u) => ({ ...u, [p.id]: 0 })) }}
             className={cn(
               "flex w-56 shrink-0 items-center gap-3 border-r border-border px-3 py-3 text-left transition-colors hover:bg-muted/40 md:w-full md:border-b md:border-r-0",
               selectedProduct?.id === p.id && "bg-primary/5"
@@ -101,11 +115,12 @@ export function SellerChatPanel({ products, sellerId }: { products: Product[]; s
               )}
             </div>
             <div className="min-w-0">
-              <p className="truncate text-xs font-medium text-foreground">{p.name}</p>
+              <p className={cn("truncate text-xs text-foreground", unread[p.id] ? "font-bold" : "font-medium")}>{p.name}</p>
               <span className={cn("mt-0.5 inline-block rounded-full px-1.5 py-0.5 text-[9px] font-bold", STATUS_COLORS[p.status] ?? STATUS_COLORS.pending)}>
                 {p.status}
               </span>
             </div>
+            {unread[p.id] > 0 && <span className="ml-auto min-w-5 shrink-0 rounded-full bg-primary px-1.5 text-center text-[11px] font-bold leading-5 text-primary-foreground" aria-label={`${unread[p.id]} unread from BAO`}>{unread[p.id]}</span>}
           </button>
         ))}
       </div>
@@ -127,14 +142,14 @@ export function SellerChatPanel({ products, sellerId }: { products: Product[]; s
                 <p className="text-center text-xs text-muted-foreground">No messages yet. Start the conversation with BAO.</p>
               )}
               {messages.map((m) => (
-                <div key={m.id} className={cn("flex", m.sender_id === sellerId ? "justify-end" : "justify-start")}>
+                <div key={m.id} className={cn("flex", team.has(m.sender_id) ? "justify-end" : "justify-start")}>
                   <div className={cn(
                     "max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed sm:max-w-xs",
-                    m.sender_id === sellerId
+                    team.has(m.sender_id)
                       ? "bg-primary text-primary-foreground rounded-br-sm"
                       : "bg-muted text-foreground rounded-bl-sm"
                   )}>
-                    {m.sender_id !== sellerId && <p className="mb-0.5 text-[10px] font-bold text-primary/70">BAO Admin</p>}
+                    {!team.has(m.sender_id) && <p className="mb-0.5 text-[10px] font-bold text-primary/70">BAO Admin</p>}
                     {m.message}
                   </div>
                 </div>
