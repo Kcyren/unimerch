@@ -5,7 +5,9 @@
 -- Run AFTER setup_all.sql (or 10_dashboards.sql).
 --
 -- Edit the list at the bottom (email → dashboard), then paste the WHOLE file into the
--- Supabase SQL Editor and click Run. Dashboards: verification | bao | supply_office | cashier (Bulan branch)
+-- Supabase SQL Editor and click Run. Dashboards: verification | bao | supply_office
+-- Supply Office branches and seller organizations aren't made here: the Verification Admin creates
+-- them (Admin → Supply Office Branches / Seller management), each with its own Main Admin.
 -- ============================================================
 
 create or replace function pg_temp.appoint_main_admin(admin_email text, target_module text, display_name text)
@@ -46,7 +48,7 @@ begin
 end;
 $$;
 
--- ↓↓ Step 1: create the four office accounts if they don't exist yet ↓↓
+-- ↓↓ Step 1: create the three office accounts if they don't exist yet ↓↓
 -- Set a strong password below (this script refuses to run with the placeholder), then change it
 -- after the first login. Accounts are created already email-confirmed.
 do $$
@@ -60,14 +62,14 @@ begin
   end if;
   foreach e in array array[
     'admin@unimerch.sorsu.edu.ph', 'bao@unimerch.sorsu.edu.ph',
-    'supply@unimerch.sorsu.edu.ph', 'cashier@unimerch.sorsu.edu.ph'] loop
+    'supply@unimerch.sorsu.edu.ph'] loop
     if not exists (select 1 from auth.users where lower(email) = e) then
       uid := gen_random_uuid();
       insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
                               raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
                               confirmation_token, recovery_token, email_change, email_change_token_new)
       values ('00000000-0000-0000-0000-000000000000', uid, 'authenticated', 'authenticated', e,
-              crypt(initial_password, gen_sa    lt('bf')), now(),
+              crypt(initial_password, gen_salt('bf')), now(),
               '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '');
       insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
       values (gen_random_uuid(), uid, uid::text, jsonb_build_object('sub', uid::text, 'email', e, 'email_verified', true),
@@ -81,10 +83,8 @@ select pg_temp.appoint_main_admin('admin@unimerch.sorsu.edu.ph',   'verification
 union all
 select pg_temp.appoint_main_admin('bao@unimerch.sorsu.edu.ph',     'bao',           'BAO Officer')
 union all
-select pg_temp.appoint_main_admin('supply@unimerch.sorsu.edu.ph',  'supply_office', 'Supply Office Staff')
-union all
-select pg_temp.appoint_main_admin('cashier@unimerch.sorsu.edu.ph', 'cashier',       'Cashier — Bulan Campus');
--- Other cashier branches are created and staffed from the Verification Admin → Cashier Branches page.
+select pg_temp.appoint_main_admin('supply@unimerch.sorsu.edu.ph',  'supply_office', 'Supply Office Staff');
+-- Supply Office branches are created and staffed from Admin → Supply Office Branches.
 
 -- Check: every dashboard and its Main Admin
 select d.module, d.name, u.email as main_admin

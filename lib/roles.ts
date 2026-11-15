@@ -2,7 +2,7 @@
  * Legacy `profiles.role` column. It no longer grants access: every person is a user, and
  * management dashboards (modules) are assigned through dashboard membership — see lib/modules.ts.
  */
-export type UserRole = "buyer" | "seller" | "bao" | "supply_office" | "cashier" | "admin"
+export type UserRole = "buyer" | "seller" | "bao" | "supply_office" | "admin"
 
 export type Affiliation = "student" | "faculty" | "staff" | "alumni" | "external"
 
