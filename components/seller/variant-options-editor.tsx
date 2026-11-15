@@ -56,13 +56,15 @@ export function variantSummary(rows: VariantDraft[]) {
  * Option attributes (Design, Color, Size...) with values; every combination becomes a variant row with its own
  * price, stock, SKU and image. Older size-only variants keep the simple editor.
  */
-export function VariantOptionsEditor({ rows, onChange, lockStock = false, preOrder = false, confirmRemovals = true, presets = PRESETS, gallery, savedPhotos = [], onUploadPhoto }: {
+export function VariantOptionsEditor({ rows, onChange, lockStock = false, preOrder = false, confirmRemovals = true, presets = PRESETS, gallery, savedPhotos = [], onUploadPhoto, onReplacePhoto }: {
   rows: VariantDraft[]; onChange: (rows: VariantDraft[]) => void; lockStock?: boolean; preOrder?: boolean; confirmRemovals?: boolean; presets?: string[]
   /** The product's photos: when given, each variant picks one of them instead of uploading its own */
   gallery?: { file: File; preview: string }[]
   savedPhotos?: string[]
   /** Adds a newly uploaded photo to the gallery; null when it can't (gallery full) */
   onUploadPhoto?: (file: File) => { file: File; preview: string } | null
+  /** Cropping swaps a new photo in place (see VariantGroupPhoto) */
+  onReplacePhoto?: (old: File, next: File) => { file: File; preview: string } | null
 }) {
   const legacy = rows.some((r) => !r.options || Object.keys(r.options).length === 0)
   const [initial] = useState(() => deriveOptions(rows))
@@ -331,7 +333,7 @@ export function VariantOptionsEditor({ rows, onChange, lockStock = false, preOrd
   const overviewGroups = [...photoGroups.values()]
   const overviewPages = Math.max(1, Math.ceil(overviewGroups.length / PAGE_SIZE))
   const safeOverviewPage = Math.min(overviewPage, overviewPages - 1)
-  const groupPhoto = (label: string, group: VariantDraft[]) => <VariantGroupPhoto key={label} label={label} group={group} gallery={gallery} savedPhotos={savedPhotos} confirmRemovals={confirmRemovals} onUploadPhoto={onUploadPhoto}
+  const groupPhoto = (label: string, group: VariantDraft[]) => <VariantGroupPhoto key={label} label={label} group={group} gallery={gallery} savedPhotos={savedPhotos} confirmRemovals={confirmRemovals} onUploadPhoto={onUploadPhoto} onReplacePhoto={onReplacePhoto}
     isTaken={(photo) => !!group[0] && takenElsewhere(photo.imageFile ?? null, photo.imageUrl ?? null, ownerOf(group[0]))}
     onApply={(photo) => {
       const keys = new Set(group.map((r) => r.key))

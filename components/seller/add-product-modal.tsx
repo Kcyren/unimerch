@@ -151,6 +151,17 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
     return { file, preview }
   }
 
+  // A cropped copy takes the original's place in the gallery and on every variant that used it
+  function replaceGalleryFile(old: File, next: File): { file: File; preview: string } | null {
+    const i = imageFiles.indexOf(old)
+    if (i < 0) return addGalleryFile(next)
+    const preview = URL.createObjectURL(next)
+    setImageFiles((prev) => prev.map((f) => (f === old ? next : f)))
+    setImagePreviews((prev) => prev.map((p, j) => (j === i ? preview : p)))
+    setVariantRows((prev) => prev.map((r) => (r.imageFile === old ? { ...r, imageFile: next, preview } : r)))
+    return { file: next, preview }
+  }
+
   // Pre-orders (scripts/29): the buyer uploads an I.D. and pays half or in full, then waits on the Pre-order Form
   const isPreOrder = badge === "Pre-Order"
   // Interest checks only collect "I'm interested": no price, stock, sizes or payment
@@ -534,7 +545,7 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
                   <li><span className="font-semibold text-foreground">2.</span> Tap each design or color to give it a photo{imageFiles.length > 0 ? ` (from your ${imageFiles.length} photo${imageFiles.length === 1 ? "" : "s"})` : ""}, then fill in price and stock.</li>
                   <li><span className="font-semibold text-foreground">3.</span> A green ✓ means that one is complete.</li>
                 </ol>
-                <VariantOptionsEditor rows={variantRows} onChange={setVariantRows} lockStock={isBranch} preOrder={isPreOrder} confirmRemovals={false} gallery={imageFiles.map((file, i) => ({ file, preview: imagePreviews[i] }))} onUploadPhoto={addGalleryFile} />
+                <VariantOptionsEditor rows={variantRows} onChange={setVariantRows} lockStock={isBranch} preOrder={isPreOrder} confirmRemovals={false} gallery={imageFiles.map((file, i) => ({ file, preview: imagePreviews[i] }))} onUploadPhoto={addGalleryFile} onReplacePhoto={replaceGalleryFile} />
               </div>
             )}
           </>)}
