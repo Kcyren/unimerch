@@ -118,7 +118,9 @@ with checks(script, what, applied) as (values
   ('65_admin_reads_profiles.sql',   'the Verification Admin sees every account (new sign-ups too)',
      exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'profiles' and policyname = 'verification admin reads profiles')),
   ('66_balance_payments.sql',       'buyers can pay the rest of a part-paid order online',
-     to_regclass('public.order_payments') is not null and to_regprocedure('public.review_balance_payment(uuid,boolean,text)') is not null)
+     to_regclass('public.order_payments') is not null and to_regprocedure('public.review_balance_payment(uuid,boolean,text)') is not null),
+  ('67_order_id_requests.sql',      'shops can ask for an I.D. on any order (not only pre-orders)',
+     coalesce(pg_get_functiondef(to_regprocedure('public.reject_preorder_id(uuid,text)')) not like '%not o.is_preorder%', false))
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,
