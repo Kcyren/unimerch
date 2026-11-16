@@ -10,6 +10,7 @@ import { lineKey, useCart } from "@/lib/cart-context"
 import { shopKey } from "@/lib/buy-now"
 import { useSaleQuote } from "@/lib/use-sale-quote"
 import { LinePrice, SavingsRow } from "@/components/marketplace/sale-price"
+import { toast } from "@/components/ui/toaster"
 
 const BADGE_STYLES: Record<string, string> = {
   "Available": "bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300",
@@ -54,10 +55,9 @@ function SwipeToDelete({ onDelete, children }: { onDelete: () => void; children:
     setDragging(false)
     if (!wasSwiping) return
     if (dx <= -SWIPE_DELETE_PX) {
-      if (window.confirm("Remove this item from your cart?")) {
-        setDx(-window.innerWidth)
-        timer.current = setTimeout(onDelete, 180)
-      } else setDx(0)
+      // Removed right away; the "Undo" message brings it back
+      setDx(-window.innerWidth)
+      timer.current = setTimeout(onDelete, 180)
     } else {
       setDx(0)
     }
@@ -83,7 +83,12 @@ function SwipeToDelete({ onDelete, children }: { onDelete: () => void; children:
 }
 
 export default function CartPage({ searchParams }: { searchParams: Promise<{ reorder_skipped?: string }> }) {
-  const { items, loaded, removeItem, removeItems, updateQty, clearCart, setSelected } = useCart()
+  const { items, loaded, addItem, removeItems, updateQty, clearCart, setSelected } = useCart()
+  // Small removals happen at once with an "Undo" message instead of an "Are you sure?" pop-up
+  function removeWithUndo(item: (typeof items)[number]) {
+    removeItems([lineKey(item)])
+    toast({ title: "Removed from cart", description: item.name, action: { label: "Undo", onClick: () => addItem(item) } })
+  }
 
   const selectedItems = useMemo(() => items.filter((i) => i.selected !== false), [items])
   const selectedCount = selectedItems.length
@@ -106,7 +111,9 @@ export default function CartPage({ searchParams }: { searchParams: Promise<{ reo
     setSelected(items.map(lineKey), !allSelected)
   }
   function deleteAll() {
-    if (window.confirm("Remove every item from your cart?")) clearCart()
+    const before = [...items]
+    clearCart()
+    toast({ title: `Cart cleared (${before.length} item${before.length === 1 ? "" : "s"})`, action: { label: "Undo", onClick: () => [...before].reverse().forEach((i) => addItem(i)) } })
   }
 
   // One shop per checkout, so the buyer pays one seller one amount
@@ -162,7 +169,7 @@ export default function CartPage({ searchParams }: { searchParams: Promise<{ reo
             </div>
           ) : (
             items.map((item) => (
-              <SwipeToDelete key={lineKey(item)} onDelete={() => removeItems([lineKey(item)])}>
+              <SwipeToDelete key={lineKey(item)} onDelete={() => removeWithUndo(item)}>
                 <div className="flex gap-3 rounded-xl border border-primary/10 bg-card p-3 shadow-sm transition-all hover:border-primary/20 hover:shadow-md hover:shadow-primary/5 sm:gap-4 sm:p-4">
                   <div className="flex items-center pt-1">
                     <input type="checkbox" checked={item.selected !== false} onChange={(e) => setSelected([lineKey(item)], e.target.checked)} className="size-4 rounded accent-primary" aria-label={`Select ${item.name}`} />
@@ -173,7 +180,7 @@ export default function CartPage({ searchParams }: { searchParams: Promise<{ reo
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <div className="flex items-start justify-between gap-2">
                       <p className="line-clamp-2 text-sm font-medium leading-tight text-foreground">{item.name}</p>
-                      <button onClick={() => { if (window.confirm(`Remove "${item.name}" from your cart?`)) removeItem(lineKey(item)) }} className="shrink-0 rounded-lg p-1 text-muted-foreground transition-colors hover:text-destructive" aria-label="Remove item">
+                      <button onClick={() => removeWithUndo(item)} className="shrink-0 rounded-lg p-1 text-muted-foreground transition-colors hover:text-destructive" aria-label={`Remove ${item.name}`}>
                         <Trash2 className="size-4" />
                       </button>
                     </div>
@@ -185,11 +192,11 @@ export default function CartPage({ searchParams }: { searchParams: Promise<{ reo
                     <div className="mt-auto flex items-center justify-between pt-2">
                       {quoteFor(item) ? <LinePrice quote={quoteFor(item)!} quantity={item.quantity} className="text-base" /> : <span className="text-base font-bold text-gold">₱{(item.price * item.quantity).toLocaleString()}</span>}
                       <div className="flex items-center gap-1 rounded-full border border-border bg-background px-1">
-                        <button onClick={() => updateQty(lineKey(item), -1)} className="flex size-7 items-center justify-center rounded-full text-primary transition-colors hover:bg-gold/15">
+                        <button type="button" aria-label={`Decrease quantity of ${item.name}`} onClick={() => updateQty(lineKey(item), -1)} className="flex size-7 items-center justify-center rounded-full text-primary transition-colors hover:bg-gold/15">
                           <Minus className="size-3.5" />
                         </button>
                         <span className="w-6 text-center text-sm font-semibold">{item.quantity}</span>
-                        <button onClick={() => updateQty(lineKey(item), 1)} className="flex size-7 items-center justify-center rounded-full bg-gold text-primary transition-colors hover:bg-gold/80">
+                        <button type="button" aria-label={`Increase quantity of ${item.name}`} onClick={() => updateQty(lineKey(item), 1)} className="flex size-7 items-center justify-center rounded-full bg-gold text-primary transition-colors hover:bg-gold/80">
                           <Plus className="size-3.5" />
                         </button>
                       </div>

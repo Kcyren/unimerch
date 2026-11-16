@@ -16,6 +16,7 @@ import { CAMPUS_LABELS } from "@/lib/roles"
 import { STORE_CAMPUSES, collegesFor } from "@/lib/campus-catalog"
 import { SALE_BUYER_TYPES, salePrice, saleStatus, type StoreSale } from "@/lib/sales"
 import { saleAudience, saleUnitsUsed } from "@/lib/sales-data"
+import { confirmAction } from "@/components/ui/confirm"
 
 type Product = { id: string; name: string; image_url: string | null; price: number; price_max: number | null; badge: string }
 type Sale = StoreSale & { product_ids: string[]; used?: number }
@@ -171,7 +172,7 @@ export function StoreSales({ ctx }: { ctx: DashboardCtx }) {
 
   async function endNow(s: Sale) {
     const scheduled = saleStatus(s) === "scheduled"
-    if (!window.confirm(scheduled ? `Delete the scheduled sale "${s.name}"?` : `End "${s.name}" now? Prices go back to normal right away.`)) return
+    if (!(await confirmAction(scheduled ? `Delete the scheduled sale "${s.name}"?` : `End "${s.name}" now? Prices go back to normal right away.`))) return
     const supabase = createClient()
     const { error: err } = scheduled
       ? await supabase.from("store_sales").delete().eq("id", s.id)

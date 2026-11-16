@@ -100,3 +100,26 @@ export async function getSupportNames(...args: Parameters<typeof supportNamesImp
 export async function getSupportUser(...args: Parameters<typeof supportUserImpl>) {
   return attempt(() => supportUserImpl(...args))
 }
+
+export type SupportOrder = { id: string; status: string; total: number; createdAt: string; store: string | null; items: string[] }
+
+/** The order a support chat is about, for the admin's side panel */
+async function supportOrderImpl(orderId: string): Promise<SupportOrder | null> {
+  const { supabase } = await assertDashboard("verification")
+  const db = serviceClient() ?? supabase
+  const { data: o, error } = await db.from("orders").select("id, status, total, created_at, seller_id, order_items(product_name, variant, quantity, seller_id)").eq("id", orderId).maybeSingle()
+  if (error) throw new Error(`Could not load the order: ${error.message}`)
+  if (!o) return null
+  const items = (o.order_items ?? []) as { product_name: string; variant: string | null; quantity: number; seller_id: string }[]
+  const storeId = (o.seller_id as string | null) ?? items[0]?.seller_id ?? null
+  const { data: store } = storeId ? await db.from("seller_profiles").select("org_name").eq("id", storeId).maybeSingle() : { data: null }
+  return {
+    id: o.id as string, status: o.status as string, total: Number(o.total), createdAt: o.created_at as string,
+    store: (store?.org_name as string | undefined) ?? null,
+    items: items.map((i) => `${i.quantity}× ${i.product_name}${i.variant ? ` (${i.variant})` : ""}`),
+  }
+}
+
+export async function getSupportOrder(...args: Parameters<typeof supportOrderImpl>) {
+  return attempt(() => supportOrderImpl(...args))
+}

@@ -6,7 +6,9 @@ export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl
   const code = searchParams.get('code')
   // Only same-site paths: "?next=@evil.com" would otherwise send people to another site
-  const next = safeNext(searchParams.get('next'))
+  // A plain sign-in (Google, or confirming a new account) asks "Save your login info?" first, like
+  // a password sign-in does. Password resets and email changes pass their own next.
+  const next = safeNext(searchParams.get('next'), '/auth/save-login')
 
   if (code) {
     const supabase = await createClient()

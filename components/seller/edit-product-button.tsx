@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils"
 import { BADGES, BADGE_HINTS, CATEGORIES, MAX_CATEGORY_LENGTH, MAX_IMAGES, PAYMENT_CHOICES, resolveCategory } from "@/components/seller/add-product-modal"
 import { RestrictionPicker } from "@/components/seller/restriction-picker"
 import { parseAllowed } from "@/lib/campus-catalog"
+import { confirmAction } from "@/components/ui/confirm"
 
 /** The product row as the store's Products page loads it (select *) */
 export type EditableProduct = {
@@ -213,7 +214,7 @@ export function EditProductButton({ product, storeId, module, royaltyEligible = 
           <p className="font-semibold">Edit request waiting for BAO</p>
           <p className="line-clamp-2">Reason: {pendingEdit.reason}</p>
           <button type="button" disabled={cancelling} className="mt-0.5 font-semibold underline disabled:opacity-60" onClick={async () => {
-            if (!window.confirm("Cancel this edit request?")) return
+            if (!(await confirmAction("Cancel this edit request?"))) return
             setCancelling(true)
             const res = await cancelProductEdit(product.id, module)
             setCancelling(false)
@@ -319,7 +320,7 @@ export function EditProductButton({ product, storeId, module, royaltyEligible = 
                       <div key={p.url} className="relative aspect-square overflow-hidden rounded-lg border border-border bg-muted">
                         <Image src={p.url} alt={`Photo ${i + 1}`} fill className="object-cover" sizes="96px" unoptimized={!!p.file} />
                         {i === 0 && <span className="absolute inset-x-0 bottom-0 bg-black/55 py-0.5 text-center text-[10px] font-semibold text-white">Cover</span>}
-                        <button type="button" onClick={() => { if (window.confirm("Remove this product photo?")) setPhotos((prev) => prev.filter((_, j) => j !== i)) }} aria-label={`Remove photo ${i + 1}`}
+                        <button type="button" onClick={async () => { if (await confirmAction("Remove this product photo?")) setPhotos((prev) => prev.filter((_, j) => j !== i)) }} aria-label={`Remove photo ${i + 1}`}
                           className="absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"><X className="size-3.5" /></button>
                       </div>
                     ))}

@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Check, Loader2, Percent, Settings as SettingsIcon } from "lucide-react"
 import { BaoPaymentOptionsCard } from "@/components/bao/payment-options-card"
+import { confirmAction } from "@/components/ui/confirm"
 
 export function BaoSettingsPage({ ctx }: { ctx: DashboardCtx }) {
   const [rateInput, setRateInput] = useState("")
@@ -51,11 +52,11 @@ export function BaoSettingsPage({ ctx }: { ctx: DashboardCtx }) {
       setError("Enter a royalty rate from 0 to 100 with at most two decimal places.")
       return
     }
-    if (royaltyRate !== savedRate && !window.confirm(
+    if (royaltyRate !== savedRate && !(await confirmAction(
       `Change the royalty rate to ${royaltyRate}%?
 
 Eligible organization logo products and new orders will use ${royaltyRate}%. Existing orders keep their recorded rate. Supply Office, branch and collaboration sales are excluded.`,
-    )) return
+    ))) return
     setSaving(true)
     try {
       const { data, error: saveError } = await createClient().from("bao_settings")

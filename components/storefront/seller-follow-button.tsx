@@ -12,7 +12,6 @@ export function SellerFollowButton({ sellerId, initiallyFollowing }: { sellerId:
   const [pending, startTransition] = useTransition()
 
   function handleClick() {
-    if (following && !window.confirm("Unfollow this seller?")) return
     setFollowing((f) => !f)
     startTransition(async () => {
       try {

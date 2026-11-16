@@ -1,10 +1,10 @@
-import Image from "@/components/ui/smart-image"
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
-import { UniMerchWordmark } from "@/components/brand/unimerch-wordmark"
 import { BrandPanel } from "@/components/auth/brand-panel"
 import { LoginForm } from "@/components/auth/login-form"
 import Link from "next/link"
+import Image from "@/components/ui/smart-image"
+import { UniMerchWordmark } from "@/components/brand/unimerch-wordmark"
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ email?: string; expired?: string }> }) {
   const { email, expired } = await searchParams
@@ -23,7 +23,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <BrandPanel />
 
       {/* "contents" keeps the phone layout exactly as before; on desktop this becomes the form column */}
-      <div className="contents lg:flex lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:px-10 lg:py-8">
+      <div className="contents lg:flex lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:px-10 lg:py-6">
         {/* Curved maroon hero with the university seal resting on its edge (phones/tablets) */}
         <div className="relative shrink-0 lg:hidden">
           <div
@@ -47,23 +47,23 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <div className="relative z-10 mx-auto flex w-full max-w-sm flex-1 flex-col px-6 pb-4 sm:pb-6 lg:max-w-md lg:px-0 lg:pb-0">
           <UniMerchWordmark size="md" showSeal={false} className="mt-12 sm:mt-16 lg:hidden" />
 
-          <section className="mt-4 rounded-2xl border border-border bg-card p-4 shadow-lg shadow-primary/5 sm:mt-7 sm:p-5 lg:mt-auto lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
-            <div className="mb-3 text-center sm:mb-4 lg:mb-8 lg:text-left">
+          <section className="mt-4 rounded-2xl border border-border bg-card p-4 shadow-lg shadow-primary/5 sm:mt-7 sm:p-5 lg:my-auto lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
+            <div className="mb-3 text-center sm:mb-4 lg:mb-5 lg:text-left">
               <p className="hidden text-sm font-medium text-primary lg:block">Welcome back</p>
-              <h1 className="font-serif text-lg font-semibold lg:mt-1 lg:text-3xl lg:tracking-tight">
+              <h1 className="font-serif text-lg font-semibold lg:mt-1 lg:text-[1.75rem] lg:leading-tight lg:tracking-tight">
                 <span className="lg:hidden">Welcome back</span>
                 <span className="hidden lg:inline">Sign in to UniMerch</span>
               </h1>
-              <p className="mt-0.5 text-sm text-muted-foreground lg:mt-2">Sign in to continue to the marketplace</p>
+              <p className="mt-0.5 text-sm text-muted-foreground lg:mt-1">Sign in to continue to the marketplace</p>
             </div>
             <LoginForm defaultEmail={email ?? ""} savedSessionExpired={expired === "1"} />
           </section>
 
-          <p className="mx-auto mt-3 max-w-xs text-pretty text-center text-xs text-muted-foreground sm:mt-5 lg:mx-0 lg:mt-8 lg:max-w-none lg:rounded-xl lg:bg-muted/50 lg:px-4 lg:py-3 lg:text-left max-lg:[@media(max-height:700px)]:hidden">
+          <p className="mx-auto mt-3 max-w-xs text-pretty text-center text-xs text-muted-foreground sm:mt-5 lg:mx-0 lg:mt-5 lg:max-w-none lg:rounded-xl lg:bg-muted/50 lg:px-4 lg:py-3 lg:text-left max-lg:[@media(max-height:700px)]:hidden lg:[@media(max-height:900px)]:hidden">
             Browsing and buying are open to everyone. Verification only unlocks restricted, role-based items.
           </p>
 
-          <p className="mt-auto pt-3 text-center sm:pt-6 lg:mt-8 lg:pt-0 lg:text-left max-lg:[@media(max-height:700px)]:hidden text-xs text-muted-foreground">
+          <p className="mt-auto pt-3 text-center sm:pt-6 lg:mt-4 lg:pt-0 lg:text-left max-lg:[@media(max-height:700px)]:hidden text-xs text-muted-foreground">
             <Link href="/terms" className="hover:text-foreground hover:underline">Terms</Link>{" · "}
             <Link href="/privacy" className="hover:text-foreground hover:underline">Privacy</Link>{" · "}
             Est. 2026 · Bulan, Sorsogon

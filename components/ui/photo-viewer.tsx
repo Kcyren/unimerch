@@ -11,7 +11,7 @@ function ViewerImage({ photo, zoomed }: { photo: ViewerPhoto; zoomed: boolean })
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img src={photo.src} alt={photo.alt} onError={() => setFailed(true)}
-      className={zoomed ? "h-auto w-[150%] max-w-none object-contain" : "max-h-full max-w-full object-contain"} />
+      className={zoomed ? "h-auto w-[150%] max-w-none object-contain drop-shadow-xl" : "max-h-full max-w-full rounded-lg object-contain drop-shadow-xl"} />
   )
 }
 
@@ -63,9 +63,17 @@ export function PhotoViewer({ photos, initialIndex, onClose }: {
   return (
     <dialog ref={dialog} aria-label="Photo viewer" onCancel={(event) => { event.preventDefault(); onClose() }}
       onClick={(event) => { if (event.target === event.currentTarget) onClose() }}
-      className="fixed inset-0 m-auto aspect-square w-[min(80vw,70dvh,480px)] max-h-[70dvh] max-w-[80vw] overflow-hidden rounded-2xl bg-black/95 p-0 text-white shadow-2xl backdrop:bg-black/25">
-      <div className="flex h-full flex-col">
-        <div className="flex shrink-0 items-center gap-2 p-3">
+      className="fixed inset-0 m-auto aspect-square w-[min(80vw,70dvh,480px)] max-h-[70dvh] max-w-[80vw] overflow-hidden rounded-2xl border border-white/20 bg-neutral-700 p-0 text-white shadow-2xl backdrop:bg-black/30 backdrop:backdrop-blur-md">
+      {/* Background: the same photo, blurred and enlarged, so the viewer takes on the photo's colours
+          instead of a flat black box. A light tint keeps the white buttons readable. */}
+      {photo && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img key={`bg:${photo.src}`} src={photo.src} alt="" aria-hidden
+          className="pointer-events-none absolute inset-0 size-full scale-125 object-cover opacity-90 blur-2xl saturate-150" />
+      )}
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-black/25" />
+      <div className="relative flex h-full flex-col">
+        <div className="flex shrink-0 items-center gap-2 bg-linear-to-b from-black/40 to-transparent p-3 [text-shadow:0_1px_2px_rgb(0_0_0/0.6)]">
           <p className="min-w-0 flex-1 truncate text-sm" aria-live="polite">{photo?.alt ?? "Photo"} · {index + 1} / {photos.length}</p>
           <button type="button" onClick={() => setZoomed((value) => !value)} aria-label={zoomed ? "Zoom out" : "Zoom in"} className="rounded-lg p-2 hover:bg-white/15">
             {zoomed ? <ZoomOut className="size-5" /> : <ZoomIn className="size-5" />}
@@ -77,8 +85,8 @@ export function PhotoViewer({ photos, initialIndex, onClose }: {
             {photo && <ViewerImage key={`${index}:${photo.src}`} photo={photo} zoomed={zoomed} />}
           </div>
           {photos.length > 1 && <>
-            <button type="button" onClick={() => move(-1)} disabled={index === 0} aria-label="Previous photo" className="absolute left-2 rounded-full bg-black/60 p-2 disabled:opacity-30"><ChevronLeft className="size-6" /></button>
-            <button type="button" onClick={() => move(1)} disabled={index === photos.length - 1} aria-label="Next photo" className="absolute right-2 rounded-full bg-black/60 p-2 disabled:opacity-30"><ChevronRight className="size-6" /></button>
+            <button type="button" onClick={() => move(-1)} disabled={index === 0} aria-label="Previous photo" className="absolute left-2 rounded-full bg-black/35 p-2 ring-1 ring-white/25 backdrop-blur-sm hover:bg-black/50 disabled:opacity-30"><ChevronLeft className="size-6" /></button>
+            <button type="button" onClick={() => move(1)} disabled={index === photos.length - 1} aria-label="Next photo" className="absolute right-2 rounded-full bg-black/35 p-2 ring-1 ring-white/25 backdrop-blur-sm hover:bg-black/50 disabled:opacity-30"><ChevronRight className="size-6" /></button>
           </>}
         </div>
       </div>

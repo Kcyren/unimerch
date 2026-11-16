@@ -5,6 +5,7 @@ import { KeyRound, MoreHorizontal, Trash2 } from "lucide-react"
 import Image from "@/components/ui/smart-image"
 import { forgetPassword, removeSavedAccount, type SavedAccount } from "@/lib/saved-accounts"
 import { toast } from "@/components/ui/toaster"
+import { confirmAction } from "@/components/ui/confirm"
 
 /** A saved account: tap to sign in / pre-fill, three dots to remove the saved password or the account. */
 export function SavedAccountRow({ account, onPick, compact = false, disabled = false }: { account: SavedAccount; onPick: () => void; compact?: boolean; disabled?: boolean }) {
@@ -42,10 +43,10 @@ export function SavedAccountRow({ account, onPick, compact = false, disabled = f
       {open && (
         <div role="menu" className="absolute right-1 top-full z-50 mt-1 w-52 overflow-hidden rounded-xl border border-border bg-card text-foreground shadow-xl">
           {account.session && (
-            <button type="button" role="menuitem" onClick={() => { if (window.confirm(`Remove the saved sign-in for ${account.email}? You will need to sign in again.`)) removeSaved(() => forgetPassword(account.email)) }}
+            <button type="button" role="menuitem" onClick={async () => { if (await confirmAction(`Remove the saved sign-in for ${account.email}? You will need to sign in again.`)) removeSaved(() => forgetPassword(account.email)) }}
               className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted"><KeyRound className="size-4 text-muted-foreground" />Remove saved password</button>
           )}
-          <button type="button" role="menuitem" onClick={() => { if (window.confirm(`Remove ${account.email} from saved accounts on this device?`)) removeSaved(() => removeSavedAccount(account.email)) }}
+          <button type="button" role="menuitem" onClick={async () => { if (await confirmAction(`Remove ${account.email} from saved accounts on this device?`)) removeSaved(() => removeSavedAccount(account.email)) }}
             className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-destructive hover:bg-destructive/5"><Trash2 className="size-4" />Remove account</button>
         </div>
       )}

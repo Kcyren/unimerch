@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client"
 import { getOrderBuyers, type OrderBuyer } from "@/app/store-order-actions"
 import { unwrap } from "@/lib/action-result"
 import type { ModuleKey } from "@/lib/modules"
+import { confirmAction } from "@/components/ui/confirm"
 
 type Penalty = {
   id: string; order_id: string | null; amount: number; status: "unpaid" | "pending_review"
@@ -103,7 +104,7 @@ export function StorePenalties({ storeId, module }: { storeId: string; module: M
                   </>
                 )}
                 <Button size="sm" variant="ghost" disabled={busy === p.id} className="ml-auto text-xs"
-                  onClick={() => { if (window.confirm("Waive this penalty? The buyer can order again.")) update(p.id, { status: "waived", paid_at: new Date().toISOString() }) }}>
+                  onClick={async () => { if (await confirmAction("Waive this penalty? The buyer can order again.")) update(p.id, { status: "waived", paid_at: new Date().toISOString() }) }}>
                   Waive
                 </Button>
               </div>

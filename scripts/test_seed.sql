@@ -12,7 +12,7 @@
 --   test-admin@example.com    Ana Liza Bautista       Verification Admin (Main Admin)
 --   test-bao@example.com      Ramon Jose Villanueva   BAO (Main Admin), approves products
 --   test-supply@example.com   Carmen Rosa Aquino      Main Supply Office (Main Admin)
---   test-branch@example.com   Pedro Luis Garcia       Supply Office Branch — Bulan (Main Admin)
+--   test-branch@example.com   Pedro Luis Garcia       Sorsogon State University – Bulan Campus (Supply Office Branch, Main Admin)
 --   test-seller@example.com   Juan Miguel Reyes       Org seller "CICT Student Council (Test)" (Main Admin)
 --   test-buyer@example.com    Maria Clara Santos      Buyer: verified student, Bulan, CICT
 --   test-guest@example.com    Rosa Mae Fernandez      Buyer: not verified (guest)
@@ -94,7 +94,7 @@ begin
   select id into uid from auth.users where email = p_email;
   -- One Verification Admin and one BAO dashboard; stores are found by name
   select id into dash from public.dashboards
-  where module = p_module and (p_module in ('verification', 'bao', 'supply_office') or name = p_name)
+  where module = p_module and (p_module in ('verification', 'bao', 'supply_office') or name = p_name or (p_module = 'cashier' and campus = p_campus))
   order by created_at limit 1;
   if dash is null then
     insert into public.dashboards (module, name, campus) values (p_module, p_name, p_campus) returning id into dash;
@@ -113,19 +113,19 @@ declare
   store uuid;
 begin
   perform pg_temp.main_admin('test-admin@example.com', 'verification', 'Verification Admin');
-  perform pg_temp.main_admin('test-bao@example.com', 'bao', 'BAO');
+  perform pg_temp.main_admin('test-bao@example.com', 'bao', 'Business Affairs Office');
 
   -- Main Supply Office: needs its own store
-  dash := pg_temp.main_admin('test-supply@example.com', 'supply_office', 'Supply Office');
+  dash := pg_temp.main_admin('test-supply@example.com', 'supply_office', 'Sorsogon State University – Main Campus');
   select store_id into store from public.dashboards where id = dash;
   if store is null then
     insert into public.seller_profiles (org_name, status, campus, category)
-    values ('University Supply Office', 'active', 'sorsogon_city_main', 'University Supply Office') returning id into store;
+    values ('SorSU Supply Office – Main Campus', 'active', 'sorsogon_city_main', 'University Supply Office') returning id into store;
     update public.dashboards set store_id = store where id = dash;
   end if;
 
   -- Bulan branch and the org seller: their store is created automatically with the dashboard
-  perform pg_temp.main_admin('test-branch@example.com', 'cashier', 'Supply Office Branch — Bulan Campus', 'bulan');
+  perform pg_temp.main_admin('test-branch@example.com', 'cashier', 'Sorsogon State University – Bulan Campus', 'bulan');
   dash := pg_temp.main_admin('test-seller@example.com', 'seller', 'CICT Student Council (Test)', 'bulan');
   select store_id into store from public.dashboards where id = dash;
   update public.seller_profiles set org_name = 'CICT Student Council (Test)', campus = 'bulan', department = 'bulan.cict',

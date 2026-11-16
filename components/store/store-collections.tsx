@@ -10,6 +10,7 @@ import { toast } from "@/components/ui/toaster"
 import { unwrap, type ActionResult } from "@/lib/action-result"
 import type { ModuleKey } from "@/lib/modules"
 import { cn } from "@/lib/utils"
+import { confirmAction } from "@/components/ui/confirm"
 import {
   addStoreCollectionItems, createStoreCollection, deleteStoreCollection, moveStoreCollection,
   removeStoreCollectionItem, renameStoreCollection, searchStoreProducts,
@@ -84,8 +85,8 @@ export function StoreCollections({ module, collections, unavailable = false }: {
                     <button type="button" aria-label={`Move ${c.name} up`} disabled={pending || i === 0} onClick={() => run(() => moveStoreCollection(module, c.id, -1))} className="rounded p-1 text-muted-foreground hover:bg-muted disabled:opacity-30"><ArrowUp className="size-3.5" /></button>
                     <button type="button" aria-label={`Move ${c.name} down`} disabled={pending || i === collections.length - 1} onClick={() => run(() => moveStoreCollection(module, c.id, 1))} className="rounded p-1 text-muted-foreground hover:bg-muted disabled:opacity-30"><ArrowDown className="size-3.5" /></button>
                     <button type="button" aria-label={`Rename ${c.name}`} onClick={() => setRenaming({ id: c.id, name: c.name })} className="rounded p-1 text-muted-foreground hover:bg-muted"><Pencil className="size-3.5" /></button>
-                    <button type="button" aria-label={`Delete ${c.name}`} disabled={pending} onClick={() => {
-                      if (!window.confirm(`Delete the category "${c.name}"? Its products stay in your store.`)) return
+                    <button type="button" aria-label={`Delete ${c.name}`} disabled={pending} onClick={async () => {
+                      if (!(await confirmAction(`Delete the category "${c.name}"? Its products stay in your store.`))) return
                       run(() => deleteStoreCollection(module, c.id), () => setOpenId(null), "Category deleted")
                     }} className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="size-3.5" /></button>
                   </>

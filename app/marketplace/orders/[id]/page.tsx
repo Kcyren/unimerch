@@ -1,6 +1,8 @@
 import { notFound, redirect } from "next/navigation"
-import { MessageCircle, Receipt } from "lucide-react"
+import Link from "next/link"
+import { Headset, MessageCircle, Receipt } from "lucide-react"
 import { createClient } from "@/lib/supabase/server"
+import { ReceiptButton } from "@/components/orders/receipt-button"
 import { getCurrentUser } from "@/lib/auth"
 import { getBuyerOrders } from "@/lib/orders"
 import { OrderHeader, OrderProductCard, OrderStepper, OrderTimeline, PickupLocationCard } from "@/components/orders/order-parts"
@@ -22,7 +24,10 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const user = await getCurrentUser()
   if (!user) redirect("/auth/login")
 
-  const [order] = await getBuyerOrders(supabase, { ids: [id], limit: 1 })
+  const [[order], { data: me }] = await Promise.all([
+    getBuyerOrders(supabase, { ids: [id], limit: 1 }),
+    supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
+  ])
   if (!order) notFound()
 
   const originalTotal = order.items.reduce((sum, i) => sum + i.originalPrice * i.quantity, 0)
@@ -53,6 +58,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             <a href="#chat"><MessageCircle className="size-3.5" />Chat with Seller</a>
           </Button>
           {isPast && <ReorderButton items={order.items} storeName={order.store?.name ?? "Campus Seller"} />}
+          {order.status !== "cancelled" && <ReceiptButton order={order} buyerName={(me?.full_name as string | null) ?? null} />}
         </div>
       </section>
 
@@ -115,6 +121,12 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         <p className="mb-3 text-xs text-muted-foreground">Questions about payment, pickup or your items? The seller is notified of every message.</p>
         <OrderChat orderId={order.id} otherParty={order.store?.name ?? "Seller"} />
       </section>
+      <p className="mt-3 text-center text-xs text-muted-foreground">
+        Problem the seller can&apos;t fix?{" "}
+        <Link href={`/marketplace/support?order=${order.id}`} className="inline-flex items-center gap-1 font-semibold text-primary underline-offset-2 hover:underline">
+          <Headset className="size-3.5" />Get help with this order
+        </Link>
+      </p>
     </div>
   )
 }

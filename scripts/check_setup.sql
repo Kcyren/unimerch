@@ -105,7 +105,16 @@ with checks(script, what, applied) as (values
                      where sp.org_name ~* '^(university )?cashier' or sp.category = 'University Cashier')
      and not exists (select 1 from public.profiles where role = 'cashier')),
   ('60_fix_product_delete_notice.sql', 'deleting products works (BAO notice fixed)',
-     coalesce(pg_get_functiondef(to_regprocedure('public.notify_product_deletion()')) like '%v_store%', false))
+     coalesce(pg_get_functiondef(to_regprocedure('public.notify_product_deletion()')) like '%v_store%', false)),
+  ('61_interest_counts.sql',        'buyers see how many are interested in an Interest Check',
+     to_regprocedure('public.interest_counts(uuid[])') is not null),
+  ('62_support_order_interest_alerts.sql', 'support chats can name an order; interested buyers hear when it goes on sale',
+     exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'support_threads' and column_name = 'order_id')
+     and to_regprocedure('public.notify_interest_now_open()') is not null),
+  ('63_low_stock_alerts.sql',       'stores are told when stock runs low; Inventory number counts low stock',
+     to_regprocedure('public.notify_low_stock()') is not null),
+  ('64_office_names.sql',           'Business Affairs Office / Sorsogon State University – campus names',
+     not exists (select 1 from public.dashboards where (module = 'bao' and lower(btrim(name)) = 'bao') or (module = 'supply_office' and lower(btrim(name)) = 'supply office')))
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,

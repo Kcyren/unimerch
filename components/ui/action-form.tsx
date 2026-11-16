@@ -1,6 +1,7 @@
 "use client"
 
-import { useActionState } from "react"
+import { useActionState, useRef } from "react"
+import { confirmAction } from "@/components/ui/confirm"
 import { AlertCircle } from "lucide-react"
 import type { ActionResult } from "@/lib/action-result"
 import { cn } from "@/lib/utils"
@@ -26,9 +27,21 @@ export function ActionForm({
     async (_prev: ActionResult<unknown> | null, formData: FormData) => action(formData),
     null,
   )
+  // Set while re-submitting after the user said yes in the centred confirmation
+  const approved = useRef(false)
   return (
     <form action={formAction} onSubmit={(event) => {
-      if (confirmMessage && !window.confirm(confirmMessage)) { event.preventDefault(); return }
+      if (confirmMessage && !approved.current) {
+        event.preventDefault()
+        const form = event.currentTarget
+        const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLElement | null
+        void confirmAction(confirmMessage).then((ok) => {
+          if (!ok || !form.isConnected) return
+          approved.current = true
+          try { form.requestSubmit(submitter && form.contains(submitter) ? submitter : undefined) } finally { approved.current = false }
+        })
+        return
+      }
       onSubmit?.(event)
     }} className={className}>
       {children}

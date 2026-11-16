@@ -19,7 +19,10 @@ Technology · Sorsogon State University – Bulan Campus.
 - Cart, checkout with GCash / bank receipt upload or walk-in cash payment
 - Pre-orders: pay half or full, pick a claim date when it's ready; ₱10 penalty if unclaimed
   (waived when the shop was closed on that day)
-- Interest Checks with an "open until" date, sale prices, order tracking, chat with sellers
+- Interest Checks page: every open interest check in one place, "I'm interested" with a live count, ask the seller
+- Sale prices, order tracking, chat with sellers, Chat Support (one ongoing chat, "Which order?", marked solved when done)
+- Notified when an Interest Check they liked goes on sale; printable PDF receipt for any order
+- Removing a cart item is instant with "Undo"; important actions ask in a centred confirmation
 - Identity verification (COR / School ID) that unlocks restricted, role-based items
 
 **Sellers (student organizations)**
@@ -27,19 +30,24 @@ Technology · Sorsogon State University – Bulan Campus.
 - Guided 4-step Add Product with sizes, colors, designs, photos (crop / adjust) and limits per buyer
 - Orders, counter payments, inventory with history, Sales & Discounts (targeted sales with limits)
 - Sales reports and official-logo royalty remittance to the BAO
+- Download sales for any period (quick picks: today, week, month, semester) as Excel or PDF, with design / color / size
+- Download the Orders list as a packing / claim sheet; low-stock and sold-out alerts
+- Store categories shown to buyers with counts
 
 **Supply Office and its campus branches**
 - Counter payments with change, inventory, restricted-item registry with ID checks
 - Branch supply requests and returns, collaboration stock, special orders, sales reports
 - The Supply Office pays no logo royalty; only organizations do
 
-**BAO**
+**Business Affairs Office (BAO)**
 - Product approval queue, product monitor (pull out / restore), seller monitoring
+- Download sales of all stores or one store / campus, with royalty, as Excel or PDF
 - BI analytics, royalty earnings, remittance review, sales report review, royalty rate setting
 
 **Verification Admin**
 - Verification queue, duplicate I.D. detection, user management, reported accounts
 - Seller organizations, Supply Office branches, dashboard admins, activity logs, photo cleanup
+- Edit a dashboard's name, its store name and a branch's campus (fix mistakes)
 
 **Everywhere**
 - Light and dark mode, installable app (PWA), notification badges, phone push notifications

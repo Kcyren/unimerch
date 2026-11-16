@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label"
 import { createClient } from "@/lib/supabase/client"
 import { manilaToday, periodLabel, type BusyPeriod } from "@/lib/busy-periods"
 import { cn } from "@/lib/utils"
+import { confirmAction } from "@/components/ui/confirm"
 
 /**
  * Times the shop is busy or closed (scripts/33; times from scripts/52). Whole days block pick-ups:
@@ -63,7 +64,7 @@ export function BusyDays({ storeId, card = false }: { storeId: string; card?: bo
   }
 
   async function cancel(id: string) {
-    if (!window.confirm("Remove this busy time? Buyers will be able to choose it again.")) return
+    if (!(await confirmAction("Remove this busy time? Buyers will be able to choose it again."))) return
     const { error: err } = await createClient().from("seller_busy_dates").delete().eq("id", id)
     if (err) { setError(err.message); return }
     setRows((r) => r.filter((x) => x.id !== id))

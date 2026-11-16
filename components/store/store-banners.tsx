@@ -15,6 +15,7 @@ import { compressImage } from "@/lib/image-compress"
 import { PhotoViewer } from "@/components/ui/photo-viewer"
 import { BANNER_ASPECT_PHONE, BANNER_ASPECT_WIDE } from "@/components/marketplace/banner-carousel"
 import { BannerPlacer } from "./banner-placer"
+import { confirmAction } from "@/components/ui/confirm"
 
 type Banner = { id: string; title: string; subtitle: string | null; image_url: string | null; image_position?: string | null; link_url: string | null; starts_at: string; ends_at: string }
 type Draft = { id?: string; title: string; subtitle: string; image_url: string | null; image_position: string; link_url: string; starts_at: string; ends_at: string }
@@ -122,7 +123,7 @@ export function StoreBanners({ ctx }: { ctx: DashboardCtx }) {
   }
 
   async function remove(b: Banner) {
-    if (!window.confirm(`Delete the banner "${b.title}"? It will disappear from the marketplace.`)) return
+    if (!(await confirmAction(`Delete the banner "${b.title}"? It will disappear from the marketplace.`))) return
     const supabase = createClient()
     const { error: err } = await supabase.from("store_banners").delete().eq("id", b.id)
     if (err) { setError(err.message); return }
@@ -205,7 +206,7 @@ export function StoreBanners({ ctx }: { ctx: DashboardCtx }) {
                   {busy ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}{draft.image_url ? "Replace image" : "Upload image"}
                   <input type="file" accept="image/jpeg,image/png,image/webp" onChange={upload} className="sr-only" />
                 </label>
-                {draft.image_url && <Button type="button" variant="ghost" size="sm" onClick={() => { if (window.confirm("Remove this banner image?")) setDraft({ ...draft, image_url: null }) }}>Remove image</Button>}
+                {draft.image_url && <Button type="button" variant="ghost" size="sm" onClick={async () => { if (await confirmAction("Remove this banner image?")) setDraft({ ...draft, image_url: null }) }}>Remove image</Button>}
               </div>
             </div>
           </div>

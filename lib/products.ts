@@ -25,6 +25,8 @@ export type ProductFilters = {
   college?: string
   minRating?: number
   inStock?: boolean
+  /** Only this listing type, e.g. "Interest Check" */
+  badge?: string
   sort?: SortKey
   limit?: number
   /** Skip this many products (infinite scroll) */
@@ -70,6 +72,7 @@ export async function findProducts(supabase: Supabase, f: ProductFilters): Promi
     if (f.minPrice != null) q = q.gte("price", f.minPrice)
     if (f.maxPrice != null) q = q.lte("price", f.maxPrice)
     if (f.inStock) q = q.gt("stock", 0)
+    if (f.badge) q = q.eq("badge", f.badge)
     if (sellerScope) q = q.in("seller_id", sellerScope)
     if (extended && f.minRating) q = q.gte("rating_avg", f.minRating)
     const sort = f.sort ?? "newest"

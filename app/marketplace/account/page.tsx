@@ -21,6 +21,7 @@ import { CampusCollegeProgramFields } from "@/components/forms/campus-college-pr
 import { STRICT_FIELD_LABELS, validateFullName } from "@/lib/profile-rules"
 import { saveMyProfile } from "./actions"
 import { PenaltyCharges } from "@/components/account/penalty-charges"
+import { confirmAction } from "@/components/ui/confirm"
 
 type Profile = { full_name: string; affiliation: string; student_employee_id: string; course: string; department: string; campus: string; contact: string; birthday: string; email: string; avatar_url: string | null; account_status: string }
 type EditableKey = "full_name" | "student_employee_id" | "course" | "department" | "campus" | "birthday"
@@ -120,7 +121,7 @@ export default function AccountPage() {
   }
 
   async function removePhoto() {
-    if (!window.confirm("Remove your profile photo?")) return
+    if (!(await confirmAction("Remove your profile photo?"))) return
     setPhotoError(null)
     setPhotoBusy(true)
     const supabase = createClient()
@@ -151,22 +152,22 @@ export default function AccountPage() {
       {/* Profile header */}
       <div className="mb-6 flex items-center gap-4 rounded-2xl bg-linear-to-br from-primary to-primary/80 px-5 py-6 shadow-md">
         <div className="relative shrink-0">
-          <div className="relative flex size-16 items-center justify-center rounded-full bg-primary-foreground/15 text-xl font-bold text-primary-foreground ring-2 ring-gold/40">
+          <div className="relative flex size-16 items-center justify-center rounded-full bg-primary-foreground/15 text-xl font-bold text-primary-foreground ring-2 ring-white/60">
             {profile?.avatar_url ? <Image src={profile.avatar_url} alt="" fill className="rounded-full object-cover" sizes="64px" /> : initials}
             {photoBusy && <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40"><Loader2 className="size-5 animate-spin" /></span>}
           </div>
           <button type="button" onClick={() => photoInput.current?.click()} disabled={photoBusy} aria-label="Change profile photo"
-            className="absolute -bottom-1 -right-1 flex size-7 items-center justify-center rounded-full bg-gold text-primary shadow ring-2 ring-primary disabled:opacity-50">
+            className="absolute -bottom-1 -right-1 flex size-7 items-center justify-center rounded-full bg-gold text-primary shadow ring-2 ring-primary-foreground/60 disabled:opacity-50">
             <Camera className="size-3.5" />
           </button>
           <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
             onChange={(e) => { void changePhoto(e.target.files?.[0] ?? null); e.target.value = "" }} />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="font-serif text-lg font-semibold text-primary-foreground">{profile?.full_name || "Loading…"}</p>
+          <h1 className="font-serif text-lg font-semibold text-primary-foreground">{profile?.full_name || "Loading…"}</h1>
           <VerifiedBadge verified={verify.verified} affiliation={profile?.affiliation} className="mt-1" />
           {profile?.department && <p className="mt-1 text-sm text-primary-foreground/70">{collegeLabel(profile.department, { short: true })}{profile.course ? ` · ${programLabel(profile.course, { short: true })}` : ""}</p>}
-          <p className="mt-0.5 text-xs text-gold/80">{profile?.email}</p>
+          <p className="mt-0.5 text-xs text-primary-foreground/80">{profile?.email}</p>
           {profile?.avatar_url && (
             <button type="button" onClick={removePhoto} disabled={photoBusy} className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-primary-foreground/70 hover:text-primary-foreground hover:underline disabled:opacity-50">
               <Trash2 className="size-3" />Remove photo

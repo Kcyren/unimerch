@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="UniMerch app icon">
+  <rect width="120" height="120" rx="27" fill="#7A1717"/>
+  <g transform="translate(9,7) scale(0.85)">
+    <path d="M8 30 Q16 36 30 36" fill="none" stroke="#F5EFE4" stroke-width="9" stroke-linecap="round"/>
+    <path d="M30 36 V62 A28 28 0 0 0 86 62 V34" fill="none" stroke="#F5EFE4" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="44" cy="102" r="7" fill="#F5EFE4"/>
+    <circle cx="74" cy="102" r="7" fill="#F5EFE4"/>
+    <path d="M14 116 H106" fill="none" stroke="#E9B949" stroke-width="6" stroke-linecap="round"/>
+  </g>
+</svg>

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { needs, placeWalkInOrder, sellerOrderCard, signIn } from "./helpers"
+import { confirmPopup, needs, placeWalkInOrder, sellerOrderCard, signIn } from "./helpers"
 
 // The whole life of a walk-in order: buyer orders → seller takes the cash → prepares → hands over.
 test("seller receives payment, prepares and completes an order", async ({ browser }) => {
@@ -33,9 +33,9 @@ test("seller cancels an order and the buyer sees it", async ({ browser }) => {
 
   const seller = await browser.newPage()
   await signIn(seller, "SELLER")
-  seller.on("dialog", (d) => d.accept())
   const card = await sellerOrderCard(seller, orderId)
   await card.getByRole("button", { name: /^cancel$/i }).click()
+  await confirmPopup(seller)
   await expect(seller.getByText(`#${orderId.slice(0, 8)}`)).toHaveCount(0, { timeout: 15_000 })
 
   await buyer.goto(`/marketplace/orders/${orderId}`)

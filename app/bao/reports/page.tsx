@@ -10,6 +10,8 @@ import { formatDateTime, profilesById } from "@/lib/admin"
 import { MODULES, type ModuleKey } from "@/lib/modules"
 import { cn } from "@/lib/utils"
 import { ActionForm } from "@/components/ui/action-form"
+import { SalesExportPanel } from "@/components/reports/sales-export"
+import { quickRanges } from "@/lib/date-ranges"
 
 const TABS = [
   { key: "submitted", label: "To review" },
@@ -53,6 +55,8 @@ export default async function BaoReportsPage({ searchParams }: { searchParams: P
   return (
     <ManagementShell ctx={ctx}>
       <PageHeading title="Sales Reports" description="Reports submitted by stores (organizations, Supply Office and its branches). Figures are computed from recorded orders; acknowledge or flag each one." />
+      {/* Any period, any store or campus, straight from recorded orders (not only submitted reports) */}
+      <div className="mt-4"><SalesExportPanel module="bao" bao from={quickRanges()[2].from} to={quickRanges()[2].to} /></div>
 
       <div className="mt-5 flex gap-1 rounded-xl border border-border bg-muted/40 p-1">
         {TABS.map((t) => (

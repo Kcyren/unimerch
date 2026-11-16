@@ -6,6 +6,7 @@ import { AlertTriangle, Bell, CheckCheck, FileText, Loader2, MessageCircle, Pack
 import { Button } from "@/components/ui/button"
 import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
+import { confirmAction } from "@/components/ui/confirm"
 
 type Notification = { id: string; kind: string; title: string; body: string | null; href: string | null; read_at: string | null; created_at: string }
 
@@ -91,14 +92,13 @@ export function NotificationCenter() {
   }
 
   async function remove(id: string) {
-    if (!window.confirm("Delete this notification?")) return
     const { error: err } = await createClient().from("notifications").delete().eq("id", id)
     if (err) { setError(`Could not delete notification: ${err.message}`); return }
     setItems((list) => list.filter((n) => n.id !== id))
   }
 
   async function clearRead() {
-    if (!window.confirm("Delete all read notifications?")) return
+    if (!(await confirmAction("Delete all read notifications?"))) return
     setBusy(true)
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()

@@ -10,6 +10,7 @@ import { VariantEditor, emptyDraft, validateDrafts, type VariantDraft } from "@/
 import { VariantGroupPhoto } from "@/components/seller/variant-group-photo"
 import { VariantIncompleteSummary } from "@/components/seller/variant-incomplete-summary"
 import { VALUE_PRESETS, activeOptions, availabilityFor, cartesian, deriveOptions, formatValue, inheritGroupPhotos, optionId, photoGroupKey, preferredOptions, sortValues, suggestSku, syncVariants, type Availability, type ProductOption } from "@/lib/variant-options"
+import { confirmAction } from "@/components/ui/confirm"
 
 const PRESETS = ["Design", "Color", "Size"]
 const PAGE_SIZE = 6
@@ -220,11 +221,11 @@ export function VariantOptionsEditor({ rows, onChange, lockStock = false, preOrd
     apply(next, av)
   }
 
-  const removeValue = (id: string, valueId: string) => {
-    if (!confirmRemovals || window.confirm("Remove this option value and its associated variants?")) apply(options.map((o) => (o.id === id ? { ...o, values: o.values.filter((v) => v.id !== valueId) } : o)))
+  const removeValue = async (id: string, valueId: string) => {
+    if (!confirmRemovals || await confirmAction("Remove this option value and its associated variants?")) apply(options.map((o) => (o.id === id ? { ...o, values: o.values.filter((v) => v.id !== valueId) } : o)))
   }
-  const removeOption = (id: string) => {
-    if (!confirmRemovals || window.confirm("Remove this option and its associated variant settings?")) apply(options.filter((o) => o.id !== id))
+  const removeOption = async (id: string) => {
+    if (!confirmRemovals || await confirmAction("Remove this option and its associated variant settings?")) apply(options.filter((o) => o.id !== id))
   }
   const [primary, ...others] = activeOptions(options)
   const designOption = activeOptions(options).find((o) => o.name.trim().toLowerCase() === "design")
@@ -276,7 +277,7 @@ export function VariantOptionsEditor({ rows, onChange, lockStock = false, preOrd
     pushValues(o.id, typed, pvId)
     setDraftValues({ ...draftValues, [k]: "" })
   }
-  function setFocusedSize(value: string, enabled: boolean) {
+  async function setFocusedSize(value: string, enabled: boolean) {
     if (!designOption || !colorOption || !sizeOption || !design || !color) return
     const clean = formatValue(sizeOption.name, value).trim()
     if (!clean) return
@@ -286,7 +287,7 @@ export function VariantOptionsEditor({ rows, onChange, lockStock = false, preOrd
       ? { ...o, values: sortValues(o.name, [...o.values, { id: optionId(), value: size }]) } : o)
     const combo = { [designOption.name.trim()]: design.value, [colorOption.name.trim()]: color.value, [sizeOption.name.trim()]: size }
     const matches = (r: VariantDraft) => Object.entries(combo).every(([name, v]) => r.options?.[name] === v)
-    if (!enabled && confirmRemovals && !window.confirm(`Remove ${size} for ${design.value} / ${color.value}? Its variant will be removed when saved.`)) return
+    if (!enabled && confirmRemovals && !(await confirmAction(`Remove ${size} for ${design.value} / ${color.value}? Its variant will be removed when saved.`))) return
     const combos = rows.filter((r) => !matches(r)).map((r) => r.options ?? {})
     if (enabled) combos.push(combo)
     const av = availabilityFor(next, combos)
@@ -370,8 +371,8 @@ export function VariantOptionsEditor({ rows, onChange, lockStock = false, preOrd
         <>
           {savedPhotos.map((url, i) => takenElsewhere(null, url, ownerOf(r)) ? null : (
             <button key={url} type="button" aria-label={`Use saved photo ${i + 1} for ${r.size}`} aria-pressed={r.imageUrl === url && !r.imageFile}
-              onClick={() => {
-                if (r.imageUrl === url && !r.imageFile && confirmRemovals && !window.confirm("Remove this photo from the variant? It will stay in the product gallery.")) return
+              onClick={async () => {
+                if (r.imageUrl === url && !r.imageFile && confirmRemovals && !(await confirmAction("Remove this photo from the variant? It will stay in the product gallery."))) return
                 update(r.key, r.imageUrl === url && !r.imageFile ? { imageFile: null, imageUrl: null, preview: null } : { imageFile: null, imageUrl: url, preview: url })
               }} className={cn("size-8 shrink-0 overflow-hidden rounded-md border-2", r.imageUrl === url && !r.imageFile ? "border-primary" : "border-border hover:border-primary/60")}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -380,8 +381,8 @@ export function VariantOptionsEditor({ rows, onChange, lockStock = false, preOrd
           ))}
           {(gallery ?? []).map((g, i) => takenElsewhere(g.file, null, ownerOf(r)) ? null : (
             <button key={g.preview} type="button" aria-label={`Use photo ${i + 1} for ${r.size}`} aria-pressed={r.imageFile === g.file}
-              onClick={() => {
-                if (r.imageFile === g.file && confirmRemovals && !window.confirm("Remove this photo from the variant? It will stay in the product gallery.")) return
+              onClick={async () => {
+                if (r.imageFile === g.file && confirmRemovals && !(await confirmAction("Remove this photo from the variant? It will stay in the product gallery."))) return
                 update(r.key, r.imageFile === g.file ? { imageFile: null, imageUrl: null, preview: null } : { imageFile: g.file, imageUrl: null, preview: g.preview })
               }} className={cn("size-8 shrink-0 overflow-hidden rounded-md border-2", r.imageFile === g.file ? "border-primary" : "border-border hover:border-primary/60")}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -396,7 +397,7 @@ export function VariantOptionsEditor({ rows, onChange, lockStock = false, preOrd
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={r.preview} alt="Current variant photo" className="h-full w-full object-cover" />
               </span>}
-              <button type="button" onClick={() => { if (!confirmRemovals || window.confirm("Remove this variant photo?")) update(r.key, { imageFile: null, imageUrl: null, preview: null }) }}
+              <button type="button" onClick={async () => { if (!confirmRemovals || await confirmAction("Remove this variant photo?")) update(r.key, { imageFile: null, imageUrl: null, preview: null }) }}
                 aria-label={`Remove photo for ${r.size}`} className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-destructive"><X className="size-4" /></button>
             </>
           )}
@@ -411,7 +412,7 @@ export function VariantOptionsEditor({ rows, onChange, lockStock = false, preOrd
         </button>
       )}
       {!gallery && (r.imageFile || r.imageUrl) && (
-        <button type="button" onClick={() => { if (!confirmRemovals || window.confirm("Remove this variant photo?")) update(r.key, { imageFile: null, imageUrl: null, preview: null }) }}
+        <button type="button" onClick={async () => { if (!confirmRemovals || await confirmAction("Remove this variant photo?")) update(r.key, { imageFile: null, imageUrl: null, preview: null }) }}
           aria-label={`Remove photo for ${r.size}`} className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-destructive"><X className="size-4" /></button>
       )}
     </div>
@@ -510,8 +511,8 @@ export function VariantOptionsEditor({ rows, onChange, lockStock = false, preOrd
                   {o.values.map((v) => {
                     const on = availability[pv.id]?.[o.id] ? availability[pv.id][o.id].includes(v.id) : true
                     return (
-                      <button key={v.id} type="button" aria-pressed={on} onClick={() => {
-                        if (!on || !confirmRemovals || window.confirm(`Make "${v.value}" unavailable for "${pv.value}"? Its associated variants will be removed when saved.`)) toggleAvailable(pv.id, o, v.id)
+                      <button key={v.id} type="button" aria-pressed={on} onClick={async () => {
+                        if (!on || !confirmRemovals || await confirmAction(`Make "${v.value}" unavailable for "${pv.value}"? Its associated variants will be removed when saved.`)) toggleAvailable(pv.id, o, v.id)
                       }}
                         className={on ? "rounded-full border border-primary bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary" : "rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground line-through"}>
                         {v.value}
@@ -784,14 +785,18 @@ export function VariantOptionsEditor({ rows, onChange, lockStock = false, preOrd
             </table>
           </div>}
           {!focused && pageCount > 1 && (
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-              <span>{tableRows === focusedRows ? "Variants" : `${selectedGroup?.label ?? ""} sizes`} {safePage * PAGE_SIZE + 1}–{Math.min(tableRows.length, (safePage + 1) * PAGE_SIZE)} of {tableRows.length}</span>
-              <div className="flex gap-1">
-                <Button type="button" variant="outline" size="sm" className="h-6 px-2 text-[11px]" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>Previous</Button>
-                <Button type="button" size="sm" className="h-6 px-2 text-[11px]" disabled={safePage >= pageCount - 1} onClick={() => setPage(safePage + 1)}>Next</Button>
+            <nav aria-label="Variant pages" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/40 px-2 py-1.5 text-xs text-muted-foreground">
+              <span>{tableRows === focusedRows ? "Variants" : `${selectedGroup?.label ?? ""} sizes`} <span className="font-semibold text-foreground">{safePage * PAGE_SIZE + 1}–{Math.min(tableRows.length, (safePage + 1) * PAGE_SIZE)}</span> of {tableRows.length} · page {safePage + 1} of {pageCount}</span>
+              <div className="flex gap-1.5">
+                <Button type="button" variant="outline" size="sm" className="h-8 px-3 text-xs" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>Previous</Button>
+                <Button type="button" size="sm" className="h-8 px-3 text-xs" disabled={safePage >= pageCount - 1} onClick={() => setPage(safePage + 1)}>Next</Button>
               </div>
-            </div>
+            </nav>
           )}
+          {!focused && !lockStock && tableRows.length > 1 && <SameForAll label={`Same stock for all ${tableRows.length}`} onApply={(v) => {
+            const keys = new Set(tableRows.map((r) => r.key))
+            onChange(rows.map((r) => keys.has(r.key) ? { ...r, stock: v } : r))
+          }} />}
           {rows.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2">
             <Button type="button" variant="ghost" size="sm" onClick={suggestAll} className="h-7 gap-1 text-xs"><Sparkles className="size-3" />Suggest SKUs</Button>
             <p className="text-[11px] text-muted-foreground">{cartesian(options, availability).length} variants · {stock} in stock · {price}</p>
@@ -799,6 +804,19 @@ export function VariantOptionsEditor({ rows, onChange, lockStock = false, preOrd
         </div>
       )}
       <VariantIncompleteSummary rows={rows} lockStock={lockStock} preOrder={preOrder} confirmRemovals={confirmRemovals} />
+    </div>
+  )
+}
+
+/** One number applied to every row at once (e.g. 20 sizes with the same stock), instead of typing it 20 times */
+function SameForAll({ label, onApply }: { label: string; onApply: (value: string) => void }) {
+  const [value, setValue] = useState("")
+  const ok = /^[0-9]+$/.test(value)
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      <span className="text-muted-foreground">{label}:</span>
+      <Input type="number" min="0" step="1" value={value} onChange={(e) => setValue(e.target.value)} aria-label={label} placeholder="e.g. 10" className="h-8 w-24 text-xs" />
+      <Button type="button" variant="outline" size="sm" className="h-8 text-xs" disabled={!ok} onClick={() => { onApply(value); setValue("") }}>Apply</Button>
     </div>
   )
 }

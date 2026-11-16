@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { needs, runId, signIn, testPhoto } from "./helpers"
+import { confirmPopup, needs, runId, signIn, testPhoto } from "./helpers"
 
 // A draft can be saved, edited freely, and deleted.
 test("seller saves a draft, edits it, then deletes it", async ({ page }) => {
@@ -26,9 +26,9 @@ test("seller saves a draft, edits it, then deletes it", async ({ page }) => {
   await expect(page.getByText(renamed)).toBeVisible({ timeout: 15_000 })
 
   // Delete it
-  page.on("dialog", (d) => d.accept())
   const draft = page.locator("div").filter({ hasText: renamed }).filter({ has: page.getByRole("button", { name: /^delete$/i }) }).last()
   await draft.getByRole("button", { name: /^delete$/i }).click()
+  await confirmPopup(page)
   await expect(page.getByText(renamed)).toHaveCount(0, { timeout: 15_000 })
 })
 
@@ -68,11 +68,12 @@ test("seller adds and removes a busy time", async ({ page }) => {
   await page.goto("/seller/orders")
   const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)
   await page.locator("#busy_start").fill(tomorrow)
-  await page.locator("#busy_note").fill("Test closure")
+  const note = `Test closure ${runId()}`
+  await page.locator("#busy_note").fill(note)
   await page.getByRole("button", { name: /^add$/i }).click()
-  const chip = page.getByRole("listitem").filter({ hasText: "Test closure" })
+  const chip = page.getByRole("listitem").filter({ hasText: note })
   await expect(chip).toBeVisible()
-  page.on("dialog", (d) => d.accept())
   await chip.getByRole("button", { name: /remove busy time/i }).click()
+  await confirmPopup(page)
   await expect(chip).toHaveCount(0)
 })

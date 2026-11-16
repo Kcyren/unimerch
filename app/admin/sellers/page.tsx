@@ -14,6 +14,7 @@ import { storefrontHref } from "@/lib/storefront"
 import { ActionForm } from "@/components/ui/action-form"
 import { updateSellerClassification } from "./actions"
 import { STORE_CAMPUSES, effectiveCampus } from "@/lib/campus-catalog"
+import { ConfirmSubmit } from "@/components/ui/confirm"
 
 type OrgRow = {
   id: string
@@ -188,10 +189,13 @@ export default async function OrganizationsPage({ searchParams }: { searchParams
                 <ActionForm action={updateSellerStatus} className="ml-auto">
                   <input type="hidden" name="seller_id" value={o.store_id} />
                   <input type="hidden" name="status" value={status === "active" ? "suspended" : "active"} />
-                  <button type="submit" className={cn("rounded-lg border px-3 py-1 text-xs font-semibold",
+                  <ConfirmSubmit confirm={status === "active"
+                    ? { title: "Suspend this storefront?", message: "Its products are hidden from buyers until you activate it again.", confirmLabel: "Suspend" }
+                    : { title: "Activate this storefront?", message: "Its approved products show to buyers again.", confirmLabel: "Activate", tone: "default" }}
+                    className={cn("rounded-lg border px-3 py-1 text-xs font-semibold",
                     status === "active" ? "border-destructive/30 text-destructive hover:bg-destructive/10" : "border-emerald-300 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/15")}>
                     {status === "active" ? "Suspend storefront" : "Activate storefront"}
-                  </button>
+                  </ConfirmSubmit>
                 </ActionForm>
               </div>
             </div>

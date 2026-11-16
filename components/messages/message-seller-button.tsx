@@ -9,7 +9,7 @@ import { chatSetupError } from "@/lib/messages"
 import { cn } from "@/lib/utils"
 
 /** Opens this buyer's conversation about the product, creating it on first use. */
-export function MessageSellerButton({ productId, className }: { productId: string; className?: string }) {
+export function MessageSellerButton({ productId, className, label = "Message Seller", compact = false }: { productId: string; className?: string; label?: string; compact?: boolean }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -31,9 +31,9 @@ export function MessageSellerButton({ productId, className }: { productId: strin
 
   return (
     <div className={cn("space-y-1", className)}>
-      <Button type="button" variant="outline" onClick={open} disabled={busy} className="w-full gap-2 border-primary/30 text-primary hover:bg-primary/5">
+      <Button type="button" variant="outline" onClick={open} disabled={busy} className={cn("w-full gap-2 border-primary/30 text-primary hover:bg-primary/5", compact && "h-9 text-xs")}>
         {busy ? <Loader2 className="size-4 animate-spin" /> : <MessageCircle className="size-4" />}
-        Message Seller
+        {label}
       </Button>
       {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
     </div>

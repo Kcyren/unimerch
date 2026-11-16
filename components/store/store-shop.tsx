@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils"
 import { compressImage } from "@/lib/image-compress"
 import { BannerPlacer } from "@/components/store/banner-placer"
 import { CENTER } from "@/lib/image-position"
+import { confirmAction } from "@/components/ui/confirm"
 
 type ShopProfile = {
   org_name: string; description: string; gcash_number: string
@@ -160,8 +161,8 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
     router.refresh()
   }
 
-  function cancel() {
-    if (dirty && !window.confirm("Discard your unsaved changes?")) return
+  async function cancel() {
+    if (dirty && !(await confirmAction("Discard your unsaved changes?"))) return
     router.push(viewHref)
   }
 
@@ -422,7 +423,7 @@ function ImageField({ label, hint, url, kind, shape, disabled = false, uploading
       {url && !busy && (
         <div className="mt-2 flex gap-2">
           <Button type="button" size="sm" variant="outline" className="gap-1.5" disabled={disabled} onClick={() => ref.current?.click()}><Upload className="size-3.5" />Replace</Button>
-          <Button type="button" size="sm" variant="ghost" className="gap-1.5 text-destructive hover:text-destructive" disabled={disabled} onClick={() => { if (window.confirm(`Remove ${label}?`)) onRemove() }}><X className="size-3.5" />Remove</Button>
+          <Button type="button" size="sm" variant="ghost" className="gap-1.5 text-destructive hover:text-destructive" disabled={disabled} onClick={async () => { if (await confirmAction(`Remove ${label}?`)) onRemove() }}><X className="size-3.5" />Remove</Button>
         </div>
       )}
     </div>

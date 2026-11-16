@@ -13,6 +13,7 @@ import type { ModuleKey } from "@/lib/modules"
 import { unwrap } from "@/lib/action-result"
 import { toast } from "@/components/ui/toaster"
 import { cn } from "@/lib/utils"
+import { confirmAction } from "@/components/ui/confirm"
 
 export type PickableProduct = { id: string; name: string; preOrder: boolean; image: string | null }
 
@@ -56,8 +57,8 @@ export function PreorderFormEditor({ module, basePath, products, initial }: {
     })
   }
 
-  function remove() {
-    if (!initial || !window.confirm(`Delete the form "${initial.title}"? The orders themselves are kept.`)) return
+  async function remove() {
+    if (!initial || !(await confirmAction(`Delete the form "${initial.title}"? The orders themselves are kept.`))) return
     startTransition(async () => {
       try {
         unwrap(await deletePreorderForm({ module, id: initial.id }))
@@ -90,7 +91,7 @@ export function PreorderFormEditor({ module, basePath, products, initial }: {
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Cell {i + 1}</p>
                   {cells.length > 1 && (
-                    <button type="button" onClick={() => { if (window.confirm("Remove this section from the form?")) setCells((all) => all.filter((_, j) => j !== i)) }} aria-label={`Remove cell ${i + 1}`}
+                    <button type="button" onClick={async () => { if (await confirmAction("Remove this section from the form?")) setCells((all) => all.filter((_, j) => j !== i)) }} aria-label={`Remove cell ${i + 1}`}
                       className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="size-4" /></button>
                   )}
                 </div>
@@ -100,7 +101,7 @@ export function PreorderFormEditor({ module, basePath, products, initial }: {
                       <ProductThumb src={known.get(id)?.image} alt="" size="sm" />
                       <span className="min-w-0 flex-1 truncate text-sm font-medium">{known.get(id)?.name ?? "Product"}</span>
                       {known.get(id) && !known.get(id)!.preOrder && <span className="shrink-0 rounded-full bg-muted px-1.5 text-[10px] font-semibold text-muted-foreground" title="Its buyers won't appear on this form">Not a pre-order item</span>}
-                      <button type="button" onClick={() => { if (window.confirm(`Remove "${known.get(id)?.name ?? "product"}" from this form?`)) setCell(i, cell.filter((x) => x !== id)) }} aria-label={`Remove ${known.get(id)?.name ?? "product"}`}
+                      <button type="button" onClick={async () => { if (await confirmAction(`Remove "${known.get(id)?.name ?? "product"}" from this form?`)) setCell(i, cell.filter((x) => x !== id)) }} aria-label={`Remove ${known.get(id)?.name ?? "product"}`}
                         className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-destructive"><X className="size-4" /></button>
                     </li>
                   ))}

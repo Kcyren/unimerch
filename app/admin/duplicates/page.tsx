@@ -9,6 +9,7 @@ import { updateAccountStatus } from "../verification-actions"
 import { cn } from "@/lib/utils"
 import { ActionForm } from "@/components/ui/action-form"
 import { PagedRows } from "@/components/ui/paged-rows"
+import { ConfirmSubmit } from "@/components/ui/confirm"
 
 export default async function DuplicatesPage() {
   const ctx = await requireDashboard("verification", "duplicates")
@@ -55,9 +56,10 @@ export default async function DuplicatesPage() {
                     <input type="hidden" name="user_id" value={a.userId} />
                     <input type="hidden" name="status" value="suspended" />
                     <input type="hidden" name="reason" value={`Duplicate I.D. number ${g.idNumber}`} />
-                    <button type="submit" className="inline-flex items-center gap-1 rounded-lg border border-destructive/30 px-3 py-1 text-xs font-semibold text-destructive hover:bg-destructive/10">
+                    <ConfirmSubmit confirm={{ title: "Suspend this account?", message: "Keep the genuine account active. A suspended account can't place orders.", confirmLabel: "Suspend" }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-destructive/30 px-3 py-1 text-xs font-semibold text-destructive hover:bg-destructive/10">
                       <UserX className="size-3" /> Suspend
-                    </button>
+                    </ConfirmSubmit>
                   </ActionForm>
                 </li>
               ))}

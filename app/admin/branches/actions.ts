@@ -67,6 +67,18 @@ async function createCashierBranchImpl(formData: FormData) {
     throw new Error(dashError?.message.includes("scope") ? "Run scripts/19_cashier_branches.sql in Supabase first." : dashError?.message ?? "Failed to create the branch.")
   }
 
+  // The store buyers see says it's the Supply Office, e.g. "SorSU Supply Office – Bulan Campus"
+  {
+    const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+    if (url && key) {
+      const svc = createAdminClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } })
+      const { data: dash } = await svc.from("dashboards").select("store_id").eq("id", dashboard.id).maybeSingle()
+      const storeName = `SorSU Supply Office – ${name.replace(/^Sorsogon State University – /, "")}`
+      if (dash?.store_id) await svc.from("seller_profiles").update({ org_name: storeName }).eq("id", dash.store_id)
+    }
+  }
+
   const { error: memberError } = await supabase
     .from("dashboard_members")
     .insert({ dashboard_id: dashboard.id, user_id: mainAdminId, is_main: true, added_by: actorId })

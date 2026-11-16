@@ -165,7 +165,7 @@ export function ProductCard({ product, readOnly = false }: { product: Product; r
 
         {/* Buttons/divs only, never nested <a> */}
         {!readOnly && product.badge !== "Interest Check" && <BuyerActions product={product} />}
-        {!readOnly && product.badge === "Interest Check" && <p className="mt-2 text-xs text-muted-foreground">View to express interest</p>}
+        {!readOnly && product.badge === "Interest Check" && <p className="mt-2 rounded-lg bg-primary/5 px-2 py-1.5 text-center text-xs font-medium text-primary">Not for sale yet · Tap to say you&apos;re interested</p>}
       </div>
     </>
   )

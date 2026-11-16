@@ -10,6 +10,8 @@ import { formatDateTime } from "@/lib/admin"
 import { canUse, type DashboardCtx } from "@/lib/modules"
 import { cn } from "@/lib/utils"
 import { PagedRows } from "@/components/ui/paged-rows"
+import { SalesExportPanel } from "@/components/reports/sales-export"
+import { quickRanges } from "@/lib/date-ranges"
 
 function isoDay(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
@@ -18,6 +20,16 @@ function isoDay(d: Date) {
 function PeriodForm({ from, to }: { from: string; to: string }) {
   return (
     <form className="mt-5 flex flex-wrap items-end gap-3 rounded-2xl border border-border bg-card p-4">
+      <div className="flex w-full flex-wrap gap-1.5" role="group" aria-label="Quick periods">
+        {quickRanges().map((r) => {
+          const on = r.from === from && r.to === to
+          return (
+            <a key={r.key} href={`?from=${r.from}&to=${r.to}`} aria-current={on ? "true" : undefined}
+              className={cn("inline-flex h-8 items-center rounded-full border px-3 text-xs font-medium transition-colors",
+                on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:border-primary/40 hover:bg-primary/5")}>{r.label}</a>
+          )
+        })}
+      </div>
       <label className="text-sm">
         <span className="mb-1 block text-xs text-muted-foreground">From</span>
         <input type="date" name="from" defaultValue={from} className="h-9 rounded-lg border border-input bg-background px-2 text-sm" />
@@ -102,6 +114,7 @@ export async function SalesReportsPage({ ctx, from: fromRaw, to: toRaw }: { ctx:
       <PageHeading title="Sales Reports" description="Review your sales for a period and send the report to the Business Affairs Office (BAO). Figures come straight from your recorded orders." />
 
       <PeriodForm from={fromValue} to={toValue} />
+      <div className="mt-3"><SalesExportPanel module={ctx.module} from={fromValue} to={toValue} /></div>
 
       <div className="mt-5"><StatGrid stats={stats} /></div>
 

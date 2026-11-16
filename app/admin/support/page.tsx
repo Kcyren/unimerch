@@ -8,7 +8,7 @@ export default async function AdminSupportPage({ searchParams }: { searchParams:
   const { t } = await searchParams
   return (
     <ManagementShell ctx={ctx}>
-      <PageHeading title="Support Chat" description="Messages from users who need help. Reply here, then mark the request resolved." />
+      <PageHeading title="Support Chat" description="Messages from users who need help. Reply here, then mark it solved once the problem is fixed." />
       <div className="mt-5 max-w-3xl"><SupportChat asAdmin initialId={t ?? null} /></div>
     </ManagementShell>
   )

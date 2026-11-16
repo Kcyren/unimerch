@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 0 152 132" role="img" aria-label="UniMerch loading">
+  <style>
+    .um-cart{animation:um-roll 1.4s ease-in-out infinite alternate}
+    .um-wheel{animation:um-spin 1.4s linear infinite;transform-box:fill-box;transform-origin:center}
+    .um-ground{animation:um-pulse 1.4s ease-in-out infinite}
+    @keyframes um-roll{from{transform:translateX(-12px)}to{transform:translateX(12px)}}
+    @keyframes um-spin{to{transform:rotate(200deg)}}
+    @keyframes um-pulse{0%,100%{opacity:.35}50%{opacity:1}}
+    @media (prefers-reduced-motion:reduce){.um-cart,.um-wheel,.um-ground{animation:none}}
+  </style>
+  <g class="um-cart">
+    <path d="M8 30 Q16 36 30 36" fill="none" stroke="#7A1717" stroke-width="9" stroke-linecap="round"/>
+    <path d="M30 36 V62 A28 28 0 0 0 86 62 V34" fill="none" stroke="#7A1717" stroke-width="9" stroke-linecap="round"/>
+    <g class="um-wheel"><circle cx="44" cy="102" r="7" fill="#7A1717"/><circle cx="48.5" cy="99" r="2.2" fill="#FFFFFF"/></g>
+    <g class="um-wheel"><circle cx="74" cy="102" r="7" fill="#7A1717"/><circle cx="78.5" cy="99" r="2.2" fill="#FFFFFF"/></g>
+  </g>
+  <path class="um-ground" d="M14 116 H106" fill="none" stroke="#D9A419" stroke-width="6" stroke-linecap="round"/>
+</svg>

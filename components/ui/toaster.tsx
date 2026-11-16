@@ -10,15 +10,17 @@ import { cn } from "@/lib/utils"
  */
 
 type ToastVariant = "success" | "info" | "error"
-type ToastItem = { id: number; title: string; description?: string; variant: ToastVariant; duration: number }
+type ToastAction = { label: string; onClick: () => void }
+type ToastItem = { id: number; title: string; description?: string; variant: ToastVariant; duration: number; action?: ToastAction }
 
 let items: ToastItem[] = []
 let nextId = 1
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((l) => l())
 
-export function toast(t: { title: string; description?: string; variant?: ToastVariant; duration?: number }) {
-  const item: ToastItem = { id: nextId++, title: t.title, description: t.description, variant: t.variant ?? "success", duration: t.duration ?? 5000 }
+/** `action` adds a button, e.g. { label: "Undo", onClick: restore } for a quick removal without a confirmation */
+export function toast(t: { title: string; description?: string; variant?: ToastVariant; duration?: number; action?: ToastAction }) {
+  const item: ToastItem = { id: nextId++, title: t.title, description: t.description, variant: t.variant ?? "success", duration: t.duration ?? (t.action ? 7000 : 5000), action: t.action }
   items = [...items, item].slice(-3) // at most three at once
   emit()
   return item.id
@@ -53,6 +55,12 @@ function ToastCard({ t }: { t: ToastItem }) {
         <p className="text-sm font-semibold">{t.title}</p>
         {t.description && <p className="mt-0.5 text-xs text-muted-foreground">{t.description}</p>}
       </div>
+      {t.action && (
+        <button type="button" onClick={() => { t.action!.onClick(); dismissToast(t.id) }}
+          className="-my-1 shrink-0 self-center rounded-lg px-3 py-1.5 text-sm font-semibold text-primary hover:bg-primary/10 dark:text-gold">
+          {t.action.label}
+        </button>
+      )}
       <button type="button" onClick={() => dismissToast(t.id)} aria-label="Dismiss notification"
         className="-mr-1 -mt-1 flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"><X className="size-4" /></button>
     </div>

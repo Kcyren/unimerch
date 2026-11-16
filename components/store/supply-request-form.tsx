@@ -15,6 +15,7 @@ import type { ModuleKey } from "@/lib/modules"
 import { ITEM_KIND_LABEL, type PickProduct, type SupplyAttachment, type SupplyItemKind, type SupplyRequest } from "@/lib/supply-request-shape"
 import { KIND_INFO, SupplyItemDialog, newKey, type ItemDraft } from "@/components/store/supply-item-dialog"
 import { cn } from "@/lib/utils"
+import { confirmAction } from "@/components/ui/confirm"
 
 type FileDraft = { key: string; file?: File; existing?: SupplyAttachment; preview?: string }
 const field = "mt-1.5 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
@@ -203,7 +204,7 @@ export function SupplyRequestForm({ module, storeId, basePath, catalog, collab, 
                       </div>
                       <div className="flex shrink-0 flex-col gap-1">
                         <button type="button" onClick={() => setDialog({ editing: d })} aria-label="Edit item" className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"><Pencil className="size-4" /></button>
-                        <button type="button" onClick={() => { if (window.confirm("Remove this item from the request?")) setItems((all) => all.filter((x) => x.key !== d.key)) }} aria-label="Remove item" className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="size-4" /></button>
+                        <button type="button" onClick={() => setItems((all) => all.filter((x) => x.key !== d.key))} aria-label="Remove item" className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="size-4" /></button>
                       </div>
                     </li>
                   )
@@ -254,7 +255,7 @@ export function SupplyRequestForm({ module, storeId, basePath, catalog, collab, 
                     <div key={img.key} className="relative size-20 overflow-hidden rounded-xl border border-border bg-muted">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       {img.preview && <img src={img.preview} alt="" className="size-full object-cover" />}
-                      <button type="button" onClick={() => { if (window.confirm("Remove this photo from the request?")) setImages((all) => all.filter((x) => x.key !== img.key)) }} aria-label="Remove photo"
+                      <button type="button" onClick={async () => { if (await confirmAction("Remove this photo from the request?")) setImages((all) => all.filter((x) => x.key !== img.key)) }} aria-label="Remove photo"
                         className="absolute right-1 top-1 rounded-full bg-black/60 p-0.5 text-white"><X className="size-3" /></button>
                     </div>
                   ))}
@@ -277,7 +278,7 @@ export function SupplyRequestForm({ module, storeId, basePath, catalog, collab, 
                     {docs.map((d) => (
                       <li key={d.key} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm">
                         <FileText className="size-4 shrink-0 text-primary" /><span className="min-w-0 flex-1 truncate">{d.file?.name ?? d.existing?.name}</span>
-                        <button type="button" onClick={() => { if (window.confirm("Remove this document from the request?")) setDocs((all) => all.filter((x) => x.key !== d.key)) }} aria-label="Remove document" className="rounded-md p-1 text-muted-foreground hover:bg-muted"><X className="size-4" /></button>
+                        <button type="button" onClick={async () => { if (await confirmAction("Remove this document from the request?")) setDocs((all) => all.filter((x) => x.key !== d.key)) }} aria-label="Remove document" className="rounded-md p-1 text-muted-foreground hover:bg-muted"><X className="size-4" /></button>
                       </li>
                     ))}
                   </ul>

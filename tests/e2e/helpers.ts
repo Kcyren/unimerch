@@ -72,3 +72,44 @@ export async function sellerOrderCard(page: Page, orderId: string) {
   await expect(card).toBeVisible()
   return card
 }
+
+/** Answers "yes" in the app's centred confirmation pop-up (components/ui/confirm.tsx) */
+export async function confirmPopup(page: Page) {
+  const popup = page.getByRole("alertdialog")
+  await expect(popup).toBeVisible()
+  await popup.getByRole("button").last().click()
+  await expect(popup).toBeHidden()
+}
+
+/** The same change made as the BAO account (live products can only be changed through BAO) */
+export async function asBao(path: string, init: RequestInit) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!, anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  const auth = await fetch(`${url}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: anon, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: process.env.TEST_BAO_EMAIL, password: process.env.TEST_BAO_PASSWORD }) }).then((r) => r.json())
+  const res = await fetch(`${url}/rest/v1/${path}`, { ...init, headers: { apikey: anon, Authorization: `Bearer ${auth.access_token}`, "Content-Type": "application/json", Prefer: "return=representation" } })
+  if (!res.ok) throw new Error(`${path}: ${await res.text()}`)
+}
+
+/** Fails if the page scrolls sideways, or anything is wider than the screen (except rows meant to scroll sideways) */
+export async function noSideScroll(page: Page, where: string) {
+  const { scroll, width } = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, width: window.innerWidth }))
+  expect(scroll, `${where}: page scrolls sideways (${scroll}px wide on a ${width}px screen)`).toBeLessThanOrEqual(width + 1)
+  // Nothing wider than the screen hidden by clipping either (only rows meant to scroll sideways may)
+  const wide = await page.evaluate(() => {
+    const vw = window.innerWidth
+    const scrolls = (el: Element | null): boolean => {
+      for (let p = el?.parentElement; p && p !== document.body; p = p.parentElement) {
+        if (p.id === "main-content") return false
+        const o = getComputedStyle(p).overflowX
+        if (o === "auto" || o === "scroll" || o === "hidden") return true
+      }
+      return false
+    }
+    for (const el of document.querySelectorAll("#main-content *")) {
+      const r = el.getBoundingClientRect()
+      if (r.width > 0 && r.width > vw + 1 && !scrolls(el)) return `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} is ${Math.round(r.width)}px wide`
+    }
+    return null
+  })
+  expect(wide, `${where}: ${wide}`).toBeNull()
+}

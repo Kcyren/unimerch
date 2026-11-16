@@ -20,6 +20,7 @@ import { draftsToInputs, validateDrafts, type VariantDraft } from "@/components/
 import { RestrictionPicker } from "@/components/seller/restriction-picker"
 import { parseAllowed } from "@/lib/campus-catalog"
 import { optionLengthError } from "@/lib/variants"
+import { confirmAction } from "@/components/ui/confirm"
 
 export const CATEGORIES = ["Shirts & Uniforms", "Accessories", "Merch & Souvenirs", "Events & Tickets", "Office Supplies", "Food & Beverages", "Lace & ID Accessories", "Other"]
 export const BADGES = ["Available", "Pre-Order", "Interest Check"]
@@ -509,8 +510,8 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
                   const on = (wantsOptions ?? (hasVariants ? true : null)) === value
                   return (
                     <button key={label} id={value ? "p-options-yes" : "p-options-no"} type="button" role="radio" aria-checked={on}
-                      onClick={() => {
-                        if (!value && hasVariants && !window.confirm("Remove the designs, colors and sizes you added?")) return
+                      onClick={async () => {
+                        if (!value && hasVariants && !(await confirmAction("Remove the designs, colors and sizes you added?"))) return
                         if (!value) setVariantRows([])
                         setWantsOptions(value)
                       }}

@@ -9,6 +9,7 @@ import { reviewBranchRequest, sendBranchRequest, withdrawBranchRequest } from "@
 import { unwrap } from "@/lib/action-result"
 import { toast } from "@/components/ui/toaster"
 import { cn } from "@/lib/utils"
+import { confirmAction } from "@/components/ui/confirm"
 
 export type BranchRequest = {
   id: string; branch_store_id: string; kind: "restock" | "return"; product_name: string; product_image_url?: string | null; quantity: number
@@ -239,7 +240,7 @@ function RequestRow({ r, mode, branchName }: { r: BranchRequest; mode: "branch" 
               <Button size="sm" onClick={() => setOpen(true)} className="gap-1.5">{restock ? "Review & send" : "Review return"}</Button>
             ) : (
               <Button size="sm" variant="ghost" disabled={pending} className="h-7 px-2 text-xs text-muted-foreground"
-                onClick={() => { if (window.confirm("Withdraw this request?")) run(async () => unwrap(await withdrawBranchRequest(r.id)), "Request withdrawn") }}>Withdraw</Button>
+                onClick={async () => { if (await confirmAction("Withdraw this request?")) run(async () => unwrap(await withdrawBranchRequest(r.id)), "Request withdrawn") }}>Withdraw</Button>
             )}
           </div>
         )}

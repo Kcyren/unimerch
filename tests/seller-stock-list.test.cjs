@@ -38,11 +38,11 @@ test("seller inventory renders every option and targets its own stock action", (
   }))
   assert.deepEqual(targets, [["p", "first"], ["p", "second"], ["p", "legacy"]])
   assert.match(html, /Total stock for this product: 5/)
-  assert.match(html, /Total design stock: 5/)
+  assert.match(html, /· 5 in stock/)
   assert.match(html, /Fabric: Cotton/)
   assert.match(html, /Fabric: Silk/)
   assert.match(html, /Variant: Special edition/)
-  assert.match(html, /No photo added/)
+  assert.match(html, /No photo/)
 })
 
 test("a product without variants gets its own stock action", () => {

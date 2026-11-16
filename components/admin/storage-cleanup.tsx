@@ -4,6 +4,7 @@ import { useState } from "react"
 import { HardDrive, Loader2, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { deleteUnusedPhotos, previewUnusedPhotos } from "@/app/admin/storage-actions"
+import { confirmAction } from "@/components/ui/confirm"
 
 const size = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`)
 
@@ -26,7 +27,7 @@ export function StorageCleanup() {
   }
 
   async function remove() {
-    if (!found || !window.confirm(`Delete ${found.count} unused photo${found.count === 1 ? "" : "s"} (${size(found.bytes)})? This can't be undone.`)) return
+    if (!found || !(await confirmAction(`Delete ${found.count} unused photo${found.count === 1 ? "" : "s"} (${size(found.bytes)})? This can't be undone.`))) return
     setBusy("delete"); setMsg(null)
     const r = await deleteUnusedPhotos()
     setBusy(null)

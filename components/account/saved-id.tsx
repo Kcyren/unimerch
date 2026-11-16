@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { createClient } from "@/lib/supabase/client"
 import { ID_ACCEPT, idPhotoError, idPhotoUrl, removeSavedId, saveIdToProfile } from "@/lib/preorder-id"
 import { toast } from "@/components/ui/toaster"
+import { confirmAction } from "@/components/ui/confirm"
 
 /**
  * Settings → My I.D. (guests): one I.D. photo kept on the profile and attached to pre-orders
@@ -38,7 +39,7 @@ export function SavedId({ userId, initialPath }: { userId: string; initialPath: 
   }
 
   async function remove() {
-    if (!window.confirm("Remove your saved I.D.? You'll upload one at checkout instead.")) return
+    if (!(await confirmAction("Remove your saved I.D.? You'll upload one at checkout instead."))) return
     setBusy(true)
     try {
       await removeSavedId(createClient(), userId, path)

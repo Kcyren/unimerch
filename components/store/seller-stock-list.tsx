@@ -38,18 +38,25 @@ export function SellerStockList({ items, action, empty }: {
         <p className="mt-2 text-xs text-muted-foreground">Update stock for the specific size or option you received, removed, or counted.</p>
         <div className="mt-3 space-y-2">
           {groups.map((group, index) => <details key={index} open={index === 0} className="rounded-lg border border-border">
-            <summary className="cursor-pointer px-3 py-2 text-sm font-semibold">Design: {group.design ?? "Not specified"} <span className="text-xs font-normal text-muted-foreground">· Total design stock: {group.stock.toLocaleString()}</span></summary>
+            <summary className="cursor-pointer px-3 py-2 text-sm font-semibold">Design: {group.design ?? "Not specified"} <span className="text-xs font-normal text-muted-foreground">· {group.colors.length} {group.colors.length === 1 ? "color" : "colors"} · {group.stock.toLocaleString()} in stock</span></summary>
             <div className="space-y-3 border-t border-border p-3">
               {group.colors.map((color, colorIndex) => {
                 const urls = [...new Set(color.variants.map((v) => v.imageUrl).filter((url): url is string => !!url))]
                 const mixed = urls.length > 1 || (urls.length > 0 && color.variants.some((v) => !v.imageUrl))
+                // A color without sizes: one line with its price, stock and button
+                const plain = color.variants.length === 1 && approvalVariantLabel(color.variants[0]) === "No additional options"
+                const only = color.variants[0]
                 return <section key={colorIndex} className="rounded-lg bg-muted/30 p-3">
                   <div className="flex flex-wrap items-center gap-3">
                     {urls.length > 0 && <PhotoPreviewGallery photos={urls.map((src, i) => ({ src, alt: `${product.name}, ${group.design ?? "no design"}, ${color.color ?? "no color"}, photo ${i + 1}` }))} />}
-                    <div><h3 className="text-sm font-semibold">Color: {color.color ?? "Not specified"}</h3>
-                      <p className="text-xs text-muted-foreground">Total color stock: {color.stock.toLocaleString()} · {mixed ? "Multiple or missing photos" : urls.length ? "Photo added" : "No photo added"}</p></div>
+                    <div className="min-w-0 flex-1"><h3 className="text-sm font-semibold">{color.color ?? "No color"}</h3>
+                      <p className="text-xs text-muted-foreground">
+                        {plain ? <>₱{only.price.toLocaleString()} · <span className="font-medium text-foreground">{only.stock.toLocaleString()} in stock</span>{only.sku ? ` · SKU ${only.sku}` : ""}</> : <>{color.stock.toLocaleString()} in stock</>}
+                        {!urls.length && " · No photo"}{mixed && " · Different photos per size"}
+                      </p></div>
+                    {plain && action(product, only)}
                   </div>
-                  <ul className="mt-2 divide-y divide-border">{color.variants.map((variant) => <li key={variant.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  {!plain && <ul className="mt-2 divide-y divide-border">{color.variants.map((variant) => <li key={variant.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                     <div className="min-w-0 text-xs"><p className="font-medium">{approvalVariantLabel(variant)}</p>
                       {approvalAdditionalName(variant) && <p className="text-muted-foreground">Variant: {variant.name}</p>}
                       {variant.sku && <p className="text-muted-foreground">SKU: {variant.sku}</p>}
@@ -57,7 +64,7 @@ export function SellerStockList({ items, action, empty }: {
                       <p className="mt-1">Price: ₱{variant.price.toLocaleString()} · Stock: {variant.stock.toLocaleString()}</p>
                     </div>
                     {action(product, variant)}
-                  </li>)}</ul>
+                  </li>)}</ul>}
                 </section>
               })}
             </div>

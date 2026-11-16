@@ -8,7 +8,6 @@ import { ProductGrid } from "@/components/storefront/product-grid"
 import { StoreShop } from "@/components/store/store-shop"
 import { getStoreCollections, getStorefront, getStorefrontCategories, getStorefrontCollections, getStorefrontProducts } from "@/lib/storefront"
 import { StoreCollections, type ManagedCollection } from "@/components/store/store-collections"
-import { CollectionBar } from "@/components/storefront/collection-bar"
 import { MODULES, type DashboardCtx } from "@/lib/modules"
 import { cn } from "@/lib/utils"
 import { SalesProvider } from "@/lib/sales-context"
@@ -133,14 +132,13 @@ export async function StorefrontOverview({ ctx, searchParams }: { ctx: Dashboard
         <SellerHeader storefront={storefront} productCount={productCount} isFollowing={false} manageHref={null} sellerMode manageLogo />
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[18rem_1fr]">
-        <SellerInfo storefront={storefront} categories={categories} activeCategory={category} followers={followers.count ?? 0} baseHref={viewHref} />
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+        <SellerInfo storefront={storefront} categories={categories} activeCategory={category} collections={liveCollections} activeCollection={collection?.id ?? null} followers={followers.count ?? 0} baseHref={viewHref} />
         <section aria-labelledby="storefront-products">
           <div className="mb-3 flex items-baseline justify-between gap-2">
-            <h2 id="storefront-products" className="font-serif text-lg font-semibold text-foreground">{collection?.name ?? category ?? "All products"}</h2>
+            <h2 id="storefront-products" className="min-w-0 truncate font-serif text-lg font-semibold text-foreground">{collection?.name ?? category ?? "All products"}</h2>
             <span className="text-xs text-muted-foreground">{total} item{total === 1 ? "" : "s"}</span>
           </div>
-          <CollectionBar collections={liveCollections} active={collection?.id ?? null} baseHref={viewHref} />
           {/* This shop's running sales (scripts/53), shown on the cards the way buyers see them */}
           <SalesProvider sales={runningSales.filter((s) => s.store_id === storefront.id).map((s) => ({ ...s, buyer_types: [], campuses: [], colleges: [] }))} buyer={null}>
           <ProductGrid

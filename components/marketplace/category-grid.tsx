@@ -10,7 +10,7 @@ import {
   Layers,
   Briefcase,
   Package,
-  Star,
+  Lightbulb,
   Grid2x2,
   Store,
 } from "lucide-react"
@@ -27,7 +27,7 @@ const CATEGORIES = [
   { label: "Supplies",        icon: Layers,       slug: "supplies" },
   { label: "Hoodies",         icon: Briefcase,    slug: "hoodies" },
   { label: "Tumblers",        icon: Package,      slug: "tumblers" },
-  { label: "Featured",        icon: Star,         slug: "featured" },
+  { label: "Interest Checks", icon: Lightbulb,   slug: "/marketplace/interest-checks" },
   { label: "Stores",          icon: Store,        slug: "#stores" },
   { label: "All Items",       icon: Grid2x2,      slug: null },
 ]
@@ -47,7 +47,7 @@ export function CategoryGrid() {
         {CATEGORIES.map(({ label, icon: Icon, slug }) => (
           <Link
             key={label}
-            href={slug?.startsWith("#") ? `/marketplace/categories${slug}` : slug ? `/marketplace/categories/${slug}` : "/marketplace/categories"}
+            href={slug?.startsWith("/") ? slug : slug?.startsWith("#") ? `/marketplace/categories${slug}` : slug ? `/marketplace/categories/${slug}` : "/marketplace/categories"}
             className="group flex h-24 flex-col items-center justify-start gap-2"
           >
             <div className={cn(

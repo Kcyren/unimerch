@@ -5,6 +5,7 @@ import { Check, Crop, ImagePlus } from "lucide-react"
 import { PhotoCropper } from "@/components/ui/photo-cropper"
 import { cn } from "@/lib/utils"
 import type { VariantDraft } from "@/components/seller/variant-editor"
+import { confirmAction } from "@/components/ui/confirm"
 
 type Photo = Pick<VariantDraft, "imageFile" | "imageUrl" | "preview">
 
@@ -39,9 +40,9 @@ export function VariantGroupPhoto({ label, group, onApply, confirmRemovals, gall
     if ((row.imageFile || row.imageUrl) && !all.some((photo) => samePhoto(photo, row))) all.push(row)
   }
   const candidates = all.filter((photo) => (current && samePhoto(current, photo)) || group.some((row) => samePhoto(row, photo)) || !isTaken?.(photo))
-  function apply(photo: Photo) {
+  async function apply(photo: Photo) {
     const replacing = group.some((row) => (row.imageFile || row.imageUrl) && !samePhoto(row, photo))
-    if (replacing && confirmRemovals && !window.confirm(`Replace existing photos for ${label}? This applies to every matching variant when saved.`)) return
+    if (replacing && confirmRemovals && !(await confirmAction(`Replace existing photos for ${label}? This applies to every matching variant when saved.`))) return
     onApply(photo)
   }
   const currentSrc = current ? current.preview ?? current.imageUrl ?? "" : ""
@@ -99,14 +100,14 @@ export function VariantGroupPhoto({ label, group, onApply, confirmRemovals, gall
             </button>
           )
         })}
-        <input ref={fileRef} type="file" accept="image/*" className="sr-only" onChange={(e) => {
+        <input ref={fileRef} type="file" accept="image/*" className="sr-only" onChange={async (e) => {
           const file = e.target.files?.[0]
           e.target.value = ""
           if (!file) return
           if (!file.type.startsWith("image/")) { setUploadError("Please select an image file."); return }
           if (file.size > 5 * 1024 * 1024) { setUploadError("Each image must be under 5 MB."); return }
           setUploadError(null)
-          if (confirmRemovals && group.some((row) => row.imageFile || row.imageUrl) && !window.confirm(`Replace existing photos for ${label}? This applies to every matching variant when saved.`)) return
+          if (confirmRemovals && group.some((row) => row.imageFile || row.imageUrl) && !(await confirmAction(`Replace existing photos for ${label}? This applies to every matching variant when saved.`))) return
           const added = onUploadPhoto ? onUploadPhoto(file) : { file, preview: URL.createObjectURL(file) }
           if (added) onApply({ imageFile: added.file, imageUrl: null, preview: added.preview })
         }} />

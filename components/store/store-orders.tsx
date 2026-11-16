@@ -13,11 +13,13 @@ import { Button } from "@/components/ui/button"
 import { PagedRows } from "@/components/ui/paged-rows"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
-import { ShoppingCart, Package, Receipt, Check, Loader2, AlertTriangle, Bell, BadgeCheck, MessageCircle, Banknote, Search, CalendarClock, RotateCcw } from "lucide-react"
+import { ShoppingCart, Package, Receipt, Check, Loader2, AlertTriangle, Bell, BadgeCheck, MessageCircle, Banknote, Search, CalendarClock, RotateCcw, FileSpreadsheet } from "lucide-react"
 import { OrderChat } from "@/components/orders/order-chat"
 import { PreorderIdReview } from "@/components/store/preorder-id-review"
 import { StorePenalties } from "@/components/store/store-penalties"
 import { unwrap } from "@/lib/action-result"
+import { confirmAction } from "@/components/ui/confirm"
+import { downloadOrdersExcel } from "@/components/store/orders-export"
 
 /** One product line of an order, with the photo and price saved at checkout */
 type OrderLine = { name: string; variant: string | null; quantity: number; unitPrice: number; image: string | null }
@@ -293,6 +295,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
   // Orders with restricted items need the buyer's I.D. checked before they can be confirmed.
   const [restricted, setRestricted] = useState<Set<string>>(new Set())
   const [buyers, setBuyers] = useState<Record<string, OrderBuyer>>({})
+  const [exporting, setExporting] = useState(false)
   const [idChecked, setIdChecked] = useState<Set<string>>(new Set())
   const needsIdCheck = (id: string) => restricted.has(id) && !idChecked.has(id)
 
@@ -381,8 +384,8 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
     return updateOrder(orderId, update)
   }
 
-  function refund(o: Order) {
-    if (!window.confirm(`Mark order #${o.id.slice(0, 8)} as returned / refunded? Give the buyer back ${peso(o.amount_paid ?? 0)}. The items go back to stock.`)) return
+  async function refund(o: Order) {
+    if (!(await confirmAction(`Mark order #${o.id.slice(0, 8)} as returned / refunded? Give the buyer back ${peso(o.amount_paid ?? 0)}. The items go back to stock.`))) return
     return setStatus(o.id, "refunded")
   }
 
@@ -502,6 +505,20 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Find an order — order #, buyer or item"
           aria-label="Find an order by number, buyer name or item" className="h-9 pl-9" />
+      </div>
+      <div className="mt-2 flex justify-end">
+        <Button type="button" size="sm" variant="outline" className="gap-1.5" disabled={filteredOrders.length === 0 || exporting}
+          onClick={async () => {
+            setExporting(true)
+            try {
+              const view = tab === "active"
+                ? `Active orders${statusFilter === "all" ? "" : ` (${statusFilter === "preorders" ? "pre-orders" : statusFilter.replace(/_/g, " ")})`}`
+                : `Transaction history (${historyDays === 0 ? "today" : `last ${historyDays} days`})`
+              await downloadOrdersExcel(filteredOrders, buyers, { store: ctx.dashboardName, view: query ? `${view} matching "${search.trim()}"` : view })
+            } finally { setExporting(false) }
+          }}>
+          {exporting ? <Loader2 className="size-3.5 animate-spin" /> : <FileSpreadsheet className="size-3.5" />}Download this list ({filteredOrders.length})
+        </Button>
       </div>
 
       {/* Active filter pills */}
@@ -783,7 +800,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                         )}
                       </>
                     )}
-                    <Button size="sm" variant="outline" disabled={updating === o.id} onClick={() => setStatus(o.id, "cancelled")}
+                    <Button size="sm" variant="outline" disabled={updating === o.id} onClick={async () => { if (await confirmAction({ title: `Cancel order #${o.id.slice(0, 8)}?`, message: "The buyer is notified and the items go back to stock. This can't be undone.", confirmLabel: "Cancel order", cancelLabel: "Keep order" })) setStatus(o.id, "cancelled") }}
                       className="gap-1 border-destructive/30 text-destructive hover:bg-destructive/5 ml-auto">
                       Cancel
                     </Button>

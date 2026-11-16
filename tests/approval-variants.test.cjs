@@ -87,8 +87,8 @@ test("rendered review shows product and design totals and does not offer a missi
     ],
   }))
   assert.match(html, /Total stock for this product: 12/)
-  assert.match(html, /Total design stock: 5/)
-  assert.match(html, /Total design stock: 7/)
+  assert.match(html, /· 5 in stock/)
+  assert.match(html, /· 7 in stock/)
   assert.match(html, /No photo added/)
   assert.doesNotMatch(html, /View photos for design Seal, color Red/)
   assert.match(html, /View photos for design Seal, color Blue/)

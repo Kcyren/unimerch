@@ -177,7 +177,7 @@ export async function getStoreCollections(supabase: Supabase, storeId: string): 
   }))
 }
 
-/** Buyers' view: the categories that have live products, with counts */
+/** Buyers' view: every category with its count of live products (empty ones show "0" instead of disappearing) */
 export async function getStorefrontCollections(supabase: Supabase, storeId: string) {
   const collections = await getStoreCollections(supabase, storeId)
   if (collections.length === 0) return []
@@ -186,7 +186,6 @@ export async function getStorefrontCollections(supabase: Supabase, storeId: stri
   const live = new Set((data ?? []).map((p) => p.id as string))
   return collections
     .map((c) => ({ ...c, productIds: c.productIds.filter((id) => live.has(id)) }))
-    .filter((c) => c.productIds.length > 0)
 }
 
 /**

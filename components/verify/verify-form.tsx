@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Loader2, Upload, FileText, X, AlertCircle } from "lucide-react"
+import { confirmAction } from "@/components/ui/confirm"
 
 const MEMBER_AFFILIATIONS = (Object.entries(AFFILIATION_LABELS) as [Affiliation, string][]).filter(
   ([v]) => v !== "external",
@@ -398,7 +399,7 @@ function DocPicker({
             type="button"
             variant="ghost"
             size="icon"
-            onClick={() => { if (window.confirm("Remove this file?")) { onClear(); if (inputRef.current) inputRef.current.value = "" } }}
+            onClick={async () => { if (await confirmAction("Remove this file?")) { onClear(); if (inputRef.current) inputRef.current.value = "" } }}
             aria-label="Remove file"
           >
             <X className="size-4" />

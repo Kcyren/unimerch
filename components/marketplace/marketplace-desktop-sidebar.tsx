@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Home, Store, Tag, ShoppingCart, MessageCircle, Bell, Users, Settings, Building2, LifeBuoy, type LucideIcon } from "lucide-react"
+import { Home, Store, Tag, ShoppingCart, MessageCircle, Bell, Users, Settings, Building2, LifeBuoy, Lightbulb, type LucideIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { badgeText, useBadges } from "@/components/navigation/use-badges"
 import { getBuyerBadges } from "@/app/nav-badge-actions"
@@ -16,6 +16,7 @@ const USER_NAV: NavItem[] = [
   { label: "Home",         href: "/marketplace",            icon: Home },
   { label: "Stores",       href: "/marketplace/stores",     icon: Store },
   { label: "Categories",   href: "/marketplace/categories", icon: Tag },
+  { label: "Interest Checks", href: "/marketplace/interest-checks", icon: Lightbulb },
   { label: "My Orders",    href: "/marketplace/orders",     icon: ShoppingCart },
   { label: "Messages",     href: "/marketplace/messages",   icon: MessageCircle },
   { label: "Notifications", href: "/marketplace/notifications", icon: Bell },

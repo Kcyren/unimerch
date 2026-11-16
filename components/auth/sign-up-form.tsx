@@ -210,8 +210,10 @@ export function SignUpForm() {
       <div className="flex flex-col gap-2">
         <Label htmlFor="affiliation">University affiliation</Label>
         <Select value={affiliation} onValueChange={(v) => setAffiliation(v as Affiliation)}>
-          <SelectTrigger id="affiliation">
-            <SelectValue placeholder="Select affiliation" />
+          <SelectTrigger id="affiliation" className="w-full max-md:h-10">
+            <SelectValue placeholder="Select affiliation">
+              {(v: string) => AFFILIATIONS.find(([value]) => value === v)?.[1] ?? "Select affiliation"}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             {AFFILIATIONS.map(([value, label]) => (

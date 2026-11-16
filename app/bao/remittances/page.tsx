@@ -11,6 +11,7 @@ import { RemittanceBreakdown } from "@/components/store/royalty-page"
 import { cn } from "@/lib/utils"
 import { ActionForm } from "@/components/ui/action-form"
 import { PagedRows } from "@/components/ui/paged-rows"
+import { ConfirmSubmit } from "@/components/ui/confirm"
 
 const TABS = [
   { key: "pending", label: "To review" },
@@ -92,9 +93,10 @@ export default async function BaoRemittancesPage({ searchParams }: { searchParam
                       <button name="decision" value="approved" className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg bg-emerald-600 text-sm font-semibold text-white hover:bg-emerald-700">
                         <CheckCircle2 className="size-4" />Approve — paid
                       </button>
-                      <button name="decision" value="rejected" className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-destructive/30 text-sm font-semibold text-destructive hover:bg-destructive/10">
+                      <ConfirmSubmit name="decision" value="rejected" confirm={{ title: "Reject this remittance?", message: "The store is told the payment wasn't accepted and sees your note.", confirmLabel: "Reject" }}
+                        className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-destructive/30 text-sm font-semibold text-destructive hover:bg-destructive/10">
                         <XCircle className="size-4" />Reject
-                      </button>
+                      </ConfirmSubmit>
                     </div>
                   </ActionForm>
                 )}

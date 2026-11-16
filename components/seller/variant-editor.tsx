@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input"
 import { optionLengthError, variantName, type Variant, type VariantInput } from "@/lib/variants"
 import { compressImage } from "@/lib/image-compress"
 import { VariantGroupPhoto } from "@/components/seller/variant-group-photo"
+import { confirmAction } from "@/components/ui/confirm"
 
 /** One size row while the seller is editing (numbers stay strings until saved). */
 export type VariantDraft = {
@@ -156,7 +157,7 @@ export function VariantEditor({ rows, onChange, lockStock = false, confirmRemova
                   : <ImagePlus className="size-5 text-muted-foreground/60" />}
               </button>
               {(r.imageFile || r.imageUrl) && (
-                <button type="button" onClick={() => { if (!confirmRemovals || window.confirm("Remove this variant photo?")) update(r.key, { imageFile: null, imageUrl: null, preview: null }) }}
+                <button type="button" onClick={async () => { if (!confirmRemovals || await confirmAction("Remove this variant photo?")) update(r.key, { imageFile: null, imageUrl: null, preview: null }) }}
                   aria-label={`Remove image for ${r.size || `variant ${i + 1}`}`} className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-destructive">
                   <X className="size-4" />
                 </button>
@@ -180,7 +181,7 @@ export function VariantEditor({ rows, onChange, lockStock = false, confirmRemova
                 <Input value={r.sku} onChange={(e) => update(r.key, { sku: e.target.value })} placeholder="SKU / item code" aria-label="SKU" className="col-span-2 h-8 text-xs sm:col-span-2" />
               </div>
 
-              <button type="button" onClick={() => { if (!confirmRemovals || window.confirm("Remove this variant?")) onChange(rows.filter((x) => x.key !== r.key)) }} aria-label={`Remove ${r.size || `variant ${i + 1}`}`}
+              <button type="button" onClick={async () => { if (!confirmRemovals || await confirmAction("Remove this variant?")) onChange(rows.filter((x) => x.key !== r.key)) }} aria-label={`Remove ${r.size || `variant ${i + 1}`}`}
                 className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-destructive">
                 <X className="size-4" />
               </button>

@@ -131,7 +131,7 @@ export function MarketplaceHeader({
                 { label: "Settings", href: "/marketplace/settings", icon: "settings" },
               ]}>
               <span
-                className="relative flex size-8 items-center justify-center rounded-full bg-amber-300 text-xs font-bold text-primary"
+                className="relative flex size-8 items-center justify-center rounded-full bg-gold text-primary text-xs font-bold"
                 title={isVerified ? `Verified ${AFFILIATION_LABELS[affiliation as Affiliation] ?? ""}`.trim() : "Guest — not verified"}
               >
                 {avatarUrl ? <Image src={avatarUrl} alt="" fill sizes="32px" className="rounded-full object-cover" /> : initials}

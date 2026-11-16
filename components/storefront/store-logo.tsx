@@ -7,6 +7,7 @@ import { Camera, Eye, ImagePlus, Loader2, Store, Trash2, Upload } from "lucide-r
 import { createClient } from "@/lib/supabase/client"
 import { compressImage } from "@/lib/image-compress"
 import { PhotoViewer } from "@/components/ui/photo-viewer"
+import { confirmAction } from "@/components/ui/confirm"
 
 /**
  * The storefront logo. Buyers tap it to view it full size. Store staff (`manageStoreId` set) tap it
@@ -61,7 +62,7 @@ export function StoreLogo({ logoUrl, storeName, manageStoreId }: { logoUrl: stri
 
   async function remove() {
     setMenu(null)
-    if (!window.confirm("Remove your shop logo? Buyers will see a plain shop icon instead.")) return
+    if (!(await confirmAction("Remove your shop logo? Buyers will see a plain shop icon instead."))) return
     setBusy(true)
     await save(null)
     setBusy(false)

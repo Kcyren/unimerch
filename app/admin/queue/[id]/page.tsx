@@ -12,6 +12,7 @@ import { AFFILIATION_LABELS, type Affiliation } from "@/lib/roles"
 import { ActionForm } from "@/components/ui/action-form"
 import { BackLink } from "@/components/navigation/history-nav"
 import { collegeLabel, describeAllowed, programLabel } from "@/lib/campus-catalog"
+import { ConfirmSubmit } from "@/components/ui/confirm"
 
 export default async function VerificationRequestPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -131,9 +132,10 @@ export default async function VerificationRequestPage({ params }: { params: Prom
           <button name="decision" value="approved" className="h-9 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700">
             Approve
           </button>
-          <button name="decision" value="rejected" className="h-9 rounded-lg bg-destructive px-4 text-sm font-semibold text-destructive-foreground hover:bg-destructive/90">
+          <ConfirmSubmit name="decision" value="rejected" confirm={{ title: "Decline this verification?", message: "The user stays unverified and sees your reason.", confirmLabel: "Decline" }}
+            className="h-9 rounded-lg bg-destructive px-4 text-sm font-semibold text-destructive-foreground hover:bg-destructive/90">
             Decline
-          </button>
+          </ConfirmSubmit>
           <button name="decision" value="needs_resubmission" className="h-9 rounded-lg border border-input bg-background px-4 text-sm font-semibold hover:bg-muted">
             Ask to resubmit
           </button>

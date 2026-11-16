@@ -13,7 +13,6 @@ import { ProductGrid } from "@/components/storefront/product-grid"
 import {
   getStorefrontOnce, getStorefrontCategories, getStorefrontCollections, getStorefrontProducts, manageStorefrontHref, storefrontHref,
 } from "@/lib/storefront"
-import { CollectionBar } from "@/components/storefront/collection-bar"
 import { BackLink } from "@/components/navigation/history-nav"
 
 type Props = {
@@ -85,17 +84,16 @@ export default async function SellerStorefrontPage({ params, searchParams }: Pro
 
         <SellerHeader storefront={storefront} productCount={productCount} isFollowing={!!follow.data} manageHref={manageHref} sellerMode={!!sellerCtx} />
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-[18rem_1fr]">
-          <SellerInfo storefront={storefront} categories={categories} activeCategory={category} followers={followers.count ?? 0} />
+        <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+          <SellerInfo storefront={storefront} categories={categories} activeCategory={category} collections={collections} activeCollection={collection?.id ?? null} followers={followers.count ?? 0} />
 
           <section aria-labelledby="storefront-products">
             <div className="mb-3 flex items-baseline justify-between gap-2">
-              <h2 id="storefront-products" className="font-serif text-lg font-semibold text-foreground">
+              <h2 id="storefront-products" className="min-w-0 truncate font-serif text-lg font-semibold text-foreground">
                 {collection?.name ?? category ?? "All products"}
               </h2>
               <span className="text-xs text-muted-foreground">{total} item{total === 1 ? "" : "s"}</span>
             </div>
-            <CollectionBar collections={collections} active={collection?.id ?? null} baseHref={base} />
             <ProductGrid
               products={products}
               total={total}

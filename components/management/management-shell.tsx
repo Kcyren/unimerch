@@ -21,6 +21,13 @@ import {
   type DashboardCtx, type ModuleKey, type ModulePage,
 } from "@/lib/modules"
 
+/** A dashboard name that only repeats its role ("BAO" for the Business Affairs Office) isn't shown twice */
+const ABBREVIATIONS: Record<string, string> = { bao: "business affairs office" }
+function sameName(a: string, b: string) {
+  const norm = (x: string) => { const t = x.trim().toLowerCase(); return ABBREVIATIONS[t] ?? t }
+  return norm(a) === norm(b)
+}
+
 // Mobile bottom tabs: each dashboard's most-used pages, in order (the rest are in the menu).
 // The Storefront of sellers and Supply Office branches is the raised, highlighted centre button.
 const BOTTOM_TABS: Partial<Record<ModuleKey, string[]>> = {
@@ -118,7 +125,8 @@ export function ManagementShell({
         >
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-semibold uppercase tracking-widest text-primary-foreground/75">{moduleDef.name}</p>
-            <p className="truncate text-sm font-semibold text-primary-foreground">{ctx.dashboardName}</p>
+            {/* The dashboard's own name, unless it just repeats the role ("BAO" under "Business Affairs Office") */}
+            {!sameName(ctx.dashboardName, moduleDef.name) && <p className="line-clamp-2 text-sm font-semibold leading-snug text-primary-foreground" title={ctx.dashboardName}>{ctx.dashboardName}</p>}
           </div>
           {othersWaiting > 0 && (
             <span className="min-w-5 shrink-0 rounded-full bg-gold px-1.5 text-center text-[11px] font-bold leading-5 text-primary" aria-label={`${othersWaiting} waiting in your other dashboards`}
@@ -214,7 +222,7 @@ export function ManagementShell({
 
       {/* User footer */}
       <div className="flex items-center gap-3 p-4">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gold text-sm font-bold text-primary">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gold text-primary text-sm font-bold">
           {initials}
         </span>
         <div className="min-w-0 flex-1 leading-tight">
@@ -284,8 +292,9 @@ export function ManagementShell({
 
             <div className="ml-auto flex min-w-0 items-center gap-0.5 sm:gap-2">
               {/* Dashboard + membership level */}
-              <Badge variant="secondary" className="hidden max-w-48 truncate border-transparent bg-primary-foreground/15 text-xs text-primary-foreground sm:inline-flex">
-                {ctx.dashboardName} · {roleLabel}
+              <Badge variant="secondary" title={`${ctx.dashboardName} · ${roleLabel}`} className="hidden max-w-72 border-transparent bg-primary-foreground/15 text-xs text-primary-foreground sm:inline-flex">
+                <span className="min-w-0 truncate">{sameName(ctx.dashboardName, moduleDef.name) ? moduleDef.name : ctx.dashboardName}</span>
+                <span className="shrink-0">&nbsp;· {roleLabel}</span>
               </Badge>
               <ThemeToggle tone={tone} />
               {/* Notifications */}
@@ -293,7 +302,7 @@ export function ManagementShell({
               {/* Avatar + name */}
               <ProfileMenu name={fullName} email={email} showName
                 items={[{ label: "My Account", href: "/account", icon: "profile" }]}>
-                <span className="flex size-8 items-center justify-center rounded-full bg-gold text-xs font-bold text-primary">
+                <span className="flex size-8 items-center justify-center rounded-full bg-gold text-primary text-xs font-bold">
                   {initials}
                 </span>
               </ProfileMenu>

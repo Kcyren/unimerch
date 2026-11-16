@@ -13,6 +13,8 @@ import { getStorefront, storefrontHref } from "@/lib/storefront"
 import { loadVariants } from "@/lib/variants"
 import { BackLink } from "@/components/navigation/history-nav"
 import { InterestButton } from "@/components/marketplace/interest-button"
+import { getInterestCount } from "@/lib/interest-checks"
+import { ProductDescription } from "@/components/marketplace/product-description"
 import { Clock } from "lucide-react"
 import { untilLabel } from "@/lib/manila-time"
 
@@ -66,6 +68,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
     ? await supabase.from("product_interests").select("product_id").eq("product_id", product.id).eq("user_id", user.id).maybeSingle()
     : null
   if (interestResult?.error) throw new Error(`Could not load your interest: ${interestResult.error.message}`)
+  const interestCount = product.badge === "Interest Check" ? await getInterestCount(supabase, product.id) : null
   // Pre-order limit (scripts/48): how many slots are left. Ignored before the script.
   let slotsLeft: number | null = null
   if (product.badge === "Pre-Order") {
@@ -113,7 +116,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
         }}
         options={{ variants, legacySizes: variants.length ? [] : variations, stock: product.stock }}
         maxQty={perBuyer ? perBuyer.left ?? perBuyer.max : undefined}
-        interest={product.badge === "Interest Check" ? <InterestButton productId={product.id} signedIn={!!user} initialInterest={!!interestResult?.data} /> : undefined}
+        interest={product.badge === "Interest Check" ? <InterestButton productId={product.id} signedIn={!!user} initialInterest={!!interestResult?.data} count={interestCount} /> : undefined}
         header={
           <div>
             <span className={cn("inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", BADGE_STYLES[product.badge] ?? BADGE_STYLES["Available"])}>
@@ -154,7 +157,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
               <p className="-mt-2 text-xs text-muted-foreground">Official university merch — includes a BAO royalty</p>
             )}
             {product.description && (
-              <p className="text-sm leading-relaxed text-muted-foreground">{product.description}</p>
+              <ProductDescription text={product.description} />
             )}
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <span>Category:</span>

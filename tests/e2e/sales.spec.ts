@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { needs, runId, signIn } from "./helpers"
+import { confirmPopup, needs, runId, signIn } from "./helpers"
 
 // A seller starts a 10% sale on the test product; a buyer sees the sale price; the seller ends it.
 test("a store sale shows to buyers and can be ended", async ({ browser }) => {
@@ -31,7 +31,7 @@ test("a store sale shows to buyers and can be ended", async ({ browser }) => {
   await expect(buyer.getByText(/10% off/i).first()).toBeVisible()
 
   // End it so the next run starts clean
-  seller.on("dialog", (d) => d.accept())
   await seller.getByRole("button", { name: /end now/i }).first().click()
+  await confirmPopup(seller)
   await expect(seller.getByText(/ended/i).first()).toBeVisible()
 })

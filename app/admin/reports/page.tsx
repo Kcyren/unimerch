@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils"
 import { ActionForm } from "@/components/ui/action-form"
 import { collegeLabel, describeAllowed, programLabel } from "@/lib/campus-catalog"
 import { PagedRows } from "@/components/ui/paged-rows"
+import { ConfirmSubmit } from "@/components/ui/confirm"
 
 const REASON_LABELS: Record<string, string> = {
   dummy_account: "Dummy / fake account",
@@ -115,12 +116,14 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     <button name="decision" value="dismiss" className="inline-flex h-8 items-center gap-1 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-muted">
                       <CheckCircle2 className="size-3.5" />Dismiss
                     </button>
-                    <button name="decision" value="suspend" className="inline-flex h-8 items-center gap-1 rounded-lg border border-destructive/30 px-3 text-xs font-semibold text-destructive hover:bg-destructive/10">
+                    <ConfirmSubmit name="decision" value="suspend" confirm={{ title: "Suspend this account?", message: "They can't place orders until an admin restores the account.", confirmLabel: "Suspend" }}
+                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-destructive/30 px-3 text-xs font-semibold text-destructive hover:bg-destructive/10">
                       <PauseCircle className="size-3.5" />Suspend
-                    </button>
-                    <button name="decision" value="ban" className="inline-flex h-8 items-center gap-1 rounded-lg bg-destructive px-3 text-xs font-semibold text-destructive-foreground hover:bg-destructive/90">
+                    </ConfirmSubmit>
+                    <ConfirmSubmit name="decision" value="ban" confirm={{ title: "Ban this account?", message: "This is the strongest action: the account is blocked from UniMerch.", confirmLabel: "Ban account" }}
+                      className="inline-flex h-8 items-center gap-1 rounded-lg bg-destructive px-3 text-xs font-semibold text-destructive-foreground hover:bg-destructive/90">
                       <Ban className="size-3.5" />Ban account
-                    </button>
+                    </ConfirmSubmit>
                   </ActionForm>
                 )}
               </div>

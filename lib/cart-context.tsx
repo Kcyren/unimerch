@@ -123,9 +123,23 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   // Signed-in user whose cart syncs to user_carts (scripts/26); null = this browser only
   const syncUser = useRef<string | null>(null)
   const skipPush = useRef(false)
+  // The cart as it is right now, so the account sync merges with changes made while it was loading
+  const latest = useRef<CartItem[]>([])
+  useEffect(() => { latest.current = state.items }, [state.items])
+  // Lines the buyer removed before the account sync finished: the saved copy must not bring them back
+  const removedBeforeSync = useRef<Set<string> | "all">(new Set())
+  const act = (a: Parameters<typeof dispatch>[0]) => {
+    if (!syncUser.current && removedBeforeSync.current !== "all") {
+      if (a.type === "CLEAR") removedBeforeSync.current = "all"
+      else if (a.type === "REMOVE") removedBeforeSync.current.add(a.id)
+      else if (a.type === "REMOVE_MANY") a.ids.forEach((id) => (removedBeforeSync.current as Set<string>).add(id))
+    }
+    dispatch(a)
+  }
 
   useEffect(() => {
     const local = readLocal()
+    latest.current = local
     dispatch({ type: "LOAD", items: local })
 
     // Multi-device sync: merge with the account's saved cart, then follow changes from other devices
@@ -140,12 +154,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       if (error || cancelled) return // table not created yet: stay local-only
       let owner: string | null = null
       try { owner = localStorage.getItem(OWNER_KEY) } catch {}
-      // Never carry another account's leftover cart into this one
-      const mine = owner && owner !== userId ? [] : local
+      // Never carry another account's leftover cart into this one. Use the cart as it is now, not as it
+      // was when the page opened: an item removed in the meantime must not come back.
+      const mine = owner && owner !== userId ? [] : latest.current
       const server = Array.isArray(row?.items) ? (row.items as CartItem[]) : []
       try { localStorage.setItem(OWNER_KEY, userId) } catch {}
       syncUser.current = userId
-      const merged = mergeCarts(server, mine)
+      const removed = removedBeforeSync.current
+      const saved = removed === "all" ? [] : server.filter((i) => !removed.has(lineKey(i)))
+      const merged = mergeCarts(saved, mine)
       // Already saved as it is: don't write it back on every page load
       if (JSON.stringify(merged) === JSON.stringify(server)) skipPush.current = true
       dispatch({ type: "LOAD", items: merged })
@@ -192,12 +209,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         items: state.items,
         // False until localStorage is read; show a loading state instead of "cart is empty"
         loaded: state.loaded,
-        addItem: (item) => dispatch({ type: "ADD", item }),
-        removeItem: (id) => dispatch({ type: "REMOVE", id }),
-        removeItems: (ids) => dispatch({ type: "REMOVE_MANY", ids }),
-        setSelected: (ids, selected) => dispatch({ type: "SET_SELECTED", ids, selected }),
-        updateQty: (id, delta) => dispatch({ type: "UPDATE_QTY", id, delta }),
-        clearCart: () => dispatch({ type: "CLEAR" }),
+        addItem: (item) => act({ type: "ADD", item }),
+        removeItem: (id) => act({ type: "REMOVE", id }),
+        removeItems: (ids) => act({ type: "REMOVE_MANY", ids }),
+        setSelected: (ids, selected) => act({ type: "SET_SELECTED", ids, selected }),
+        updateQty: (id, delta) => act({ type: "UPDATE_QTY", id, delta }),
+        clearCart: () => act({ type: "CLEAR" }),
         itemCount,
         total,
       }}

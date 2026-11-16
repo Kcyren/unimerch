@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
 import { resetTheme } from "@/lib/theme"
-import { currentSession, getSavedAccounts, saveAccount, signInWithSaved, useSavedAccounts, type SavedAccount } from "@/lib/saved-accounts"
+import { getSavedAccounts, signInWithSaved, useSavedAccounts, type SavedAccount } from "@/lib/saved-accounts"
+import { SaveLoginPrompt } from "@/components/auth/save-login-prompt"
 import { SavedAccountRow } from "@/components/account/saved-account-row"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -26,7 +27,7 @@ export function LoginForm({ defaultEmail = "", savedSessionExpired = false }: { 
   const [error, setError] = useState<string | null>(savedSessionExpired ? "Your saved sign-in has expired. Enter your password to sign in again." : null)
   const [loading, setLoading] = useState(false)
   const [accountsPage, setAccountsPage] = useState(0)
-  const accountsPageSize = 3
+  const accountsPageSize = 2
   const accountsPages = Math.max(1, Math.ceil(saved.length / accountsPageSize))
   const currentAccountsPage = Math.min(accountsPage, accountsPages - 1)
 
@@ -76,41 +77,10 @@ export function LoginForm({ defaultEmail = "", savedSessionExpired = false }: { 
     router.refresh()
   }
 
-  async function rememberAccount(remember: boolean) {
-    if (!askSave) return
-    try {
-      const session = remember ? await currentSession() : null
-      if (remember && !session) throw new Error("Your session is unavailable. Please sign in again.")
-      saveAccount({ ...askSave, session })
-      finish()
-    } catch (error) {
-      console.error("Could not save account", error)
-      setError("Could not save this account on this device. Check your browser storage and try again.")
-    }
-  }
-
-  if (askSave) {
-    return (
-      <div className="flex flex-col gap-4 text-center" role="dialog" aria-label="Save login info">
-        <div>
-          <p className="font-serif text-base font-semibold">Save your login info?</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Next time, tap <span className="font-medium text-foreground">{askSave.name || askSave.email}</span> on the sign-in page
-            or in Switch account to sign in without typing your password. A sign-in session is saved on this device, not your password.
-            Anyone using this browser profile could access your account, so only save it on a trusted device. You can remove it from the three dots.
-          </p>
-        </div>
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <div className="flex gap-2">
-          <Button type="button" variant="outline" className="flex-1" onClick={() => rememberAccount(false)}>Maybe later</Button>
-          <Button type="button" className="flex-1" onClick={() => rememberAccount(true)}>Yes, save</Button>
-        </div>
-      </div>
-    )
-  }
+  if (askSave) return <SaveLoginPrompt account={askSave} onDone={finish} />
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-3.5 sm:gap-5" noValidate>
+    <form onSubmit={handleSubmit} className="flex flex-col gap-3.5 sm:gap-4" noValidate>
       {error && (
         <Alert variant="destructive">
           <AlertCircle className="size-4" />

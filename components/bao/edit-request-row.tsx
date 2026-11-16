@@ -4,6 +4,7 @@ import { useState, useTransition } from "react"
 import Image from "@/components/ui/smart-image"
 import { Check, Package, X } from "lucide-react"
 import { approveProductEdit, declineProductEdit } from "@/app/bao/approvals/actions"
+import { confirmAction } from "@/components/ui/confirm"
 
 export type EditRequestView = {
   id: string
@@ -26,8 +27,8 @@ export function EditRequestRow({ request }: { request: EditRequestView }) {
   const [declining, setDeclining] = useState(false)
   const [comment, setComment] = useState("")
 
-  function approve() {
-    if (!window.confirm(`Apply these changes to "${request.productName}" on the marketplace?`)) return
+  async function approve() {
+    if (!(await confirmAction(`Apply these changes to "${request.productName}" on the marketplace?`))) return
     setError(null)
     start(async () => {
       const res = await approveProductEdit(request.id)

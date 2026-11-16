@@ -73,7 +73,7 @@ export function GoogleOneTap() {
           })
           if (!error) {
             resetTheme()
-            router.push("/")
+            router.push("/auth/save-login")
             router.refresh()
           }
         },

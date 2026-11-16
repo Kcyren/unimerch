@@ -13,6 +13,7 @@ import { CASHIER_SCOPE_LABELS, type CashierScope } from "@/lib/branch-names"
 import { storefrontHref } from "@/lib/storefront-theme"
 import { cn } from "@/lib/utils"
 import { ActionForm } from "@/components/ui/action-form"
+import { EditDashboardButton } from "@/components/admin/edit-dashboard-button"
 import { collegeLabel, describeAllowed, programLabel } from "@/lib/campus-catalog"
 
 type Branch = {
@@ -31,6 +32,10 @@ export default async function CashierBranchesPage({ searchParams }: { searchPara
     ? (await supabase.from("dashboards").select("id, name, store_id, dashboard_members(user_id, is_main)").eq("module", "cashier")).data
     : full.data) ?? []) as unknown as Branch[]
   const branches = campus ? rows.filter((b) => b.campus === campus) : rows
+  // Store names buyers see
+  const storeIds = rows.map((b) => b.store_id).filter(Boolean) as string[]
+  const { data: storeRows } = storeIds.length ? await supabase.from("seller_profiles").select("id, org_name").in("id", storeIds) : { data: [] }
+  const storeNames = new Map((storeRows ?? []).map((s) => [s.id as string, s.org_name as string]))
   const people = await profilesById(supabase, rows.flatMap((b) => b.dashboard_members.filter((m) => m.is_main).map((m) => m.user_id)))
   // Login emails of each branch's members, so the Admin can see which account runs the branch
   const emailLists = await Promise.all(rows.map((b) => supabase.rpc("dashboard_member_emails", { p_dashboard: b.id })))
@@ -73,7 +78,9 @@ export default async function CashierBranchesPage({ searchParams }: { searchPara
                         <div className="min-w-0 flex-1">
                           <p className="font-semibold">{b.name}</p>
                           <p className="text-xs text-muted-foreground">{b.scope ? CASHIER_SCOPE_LABELS[b.scope] : "Whole campus branch"}{b.department ? ` · ${collegeLabel(b.department, { short: true })}` : ""}</p>
+                          {b.store_id && storeNames.get(b.store_id) && <p className="truncate text-xs text-muted-foreground">Store: {storeNames.get(b.store_id)}</p>}
                         </div>
+                        <EditDashboardButton id={b.id} name={b.name} storeName={b.store_id ? storeNames.get(b.store_id) ?? "" : undefined} campus={b.campus ?? null} withCampus />
                       </div>
                       <p className="mt-3 flex items-center gap-1.5 text-xs">
                         <Crown className="size-3.5 text-gold" />Main Admin:{" "}

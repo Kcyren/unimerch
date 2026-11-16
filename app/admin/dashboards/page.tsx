@@ -8,6 +8,7 @@ import { appointMainAdmin } from "@/app/dashboard-actions"
 import { MODULES, type ModuleKey } from "@/lib/modules"
 import { profilesById } from "@/lib/admin"
 import { ActionForm } from "@/components/ui/action-form"
+import { EditDashboardButton } from "@/components/admin/edit-dashboard-button"
 
 /** University management dashboards (modules) and who holds Main Admin of each. */
 export default async function DashboardsPage() {
@@ -16,10 +17,11 @@ export default async function DashboardsPage() {
 
   const { data: dashboards } = await supabase
     .from("dashboards")
-    .select("id, module, name, dashboard_members(user_id, is_main)")
+    .select("id, module, name, store_id, seller_profiles(org_name), dashboard_members(user_id, is_main)")
     .not("module", "in", "(seller,cashier)")
     .order("module")
-  const rows = (dashboards ?? []) as { id: string; module: ModuleKey; name: string; dashboard_members: { user_id: string; is_main: boolean }[] }[]
+  const rows = (dashboards ?? []) as unknown as { id: string; module: ModuleKey; name: string; store_id: string | null; seller_profiles: { org_name: string } | { org_name: string }[] | null; dashboard_members: { user_id: string; is_main: boolean }[] }[]
+  const storeName = (d: (typeof rows)[number]) => (Array.isArray(d.seller_profiles) ? d.seller_profiles[0] : d.seller_profiles)?.org_name ?? null
   const people = await profilesById(supabase, rows.flatMap((d) => d.dashboard_members.map((m) => m.user_id)))
 
   return (
@@ -39,8 +41,10 @@ export default async function DashboardsPage() {
                 <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"><Building2 className="size-5 text-primary" /></div>
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold text-foreground">{d.name}</p>
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{MODULES[d.module].name}{d.store_id && storeName(d) ? ` · Store: ${storeName(d)}` : ""}</p>
                   <p className="text-xs text-muted-foreground">{MODULES[d.module].basePath} · <Users className="inline size-3" /> {d.dashboard_members.length} member{d.dashboard_members.length === 1 ? "" : "s"}</p>
                 </div>
+                <EditDashboardButton id={d.id} name={d.name} storeName={d.store_id ? storeName(d) : undefined} />
               </div>
               <p className="mt-3 flex items-center gap-1.5 text-sm">
                 <Crown className="size-4 text-gold" />

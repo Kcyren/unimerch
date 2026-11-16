@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { confirmAction } from "@/components/ui/confirm"
 
 export type BaoPaymentOptions = {
   gcash_enabled: boolean; gcash_number: string | null; gcash_account_name: string | null; gcash_qr_url: string | null
@@ -88,7 +89,7 @@ export function BaoPaymentOptionsCard() {
                   <img src={opts.gcash_qr_url} alt="BAO GCash QR" className="size-28 rounded-lg border border-border object-contain" />
                   <div className="flex flex-col gap-1 text-xs">
                     <button type="button" onClick={() => fileRef.current?.click()} className="font-medium text-primary hover:underline">Replace</button>
-                    <button type="button" onClick={() => { if (window.confirm("Remove the GCash QR code?")) set({ gcash_qr_url: null }) }} className="flex items-center gap-1 text-destructive hover:underline"><X className="size-3" />Remove</button>
+                    <button type="button" onClick={async () => { if (await confirmAction("Remove the GCash QR code?")) set({ gcash_qr_url: null }) }} className="flex items-center gap-1 text-destructive hover:underline"><X className="size-3" />Remove</button>
                   </div>
                 </div>
               ) : (

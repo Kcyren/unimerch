@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { Check, Clock, IdCard, Loader2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { createClient } from "@/lib/supabase/client"
+import { confirmAction } from "@/components/ui/confirm"
 
 const REASONS = ["Blurry photo", "Not a valid I.D.", "Name doesn't match the buyer"]
 
@@ -57,7 +58,7 @@ export function PreorderIdReview({ orderId, idPath, idStatus = "pending", onDone
     const { error: err } = await supabase.rpc("reject_preorder_id", { p_order: orderId, p_reason: reason.trim() || null })
     if (err?.code === "PGRST202") {
       // Before scripts/50: rejecting cancels the order, as it used to
-      if (!window.confirm("Rejecting will cancel this pre-order (run scripts/50 to let buyers send a new I.D. instead). Continue?")) { setBusy(null); return }
+      if (!(await confirmAction({ title: "Reject the I.D. and cancel this pre-order?", message: "The buyer is notified.", confirmLabel: "Reject and cancel" }))) { setBusy(null); return }
       const { error: e2 } = await supabase.from("orders").update({ id_status: "rejected", status: "cancelled" }).eq("id", orderId)
       setBusy(null)
       if (e2) setError(e2.message); else onDone()
@@ -69,7 +70,7 @@ export function PreorderIdReview({ orderId, idPath, idStatus = "pending", onDone
   }
 
   async function cancelOrder() {
-    if (!window.confirm("Cancel this pre-order? The buyer is notified.")) return
+    if (!(await confirmAction("Cancel this pre-order? The buyer is notified."))) return
     setBusy("cancel")
     setError(null)
     const { error: err } = await createClient().from("orders").update({ status: "cancelled" }).eq("id", orderId)

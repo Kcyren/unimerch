@@ -14,6 +14,7 @@ import { toast } from "@/components/ui/toaster"
 import type { ModuleKey } from "@/lib/modules"
 import { pesoFmt, type SupplyRequest } from "@/lib/supply-request-shape"
 import { cn } from "@/lib/utils"
+import { confirmAction } from "@/components/ui/confirm"
 
 function useRun() {
   const router = useRouter()
@@ -97,7 +98,7 @@ export function RequesterPanel({ request: r, module, basePath, storeId }: { requ
         {canEdit && <Button asChild variant="outline" className="gap-1.5"><Link href={`${basePath}/supply-requests/${r.id}/edit`}><Pencil className="size-4" />{r.status === "changes_requested" ? "Make the changes" : "Edit request"}</Link></Button>}
         {canCancel && (
           <Button variant="outline" disabled={pending} className="gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/5"
-            onClick={() => { if (window.confirm("Cancel this supply request?")) run(async () => unwrap(await cancelSupplyRequest({ module, id: r.id })), "Request cancelled") }}>
+            onClick={async () => { if (await confirmAction("Cancel this supply request?")) run(async () => unwrap(await cancelSupplyRequest({ module, id: r.id })), "Request cancelled") }}>
             <X className="size-4" />Cancel request
           </Button>
         )}
@@ -166,7 +167,7 @@ export function MainPanel({ request: r }: { request: SupplyRequest }) {
               {pending ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}Approve &amp; send quote
             </Button>
             <Button variant="outline" disabled={pending || !note.trim()} onClick={() => review("changes")}>Ask for changes</Button>
-            <Button variant="outline" disabled={pending} onClick={() => { if (window.confirm("Decline this request?")) review("decline") }} className="border-destructive/30 text-destructive hover:bg-destructive/5">Decline</Button>
+            <Button variant="outline" disabled={pending} onClick={async () => { if (await confirmAction("Decline this request?")) review("decline") }} className="border-destructive/30 text-destructive hover:bg-destructive/5">Decline</Button>
           </div>
           {!priced && <p className="text-xs text-muted-foreground">Set a unit price for every item to approve.</p>}
         </div>
@@ -183,7 +184,7 @@ export function MainPanel({ request: r }: { request: SupplyRequest }) {
           <div className="flex flex-wrap gap-2">
             <Button disabled={pending} onClick={() => advance("paid", "Marked paid")} className="gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800"><Banknote className="size-4" />Mark paid</Button>
             {r.status === "payment_review" && <Button variant="outline" disabled={pending} onClick={() => advance("reject_payment", "Payment sent back")}>Not confirmed</Button>}
-            {r.status === "approved" && <Button variant="outline" disabled={pending} onClick={() => { if (window.confirm("Decline this request?")) review("decline") }} className="border-destructive/30 text-destructive hover:bg-destructive/5">Decline</Button>}
+            {r.status === "approved" && <Button variant="outline" disabled={pending} onClick={async () => { if (await confirmAction("Decline this request?")) review("decline") }} className="border-destructive/30 text-destructive hover:bg-destructive/5">Decline</Button>}
           </div>
         </div>
       )}
@@ -201,7 +202,7 @@ export function MainPanel({ request: r }: { request: SupplyRequest }) {
             {(r.status === "paid" || r.status === "preparing") && (r.fulfilment === "delivery"
               ? <Button disabled={pending} onClick={() => advance("out_for_delivery", "Requester told it's on the way")} className="gap-1.5"><Truck className="size-4" />Out for delivery</Button>
               : <Button disabled={pending} onClick={() => advance("ready", "Requester told it's ready")} className="gap-1.5"><PackageCheck className="size-4" />Ready for pick-up</Button>)}
-            <Button disabled={pending} onClick={() => { if (window.confirm("Mark it completed? Collab stock and marketplace drafts are added to the requester now.")) advance("completed", "Completed") }}
+            <Button disabled={pending} onClick={async () => { if (await confirmAction("Mark it completed? Collab stock and marketplace drafts are added to the requester now.")) advance("completed", "Completed") }}
               className="gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800"><Check className="size-4" />{r.fulfilment === "delivery" ? "Delivered" : "Picked up"} — complete</Button>
           </div>
         </div>

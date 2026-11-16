@@ -477,3 +477,243 @@ where c.contype = 'f'
   and c.confrelid in ('auth.users'::regclass, 'public.profiles'::regclass)
   and c.confdeltype in ('a', 'r');
 
+
+-- ============================================================
+
+create or replace function public.interest_counts(p_products uuid[])
+returns table(product_id uuid, interested bigint)
+language sql stable security definer set search_path = public as $$
+  select p.id, (select count(*) from public.product_interests i where i.product_id = p.id)
+  from public.products p
+  where p.id = any(p_products) and p.status = 'approved' and p.badge = 'Interest Check'
+$$;
+
+revoke all on function public.interest_counts(uuid[]) from public;
+grant execute on function public.interest_counts(uuid[]) to anon, authenticated;
+
+-- 1. Support chat ↔ order -------------------------------------------------------
+alter table public.support_threads add column if not exists order_id uuid references public.orders(id) on delete set null;
+
+-- Only your own order can be attached to your own chat
+drop policy if exists "support threads open" on public.support_threads;
+create policy "support threads open" on public.support_threads for insert
+  with check (
+    user_id = auth.uid()
+    and (order_id is null or exists (select 1 from public.orders o where o.id = order_id and o.buyer_id = auth.uid()))
+  );
+
+-- 2. Interest Check → on sale: tell the interested buyers -------------------------
+alter table public.product_interests add column if not exists notified_at timestamptz;
+
+create or replace function public.notify_interest_now_open()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  r record;
+  shop text;
+begin
+  if new.status <> 'approved' or new.badge not in ('Available', 'Pre-Order') then return new; end if;
+  -- Only when it just became buyable (badge changed, or it was just approved)
+  if old.badge is not distinct from new.badge and old.status is not distinct from new.status then return new; end if;
+
+  select org_name into shop from public.seller_profiles where id = new.seller_id;
+  for r in
+    update public.product_interests set notified_at = now()
+    where product_id = new.id and notified_at is null
+    returning user_id
+  loop
+    insert into public.notifications (user_id, kind, title, body, href)
+    values (
+      r.user_id, 'promo',
+      case when new.badge = 'Pre-Order' then 'Pre-orders are open: ' else 'Now available: ' end || left(new.name, 80),
+      coalesce(shop, 'The seller') || case when new.badge = 'Pre-Order'
+        then ' opened pre-orders for an item you were interested in.'
+        else ' is now selling an item you were interested in.' end,
+      '/marketplace/product/' || new.id
+    );
+  end loop;
+  return new;
+end;
+$$;
+
+drop trigger if exists notify_interest_now_open on public.products;
+create trigger notify_interest_now_open after update of badge, status on public.products
+  for each row execute function public.notify_interest_now_open();
+
+
+create or replace function public.low_stock_threshold() returns integer language sql immutable as $$ select 3 $$;
+
+-- Notify the store when stock crosses the threshold
+create or replace function public.notify_low_stock()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  p record;
+  d record;
+  what text;
+  t integer := public.low_stock_threshold();
+begin
+  if new.stock is null or new.stock > t or coalesce(old.stock, 0) <= t then return new; end if;
+  if tg_table_name = 'product_variants' then
+    select id, name, seller_id, status, badge into p from public.products where id = new.product_id;
+    what := p.name || ' — ' || new.name;
+  else
+    -- Products with sizes are tracked per size above
+    if exists (select 1 from public.product_variants v where v.product_id = new.id) then return new; end if;
+    p := new;
+    what := new.name;
+  end if;
+  if p.id is null or p.status <> 'approved' or p.badge <> 'Available' then return new; end if;
+  select id, module into d from public.dashboards where store_id = p.seller_id limit 1;
+  if d.id is null then return new; end if;
+  perform public.notify_dashboard(
+    d.id, 'inventory', 'stock',
+    case when new.stock = 0 then 'Sold out: ' else 'Low stock: ' end || left(what, 90),
+    case when new.stock = 0 then 'Restock it or buyers can''t order it.' else 'Only ' || new.stock || ' left. Restock soon.' end,
+    case d.module when 'supply_office' then '/supply-office/inventory' when 'cashier' then '/supply-branch/inventory' else '/seller/inventory' end
+  );
+  return new;
+end;
+$$;
+
+drop trigger if exists notify_low_stock on public.product_variants;
+create trigger notify_low_stock after update of stock on public.product_variants
+  for each row execute function public.notify_low_stock();
+drop trigger if exists notify_low_stock on public.products;
+create trigger notify_low_stock after update of stock on public.products
+  for each row execute function public.notify_low_stock();
+
+-- Menu numbers (same as scripts/58, with the Inventory count widened to low stock)
+create or replace function public.nav_badges(p_dashboard uuid)
+returns jsonb language plpgsql security definer set search_path = public stable as $$
+declare
+  d record;
+  out jsonb := '{}'::jsonb;
+  n integer;
+  m integer;
+begin
+  select dd.id, dd.module, dd.store_id into d
+  from public.dashboards dd join public.dashboard_members mm on mm.dashboard_id = dd.id
+  where dd.id = p_dashboard and mm.user_id = auth.uid();
+  if d.id is null then return out; end if;
+
+  if d.module in ('seller', 'supply_office', 'cashier') and d.store_id is not null then
+    -- New orders waiting for the store
+    begin
+      select count(*) into n from public.orders where seller_id = d.store_id and status = 'pending';
+      out := out || jsonb_build_object('orders', n);
+    exception when others then null; end;
+    -- Paid pre-orders on the waitlist (to mark ready)
+    begin
+      select count(*) into n from public.orders where seller_id = d.store_id and is_preorder and status in ('paid', 'partially_paid');
+      out := out || jsonb_build_object('preorders', n);
+    exception when others then null; end;
+    -- Buyer conversations with unread messages
+    begin
+      select count(distinct c.id) into n from public.conversations c
+      join public.conversation_messages cm on cm.conversation_id = c.id
+      where c.seller_id = d.store_id and not cm.is_read and not cm.from_store and cm.kind <> 'system';
+      out := out || jsonb_build_object('messages', n);
+    exception when others then null; end;
+    -- Products BAO declined or pulled out: they need fixing
+    begin
+      select count(*) into n from public.products where seller_id = d.store_id and status in ('rejected', 'pulled');
+      out := out || jsonb_build_object('products', n);
+    exception when others then null; end;
+    -- Live products for sale now that ran out of stock (not pre-orders or interest checks)
+    begin
+      -- Sold out or running low (3 or fewer left, overall or in any size/color) — scripts/63
+      select count(*) into n from public.products p
+      where p.seller_id = d.store_id and p.status = 'approved' and p.badge = 'Available'
+        and (p.sell_until is null or p.sell_until > now())
+        and (coalesce(p.stock, 0) <= 3
+             or exists (select 1 from public.product_variants v where v.product_id = p.id and v.stock <= 3));
+      out := out || jsonb_build_object('inventory', n);
+    exception when others then null; end;
+    -- BAO Messages: notes from BAO the store hasn't opened yet
+    begin
+      select count(*) into n from public.product_messages pm join public.products p on p.id = pm.product_id
+      where p.seller_id = d.store_id and pm.read_by_store_at is null and not public.message_from_store(pm.sender_id, d.store_id);
+      out := out || jsonb_build_object('chat', n);
+    exception when others then null; end;
+    -- Organizations / branches: supply requests waiting for them (changes, payment, pick-up)
+    if d.module in ('seller', 'cashier') then
+      begin
+        select count(*) into n from public.supply_requests
+        where requester_store_id = d.store_id and status in ('changes_requested', 'approved', 'ready');
+        out := out || jsonb_build_object('supply-requests', n);
+      exception when others then null; end;
+    end if;
+    -- Main Supply Office: special orders to review / payments to check, and branch requests
+    if d.module = 'supply_office' then
+      begin
+        select count(*) into n from public.supply_requests where status in ('submitted', 'payment_review');
+        out := out || jsonb_build_object('special-orders', n);
+      exception when others then null; end;
+      begin
+        select count(*) into n from public.branch_stock_requests where status = 'pending';
+        out := out || jsonb_build_object('branch-inventory', n);
+      exception when others then null; end;
+    end if;
+  elsif d.module = 'bao' then
+    -- New products, plus edit / delete requests on live products (scripts/47)
+    begin
+      select count(*) into n from public.products where status = 'pending';
+      begin
+        select count(*) into m from public.product_change_requests where status = 'pending';
+      exception when others then m := 0; end;
+      out := out || jsonb_build_object('approvals', n + m);
+    exception when others then null; end;
+    begin
+      select count(*) into n from public.royalty_remittances where status = 'pending';
+      out := out || jsonb_build_object('remittances', n);
+    exception when others then null; end;
+    begin
+      select count(*) into n from public.sales_reports where status = 'submitted';
+      out := out || jsonb_build_object('reports', n);
+    exception when others then null; end;
+  elsif d.module = 'verification' then
+    begin
+      select count(*) into n from public.verification_requests where status in ('pending', 'under_review');
+      out := out || jsonb_build_object('queue', n);
+    exception when others then null; end;
+    begin
+      select count(*) into n from public.account_reports where status = 'open';
+      out := out || jsonb_build_object('reports', n);
+    exception when others then null; end;
+    -- Support Chat: open conversations whose newest message is from the user (waiting for a reply)
+    begin
+      select count(*) into n from public.support_threads t
+      where t.status = 'open'
+        and coalesce((select not sm.from_admin from public.support_messages sm where sm.thread_id = t.id order by sm.created_at desc limit 1), false);
+      out := out || jsonb_build_object('support', n);
+    exception when others then null; end;
+  end if;
+  return out;
+end;
+$$;
+grant execute on function public.nav_badges(uuid) to authenticated;
+
+
+update public.dashboards set name = 'Business Affairs Office'
+where module = 'bao' and lower(btrim(name)) in ('bao', 'business affairs office (bao)');
+
+update public.dashboards set name = 'Sorsogon State University – Main Campus'
+where module = 'supply_office' and lower(btrim(name)) in ('supply office', 'university supply office', 'main supply office');
+
+update public.seller_profiles sp set org_name = 'SorSU Supply Office – Main Campus'
+from public.dashboards d
+where d.module = 'supply_office' and d.store_id = sp.id
+  and lower(btrim(sp.org_name)) in ('supply office', 'university supply office', 'main supply office');
+
+-- Whole-campus branches named the old way ("Supply Office Branch — Bulan Campus")
+update public.dashboards d set name = 'Sorsogon State University – ' || c.label
+from (values ('sorsogon_city_main', 'Main Campus'), ('bulan', 'Bulan Campus'), ('castilla', 'Castilla Campus'),
+        ('magallanes', 'Magallanes Campus'), ('sorsogon_city_baribag', 'Sorsogon City Campus / Baribag Extension')) as c(campus, label)
+where d.module = 'cashier' and d.campus = c.campus and coalesce(d.scope, 'campus') = 'campus'
+  and d.name ~ '^Supply Office Branch — '
+  and not exists (select 1 from public.dashboards o where o.module = 'cashier' and o.id <> d.id and o.name = 'Sorsogon State University – ' || c.label);
+
+update public.seller_profiles sp set org_name = 'SorSU Supply Office – ' || c.label
+from public.dashboards d, (values ('sorsogon_city_main', 'Main Campus'), ('bulan', 'Bulan Campus'), ('castilla', 'Castilla Campus'),
+        ('magallanes', 'Magallanes Campus'), ('sorsogon_city_baribag', 'Sorsogon City Campus / Baribag Extension')) as c(campus, label)
+where c.campus = d.campus and d.module = 'cashier' and d.store_id = sp.id and coalesce(d.scope, 'campus') = 'campus'
+  and (sp.org_name ~ '^Supply Office Branch — ' or sp.org_name in ('University Supply Office', 'University Cashier'));

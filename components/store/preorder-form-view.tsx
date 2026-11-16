@@ -12,6 +12,7 @@ import type { ModuleKey } from "@/lib/modules"
 import { unwrap } from "@/lib/action-result"
 import { toast } from "@/components/ui/toaster"
 import { cn } from "@/lib/utils"
+import { confirmAction } from "@/components/ui/confirm"
 
 const peso = (n: number) => `₱${n.toLocaleString("en-PH", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
 const fmtDay = (d: Date) => d.toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" })
@@ -209,9 +210,9 @@ export function PreorderFormView({ form, storeName, rows: records, stock, awaiti
   }
 
   // 9. Picked up at the counter, right from the form
-  function claim(r: PreorderFormRow) {
+  async function claim(r: PreorderFormRow) {
     const due = Math.max(0, r.share - r.amountPaid)
-    if (!window.confirm(`Mark #${r.queueNo} ${r.buyerName} as picked up?${due > 0 ? `\n\nCollect the balance of ${peso(due)} first.` : ""}\nCheck the buyer's I.D. before handing over the items.`)) return
+    if (!(await confirmAction(`Mark #${r.queueNo} ${r.buyerName} as picked up?${due > 0 ? `\n\nCollect the balance of ${peso(due)} first.` : ""}\nCheck the buyer's I.D. before handing over the items.`))) return
     start(async () => {
       try {
         unwrap(await claimPreorder({ module, orderId: r.orderId }))

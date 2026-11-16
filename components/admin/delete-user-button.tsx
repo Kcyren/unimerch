@@ -31,11 +31,7 @@ export function DeleteUserButton({ userId, name, compact, withReason }: {
 }) {
   return (
     <ActionForm action={deleteUser} className={cn(withReason && "flex flex-wrap items-center gap-2")}
-      onSubmit={(e) => {
-        if (!window.confirm(`Permanently delete ${name}?\n\nTheir login, profile, orders, cart, wishlist, messages, verification requests and dashboard memberships will be erased. This cannot be undone.`)) {
-          e.preventDefault()
-        }
-      }}>
+      confirmMessage={`Permanently delete ${name}?\n\nTheir login, profile, orders, cart, wishlist, messages, verification requests and dashboard memberships will be erased. This cannot be undone.`}>
       <input type="hidden" name="user_id" value={userId} />
       {withReason && (
         <input name="reason" placeholder="Reason for deletion"

@@ -17,7 +17,8 @@ function campusShort(campus: string | null | undefined) {
 
 export function cashierBranchName(campus: Campus, scope: CashierScope, department?: string | null) {
   const where = campusShort(campus)
-  if (scope === "department") return `Supply Office Branch — ${collegeLabel(department, { short: true }) ?? department} (${where})`
-  if (scope === "centralized") return `Supply Office Branch — Centralized (${where})`
-  return `Supply Office Branch — ${where}`
+  // e.g. "Sorsogon State University – Bulan Campus" (the menu already says "Supply Office Branch")
+  if (scope === "department") return `Sorsogon State University – ${where} (${collegeLabel(department, { short: true }) ?? department})`
+  if (scope === "centralized") return `Sorsogon State University – ${where} (Centralized)`
+  return `Sorsogon State University – ${where}`
 }

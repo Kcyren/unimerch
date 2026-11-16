@@ -2,13 +2,14 @@
 
 import { useState, useTransition } from "react"
 import { confirmProductDeletion, declineProductDeletion } from "@/app/bao/approvals/actions"
+import { confirmAction } from "@/components/ui/confirm"
 
 export function DeletionRequestRow({ id, name, category, storeName, stock, reason = null }: { id: string; name: string; category: string | null; storeName: string; stock: number; reason?: string | null }) {
   const [pending, start] = useTransition()
   const [error, setError] = useState<string | null>(null)
 
-  function run(confirm: boolean) {
-    if (confirm && !window.confirm(`Permanently delete "${name}"? This cannot be undone.`)) return
+  async function run(confirm: boolean) {
+    if (confirm && !(await confirmAction(`Permanently delete "${name}"? This cannot be undone.`))) return
     setError(null)
     start(async () => {
       const res = await (confirm ? confirmProductDeletion(id) : declineProductDeletion(id))

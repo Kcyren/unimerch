@@ -43,7 +43,7 @@ export const MODULES: Record<ModuleKey, ModuleDef> = {
   },
   bao: {
     key: "bao",
-    name: "BAO",
+    name: "Business Affairs Office",
     basePath: "/bao",
     pages: [
       { perm: null,          label: "Dashboard",          href: "/bao",             icon: LayoutDashboard },

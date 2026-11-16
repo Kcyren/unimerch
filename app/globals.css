@@ -5,6 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --font-brand: var(--font-poppins), var(--font-sans), system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -193,3 +194,31 @@ body { overflow-wrap: break-word; }
     outline-offset: 2px;
   }
 }
+
+/* Printing a report (sales download, receipt): only the report, not the page behind it */
+@media print {
+  body:has(> #report-print) > :not(#report-print) { display: none !important; }
+  #report-print { display: block !important; }
+}
+
+/* The UniMerch Cart in motion (components/brand/logo.tsx, timing from the logo kit): roll, spin, pulse */
+.um-animated .um-cart { animation: um-roll 1.4s ease-in-out infinite alternate; }
+.um-animated .um-wheel { transform-box: fill-box; transform-origin: center; animation: um-spin 1.4s linear infinite; }
+.um-animated .um-ground { animation: um-pulse 1.4s ease-in-out infinite; }
+@keyframes um-roll { from { transform: translateX(-12px); } to { transform: translateX(12px); } }
+@keyframes um-spin { to { transform: rotate(200deg); } }
+@keyframes um-pulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .um-animated .um-cart, .um-animated .um-wheel, .um-animated .um-ground { animation: none; }
+}
+
+/* Opening splash (components/brand/splash-screen.tsx) */
+.um-splash { animation: um-splash-out .45s ease-in forwards; animation-play-state: paused; }
+.um-splash[data-leaving="true"] { animation-play-state: running; }
+.um-no-splash #um-splash { display: none; }
+@keyframes um-splash-out { to { opacity: 0; visibility: hidden; } }
+
+/* Page-loading card (components/skeletons.tsx): fades in after a short wait so fast pages never flash it */
+.um-loader-card { opacity: 0; transform: translateY(6px) scale(.98); animation: um-loader-in .25s ease-out .3s forwards; }
+@keyframes um-loader-in { to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .um-loader-card { animation-duration: .01s; } }
