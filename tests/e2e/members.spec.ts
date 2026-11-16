@@ -65,8 +65,8 @@ test("main admin adds, edits, hands over and gets back a dashboard", async ({ br
     await confirmPopup(buyer)
     await expect(buyer.getByText(/is now the Main Admin\./)).toBeVisible({ timeout: 15_000 })
 
-    // Remove
-    await seller.reload()
+    // Remove (after handing over, the seller was moved off the Members page: open it again)
+    await seller.goto("/seller/members")
     await card().getByRole("button", { name: "Remove" }).click()
     await confirmPopup(seller)
     await expect(seller.getByText("Member removed.")).toBeVisible({ timeout: 15_000 })
