@@ -24,8 +24,9 @@ export function AcceptTermsForm({ next }: { next: string }) {
     if (err) { setError(err.message); setBusy(null); return }
     // New token so the agreement is in its claims straight away (lib/supabase/proxy.ts reads them)
     await supabase.auth.refreshSession()
-    router.replace(next)
-    router.refresh()
+    // A full page load: switching pages in the app and refreshing at the same time, while the next
+    // page redirects (e.g. "/" → the marketplace), left new accounts on a blank page
+    window.location.replace(next)
   }
 
   // Declining signs them out: the account can't be used without agreeing

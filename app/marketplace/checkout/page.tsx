@@ -621,7 +621,6 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
                   </div>
                 )}
                 <p className="text-sm font-semibold text-foreground">Scan to Pay via GCash</p>
-                <p className="text-xs text-muted-foreground">Replace this QR image in your Seller Dashboard</p>
               </div>
 
               {/* Instructions */}

@@ -374,7 +374,7 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
         </div>
 
         <form ref={formRef} onSubmit={(e) => { e.preventDefault(); if (step < STEPS.length - 1) goTo(step + 1); else handleSubmit(e, false) }}
-          className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5 sm:p-6" noValidate>
+          className="flex min-h-0 flex-1 scroll-pb-24 flex-col gap-5 overflow-y-auto p-5 sm:p-6" noValidate>
           <h3 ref={headingRef} tabIndex={-1} className="font-serif text-base font-semibold outline-none">{STEPS[step]}</h3>
           {error && (
             <Alert variant="destructive" role="alert">

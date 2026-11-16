@@ -19,6 +19,7 @@ import { PreorderIdReview } from "@/components/store/preorder-id-review"
 import { StorePenalties } from "@/components/store/store-penalties"
 import { unwrap } from "@/lib/action-result"
 import { confirmAction } from "@/components/ui/confirm"
+import { toast } from "@/components/ui/toaster"
 import { downloadOrdersExcel } from "@/components/store/orders-export"
 import { BalancePaymentReview, type PendingBalancePayment } from "@/components/store/balance-payment-review"
 
@@ -392,9 +393,12 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
 
   async function updateOrder(orderId: string, update: Record<string, unknown>) {
     setUpdating(orderId)
-    const { error: err } = await createClient().from("orders").update(update).eq("id", orderId)
-    if (err) alert(err.message)
-    else await load()
+    // .select: an update the database refuses quietly changes 0 rows instead of returning an error
+    const { data: changed, error: err } = await createClient().from("orders").update(update).eq("id", orderId).select("id")
+    if (err || !changed?.length) {
+      toast({ title: "The order wasn't updated", description: err?.message ?? "It may have changed in the meantime. The list was refreshed; please try again.", variant: "error" })
+    }
+    await load()
     setUpdating(null)
   }
 
