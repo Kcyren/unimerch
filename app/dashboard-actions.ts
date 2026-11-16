@@ -107,20 +107,20 @@ async function setMainAdmin(
   supabase: Awaited<ReturnType<typeof createClient>>,
   dashboardId: string,
   newMainId: string,
-  actorId: string,
+  module: ModuleKey,
 ) {
-  // Demote the current Main Admin to a regular member first (only one Main Admin is allowed).
-  const { error: demoteError } = await supabase
-    .from("dashboard_members")
-    .update({ is_main: false })
-    .eq("dashboard_id", dashboardId)
-    .eq("is_main", true)
-  if (demoteError) throw new Error(demoteError.message)
-
-  const { error } = await supabase
-    .from("dashboard_members")
-    .upsert({ dashboard_id: dashboardId, user_id: newMainId, is_main: true, added_by: actorId }, { onConflict: "dashboard_id,user_id" })
-  if (error) throw new Error(error.message)
+  // One step in the database (scripts/69): demoting first and then promoting failed, because the
+  // old Main Admin lost the right to promote anyone, leaving the dashboard with no Main Admin.
+  // The old Main Admin stays on as a member with every page of the dashboard.
+  const { error } = await supabase.rpc("transfer_main_admin", {
+    p_dashboard: dashboardId, p_user: newMainId, p_pages: grantablePages(module).map((p) => p.perm),
+  })
+  if (error) {
+    if (error.code === "PGRST202" || /transfer_main_admin/.test(error.message)) {
+      throw new Error("Changing the Main Admin needs scripts/69_transfer_main_admin.sql. Ask the database administrator to run it in Supabase.")
+    }
+    throw new Error(error.message)
+  }
 }
 
 /** Main Admin hands full control to another member of the same dashboard. */
@@ -133,7 +133,7 @@ async function transferMainAdminImpl(formData: FormData) {
     .from("dashboard_members").select("user_id").eq("dashboard_id", dashboardId).eq("user_id", userId).maybeSingle()
   if (!member) throw new Error("The new Main Admin must already be a member of this dashboard.")
 
-  await setMainAdmin(supabase, dashboardId, userId, actorId)
+  await setMainAdmin(supabase, dashboardId, userId, dashboard.module)
   await notifyUserFromServer(userId, `You're now the Main Admin of ${dashboard.name}`, "You can manage its members and settings. Open it from your account menu.", `/dashboards/switch?id=${dashboardId}`)
   await logAudit(supabase, actorId, { userId, action: "main_admin_changed", reason: dashboard.name })
   revalidate(dashboard.module)
@@ -147,7 +147,7 @@ async function appointMainAdminImpl(formData: FormData) {
   if (!email.trim()) throw new Error("Enter the new Main Admin's email.")
 
   const target = await findUser(supabase, email)
-  await setMainAdmin(supabase, dashboardId, target.id, actorId)
+  await setMainAdmin(supabase, dashboardId, target.id, dashboard.module)
   await notifyUserFromServer(target.id, `You're now the Main Admin of ${dashboard.name}`, "You can manage its members and settings. Open it from your account menu.", `/dashboards/switch?id=${dashboardId}`)
   await logAudit(supabase, actorId, { userId: target.id, action: "main_admin_changed", reason: `${dashboard.name} → ${email}` })
   revalidate(dashboard.module)

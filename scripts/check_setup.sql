@@ -122,7 +122,9 @@ with checks(script, what, applied) as (values
   ('67_order_id_requests.sql',      'shops can ask for an I.D. on any order (not only pre-orders)',
      coalesce(pg_get_functiondef(to_regprocedure('public.reject_preorder_id(uuid,text)')) not like '%not o.is_preorder%', false)),
   ('68_interest_checks_skip_review.sql', 'interest checks go live without BAO review',
-     to_regprocedure('public.guard_product_self_approval()') is not null)
+     to_regprocedure('public.guard_product_self_approval()') is not null),
+  ('69_transfer_main_admin.sql',    '"Make Main Admin" hands over in one step',
+     to_regprocedure('public.transfer_main_admin(uuid,uuid,text[])') is not null)
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,
