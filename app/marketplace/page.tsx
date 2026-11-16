@@ -1,6 +1,7 @@
 import { HomeBanners } from "@/components/marketplace/home-banners"
 import { CategoryGrid } from "@/components/marketplace/category-grid"
 import { ProductGrid } from "@/components/marketplace/product-grid"
+import { HomeInterestChecks } from "@/components/marketplace/home-interest-checks"
 
 /** The marketplace is the same for every user; management happens inside dashboards. */
 export default function MarketplacePage() {
@@ -10,6 +11,7 @@ export default function MarketplacePage() {
       <h1 className="sr-only">UniMerch marketplace</h1>
       <HomeBanners />
       <CategoryGrid />
+      <HomeInterestChecks />
       <ProductGrid title="Campus Marketplace" />
     </div>
   )

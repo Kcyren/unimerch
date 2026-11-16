@@ -10,7 +10,6 @@ import {
   Layers,
   Briefcase,
   Package,
-  Lightbulb,
   Grid2x2,
   Store,
 } from "lucide-react"
@@ -27,7 +26,6 @@ const CATEGORIES = [
   { label: "Supplies",        icon: Layers,       slug: "supplies" },
   { label: "Hoodies",         icon: Briefcase,    slug: "hoodies" },
   { label: "Tumblers",        icon: Package,      slug: "tumblers" },
-  { label: "Interest Checks", icon: Lightbulb,   slug: "/marketplace/interest-checks" },
   { label: "Stores",          icon: Store,        slug: "#stores" },
   { label: "All Items",       icon: Grid2x2,      slug: null },
 ]

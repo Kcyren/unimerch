@@ -29,7 +29,7 @@ export async function MembersPage({ ctx }: { ctx: DashboardCtx }) {
       />
 
       {/* Add member */}
-      <ActionForm action={addMember} className="mt-6 rounded-2xl border border-border bg-card p-5">
+      <ActionForm action={addMember} successMessage="Member added. They were notified." resetOnSuccess className="mt-6 rounded-2xl border border-border bg-card p-5">
         <input type="hidden" name="dashboard_id" value={ctx.dashboardId} />
         <p className="flex items-center gap-2 font-semibold text-foreground"><UserPlus className="size-4 text-primary" />Add a member</p>
         <p className="mt-1 text-xs text-muted-foreground">The person must already have a UniMerch account.</p>
@@ -72,14 +72,15 @@ export async function MembersPage({ ctx }: { ctx: DashboardCtx }) {
                 </div>
                 {!m.is_main && (
                   <div className="flex gap-2">
-                    <ActionForm action={transferMainAdmin}>
+                    <ActionForm action={transferMainAdmin} successMessage={`${person?.full_name ?? "They"} is now the Main Admin.`}
+                      confirmMessage={`Make ${person?.full_name ?? "this member"} the Main Admin? You will become a regular member with every page.`}>
                       <input type="hidden" name="dashboard_id" value={ctx.dashboardId} />
                       <input type="hidden" name="user_id" value={m.user_id} />
                       <button type="submit" className="rounded-lg border border-border px-3 py-1 text-xs font-semibold hover:bg-muted" title="You will become a regular member">
                         Make Main Admin
                       </button>
                     </ActionForm>
-                    <ActionForm action={removeMember} confirmMessage={`Remove ${person?.full_name ?? "this member"} from this dashboard?`}>
+                    <ActionForm action={removeMember} successMessage="Member removed." confirmMessage={`Remove ${person?.full_name ?? "this member"} from this dashboard?`}>
                       <input type="hidden" name="dashboard_id" value={ctx.dashboardId} />
                       <input type="hidden" name="user_id" value={m.user_id} />
                       <button type="submit" className="inline-flex items-center gap-1 rounded-lg border border-destructive/30 px-3 py-1 text-xs font-semibold text-destructive hover:bg-destructive/10">
@@ -93,7 +94,7 @@ export async function MembersPage({ ctx }: { ctx: DashboardCtx }) {
               {m.is_main ? (
                 <p className="mt-3 text-xs text-muted-foreground">Full access to every page, and manages members.</p>
               ) : (
-                <ActionForm action={updateMemberPermissions} className="mt-3">
+                <ActionForm action={updateMemberPermissions} successMessage="Permissions saved." className="mt-3">
                   <input type="hidden" name="dashboard_id" value={ctx.dashboardId} />
                   <input type="hidden" name="user_id" value={m.user_id} />
                   <div className="flex flex-wrap gap-2">

@@ -2,6 +2,7 @@
 
 import { useActionState, useRef } from "react"
 import { confirmAction } from "@/components/ui/confirm"
+import { toast } from "@/components/ui/toaster"
 import { AlertCircle } from "lucide-react"
 import type { ActionResult } from "@/lib/action-result"
 import { cn } from "@/lib/utils"
@@ -15,22 +16,38 @@ export function ActionForm({
   className,
   onSubmit,
   confirmMessage,
+  successMessage,
+  resetOnSuccess,
   children,
 }: {
   action: (formData: FormData) => Promise<ActionResult<unknown>>
   className?: string
   onSubmit?: React.FormEventHandler<HTMLFormElement>
   confirmMessage?: string
+  /** Shown as a pop-up when the action works, so the user knows it happened */
+  successMessage?: string
+  /** Clear the form's fields after it works (e.g. an "add" form) */
+  resetOnSuccess?: boolean
   children: React.ReactNode
 }) {
-  const [state, formAction] = useActionState(
-    async (_prev: ActionResult<unknown> | null, formData: FormData) => action(formData),
+  const formRef = useRef<HTMLFormElement>(null)
+  const [state, formAction, pending] = useActionState(
+    async (_prev: ActionResult<unknown> | null, formData: FormData) => {
+      const result = await action(formData)
+      if (result.ok) {
+        if (successMessage) toast({ title: successMessage })
+        if (resetOnSuccess) formRef.current?.reset()
+      } else if (successMessage) {
+        toast({ title: "That didn't work", description: result.error, variant: "error" })
+      }
+      return result
+    },
     null,
   )
   // Set while re-submitting after the user said yes in the centred confirmation
   const approved = useRef(false)
   return (
-    <form action={formAction} onSubmit={(event) => {
+    <form ref={formRef} action={formAction} aria-busy={pending || undefined} onSubmit={(event) => {
       if (confirmMessage && !approved.current) {
         event.preventDefault()
         const form = event.currentTarget
@@ -43,7 +60,7 @@ export function ActionForm({
         return
       }
       onSubmit?.(event)
-    }} className={className}>
+    }} className={cn("[&[aria-busy]_button[type=submit]]:pointer-events-none [&[aria-busy]_button[type=submit]]:opacity-60", className)}>
       {children}
       {state && !state.ok && (
         <p role="alert" className={cn("flex w-full basis-full items-start gap-1.5 text-xs text-destructive")}>

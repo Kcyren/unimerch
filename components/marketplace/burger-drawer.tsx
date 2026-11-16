@@ -4,7 +4,7 @@ import Image from "@/components/ui/smart-image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
-  Home, LayoutGrid, PackageSearch, MessageCircle, Bell, Moon, Settings, HelpCircle, LifeBuoy, X, ChevronRight, Users, LogOut, Building2, Lightbulb,
+  Home, LayoutGrid, PackageSearch, MessageCircle, Bell, Moon, Settings, HelpCircle, LifeBuoy, X, ChevronRight, Users, LogOut, Building2,
 } from "lucide-react"
 import { ThemeSwitch } from "@/components/theme-select"
 import { InstallAppMenuItem } from "@/components/pwa/install-app"
@@ -20,7 +20,6 @@ type NavItem = { href: string; label: string; icon: React.ElementType }
 const USER_NAV: NavItem[] = [
   { href: "/marketplace",            label: "Marketplace",  icon: Home },
   { href: "/marketplace/categories", label: "Categories",   icon: LayoutGrid },
-  { href: "/marketplace/interest-checks", label: "Interest Checks", icon: Lightbulb },
   { href: "/marketplace/orders",     label: "My Orders",    icon: PackageSearch },
   { href: "/marketplace/messages",   label: "Messages",     icon: MessageCircle },
   { href: "/marketplace/notifications", label: "Notifications", icon: Bell },
