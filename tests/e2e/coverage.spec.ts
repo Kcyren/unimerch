@@ -101,8 +101,8 @@ test("admin creates an organization with a new login, and that login opens its S
     const [dash] = await db(`dashboards?store_id=eq.${storeId}&select=id`)
     await owner.goto(`/dashboards/switch?id=${dash.id}`)
     await owner.goto("/seller")
-    await expect(owner.getByText(orgName).first()).toBeVisible({ timeout: 20_000 })
-    await expect(owner.getByText("Main Admin").first()).toBeVisible()
+    await expect(owner.getByText(orgName).filter({ visible: true }).first()).toBeVisible({ timeout: 20_000 })
+    await expect(owner.getByText("Main Admin").filter({ visible: true }).first()).toBeVisible()
   } finally {
     if (storeId) await removeStore(storeId)
     await deleteLogin(email)
@@ -143,7 +143,7 @@ test("admin connects a new Supply Office branch with a new login, and it opens",
     const [dash] = await db(`dashboards?module=eq.cashier&name=eq.${encodeURIComponent(branchName)}&select=id`)
     await head.goto(`/dashboards/switch?id=${dash.id}`)
     await head.goto("/supply-branch")
-    await expect(head.getByText(branchName).first()).toBeVisible({ timeout: 20_000 })
+    await expect(head.getByText(branchName).filter({ visible: true }).first()).toBeVisible({ timeout: 20_000 })
   } finally {
     if (branchName) {
       const [dash] = await db(`dashboards?module=eq.cashier&name=eq.${encodeURIComponent(branchName)}&select=store_id`).catch(() => [])

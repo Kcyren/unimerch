@@ -163,7 +163,7 @@ test("a new account becomes an organization's Main Admin and sells its first pro
     await expect(person.getByText(`You're now the Main Admin of ${orgName}`).first()).toBeVisible({ timeout: 15_000 })
     await person.goto(`/dashboards/switch?id=${dashboardId}`)
     await person.goto("/seller")
-    await expect(person.getByText(orgName).first()).toBeVisible({ timeout: 15_000 })
+    await expect(person.getByText(orgName).filter({ visible: true }).first()).toBeVisible({ timeout: 15_000 })
     await addProduct(person, productName, "available")
 
     // ── 4. An interest check is live at once, on the Home page ──────────────

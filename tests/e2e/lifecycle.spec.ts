@@ -224,7 +224,11 @@ test("pre-order: paid, made ready, the buyer picks a pick-up day and then moves 
   const today = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10)
   await expect.poll(async () => (await db(`orders?id=eq.${orderId}&select=pickup_date`))[0].pickup_date, { timeout: 15_000 }).toBe(today)
 
-  // Handing over takes the units from stock: the shop has made them by now (adding stock is tested in products-manage)
+  // Handing over takes the units from stock: with none, the shop is told what to restock first
+  card = await orderCard(seller, orderId)
+  await expect(card.getByText(/restock first/i)).toBeVisible({ timeout: 15_000 })
+  await expect(card.getByRole("button", { name: /mark completed/i })).toBeDisabled()
+  // The shop has made them by now (adding stock is tested in products-manage)
   await db(`products?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ stock: 5 }) })
   card = await orderCard(seller, orderId)
   await card.getByRole("button", { name: /mark completed/i }).click()
