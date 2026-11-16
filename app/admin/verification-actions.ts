@@ -7,6 +7,18 @@ import { redirect } from "next/navigation"
 import { createClient as createServiceClient } from "@supabase/supabase-js"
 import { requireAdminActor, logAudit } from "@/lib/admin"
 
+/**
+ * Changes someone's profile and confirms it really changed. The database answers "OK, 0 rows" (no
+ * error) when the admin isn't allowed to change it, which used to leave approved people as "Guest".
+ */
+async function updateProfileOrFail(supabase: Awaited<ReturnType<typeof requireAdminActor>>["supabase"], userId: string, change: Record<string, unknown>) {
+  const { data, error } = await supabase.from("profiles").update(change).eq("id", userId).select("id")
+  if (error) throw new Error(error.message)
+  if (!data?.length) {
+    throw new Error("The account couldn't be updated: the database didn't allow it. Run scripts/65_admin_reads_profiles.sql in Supabase, then try again.")
+  }
+}
+
 async function decideVerificationImpl(formData: FormData) {
   const requestId = formData.get("request_id") as string
   const decision = formData.get("decision") as string
@@ -48,32 +60,23 @@ async function decideVerificationImpl(formData: FormData) {
   const fixItems = (decision === "rejected" || decision === "needs_resubmission")
     ? formData.getAll("fix_items").map(String).filter((v) => ["id", "cor", "details"].includes(v))
     : []
+  // 1. The account itself first, and make sure it really changed: before scripts/65 the database
+  //    silently refused this, leaving approved people shown as "Guest".
+  const profileChange = decision === "approved"
+    ? { verification_status: "approved", is_identity_verified: true, affiliation: request.claimed_affiliation, student_employee_id: request.student_employee_id }
+    // Declined users remain guests: unverified, no access to restricted products.
+    : decision === "rejected"
+      ? { verification_status: "rejected", is_identity_verified: false, affiliation: "external" }
+      : { verification_status: "pending" }
+  await updateProfileOrFail(supabase, request.user_id, profileChange)
+
+  // 2. Then the request
   const update = { status: decision, reviewed_by: actorId, review_reason: reason, updated_at: new Date().toISOString() }
   let { error } = await supabase.from("verification_requests").update({ ...update, fix_items: fixItems }).eq("id", requestId)
   if (error && /fix_items/.test(error.message)) {
     ;({ error } = await supabase.from("verification_requests").update(update).eq("id", requestId)) // before scripts/49
   }
   if (error) throw new Error(error.message)
-
-  if (decision === "approved") {
-    await supabase
-      .from("profiles")
-      .update({
-        verification_status: "approved",
-        is_identity_verified: true,
-        affiliation: request.claimed_affiliation,
-        student_employee_id: request.student_employee_id,
-      })
-      .eq("id", request.user_id)
-  } else if (decision === "rejected") {
-    // Declined users remain guests: unverified, no access to restricted products.
-    await supabase
-      .from("profiles")
-      .update({ verification_status: "rejected", is_identity_verified: false, affiliation: "external" })
-      .eq("id", request.user_id)
-  } else {
-    await supabase.from("profiles").update({ verification_status: "pending" }).eq("id", request.user_id)
-  }
 
   await logAudit(supabase, actorId, { requestId, userId: request.user_id, action: `verification_${decision}`, reason })
 
@@ -91,8 +94,7 @@ async function updateAccountStatusImpl(formData: FormData) {
 
   const { supabase, actorId } = await requireAdminActor("users")
 
-  const { error } = await supabase.from("profiles").update({ account_status: status }).eq("id", userId)
-  if (error) throw new Error(error.message)
+  await updateProfileOrFail(supabase, userId, { account_status: status })
 
   await logAudit(supabase, actorId, { userId, action: `account_${status}`, reason })
 
@@ -162,7 +164,7 @@ async function resolveAccountReportImpl(formData: FormData) {
 
   if (decision !== "dismiss") {
     const status = decision === "ban" ? "banned" : "suspended"
-    const { error } = await supabase.from("profiles").update({ account_status: status }).eq("id", report.reported_user)
+    const { error } = await updateProfileOrFail(supabase, report.reported_user, { account_status: status }).then(() => ({ error: null }), (e: Error) => ({ error: e }))
     if (error) throw new Error(error.message)
     await logAudit(supabase, actorId, { userId: report.reported_user, action: `account_${status}`, reason: note ?? `Report: ${report.reason.replace(/_/g, " ")}` })
   } else {

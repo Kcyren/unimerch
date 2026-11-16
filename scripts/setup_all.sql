@@ -8427,3 +8427,45 @@ from public.dashboards d, (values ('sorsogon_city_main', 'Main Campus'), ('bulan
         ('magallanes', 'Magallanes Campus'), ('sorsogon_city_baribag', 'Sorsogon City Campus / Baribag Extension')) as c(campus, label)
 where c.campus = d.campus and d.module = 'cashier' and d.store_id = sp.id and coalesce(d.scope, 'campus') = 'campus'
   and (sp.org_name ~ '^Supply Office Branch — ' or sp.org_name in ('University Supply Office', 'University Cashier'));
+
+
+drop policy if exists "verification admin reads profiles" on public.profiles;
+create policy "verification admin reads profiles" on public.profiles for select
+  using ((select public.module_access('verification')));
+
+drop policy if exists "verification admin updates profiles" on public.profiles;
+create policy "verification admin updates profiles" on public.profiles for update
+  using ((select public.module_access('verification')))
+  with check ((select public.module_access('verification')));
+
+-- Repair: each person's latest decided request decides their profile, if the profile never got it
+with latest as (
+  select distinct on (user_id) user_id, status, claimed_affiliation, student_employee_id
+  from public.verification_requests
+  where status in ('approved', 'rejected')
+  order by user_id, updated_at desc nulls last, created_at desc
+)
+update public.profiles p
+set verification_status = 'approved', is_identity_verified = true,
+    affiliation = coalesce(l.claimed_affiliation, p.affiliation),
+    student_employee_id = coalesce(l.student_employee_id, p.student_employee_id)
+from latest l
+where l.user_id = p.id and l.status = 'approved' and not coalesce(p.is_identity_verified, false)
+  -- one verified account per I.D. number
+  and not exists (
+    select 1 from public.profiles o
+    where o.id <> p.id and o.is_identity_verified and o.student_employee_id = coalesce(l.student_employee_id, p.student_employee_id)
+  );
+
+with latest as (
+  select distinct on (user_id) user_id, status
+  from public.verification_requests
+  where status in ('approved', 'rejected')
+  order by user_id, updated_at desc nulls last, created_at desc
+)
+update public.profiles p
+set verification_status = 'rejected', is_identity_verified = false, affiliation = 'external'
+from latest l
+where l.user_id = p.id and l.status = 'rejected'
+  and coalesce(p.verification_status, '') in ('pending', 'under_review', 'unverified', '')
+  and not coalesce(p.is_identity_verified, false);

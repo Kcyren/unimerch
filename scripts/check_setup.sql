@@ -114,7 +114,9 @@ with checks(script, what, applied) as (values
   ('63_low_stock_alerts.sql',       'stores are told when stock runs low; Inventory number counts low stock',
      to_regprocedure('public.notify_low_stock()') is not null),
   ('64_office_names.sql',           'Business Affairs Office / Sorsogon State University – campus names',
-     not exists (select 1 from public.dashboards where (module = 'bao' and lower(btrim(name)) = 'bao') or (module = 'supply_office' and lower(btrim(name)) = 'supply office')))
+     not exists (select 1 from public.dashboards where (module = 'bao' and lower(btrim(name)) = 'bao') or (module = 'supply_office' and lower(btrim(name)) = 'supply office'))),
+  ('65_admin_reads_profiles.sql',   'the Verification Admin sees every account (new sign-ups too)',
+     exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'profiles' and policyname = 'verification admin reads profiles'))
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,
