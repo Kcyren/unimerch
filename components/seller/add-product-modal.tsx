@@ -625,7 +625,9 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
                     </li>
                   ))}
                 </ul>
-                <p className="mt-3 text-xs text-muted-foreground">Publishing sends it to BAO for review. A draft stays private and can be changed freely; once live, edits and deletions need BAO&apos;s OK.</p>
+                <p className="mt-3 text-xs text-muted-foreground">{isInterest
+                  ? "An interest check doesn't need BAO review: it goes live as soon as you publish. When you're ready to sell it, change it to Available or Pre-Order and BAO reviews it then."
+                  : "Publishing sends it to BAO for review. A draft stays private and can be changed freely; once live, edits and deletions need BAO's OK."}</p>
               </div>
             </section>
           </>}

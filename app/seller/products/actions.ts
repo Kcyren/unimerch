@@ -101,7 +101,8 @@ async function addProductImpl(formData: FormData) {
     is_restricted: isRestricted,
     allowed_roles: allowedRoles,
     has_logo: hasLogo,
-    status: draft ? "draft" : "pending",
+    // An interest check sells nothing (it only asks who's interested), so it goes live without BAO review
+    status: draft ? "draft" : interest ? "approved" : "pending",
     sell_until: parseSellUntil(formData.get("sell_until"), { required: !draft && needsUntil(badge), badge }),
     ...(supplyOfficeCollab ? { supply_office_collab: true } : {}),
     ...(badge === "Pre-Order" && preorderLimit ? { preorder_limit: preorderLimit } : {}),
@@ -128,6 +129,7 @@ async function addProductImpl(formData: FormData) {
     }
   }
   revalidatePath(path)
+  if (interest && !draft) revalidatePath("/marketplace", "layout")
 }
 
 /**
@@ -305,8 +307,12 @@ async function updateProductImpl(formData: FormData) {
     is_restricted: isRestricted, allowed_roles: allowedRoles, has_logo: hasLogo, supply_office_collab: supplyOfficeCollab,
   }
 
+  // A live interest check isn't reviewed by BAO: edits save directly. Turning it into something buyers
+  // can actually buy (Available / Pre-Order) sends it to BAO for review.
+  const liveInterest = current.status === "approved" && current.badge === INTEREST
+
   // ── Live: photos / price directly, the rest as an edit request ──
-  if (current.status === "approved") {
+  if (current.status === "approved" && !liveInterest) {
     const changes: Record<string, unknown> = {}
     for (const f of REQUEST_FIELDS) {
       if (!(f in current)) continue // column not in this database yet
@@ -340,7 +346,7 @@ async function updateProductImpl(formData: FormData) {
   }
 
   // ── Draft / rejected / pulled ──
-  const resubmit = current.status === "rejected" || current.status === "pulled"
+  const resubmit = current.status === "rejected" || current.status === "pulled" || (liveInterest && !interest)
   const status = resubmit ? "pending" : current.status
   if (status === "pending" && !interest) {
     if (!variants) throw new Error("Could not check variant prices. Please try again.")
@@ -376,7 +382,7 @@ async function updateProductImpl(formData: FormData) {
     const { updated_at: _u, ...withoutStamp } = row
     ;({ error } = await supabase.from("products").update(withoutStamp).eq("id", productId).eq("seller_id", storeId))
   }
-  if (error) throw new Error(error.message)
+  if (error) throw new Error(/This product is live/.test(error.message) && liveInterest ? "Editing a live interest check needs scripts/68_interest_checks_skip_review.sql. Ask the admin to run it in Supabase." : error.message)
   revalidatePath(path)
   revalidatePath(`/marketplace/product/${productId}`)
   revalidatePath("/marketplace", "layout")
@@ -443,7 +449,7 @@ async function publishDraftImpl(productId: string, module: ModuleKey = "seller")
 
   const { data: submitted, error } = await supabase
     .from("products")
-    .update({ status: "pending" })
+    .update({ status: draft.badge === INTEREST ? "approved" : "pending" })
     .eq("id", productId)
     .eq("seller_id", storeId)
     .eq("status", "draft")
@@ -453,6 +459,7 @@ async function publishDraftImpl(productId: string, module: ModuleKey = "seller")
   if (error) throw new Error(error.message)
   if (!submitted) throw new Error("The draft could not be submitted. Its status may have changed.")
   revalidatePath(path)
+  if (draft.badge === INTEREST) revalidatePath("/marketplace", "layout")
 }
 
 // ── Exported actions: return ActionResult (lib/action-result.ts) instead of throwing ──

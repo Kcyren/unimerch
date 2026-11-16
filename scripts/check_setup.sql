@@ -120,7 +120,9 @@ with checks(script, what, applied) as (values
   ('66_balance_payments.sql',       'buyers can pay the rest of a part-paid order online',
      to_regclass('public.order_payments') is not null and to_regprocedure('public.review_balance_payment(uuid,boolean,text)') is not null),
   ('67_order_id_requests.sql',      'shops can ask for an I.D. on any order (not only pre-orders)',
-     coalesce(pg_get_functiondef(to_regprocedure('public.reject_preorder_id(uuid,text)')) not like '%not o.is_preorder%', false))
+     coalesce(pg_get_functiondef(to_regprocedure('public.reject_preorder_id(uuid,text)')) not like '%not o.is_preorder%', false)),
+  ('68_interest_checks_skip_review.sql', 'interest checks go live without BAO review',
+     to_regprocedure('public.guard_product_self_approval()') is not null)
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,

@@ -98,9 +98,12 @@ export function EditProductButton({ product, storeId, module, royaltyEligible = 
 
   const hasSizes = Array.isArray(product.variations) && product.variations.length > 0
   const canCollab = module === "seller"
-  const live = product.status === "approved"
+  // A live interest check isn't reviewed by BAO (it sells nothing): it edits freely, and only turning it
+  // into an Available / Pre-Order product sends it to BAO
+  const liveInterest = product.status === "approved" && product.badge === "Interest Check"
+  const live = product.status === "approved" && !liveInterest
   const awaitingReview = product.status === "pending"
-  const resubmits = product.status === "rejected" || product.status === "pulled"
+  const resubmits = product.status === "rejected" || product.status === "pulled" || (liveInterest && badge !== "Interest Check")
   const finalCategory = resolveCategory(category, customCategory)
 
   // Would saving a live product need BAO's approval? (same fields the server checks; photos and price don't)
@@ -258,7 +261,14 @@ export function EditProductButton({ product, storeId, module, royaltyEligible = 
                   <p className="rounded-lg bg-sky-50 p-3 text-xs text-sky-900 dark:bg-sky-500/10 dark:text-sky-200">An edit request is already waiting for BAO. Cancel it first to send different changes; photos and price can still be saved.</p>
                 )}
                 {resubmits && (
-                  <p className="rounded-lg bg-primary/5 p-3 text-xs text-foreground">Saving resubmits this product to BAO for review.</p>
+                  <p className="rounded-lg bg-primary/5 p-3 text-xs text-foreground">
+                    {liveInterest
+                      ? "It will be sold now, so saving sends it to BAO for review. It leaves the marketplace until BAO approves it."
+                      : "Saving resubmits this product to BAO for review."}
+                  </p>
+                )}
+                {liveInterest && !resubmits && (
+                  <p className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">Interest checks don&apos;t need BAO review: changes save right away.</p>
                 )}
 
                 <div>
