@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { QrReminder } from "@/components/store/qr-reminder"
 import { MODULES, type DashboardCtx } from "@/lib/modules"
 import { createClient } from "@/lib/supabase/server"
 import { ManagementShell } from "@/components/management/management-shell"
@@ -54,6 +55,7 @@ export async function OfficeHome({ ctx, title, description }: { ctx: DashboardCt
       <PageHeading title={title} description={description} />
 
       <div className="mt-6 space-y-6">
+        <QrReminder storeId={ctx.storeId} shopHref={`${MODULES[ctx.module].basePath}/shop`} />
         <StatGrid stats={stats} />
 
         {products.length === 0 && (

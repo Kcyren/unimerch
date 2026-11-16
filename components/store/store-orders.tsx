@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { ManagementShell } from "@/components/management/management-shell"
-import type { DashboardCtx } from "@/lib/modules"
+import { MODULES, type DashboardCtx } from "@/lib/modules"
+import Link from "next/link"
 import { BuyerIdCheck } from "@/components/store/buyer-id-check"
 import { getOrderBuyers, restrictedOrderIds, type OrderBuyer } from "@/app/store-order-actions"
 import { ReportBuyerButton } from "@/components/store/report-buyer-button"
@@ -311,6 +312,8 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
   const [exporting, setExporting] = useState(false)
   // Balance payments buyers sent for part-paid orders (scripts/66), waiting to be checked
   const [balancePays, setBalancePays] = useState<Record<string, PendingBalancePayment>>({})
+  /** Ready pre-orders that can't be handed over yet: not enough stock (order id → what to restock) */
+  const [shortages, setShortages] = useState<Record<string, string>>({})
   const [idChecked, setIdChecked] = useState<Set<string>>(new Set())
   const needsIdCheck = (id: string) => restricted.has(id) && !idChecked.has(id)
 
@@ -365,6 +368,24 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
         .eq("status", "pending_review").in("order_id", partIds)
         .then(({ data }) => setBalancePays(Object.fromEntries(((data ?? []) as PendingBalancePayment[]).map((p) => [p.order_id, { ...p, amount: Number(p.amount) }]))))
     } else setBalancePays({})
+    // Ready pre-orders take their units from stock when handed over: say so before "Mark Completed"
+    const readyPre = [...map.values()].filter((o) => o.is_preorder && o.status === "ready_for_pickup").map((o) => o.id)
+    if (readyPre.length) {
+      type StockLine = { order_id: string; product_name: string; quantity: number; variant_id: string | null; products: { stock: number } | null; product_variants: { stock: number } | null; orders: { stock_taken: boolean | null } | null }
+      createClient().from("order_items")
+        .select("order_id, product_name, quantity, variant_id, products(stock), product_variants(stock), orders!inner(stock_taken)")
+        .eq("seller_id", ctx.storeId ?? "").in("order_id", readyPre)
+        .then(({ data, error }) => {
+          if (error) return // older database: the database still refuses, with the same message
+          const short: Record<string, string> = {}
+          for (const l of (data ?? []) as unknown as StockLine[]) {
+            if (l.orders?.stock_taken) continue
+            const inStock = l.variant_id ? l.product_variants?.stock : l.products?.stock
+            if (inStock != null && inStock < l.quantity) short[l.order_id] = `Restock first: ${l.product_name} has ${inStock} in stock, this order needs ${l.quantity}.`
+          }
+          setShortages(short)
+        })
+    } else setShortages({})
     const chatParam = new URLSearchParams(window.location.search).get("chat")
     const chatOrder = chatParam && !chatParamHandled.current ? map.get(chatParam) : undefined
     if (chatOrder) {
@@ -783,10 +804,16 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                           </Button>
                         )}
                         {o.status === "ready_for_pickup" && balance <= 0 && (
-                          <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "completed")}
+                          <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id) || !!shortages[o.id]} onClick={() => setStatus(o.id, "completed")}
                             className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
                             {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Mark Completed
                           </Button>
+                        )}
+                        {o.status === "ready_for_pickup" && shortages[o.id] && (
+                          <p role="status" className="flex basis-full items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+                            <AlertTriangle className="size-3.5 shrink-0" />{shortages[o.id]}{" "}
+                            <Link href={`${MODULES[ctx.module].basePath}/inventory`} className="font-semibold underline">Add stock</Link>
+                          </p>
                         )}
                         {o.status === "ready_for_pickup" && (o.pickup_date || pickupMissed(o)) && (
                           <Button size="sm" variant="outline" disabled={updating === o.id} onClick={() => updateOrder(o.id, { pickup_date: null, pickup_deadline: null })}

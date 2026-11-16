@@ -5,6 +5,7 @@ import { ManagementShell } from "@/components/management/management-shell"
 import { PageHeading, StatGrid, type Stat } from "@/components/management/dashboard-ui"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ReceiptText, Tag, TrendingUp, Package } from "lucide-react"
+import { QrReminder } from "@/components/store/qr-reminder"
 
 export default async function SellerPage() {
   const ctx = await requireDashboard("seller")
@@ -33,6 +34,7 @@ export default async function SellerPage() {
     <ManagementShell ctx={ctx}>
       <PageHeading title="Seller Dashboard" description="Manage your shop, orders, and products." />
       <div className="mt-6 space-y-6">
+        <QrReminder storeId={sellerId} shopHref="/seller/shop" />
         <StatGrid stats={stats} />
         <div className="grid gap-4 sm:grid-cols-2">
           <Card className="border-primary/10">
