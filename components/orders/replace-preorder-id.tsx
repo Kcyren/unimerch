@@ -44,10 +44,10 @@ export function ReplacePreorderId({ orderId, storeId, userId, reason, savedIdPat
   return (
     <section className="rounded-2xl border border-amber-300/60 bg-amber-50 p-5 text-sm shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
       <h2 className="flex items-center gap-2 font-serif text-base font-semibold text-amber-900 dark:text-amber-200">
-        <AlertTriangle className="size-4" />The shop couldn&apos;t accept your I.D.
+        <AlertTriangle className="size-4" />The shop needs your I.D. for this order
       </h2>
-      {reason && <p className="mt-1 text-amber-900 dark:text-amber-200"><span className="font-semibold">Reason:</span> {reason}</p>}
-      <p className="mt-1 text-xs text-amber-900/80 dark:text-amber-200/80">Send a clear photo of a valid I.D. within 3 days to keep your pre-order. You don&apos;t need to order again.</p>
+      {reason && <p className="mt-1 text-amber-900 dark:text-amber-200"><span className="font-semibold">From the shop:</span> {reason}</p>}
+      <p className="mt-1 text-xs text-amber-900/80 dark:text-amber-200/80">Send a clear photo of a valid I.D. within 3 days to keep your order. You don&apos;t need to order again.</p>
       <input ref={fileRef} type="file" accept={ID_ACCEPT} className="hidden" onChange={(e) => {
         const f = e.target.files?.[0]
         e.target.value = ""
@@ -66,6 +66,9 @@ export function ReplacePreorderId({ orderId, storeId, userId, reason, savedIdPat
         <input type="checkbox" className="size-4 accent-primary" checked={saveForNext} onChange={(e) => setSaveForNext(e.target.checked)} />
         Also save the new photo as my I.D. for next time
       </label>
+      <p className="mt-2 text-[11px] text-amber-900/80 dark:text-amber-200/80">
+        Tip: <a href="/verify" className="font-semibold underline underline-offset-2">verify your account</a> once with your COR or school I.D. and shops won&apos;t need to ask again.
+      </p>
       {error && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}
     </section>
   )

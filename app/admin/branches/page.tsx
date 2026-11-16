@@ -73,10 +73,10 @@ export default async function CashierBranchesPage({ searchParams }: { searchPara
                   const main = b.dashboard_members.find((m) => m.is_main)
                   return (
                     <div key={b.id} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-                      <div className="flex items-start gap-3">
+                      <div className="flex flex-wrap items-start gap-3">
                         <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"><Wallet className="size-5 text-primary" /></div>
                         <div className="min-w-0 flex-1">
-                          <p className="font-semibold">{b.name}</p>
+                          <p className="wrap-break-word font-semibold">{b.name}</p>
                           <p className="text-xs text-muted-foreground">{b.scope ? CASHIER_SCOPE_LABELS[b.scope] : "Whole campus branch"}{b.department ? ` · ${collegeLabel(b.department, { short: true })}` : ""}</p>
                           {b.store_id && storeNames.get(b.store_id) && <p className="truncate text-xs text-muted-foreground">Store: {storeNames.get(b.store_id)}</p>}
                         </div>

@@ -296,6 +296,8 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
   // Orders with restricted items need the buyer's I.D. checked before they can be confirmed.
   const [restricted, setRestricted] = useState<Set<string>>(new Set())
   const [buyers, setBuyers] = useState<Record<string, OrderBuyer>>({})
+  // false while the first lookup runs; "failed" if it couldn't load (instead of "Loading…" forever)
+  const [buyersState, setBuyersState] = useState<"loading" | "ready" | "failed">("loading")
   const [exporting, setExporting] = useState(false)
   // Balance payments buyers sent for part-paid orders (scripts/66), waiting to be checked
   const [balancePays, setBalancePays] = useState<Record<string, PendingBalancePayment>>({})
@@ -365,10 +367,11 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
     const ids = [...map.keys()]
     const [restrictedIds, buyerInfo] = await Promise.all([
       restrictedOrderIds(ctx.module, ids).then(unwrap).catch(() => [] as string[]),
-      getOrderBuyers(ctx.module, ids).then(unwrap).catch(() => ({} as Record<string, OrderBuyer>)),
+      getOrderBuyers(ctx.module, ids).then(unwrap).then((b) => { setBuyersState("ready"); return b }).catch(() => { setBuyersState("failed"); return {} as Record<string, OrderBuyer> }),
     ])
     setRestricted(new Set(restrictedIds))
-    setBuyers(buyerInfo)
+    // Keep what's already showing if a refresh fails
+    setBuyers((prev) => ({ ...prev, ...buyerInfo }))
   }
 
   useEffect(() => {
@@ -644,8 +647,12 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                           <MessageCircle className="size-3" />{chatOpen === o.id ? "Hide chat" : "Chat"}
                         </button>
                         <ReportBuyerButton orderId={o.id} module={ctx.module} buyerName={buyer.name} />
+                        {/* Any order: the buyer's I.D. (verified, sent with the order, or saved in their account) */}
+                        {!restricted.has(o.id) && <BuyerIdCheck orderId={o.id} module={ctx.module} label="View buyer's I.D." />}
                       </div>
                     </>
+                  ) : buyersState === "failed" ? (
+                    <p className="text-xs text-muted-foreground">Buyer details couldn&apos;t load. <button type="button" onClick={() => load()} className="font-semibold text-primary hover:underline">Try again</button></p>
                   ) : (
                     <p className="text-xs text-muted-foreground">Loading buyer…</p>
                   )}

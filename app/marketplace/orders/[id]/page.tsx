@@ -36,7 +36,8 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const isPast = ["completed", "cancelled", "refunded"].includes(order.status)
   // Pre-order I.D. the shop couldn't accept (scripts/50): the buyer sends a new one here
   let idFix: { reason: string | null; savedIdPath: string | null } | null = null
-  if (order.isPreorder && order.status === "pending" && order.store?.id) {
+  // Any pending order whose shop asked for an I.D. (pre-orders since scripts/50, every order since scripts/67)
+  if (order.status === "pending" && order.store?.id) {
     const { data: idRow } = await supabase.from("orders").select("id_status, id_reject_reason").eq("id", order.id).maybeSingle()
     if (idRow?.id_status === "rejected") {
       const { data: saved } = await supabase.from("profiles").select("saved_id_path").eq("id", user.id).maybeSingle()

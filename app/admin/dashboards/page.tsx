@@ -37,7 +37,7 @@ export default async function DashboardsPage() {
           const mainProfile = main ? people.get(main.user_id) : null
           return (
             <div key={d.id} className="rounded-2xl border border-border bg-card p-5">
-              <div className="flex items-start gap-3">
+              <div className="flex flex-wrap items-start gap-3">
                 <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"><Building2 className="size-5 text-primary" /></div>
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold text-foreground">{d.name}</p>

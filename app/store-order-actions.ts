@@ -18,6 +18,15 @@ export type BuyerIdentity = {
   idPath: string | null
   corUrl: string | null
   corPath: string | null
+  /** An I.D. the buyer sent with this order (pre-orders, or when the shop asked for one) */
+  orderIdUrl: string | null
+  orderIdPath: string | null
+  /** The I.D. the buyer saved in their account (My Account → Saved I.D.) */
+  savedIdUrl: string | null
+  savedIdPath: string | null
+  /** "rejected" = the shop asked for an I.D. and is waiting for it */
+  idStatus: string | null
+  idReason: string | null
 }
 
 const STORE_MODULES: ModuleKey[] = ["seller", "cashier", "supply_office"]
@@ -54,13 +63,14 @@ async function getBuyerIdentityImpl(orderId: string, module: ModuleKey): Promise
     .map((i) => i.product_name)
   // Restricted items, or a pre-order from a verified buyer (who didn't upload an I.D. at checkout)
   const { data: order } = await supabase.from("orders").select("buyer_id, is_preorder").eq("id", orderId).eq("seller_id", storeId).maybeSingle()
+  // The I.D. sent with this order and whether the shop is waiting for one (scripts/29, 50, 67)
+  const { data: idRow } = await supabase.from("orders").select("buyer_id_path, id_status, id_reject_reason").eq("id", orderId).maybeSingle()
   if (!order?.buyer_id) throw new Error("Order not found")
-  if (restrictedItems.length === 0 && !order.is_preorder) throw new Error("This order has no restricted items from your store.")
 
   const service = serviceClient()
 
   const [{ data: profile }, { data: request }] = await Promise.all([
-    service.from("profiles").select("full_name, affiliation, is_identity_verified, student_employee_id, department").eq("id", order.buyer_id).maybeSingle(),
+    service.from("profiles").select("full_name, affiliation, is_identity_verified, student_employee_id, department, saved_id_path").eq("id", order.buyer_id).maybeSingle(),
     service
       .from("verification_requests")
       .select("document_url, cor_url")
@@ -88,6 +98,16 @@ async function getBuyerIdentityImpl(orderId: string, module: ModuleKey): Promise
     idPath: request?.document_url ?? null,
     corUrl: await sign(request?.cor_url ?? null),
     corPath: request?.cor_url ?? null,
+    orderIdPath: (idRow?.buyer_id_path as string | null) ?? null,
+    orderIdUrl: idRow?.buyer_id_path
+      ? (await service.storage.from("preorder-ids").createSignedUrl(idRow.buyer_id_path as string, 60 * 5)).data?.signedUrl ?? null
+      : null,
+    savedIdPath: (profile?.saved_id_path as string | null) ?? null,
+    savedIdUrl: profile?.saved_id_path
+      ? (await service.storage.from("preorder-ids").createSignedUrl(profile.saved_id_path as string, 60 * 5)).data?.signedUrl ?? null
+      : null,
+    idStatus: (idRow?.id_status as string | null) ?? null,
+    idReason: (idRow?.id_reject_reason as string | null) ?? null,
   }
 }
 
