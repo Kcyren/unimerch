@@ -25,6 +25,15 @@ import { BalancePaymentReview, type PendingBalancePayment } from "@/components/s
 /** One product line of an order, with the photo and price saved at checkout */
 type OrderLine = { name: string; variant: string | null; quantity: number; unitPrice: number; image: string | null }
 
+/** "Seal / Maroon / L" → Design, Color, Size shown separately */
+function variantFields(variant: string | null): [string, string][] {
+  const parts = (variant ?? "").split("/").map((p) => p.trim()).filter(Boolean)
+  if (parts.length === 0) return []
+  if (parts.length === 1) return [[/^(\d*X*[SML]|XXS|\d+X?L|free ?size|\d+)$/i.test(parts[0]) ? "Size" : "Option", parts[0]]]
+  if (parts.length === 2) return [["Color", parts[0]], ["Size", parts[1]]]
+  return [["Design", parts[0]], ["Color", parts[1]], ["Size", parts.slice(2).join(" / ")]]
+}
+
 type Order = {
   id: string; status: string; total: number; payment_method: string
   created_at: string; receipt_url: string | null; reference_number: string | null
@@ -558,7 +567,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
       )}
 
       {/* Order list */}
-      <div className="mt-4 space-y-3">
+      <div className="mt-4 max-w-4xl space-y-3">
         {loading ? (
           <div className="space-y-3">{[1, 2, 3].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-muted" />)}</div>
         ) : filteredOrders.length === 0 ? (
@@ -613,11 +622,14 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                     <ItemThumb item={l} className="size-12" />
                     <div className="min-w-0 flex-1">
                       <p className="line-clamp-2 text-sm font-medium leading-snug text-foreground">{l.name}</p>
-                      <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                        {l.variant && <span className="rounded bg-muted px-1.5 py-px font-medium text-foreground">{l.variant}</span>}
-                        <span>Qty: <span className="font-medium text-foreground">{l.quantity}</span></span>
-                        <span>Price: <span className="font-medium text-foreground">{peso(l.unitPrice)}</span></span>
-                      </p>
+                      <dl className="mt-1 flex flex-wrap gap-x-5 gap-y-1">
+                        {[...variantFields(l.variant), ["Qty", String(l.quantity)], ["Price", peso(l.unitPrice)]].map(([k, v]) => (
+                          <div key={k}>
+                            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">{k}</dt>
+                            <dd className="text-xs font-semibold text-foreground">{v}</dd>
+                          </div>
+                        ))}
+                      </dl>
                     </div>
                     <div className="shrink-0 text-right">
                       <p className="text-[10px] uppercase text-muted-foreground">Subtotal</p>
