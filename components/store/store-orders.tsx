@@ -20,6 +20,7 @@ import { StorePenalties } from "@/components/store/store-penalties"
 import { unwrap } from "@/lib/action-result"
 import { confirmAction } from "@/components/ui/confirm"
 import { downloadOrdersExcel } from "@/components/store/orders-export"
+import { BalancePaymentReview, type PendingBalancePayment } from "@/components/store/balance-payment-review"
 
 /** One product line of an order, with the photo and price saved at checkout */
 type OrderLine = { name: string; variant: string | null; quantity: number; unitPrice: number; image: string | null }
@@ -296,6 +297,8 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
   const [restricted, setRestricted] = useState<Set<string>>(new Set())
   const [buyers, setBuyers] = useState<Record<string, OrderBuyer>>({})
   const [exporting, setExporting] = useState(false)
+  // Balance payments buyers sent for part-paid orders (scripts/66), waiting to be checked
+  const [balancePays, setBalancePays] = useState<Record<string, PendingBalancePayment>>({})
   const [idChecked, setIdChecked] = useState<Set<string>>(new Set())
   const needsIdCheck = (id: string) => restricted.has(id) && !idChecked.has(id)
 
@@ -344,6 +347,12 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
     // Newest first (order ids are random, so they can't be used for ordering)
     setOrders([...map.values()].sort((a, b) => b.created_at.localeCompare(a.created_at)))
     setLoading(false)
+    const partIds = [...map.values()].filter((o) => o.amount_paid != null && o.amount_paid < o.total).map((o) => o.id)
+    if (partIds.length) {
+      supabase.from("order_payments").select("id, order_id, amount, receipt_url, reference_number, created_at")
+        .eq("status", "pending_review").in("order_id", partIds)
+        .then(({ data }) => setBalancePays(Object.fromEntries(((data ?? []) as PendingBalancePayment[]).map((p) => [p.order_id, { ...p, amount: Number(p.amount) }]))))
+    } else setBalancePays({})
     const chatParam = new URLSearchParams(window.location.search).get("chat")
     const chatOrder = chatParam && !chatParamHandled.current ? map.get(chatParam) : undefined
     if (chatOrder) {
@@ -670,6 +679,8 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                   )}
                 </div>
               </div>
+
+              {balancePays[o.id] && <BalancePaymentReview payment={balancePays[o.id]} onDone={() => load()} />}
 
               {receiptOpen === o.id && o.receipt_url && (
                 <div className="px-4 pb-3">

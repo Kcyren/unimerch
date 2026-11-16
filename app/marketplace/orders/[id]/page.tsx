@@ -3,6 +3,7 @@ import Link from "next/link"
 import { Headset, MessageCircle, Receipt } from "lucide-react"
 import { createClient } from "@/lib/supabase/server"
 import { ReceiptButton } from "@/components/orders/receipt-button"
+import { BalancePayment } from "@/components/orders/balance-payment"
 import { getCurrentUser } from "@/lib/auth"
 import { getBuyerOrders } from "@/lib/orders"
 import { OrderHeader, OrderProductCard, OrderStepper, OrderTimeline, PickupLocationCard } from "@/components/orders/order-parts"
@@ -72,6 +73,10 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         <div className="space-y-4">
           {idFix && order.store && <ReplacePreorderId orderId={order.id} storeId={order.store.id} userId={user.id} reason={idFix.reason} savedIdPath={idFix.savedIdPath} />}
           {order.store && !(["completed", "cancelled", "refunded"] as string[]).includes(order.status) && <ShopClosedNotice storeId={order.store.id} storeName={order.store.name} />}
+          {/* Part-paid: what's left and how to pay it, until it's fully paid */}
+          {order.amountPaid != null && order.amountPaid > 0 && order.amountPaid < order.total && (
+            <BalancePayment orderId={order.id} storeId={order.store?.id ?? null} total={order.total} paid={order.amountPaid} status={order.status} pickupLocation={order.pickupLocation} />
+          )}
           {order.isPreorder && <PreorderPickup order={order} storeId={order.store?.id} />}
           <PickupLocationCard location={order.pickupLocation} notes={order.pickupNotes} storeHours={order.storeHours} deadline={order.pickupDeadline} />
 

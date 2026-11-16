@@ -85,6 +85,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                     </div>
                     <div className="text-right">
                       <p className="font-bold text-gold">{peso(order.total)}</p>
+                      {order.amountPaid != null && order.amountPaid > 0 && order.amountPaid < order.total && !["cancelled", "refunded", "completed"].includes(order.status) && (
+                        <p className="text-[11px] font-semibold text-blue-700 dark:text-blue-300">{peso(order.total - order.amountPaid)} left · Pay now</p>
+                      )}
                       <ChevronRight className="ml-auto size-4 text-muted-foreground/50" />
                     </div>
                   </div>
