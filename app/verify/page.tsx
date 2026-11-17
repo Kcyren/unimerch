@@ -10,7 +10,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ShieldCheck, Info, BadgeCheck, Clock } from "lucide-react"
 import { BackLink } from "@/components/navigation/history-nav"
 
-export default async function VerifyPage() {
+export default async function VerifyPage({ searchParams }: { searchParams: Promise<{ update?: string }> }) {
+  const wantsUpdate = (await searchParams).update === "1"
   const supabase = await createClient()
   const user = await getCurrentUser()
 
@@ -43,6 +44,19 @@ export default async function VerifyPage() {
     .limit(1)
     .maybeSingle()
 
+  // Verified: the documents that were approved, to view (private files, short-lived links)
+  const verified = resolvedProfile.is_identity_verified || resolvedProfile.verification_status === "approved"
+  let approvedDocs: { idUrl: string | null; corUrl: string | null; idPath: string | null; corPath: string | null; when: string | null } | null = null
+  if (verified) {
+    const { data: approved } = await supabase.from("verification_requests").select("document_url, cor_url, updated_at")
+      .eq("user_id", user.id).eq("status", "approved").order("updated_at", { ascending: false }).limit(1).maybeSingle()
+    const sign = async (path: string | null) => path ? (await supabase.storage.from("verification-docs").createSignedUrl(path, 600)).data?.signedUrl ?? null : null
+    approvedDocs = {
+      idPath: (approved?.document_url as string | null) ?? null, corPath: (approved?.cor_url as string | null) ?? null,
+      idUrl: await sign((approved?.document_url as string | null) ?? null), corUrl: await sign((approved?.cor_url as string | null) ?? null),
+      when: (approved?.updated_at as string | null) ?? null,
+    }
+  }
   const affiliation = resolvedProfile.affiliation
   const status = resolvedProfile.verification_status
   const canResubmit = !latestRequest || ["rejected", "needs_resubmission"].includes(latestRequest.status)
@@ -66,16 +80,65 @@ export default async function VerifyPage() {
           </p>
         </div>
 
-        {resolvedProfile.is_identity_verified || status === "approved" ? (
-          <Card className="mt-6">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 font-serif text-lg">
-                <BadgeCheck className="size-5 text-primary" />
-                You&apos;re verified
-              </CardTitle>
-              <CardDescription>Your identity has been confirmed. Restricted items are unlocked.</CardDescription>
-            </CardHeader>
-          </Card>
+        {verified ? (
+          <div className="mt-6 space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 font-serif text-lg">
+                  <BadgeCheck className="size-5 text-primary" />
+                  You&apos;re verified
+                </CardTitle>
+                <CardDescription>Your identity has been confirmed. Restricted items are unlocked.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <p className="text-sm font-semibold">Your documents</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <MyDoc label="School I.D." url={approvedDocs?.idUrl ?? null} path={approvedDocs?.idPath ?? null} />
+                  {(approvedDocs?.corPath || affiliation === "student") && <MyDoc label="Certificate of Registration (COR)" url={approvedDocs?.corUrl ?? null} path={approvedDocs?.corPath ?? null} />}
+                </div>
+                {approvedDocs?.when && <p className="text-xs text-muted-foreground">Approved {new Date(approvedDocs.when).toLocaleDateString("en-PH", { month: "long", day: "numeric", year: "numeric" })}. Only you, the Verification Admin and shops checking an order can see them.</p>}
+              </CardContent>
+            </Card>
+
+            {isPendingReview ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 font-serif text-lg"><Clock className="size-5 text-primary" />Your update is being reviewed</CardTitle>
+                  <CardDescription>You stay verified meanwhile. Once the Verification Admin approves it, your new documents replace the ones above.</CardDescription>
+                </CardHeader>
+              </Card>
+            ) : wantsUpdate ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 font-serif text-lg"><ShieldCheck className="size-5 text-primary" />Update your I.D. or COR</CardTitle>
+                  <CardDescription>For a new semester&apos;s COR or a new I.D. The Verification Admin checks it; you stay verified meanwhile, and if it isn&apos;t approved your current documents stay.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {latestRequest?.status === "rejected" && latestRequest?.review_reason && (
+                    <div className="mb-4 flex items-start gap-3 rounded-lg border border-destructive/20 bg-destructive/5 p-4 text-sm">
+                      <Info className="mt-0.5 size-4 shrink-0 text-destructive" />
+                      <p><span className="font-medium text-destructive">Your last update wasn&apos;t approved:</span> {latestRequest.review_reason}</p>
+                    </div>
+                  )}
+                  <VerifyForm
+                    userId={user.id}
+                    updating
+                    defaultAffiliation={affiliation}
+                    defaultFullName={resolvedProfile.full_name}
+                    defaultStudentId={studentEmployeeId}
+                    defaultDepartment={department}
+                    defaultCampus={campus}
+                    defaultCourse={course}
+                    defaultBirthday={birthday}
+                  />
+                </CardContent>
+              </Card>
+            ) : (
+              <a href="/verify?update=1" className="inline-flex h-10 items-center gap-2 rounded-lg border border-primary/30 px-4 text-sm font-semibold text-primary hover:bg-primary/5">
+                <ShieldCheck className="size-4" />Update my I.D. or COR
+              </a>
+            )}
+          </div>
         ) : isPendingReview ? (
           <Card className="mt-6">
             <CardHeader>
@@ -132,6 +195,29 @@ export default async function VerifyPage() {
           </Card>
         )}
       </main>
+    </div>
+  )
+}
+
+/** One of the person's own approved documents: a photo, a PDF, or an Open link */
+function MyDoc({ label, url, path }: { label: string; url: string | null; path: string | null }) {
+  const ext = (path ?? "").split(".").pop()?.toLowerCase() ?? ""
+  return (
+    <div className="rounded-xl border border-border p-3">
+      <div className="mb-2 flex items-center justify-between gap-2 text-xs">
+        <span className="font-semibold">{label}</span>
+        {url && <a href={url} target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline">Open</a>}
+      </div>
+      {!path ? (
+        <p className="text-xs text-muted-foreground">Not on file.</p>
+      ) : !url ? (
+        <p className="text-xs text-destructive">Couldn&apos;t load it. Refresh the page to try again.</p>
+      ) : ["jpg", "jpeg", "png", "webp", "gif"].includes(ext) ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={url} alt={label} className="max-h-60 w-full rounded-lg object-contain" />
+      ) : (
+        <p className="text-xs text-muted-foreground">{ext === "pdf" ? "PDF" : "Document"}: use Open to view it.</p>
+      )}
     </div>
   )
 }

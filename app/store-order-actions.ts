@@ -27,6 +27,13 @@ export type BuyerIdentity = {
   /** "rejected" = the shop asked for an I.D. and is waiting for it */
   idStatus: string | null
   idReason: string | null
+  /** What the shop asked for (scripts/70): "id" | "cor" | "both"; null before it was asked */
+  docRequest: string | null
+  /** When the shop asked (the buyer has 3 days); null when not waiting, or the time ran out on a paid order */
+  idRequestedAt: string | null
+  /** A COR the buyer sent for this order */
+  orderCorUrl: string | null
+  orderCorPath: string | null
 }
 
 const STORE_MODULES: ModuleKey[] = ["seller", "cashier", "supply_office"]
@@ -64,7 +71,9 @@ async function getBuyerIdentityImpl(orderId: string, module: ModuleKey): Promise
   // Restricted items, or a pre-order from a verified buyer (who didn't upload an I.D. at checkout)
   const { data: order } = await supabase.from("orders").select("buyer_id, is_preorder").eq("id", orderId).eq("seller_id", storeId).maybeSingle()
   // The I.D. sent with this order and whether the shop is waiting for one (scripts/29, 50, 67)
-  const { data: idRow } = await supabase.from("orders").select("buyer_id_path, id_status, id_reject_reason").eq("id", orderId).maybeSingle()
+  const { data: idRow } = await supabase.from("orders").select("buyer_id_path, id_status, id_reject_reason, id_rejected_at").eq("id", orderId).maybeSingle()
+  // What was asked for and the COR sent (scripts/70; empty before it is run)
+  const { data: docRow } = await supabase.from("orders").select("doc_request, buyer_cor_path").eq("id", orderId).maybeSingle()
   if (!order?.buyer_id) throw new Error("Order not found")
 
   const service = serviceClient()
@@ -108,6 +117,12 @@ async function getBuyerIdentityImpl(orderId: string, module: ModuleKey): Promise
       : null,
     idStatus: (idRow?.id_status as string | null) ?? null,
     idReason: (idRow?.id_reject_reason as string | null) ?? null,
+    idRequestedAt: (idRow?.id_rejected_at as string | null) ?? null,
+    docRequest: (docRow?.doc_request as string | null) ?? null,
+    orderCorPath: (docRow?.buyer_cor_path as string | null) ?? null,
+    orderCorUrl: docRow?.buyer_cor_path
+      ? (await service.storage.from("preorder-ids").createSignedUrl(docRow.buyer_cor_path as string, 60 * 5)).data?.signedUrl ?? null
+      : null,
   }
 }
 

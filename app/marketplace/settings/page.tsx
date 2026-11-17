@@ -108,6 +108,7 @@ export default async function SettingsPage() {
             {!verified && !pending && (
               <Button asChild size="sm"><Link href="/verify">{redo ? "Fix & resend" : "Apply for verification"}</Link></Button>
             )}
+            {verified && <Button asChild size="sm" variant="outline"><Link href="/verify">My I.D. &amp; COR</Link></Button>}
           </Row>
         </Section>
 

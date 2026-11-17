@@ -68,7 +68,11 @@ async function decideVerificationImpl(formData: FormData) {
     : decision === "rejected"
       ? { verification_status: "rejected", is_identity_verified: false, affiliation: "external" }
       : { verification_status: "pending" }
-  await updateProfileOrFail(supabase, request.user_id, profileChange)
+  // An already-verified person sending newer documents stays verified when the update isn't
+  // approved: their current documents stay, only the update is declined.
+  const { data: current } = await supabase.from("profiles").select("is_identity_verified").eq("id", request.user_id).maybeSingle()
+  const declinedUpdate = !!current?.is_identity_verified && decision !== "approved"
+  if (!declinedUpdate) await updateProfileOrFail(supabase, request.user_id, profileChange)
 
   // 2. Then the request
   const update = { status: decision, reviewed_by: actorId, review_reason: reason, updated_at: new Date().toISOString() }

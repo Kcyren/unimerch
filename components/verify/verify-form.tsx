@@ -48,6 +48,7 @@ export function VerifyForm({
   defaultBirthday,
   onSubmitted,
   previous = null,
+  updating = false,
 }: {
   userId: string
   defaultAffiliation: Affiliation
@@ -64,6 +65,8 @@ export function VerifyForm({
    * kept, so a student told "wrong COR" only uploads a new COR.
    */
   previous?: { id: string; documentUrl: string | null; corUrl: string | null; fixItems: string[] } | null
+  /** Already verified, sending newer documents: the account isn't touched until the admin approves */
+  updating?: boolean
 }) {
   const fix = new Set(previous?.fixItems ?? [])
   // Only when the reviewer said what to fix; an unspecified decline asks for everything again
@@ -188,8 +191,9 @@ export function VerifyForm({
       return
     }
 
-    // Keep the profile in sync with the identity info just submitted.
-    await supabase
+    // Keep the profile in sync with the identity info just submitted. A verified person's update
+    // changes nothing until the Verification Admin approves it (they stay verified meanwhile).
+    if (!updating) await supabase
       .from("profiles")
       .update({
         full_name: fullName.trim(),
@@ -207,7 +211,7 @@ export function VerifyForm({
       onSubmitted()
       return
     }
-    router.push("/verify/submitted")
+    router.push(updating ? "/verify" : "/verify/submitted")
     router.refresh()
   }
 

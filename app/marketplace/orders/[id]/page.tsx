@@ -35,13 +35,22 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const discount = Math.max(0, originalTotal - order.total)
   const isPast = ["completed", "cancelled", "refunded"].includes(order.status)
   // Pre-order I.D. the shop couldn't accept (scripts/50): the buyer sends a new one here
-  let idFix: { reason: string | null; savedIdPath: string | null } | null = null
-  // Any pending order whose shop asked for an I.D. (pre-orders since scripts/50, every order since scripts/67)
-  if (order.status === "pending" && order.store?.id) {
-    const { data: idRow } = await supabase.from("orders").select("id_status, id_reject_reason").eq("id", order.id).maybeSingle()
+  let idFix: { reason: string | null; savedIdPath: string | null; docs: "id" | "cor" | "both"; askedAt: string | null } | null = null
+  // Any open order whose shop asked for an I.D. and/or COR (scripts/50, 67, 70)
+  if (!isPast && order.store?.id) {
+    await supabase.rpc("expire_document_requests").then(() => {}, () => {}) // scripts/70; ignored until it is run
+    const { data: idRow } = await supabase.from("orders").select("id_status, id_reject_reason, id_rejected_at").eq("id", order.id).maybeSingle()
     if (idRow?.id_status === "rejected") {
-      const { data: saved } = await supabase.from("profiles").select("saved_id_path").eq("id", user.id).maybeSingle()
-      idFix = { reason: (idRow.id_reject_reason as string | null) ?? null, savedIdPath: (saved?.saved_id_path as string | null) ?? null }
+      const [{ data: saved }, { data: docRow }] = await Promise.all([
+        supabase.from("profiles").select("saved_id_path").eq("id", user.id).maybeSingle(),
+        supabase.from("orders").select("doc_request").eq("id", order.id).maybeSingle(),
+      ])
+      idFix = {
+        reason: (idRow.id_reject_reason as string | null) ?? null,
+        savedIdPath: (saved?.saved_id_path as string | null) ?? null,
+        docs: ((docRow?.doc_request as string | null) ?? "id") as "id" | "cor" | "both",
+        askedAt: (idRow.id_rejected_at as string | null) ?? null,
+      }
     }
   }
 
@@ -72,7 +81,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         </section>
 
         <div className="space-y-4">
-          {idFix && order.store && <ReplacePreorderId orderId={order.id} storeId={order.store.id} userId={user.id} reason={idFix.reason} savedIdPath={idFix.savedIdPath} />}
+          {idFix && order.store && <ReplacePreorderId orderId={order.id} storeId={order.store.id} userId={user.id} reason={idFix.reason} savedIdPath={idFix.savedIdPath} docs={idFix.docs} askedAt={idFix.askedAt} />}
           {order.store && !(["completed", "cancelled", "refunded"] as string[]).includes(order.status) && <ShopClosedNotice storeId={order.store.id} storeName={order.store.name} />}
           {/* Part-paid: what's left and how to pay it, until it's fully paid */}
           {order.amountPaid != null && order.amountPaid > 0 && order.amountPaid < order.total && (

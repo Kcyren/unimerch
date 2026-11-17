@@ -1,7 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import { BadgeCheck, Clock, Download, IdCard, Loader2, Send, ShieldAlert, X } from "lucide-react"
+import { BadgeCheck, BellRing, Check, Clock, Download, IdCard, Loader2, Send, ShieldAlert, X } from "lucide-react"
+import { toast } from "@/components/ui/toaster"
 import { createClient } from "@/lib/supabase/client"
 import { getBuyerIdentity, type BuyerIdentity } from "@/app/store-order-actions"
 import type { ModuleKey } from "@/lib/modules"
@@ -30,15 +31,41 @@ export function BuyerIdCheck({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [info, setInfo] = useState<BuyerIdentity | null>(null)
-  // Ask the buyer for an I.D. instead of cancelling (scripts/67)
-  const [askReason, setAskReason] = useState("Please send a clear photo of your school I.D. so we can release this item.")
+  // Ask any buyer (verified too) for their I.D., COR or both instead of cancelling (scripts/67, 70)
+  const [askDocs, setAskDocs] = useState<DocKind>("id")
+  const [askReason, setAskReason] = useState("")
   const [asking, setAsking] = useState(false)
-  async function askForId() {
+  async function askForDocs() {
     setAsking(true); setError(null)
-    const { error: err } = await createClient().rpc("reject_preorder_id", { p_order: orderId, p_reason: askReason.trim() })
+    const supabase = createClient()
+    const reason = askReason.trim() || DEFAULT_REASON[askDocs]
+    const { error: first } = await supabase.rpc("request_buyer_documents", { p_order: orderId, p_docs: askDocs, p_reason: reason })
+    let message = first?.message ?? null
+    // Before scripts/70: only an I.D. can be asked for
+    if (first && (first.code === "PGRST202" || /request_buyer_documents/.test(first.message))) {
+      if (askDocs !== "id") message = "Asking for a COR needs scripts/70_document_requests.sql. Ask the admin to run it in Supabase."
+      else message = (await supabase.rpc("reject_preorder_id", { p_order: orderId, p_reason: reason })).error?.message ?? null
+    }
     setAsking(false)
-    if (err) { setError(/pending/.test(err.message) ? "Only a pending order can ask for an I.D." : err.message); return }
-    setInfo((i) => i && { ...i, idStatus: "rejected", idReason: askReason.trim() })
+    if (message) { setError(/pending|open order/.test(message) ? "Only an open order can ask for documents." : message); return }
+    setInfo((i) => i && { ...i, idStatus: "rejected", idReason: reason, docRequest: askDocs, idRequestedAt: new Date().toISOString() })
+    setAskReason("")
+    toast({ title: `Asked the buyer for ${WHAT[askDocs]}`, description: "They were notified and have 3 days to send it." })
+  }
+  async function remind() {
+    setAsking(true); setError(null)
+    const { error: err } = await createClient().rpc("remind_document_request", { p_order: orderId })
+    setAsking(false)
+    if (err) { setError(err.code === "PGRST202" ? "Reminders need scripts/70_document_requests.sql." : err.message); return }
+    toast({ title: "Reminder sent to the buyer" })
+  }
+  async function accept() {
+    setAsking(true); setError(null)
+    const { data, error: err } = await createClient().from("orders").update({ id_status: "approved" }).eq("id", orderId).select("id")
+    setAsking(false)
+    if (err || !data?.length) { setError(err?.message ?? "The order changed in the meantime. Close and open this again."); return }
+    setInfo((i) => i && { ...i, idStatus: "approved" })
+    toast({ title: "Documents accepted" })
   }
 
   async function show() {
@@ -104,26 +131,61 @@ export function BuyerIdCheck({
                 {(info.verified || !info.orderIdPath) && <DocPreview label="Verified I.D." url={info.idUrl} path={info.idPath} />}
                 {info.corPath && <DocPreview label="Certificate of Registration (COR)" url={info.corUrl} path={info.corPath} />}
                 {info.orderIdPath && info.idStatus !== "rejected" && <DocPreview label="I.D. sent with this order" url={info.orderIdUrl} path={info.orderIdPath} />}
+                {info.orderCorPath && info.idStatus !== "rejected" && <DocPreview label="COR sent with this order" url={info.orderCorUrl} path={info.orderCorPath} />}
                 {info.savedIdPath && info.savedIdPath !== info.orderIdPath && <DocPreview label="I.D. saved in their account" url={info.savedIdUrl} path={info.savedIdPath} />}
 
-                {/* Not verified: ask for an I.D. instead of cancelling the order */}
-                {!info.verified && (info.idStatus === "rejected" ? (
-                  <p className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
-                    <Clock className="mt-0.5 size-4 shrink-0" />
-                    <span><span className="font-semibold">Waiting for the buyer&apos;s I.D.</span> They were notified{info.idReason ? <>: &ldquo;{info.idReason}&rdquo;</> : "."} They have 3 days to send it from their order page.</span>
-                  </p>
-                ) : (
-                  <div className="rounded-xl border border-border p-3">
-                    <p className="text-xs font-semibold">{info.orderIdPath ? "Not the right I.D.? Ask for a new one" : "Ask the buyer to upload an I.D."}</p>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">The order stays open. The buyer is notified and can upload it from their order page.</p>
-                    <textarea value={askReason} onChange={(e) => setAskReason(e.target.value)} rows={2} maxLength={300} aria-label="Message to the buyer"
-                      className="mt-2 w-full rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs" />
-                    <button type="button" onClick={askForId} disabled={asking || !askReason.trim()}
-                      className="mt-2 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-primary/40 text-sm font-semibold text-primary hover:bg-primary/5 disabled:opacity-50">
-                      {asking ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}{info.orderIdPath ? "Ask for a new I.D." : "Ask for an I.D."}
+                {/* Waiting for what the shop asked for */}
+                {info.idStatus === "rejected" ? (
+                  <div className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+                    <p className="flex items-start gap-2">
+                      <Clock className="mt-0.5 size-4 shrink-0" />
+                      <span>
+                        <span className="font-semibold">Waiting for {WHAT[(info.docRequest as DocKind | null) ?? "id"]}</span>
+                        {info.idReason && <> · &ldquo;{info.idReason}&rdquo;</>}
+                        <span className="mt-0.5 block font-medium">{info.idRequestedAt ? timeLeft(info.idRequestedAt) : "No reply in time. The order is paid, so decide: refund it or keep waiting."}</span>
+                      </span>
+                    </p>
+                    <button type="button" onClick={remind} disabled={asking}
+                      className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-400/60 px-3 font-semibold hover:bg-amber-100 disabled:opacity-50 dark:hover:bg-amber-500/15">
+                      {asking ? <Loader2 className="size-3.5 animate-spin" /> : <BellRing className="size-3.5" />}Send a reminder
                     </button>
                   </div>
-                ))}
+                ) : (
+                  <>
+                    {/* The buyer sent what was asked for: accept it, or ask again below */}
+                    {info.docRequest && info.idStatus === "pending" && (info.orderIdPath || info.orderCorPath) && (
+                      <div className="rounded-xl border border-emerald-300/60 bg-emerald-50 p-3 text-xs text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
+                        <p className="font-semibold">The buyer sent {WHAT[info.docRequest as DocKind] ?? "the documents"} you asked for.</p>
+                        <button type="button" onClick={accept} disabled={asking}
+                          className="mt-2 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">
+                          {asking ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}Accept — it matches
+                        </button>
+                      </div>
+                    )}
+                    {/* Optional: only when the shop wants a newer photo, or the buyer has none on file */}
+                    <details className="group rounded-xl border border-border p-3" open={!info.verified && !info.orderIdPath && !info.savedIdPath}>
+                      <summary className="cursor-pointer list-none text-xs font-semibold text-primary marker:hidden">
+                        {info.verified || info.orderIdPath || info.savedIdPath ? "Ask for a newer I.D. or COR (optional)" : "Ask the buyer for their documents"}
+                      </summary>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">The order stays open. The buyer is notified and has 3 days to send it from their order page.</p>
+                      <div role="radiogroup" aria-label="What should the buyer send?" className="mt-2 grid grid-cols-3 gap-1 rounded-lg bg-muted/60 p-1">
+                        {(["id", "cor", "both"] as const).map((k) => (
+                          <button key={k} type="button" role="radio" aria-checked={askDocs === k} onClick={() => setAskDocs(k)}
+                            className={cn("rounded-md py-1.5 text-xs font-semibold", askDocs === k ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+                            {k === "id" ? "I.D." : k === "cor" ? "COR" : "I.D. + COR"}
+                          </button>
+                        ))}
+                      </div>
+                      <textarea value={askReason} onChange={(e) => setAskReason(e.target.value)} rows={2} maxLength={300} aria-label="Message to the buyer"
+                        placeholder={DEFAULT_REASON[askDocs]}
+                        className="mt-2 w-full rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs" />
+                      <button type="button" onClick={askForDocs} disabled={asking}
+                        className="mt-2 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-primary/40 text-sm font-semibold text-primary hover:bg-primary/5 disabled:opacity-50">
+                        {asking ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}Ask for {WHAT[askDocs]}
+                      </button>
+                    </details>
+                  </>
+                )}
 
                 {onChecked && (info.verified || (info.orderIdPath && info.idStatus !== "rejected")) && (
                   <button type="button" disabled={checked}
@@ -139,6 +201,23 @@ export function BuyerIdCheck({
       )}
     </>
   )
+}
+
+type DocKind = "id" | "cor" | "both"
+const WHAT: Record<DocKind, string> = { id: "their I.D.", cor: "their COR", both: "their I.D. and COR" }
+const DEFAULT_REASON: Record<DocKind, string> = {
+  id: "Please send a clear photo of your school I.D. so we can release this item.",
+  cor: "Please send a clear photo of your current COR (Certificate of Registration).",
+  both: "Please send clear photos of your school I.D. and your current COR.",
+}
+/** "2 days 5 hrs left (until Nov 20, 3:00 PM)": the buyer has 3 days from when the shop asked */
+function timeLeft(askedAt: string) {
+  const until = new Date(new Date(askedAt).getTime() + 3 * 86_400_000)
+  const ms = until.getTime() - Date.now()
+  if (ms <= 0) return "Time is up. An unpaid order is cancelled automatically."
+  const days = Math.floor(ms / 86_400_000), hours = Math.floor((ms % 86_400_000) / 3_600_000)
+  const when = until.toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+  return `${days ? `${days} day${days === 1 ? "" : "s"} ` : ""}${hours} hr${hours === 1 ? "" : "s"} left (until ${when})`
 }
 
 function DocPreview({ label, url, path }: { label: string; url: string | null; path: string | null }) {

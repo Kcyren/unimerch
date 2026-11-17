@@ -322,7 +322,11 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
     setProfile({ role: "", full_name: ctx.fullName, email: ctx.email })
     // Overdue pre-orders are discarded (and charged) while the list loads; when any were, the list
     // is fetched again so it shows them cancelled (no-op before scripts/29)
-    const expiring = supabase.rpc("expire_overdue_preorders").then(({ data }) => Number(data) || 0, () => 0)
+    // Same for orders whose buyer didn't send the documents asked for within 3 days (scripts/70)
+    const expiring = Promise.all([
+      supabase.rpc("expire_overdue_preorders").then(({ data }) => Number(data) || 0, () => 0),
+      supabase.rpc("expire_document_requests").then(({ data }) => Number(data) || 0, () => 0),
+    ]).then(([a, b]) => a + b)
 
     // One request returns up to 1000 lines: newest orders first, so only the oldest history is left
     // out (sorting by the random order id dropped random orders). The pre-order details come in the

@@ -124,7 +124,9 @@ with checks(script, what, applied) as (values
   ('68_interest_checks_skip_review.sql', 'interest checks go live without BAO review',
      to_regprocedure('public.guard_product_self_approval()') is not null),
   ('69_transfer_main_admin.sql',    '"Make Main Admin" hands over in one step',
-     to_regprocedure('public.transfer_main_admin(uuid,uuid,text[])') is not null)
+     to_regprocedure('public.transfer_main_admin(uuid,uuid,text[])') is not null),
+  ('70_document_requests.sql',     'shops can ask any buyer for an I.D., COR or both',
+     to_regprocedure('public.request_buyer_documents(uuid,text,text)') is not null)
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,
