@@ -97,7 +97,7 @@ export function NotificationBell({ tone = "light", showAll = true }: { tone?: "l
       <button
         type="button"
         onClick={() => { setOpen((o) => !o); if (!open) load() }}
-        aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
+        aria-label={unread ? `Notifications, ${unread > 9 ? "9+" : unread} unread` : "Notifications"}
         aria-expanded={open}
         className={cn(
           "relative rounded-lg p-2 transition-colors active:scale-95",
@@ -106,7 +106,7 @@ export function NotificationBell({ tone = "light", showAll = true }: { tone?: "l
       >
         <Bell className="size-5" />
         {unread > 0 && (
-          <span className="absolute right-0.5 top-0.5 flex min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold leading-4 text-primary">
+          <span className="absolute right-0.5 top-0.5 flex min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold leading-4 text-neutral-950">
             {unread > 9 ? "9+" : unread}
           </span>
         )}

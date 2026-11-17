@@ -28,10 +28,10 @@ export function MessagesLink() {
 
   return (
     <Link href="/marketplace/messages" className="relative rounded-lg p-2 text-primary-foreground/80 transition-colors hover:bg-primary-foreground/10 active:scale-95"
-      aria-label={unread ? `Messages, ${unread} unread` : "Messages"}>
+      aria-label={unread ? `Messages, ${unread > 9 ? "9+" : unread} unread` : "Messages"}>
       <MessageCircle className="size-5" />
       {unread > 0 && (
-        <span className="absolute right-0.5 top-0.5 flex min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold leading-4 text-primary">
+        <span className="absolute right-0.5 top-0.5 flex min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold leading-4 text-neutral-950">
           {unread > 9 ? "9+" : unread}
         </span>
       )}
