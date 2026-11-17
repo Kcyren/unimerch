@@ -65,7 +65,7 @@ export default async function SellerStorefrontPage({ params, searchParams }: Pro
   // actions. Verified students / faculty / staff on store dashboards shop here like any buyer.
   const memberships = user ? await getMyMemberships(user.id) : []
   const primary = primaryDashboard(memberships)
-  const shops = !primary || canShopAsMember(user ? await getProfileRow(user.id) : null, memberships.map((m) => m.module))
+  const shops = !primary || canShopAsMember(user ? await getProfileRow(user.id) : null, memberships.map((m) => m.module), user)
   const sellerCtx = primary && !shops ? await requireDashboard(primary.module) : null
 
   const base = storefrontHref(storefront.id)

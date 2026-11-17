@@ -73,6 +73,8 @@ async function insertOrganization(formData: FormData) {
       password,
       email_confirm: true,
       user_metadata: { full_name: adminName, affiliation: "external", campus },
+      // A store login: it runs the organization and can never shop (lib/member-shopping.ts)
+      app_metadata: { store_login: true },
     })
     if (createError || !created.user) throw new Error(createError?.message ?? "Failed to create the login.")
     mainAdminId = created.user.id

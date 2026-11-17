@@ -46,8 +46,8 @@ async function submitOrderImpl(args: {
   // Verification Admin and BAO accounts oversee the stores and don't buy.
   const memberModules = ((memberRows ?? []) as { dashboards: { module: string } | { module: string }[] | null }[])
     .flatMap((r) => (Array.isArray(r.dashboards) ? r.dashboards : r.dashboards ? [r.dashboards] : []).map((d) => d.module))
-  if (!canShopAsMember(buyer, memberModules)) {
-    throw new Error("Verification Admin and BAO accounts can't place orders. Use a regular buyer account to buy.")
+  if (!canShopAsMember(buyer, memberModules, user)) {
+    throw new Error("This account runs a store or an office and can't place orders. Sign in with your own account to buy.")
   }
   if (buyer?.account_status === "suspended" || buyer?.account_status === "banned") {
     throw new Error("Your account is restricted and can't place orders. Contact the Verification Admin.")

@@ -130,7 +130,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         )}
 
         {/* CTA cards — buyers, and store members who also shop (lib/member-shopping.ts) */}
-        {canShopAsMember(resolved, dashboards.map((d) => d.module)) && (
+        {canShopAsMember(resolved, dashboards.map((d) => d.module), user) && (
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <Card className="border-primary/10 transition-shadow hover:shadow-md">
             <CardHeader>

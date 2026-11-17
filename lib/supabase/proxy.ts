@@ -127,7 +127,7 @@ export async function updateSession(request: NextRequest) {
       )
       // Members of store dashboards also shop with their own account: no redirect for them.
       // Otherwise the first dashboard, in the same order as DASHBOARD_PRIORITY in lib/modules.ts.
-      primaryModule = canShopAsMember(profile, [...modules]) ? undefined : KNOWN.find((m) => modules.has(m))
+      primaryModule = canShopAsMember(profile, [...modules], { email: typeof claims?.email === "string" ? claims.email : null, app_metadata: (claims?.app_metadata ?? null) as Record<string, unknown> | null }) ? undefined : KNOWN.find((m) => modules.has(m))
       supabaseResponse.cookies.set('um_dash', `${user.id}:${primaryModule ?? '-'}`, {
         maxAge: 300, path: '/', httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production',
       })

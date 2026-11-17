@@ -52,6 +52,8 @@ async function createCashierBranchImpl(formData: FormData) {
     const admin = createAdminClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } })
     const { data: created, error } = await admin.auth.admin.createUser({
       email, password, email_confirm: true, user_metadata: { full_name: adminName, affiliation: "staff", campus },
+      // A store login: it runs the branch and can never shop (lib/member-shopping.ts)
+      app_metadata: { store_login: true },
     })
     if (error || !created.user) throw new Error(error?.message ?? "Failed to create the login.")
     mainAdminId = created.user.id

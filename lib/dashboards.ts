@@ -92,8 +92,8 @@ export async function requireDashboard(module: ModuleKey, perm: string | null = 
     isMain: current.isMain,
     permissions: current.permissions,
     dashboards: memberships.map(({ id, module, name, storeId, isMain }) => ({ id, module, name, storeId, isMain })),
-    canShop: canShopAsMember(profile, memberships.map((m) => m.module)),
-    verifyToShop: couldShopOnceVerified(profile, memberships.map((m) => m.module)),
+    canShop: canShopAsMember(profile, memberships.map((m) => m.module), user),
+    verifyToShop: couldShopOnceVerified(profile, memberships.map((m) => m.module), user),
   }
 }
 
