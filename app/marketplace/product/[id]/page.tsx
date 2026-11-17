@@ -20,7 +20,7 @@ import { untilLabel } from "@/lib/manila-time"
 
 const BADGE_STYLES: Record<string, string> = {
   "Available":      "bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30",
-  "Pre-Order":      "bg-gold/15 text-amber-700 dark:text-amber-300 border border-gold/30",
+  "Pre-Order":      "bg-gold/15 text-amber-800 dark:text-amber-300 border border-gold/30",
   "Interest Check": "bg-primary/10 text-primary border border-primary/20",
   "Sold Out":       "bg-muted text-muted-foreground border border-border",
 }

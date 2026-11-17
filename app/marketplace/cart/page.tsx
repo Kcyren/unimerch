@@ -14,7 +14,7 @@ import { toast } from "@/components/ui/toaster"
 
 const BADGE_STYLES: Record<string, string> = {
   "Available": "bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300",
-  "Pre-Order": "bg-gold/15 text-amber-700 border border-gold/30 dark:text-gold",
+  "Pre-Order": "bg-gold/15 text-amber-800 border border-gold/30 dark:text-gold",
   "Interest Check": "bg-primary/10 text-primary border border-primary/20",
   "Sold Out": "bg-muted text-muted-foreground border border-border",
 }

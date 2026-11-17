@@ -78,7 +78,7 @@ export default async function AdminPage() {
                   <span>
                     <strong className="text-foreground">{people.get(l.actor_id ?? "")?.full_name ?? "Admin"}</strong>{" "}
                     {(ACTION_LABELS[l.action] ?? l.action).toLowerCase()}
-                    {l.user_id && <> · <Link href={`/admin/users/${l.user_id}`} className="text-primary hover:underline">{people.get(l.user_id)?.full_name ?? "user"}</Link></>}
+                    {l.user_id && <> · <Link href={`/admin/users/${l.user_id}`} className="text-primary underline underline-offset-2">{people.get(l.user_id)?.full_name ?? "user"}</Link></>}
                   </span>
                   <span>{formatDateTime(l.created_at)}</span>
                 </li>

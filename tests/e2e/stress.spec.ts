@@ -65,8 +65,8 @@ test("20 store categories with long names stay tidy, and can all be deleted", as
   const cats = buyer.getByRole("navigation", { name: "Seller categories" })
   await expect(cats.getByText(names[19])).toBeAttached()
   // Every category shows with its count; empty ones say so instead of disappearing
-  await expect(cats.getByRole("link", { name: `${names[19]}, 1 product` })).toBeAttached()
-  await expect(cats.getByRole("link", { name: `${names[0]}, no products yet` })).toBeAttached()
+  await expect(cats.getByRole("link", { name: `${names[19]} 1 product`, exact: true })).toBeAttached()
+  await expect(cats.getByRole("link", { name: `${names[0]} 0 products`, exact: true })).toBeAttached()
   await noSideScroll(buyer, "Storefront with 20 categories")
   const vp = buyer.viewportSize()!
   const grid = await buyer.locator("#storefront-products").boundingBox()
