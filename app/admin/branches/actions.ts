@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache"
 import { assertDashboard } from "@/lib/dashboards"
 import { logAudit } from "@/lib/admin"
 import { notifyUserFromServer } from "@/lib/notify-server"
+import { buyerAccessWanted, recordFirstBuyerAccess } from "@/lib/member-shopping-server"
 import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
 import { cashierBranchName, type CashierScope } from "@/lib/branch-names"
 import { STORE_CAMPUSES, getCollege } from "@/lib/campus-catalog"
@@ -85,6 +86,9 @@ async function createCashierBranchImpl(formData: FormData) {
     .from("dashboard_members")
     .insert({ dashboard_id: dashboard.id, user_id: mainAdminId, is_main: true, added_by: actorId })
   if (memberError) throw new Error(memberError.message)
+
+  // "Buyer account" setting (scripts/72): a new login never buys; an existing account gets the box
+  await recordFirstBuyerAccess(supabase, mainAdminId, adminMode === "existing" ? buyerAccessWanted(formData) : false)
 
   await notifyUserFromServer(mainAdminId, `You're now the Main Admin of ${name}`, "Your Supply Office branch dashboard is ready. Open it from your account menu.", `/dashboards/switch?id=${dashboard.id}`)
   await logAudit(supabase, actorId, { userId: mainAdminId, action: "cashier_branch_created", reason: `${name} — Main Admin ${email}` })

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { CheckCircle2, Crown, ExternalLink, Plus, Search, Store, Users } from "lucide-react"
 import { updateSellerStatus } from "../verification-actions"
 import { appointMainAdmin } from "@/app/dashboard-actions"
+import { BuyerAccessChoice } from "@/components/management/buyer-access"
 import { formatDateTime, profilesById } from "@/lib/admin"
 import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
 import { cn } from "@/lib/utils"
@@ -175,11 +176,12 @@ export default async function OrganizationsPage({ searchParams }: { searchParams
                 <p className="flex items-center gap-1.5 text-muted-foreground"><Users className="size-3.5" /> {o.dashboard_members.length} member{o.dashboard_members.length === 1 ? "" : "s"} · created {formatDateTime(o.created_at)}</p>
               </div>
 
-              <ActionForm action={appointMainAdmin} className="mt-3 flex gap-2">
+              <ActionForm action={appointMainAdmin} successMessage="Main Admin saved." className="mt-3 flex flex-wrap gap-2">
                 <input type="hidden" name="dashboard_id" value={o.id} />
                 <input name="email" type="email" required placeholder={main ? "Replace Main Admin (email)" : "Appoint Main Admin (email)"}
                   className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-xs" />
                 <button type="submit" className="h-8 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-muted">Save</button>
+                <BuyerAccessChoice compact />
               </ActionForm>
 
               <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">

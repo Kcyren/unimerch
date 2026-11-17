@@ -11,6 +11,7 @@ import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
 import { STORE_CAMPUSES, collegesFor } from "@/lib/campus-catalog"
 import { CASHIER_SCOPE_LABELS, cashierBranchName, type CashierScope } from "@/lib/branch-names"
 import { unwrap } from "@/lib/action-result"
+import { BuyerAccessChoice } from "@/components/management/buyer-access"
 
 /** Verification Admin: create a Cashier branch for a campus (whole campus, one department, or centralized). */
 export function CreateCashierBranchForm() {
@@ -100,6 +101,9 @@ export function CreateCashierBranchForm() {
       <div className="space-y-1.5">
         <Label htmlFor="email">{adminMode === "existing" ? "Account email *" : "Login email *"}</Label>
         <Input id="email" name="email" type="email" placeholder="name@sorsu.edu.ph" required />
+        {adminMode === "existing" ? <BuyerAccessChoice /> : (
+          <p className="text-xs text-muted-foreground">A new login is for work only: it can never buy.</p>
+        )}
       </div>
       {adminMode === "new" && (
         <div className="space-y-1.5">

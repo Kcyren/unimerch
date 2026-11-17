@@ -7,6 +7,7 @@ import { assertDashboard } from "@/lib/dashboards"
 import { attempt } from "@/lib/action-result"
 import { logAudit } from "@/lib/admin"
 import { notifyUserFromServer } from "@/lib/notify-server"
+import { buyerAccessWanted, recordFirstBuyerAccess } from "@/lib/member-shopping-server"
 import { STORE_CAMPUSES, effectiveCampus, getCollege } from "@/lib/campus-catalog"
 import type { Campus } from "@/lib/roles"
 
@@ -105,6 +106,10 @@ async function insertOrganization(formData: FormData) {
     }
     throw err
   }
+
+  // "Buyer account" setting (scripts/72): a new login never buys; an existing account gets the box,
+  // unless it already has a setting from another dashboard
+  await recordFirstBuyerAccess(supabase, mainAdminId, adminMode === "existing" ? buyerAccessWanted(formData) : false)
 
   await notifyUserFromServer(mainAdminId, `You're now the Main Admin of ${orgName}`,
     "Your Seller Dashboard is ready. Open it from your account menu to set up your storefront and add products.", "/")

@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { createOrganization } from "@/app/admin/sellers/actions"
+import { BuyerAccessChoice } from "@/components/management/buyer-access"
 import { CampusCollegeProgramFields, type CampusCollegeProgram } from "@/components/forms/campus-college-program"
 
 const ORG_CATEGORIES = [
@@ -136,6 +137,9 @@ export function CreateSellerForm() {
         <Input id="email" name="email" type="email" placeholder="name@sorsu.edu.ph" required />
         {adminMode === "existing" && (
           <p className="text-xs text-muted-foreground">The person must already have a UniMerch account.</p>
+        )}
+        {adminMode === "existing" ? <BuyerAccessChoice /> : (
+          <p className="text-xs text-muted-foreground">A new login is for work only: it can never buy.</p>
         )}
       </div>
 

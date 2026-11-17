@@ -7,7 +7,9 @@ import { PageHeading } from "@/components/management/dashboard-ui"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { DocumentPreview, ProfileDetails } from "@/components/admin/profile-details"
 import { DeleteUserButton } from "@/components/admin/delete-user-button"
-import { Building2, Crown, History, ClipboardList, ShieldCheck, UserX } from "lucide-react"
+import { Building2, Crown, History, ClipboardList, ShieldCheck, ShoppingBag, UserX } from "lucide-react"
+import { BuyerAccessBadge } from "@/components/management/buyer-access"
+import { decideBuyerAccessRequest, setBuyerAccess } from "@/app/buyer-access-actions"
 import { createMissingProfile, updateAccountStatus } from "../../verification-actions"
 import { createClient as createServiceClient } from "@supabase/supabase-js"
 import { ACTION_LABELS, formatDateTime, profilesById, signedDocUrl } from "@/lib/admin"
@@ -78,15 +80,21 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
   if (!user && service) user = (await profilesById(service, [id])).get(id)
   if (!user) return <MissingProfile ctx={ctx} id={id} />
 
-  const [changes, logs, requests, memberships] = await Promise.all([
+  const [changes, logs, requests, memberships, access, accessRequests] = await Promise.all([
     supabase.from("profile_change_log").select("id, changed_by, field, old_value, new_value, created_at").eq("user_id", id).order("created_at", { ascending: false }).limit(100),
     supabase.from("verification_audit_log").select("id, actor_id, action, reason, created_at").eq("user_id", id).order("created_at", { ascending: false }).limit(50),
     supabase.from("verification_requests").select("id, status, claimed_affiliation, created_at, document_url, cor_url").eq("user_id", id).order("created_at", { ascending: false }),
     supabase.from("dashboard_members").select("is_main, permissions, dashboards(id, module, name)").eq("user_id", id),
+    supabase.from("buyer_access").select("allowed, set_by, set_at").eq("user_id", id).maybeSingle(),
+    supabase.from("buyer_access_requests").select("id, want, reason, status, created_at").eq("user_id", id).order("created_at", { ascending: false }).limit(5),
   ])
+  const buyerAccess = access.error ? null : (access.data as { allowed: boolean; set_by: string | null; set_at: string } | null)
+  const pendingAccess = ((accessRequests.data ?? []) as { id: string; want: boolean; reason: string | null; status: string; created_at: string }[])
+    .find((r) => r.status === "pending") ?? null
   const dashboardsOfUser = ((memberships.data ?? []) as unknown as { is_main: boolean; permissions: string[] | null; dashboards: { id: string; module: ModuleKey; name: string } | null }[])
     .filter((m) => m.dashboards)
   const people = await profilesById(supabase, [
+    ...(buyerAccess?.set_by ? [buyerAccess.set_by] : []),
     ...(changes.data ?? []).map((c) => c.changed_by),
     ...(logs.data ?? []).map((l) => l.actor_id),
   ])
@@ -158,6 +166,67 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
               )}
             </CardContent>
           </Card>
+
+          {(dashboardsOfUser.length > 0 || buyerAccess || pendingAccess) && (
+            <Card id="buyer-account">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 font-serif text-base"><ShoppingBag className="size-4 text-primary" />Buyer account</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                {access.error ? (
+                  <p className="text-muted-foreground">Run <code>scripts/72_buyer_access.sql</code> to manage buyer accounts.</p>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <BuyerAccessBadge allowed={buyerAccess?.allowed} />
+                      {!buyerAccess && <span className="text-xs text-muted-foreground">Not set yet (the older rule applies)</span>}
+                      {buyerAccess && (
+                        <span className="text-xs text-muted-foreground">
+                          Set by {buyerAccess.set_by ? who(buyerAccess.set_by) : "setup"} · {formatDateTime(buyerAccess.set_at)}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Yes: they also shop and switch between &ldquo;My buyer account&rdquo; and &ldquo;My work&rdquo;. No: work only.
+                      This one setting counts for every dashboard they&apos;re on.
+                    </p>
+                    {pendingAccess && (
+                      <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs dark:border-amber-700 dark:bg-amber-950/30">
+                        <p className="font-semibold text-foreground">
+                          Request: {pendingAccess.want ? "turn on their buyer account" : "make the account work only"}
+                        </p>
+                        {pendingAccess.reason && <p className="mt-1 text-muted-foreground">&ldquo;{pendingAccess.reason}&rdquo;</p>}
+                        <p className="mt-1 text-muted-foreground">{formatDateTime(pendingAccess.created_at)}</p>
+                        <div className="mt-2 flex gap-2">
+                          <ActionForm action={decideBuyerAccessRequest} successMessage="Request approved.">
+                            <input type="hidden" name="request_id" value={pendingAccess.id} />
+                            <input type="hidden" name="decision" value="approve" />
+                            <button type="submit" className="h-8 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90">Approve</button>
+                          </ActionForm>
+                          <ActionForm action={decideBuyerAccessRequest} successMessage="Request declined." confirmMessage="Decline this request?">
+                            <input type="hidden" name="request_id" value={pendingAccess.id} />
+                            <input type="hidden" name="decision" value="decline" />
+                            <button type="submit" className="h-8 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-muted">Decline</button>
+                          </ActionForm>
+                        </div>
+                      </div>
+                    )}
+                    <ActionForm action={setBuyerAccess}
+                      successMessage={buyerAccess?.allowed ? "Buyer account turned off." : "Buyer account turned on."}
+                      confirmMessage={buyerAccess?.allowed
+                        ? `Turn off ${user.full_name || "this person"}'s buyer account? They'll use this account for work only.`
+                        : `Turn on ${user.full_name || "this person"}'s buyer account? They'll also be able to shop with it.`}>
+                      <input type="hidden" name="user_id" value={user.id} />
+                      <input type="hidden" name="allowed" value={buyerAccess?.allowed ? "no" : "yes"} />
+                      <button type="submit" className="h-8 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-muted">
+                        {buyerAccess?.allowed ? "Turn off (work only)" : "Turn on buyer account"}
+                      </button>
+                    </ActionForm>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          )}
 
           <Card>
             <CardHeader><CardTitle className="flex items-center gap-2 font-serif text-base"><Building2 className="size-4 text-primary" />Dashboard memberships</CardTitle></CardHeader>

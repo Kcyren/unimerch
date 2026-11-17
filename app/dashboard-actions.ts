@@ -8,6 +8,7 @@ import { getMemberships } from "@/lib/dashboards"
 import { logAudit } from "@/lib/admin"
 import { notifyUserFromServer } from "@/lib/notify-server"
 import { MODULES, grantablePages, type ModuleKey } from "@/lib/modules"
+import { buyerAccessWanted, recordFirstBuyerAccess } from "@/lib/member-shopping-server"
 
 /**
  * Member management for any dashboard. Only that dashboard's Main Admin may manage its members.
@@ -63,9 +64,12 @@ async function addMemberImpl(formData: FormData) {
   })
   if (error) throw new Error(error.code === "23505" ? "That user is already a member of this dashboard." : error.message)
 
+  const kept = await recordFirstBuyerAccess(supabase, target.id, buyerAccessWanted(formData), target.full_name)
+
   await logAudit(supabase, actorId, { userId: target.id, action: "member_added", reason: `${dashboard.name}: ${permissions.join(", ") || "no pages"}` })
   await notifyUserFromServer(target.id, `You were added to ${dashboard.name}`, "Open your dashboard from your account menu.", `/dashboards/switch?id=${dashboardId}`)
   revalidate(dashboard.module)
+  return kept ? { message: `Member added. ${kept}` } : undefined
 }
 
 async function updateMemberPermissionsImpl(formData: FormData) {
@@ -148,9 +152,11 @@ async function appointMainAdminImpl(formData: FormData) {
 
   const target = await findUser(supabase, email)
   await setMainAdmin(supabase, dashboardId, target.id, dashboard.module)
+  const kept = await recordFirstBuyerAccess(supabase, target.id, buyerAccessWanted(formData), target.full_name)
   await notifyUserFromServer(target.id, `You're now the Main Admin of ${dashboard.name}`, "You can manage its members and settings. Open it from your account menu.", `/dashboards/switch?id=${dashboardId}`)
   await logAudit(supabase, actorId, { userId: target.id, action: "main_admin_changed", reason: `${dashboard.name} → ${email}` })
   revalidate(dashboard.module)
+  return kept ? { message: `Main Admin set. ${kept}` } : undefined
 }
 
 // ── Exported actions: return ActionResult (lib/action-result.ts) instead of throwing ──

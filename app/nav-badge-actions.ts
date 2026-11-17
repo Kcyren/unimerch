@@ -10,8 +10,17 @@ import { createClient } from "@/lib/supabase/server"
 export async function getNavBadges(dashboardId: string): Promise<Record<string, number>> {
   try {
     const supabase = await createClient()
-    const { data, error } = await supabase.rpc("nav_badges", { p_dashboard: dashboardId })
-    return error || !data ? {} : (data as Record<string, number>)
+    const [{ data, error }, { data: dash }] = await Promise.all([
+      supabase.rpc("nav_badges", { p_dashboard: dashboardId }),
+      supabase.from("dashboards").select("module").eq("id", dashboardId).maybeSingle(),
+    ])
+    const badges = error || !data ? {} : { ...(data as Record<string, number>) }
+    // Verification Admin: buyer account requests wait on User Management (scripts/72)
+    if (dash?.module === "verification") {
+      const { count } = await supabase.from("buyer_access_requests").select("id", { count: "exact", head: true }).eq("status", "pending")
+      if (count) badges.users = (Number(badges.users) || 0) + count
+    }
+    return badges
   } catch {
     return {}
   }

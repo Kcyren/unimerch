@@ -73,6 +73,7 @@ function checkout(variants, { preorder = false, downpayment = 100 } = {}) {
     "@/lib/product-pricing": { PAYMENT_METHOD_MODE: { cash: "walk_in", gcash: "online" }, parsePaymentModes: () => ["walk_in", "online"] },
     "@/lib/variants": { loadVariants: async () => variants },
     "@/lib/member-shopping": { canShopAsMember: () => true },
+    "@/lib/member-shopping-server": { getBuyerAccess: async () => null },
     // No store sales running (scripts/53): every line keeps its normal price
     "@/lib/sales-data": { loadRunningSales: async () => new Map(), saleUnitsUsed: async () => ({ total: 0, mine: 0 }) },
     "@/lib/sales": { saleBlock: () => null, salePieces: (_s, q) => q, salePrice: (p) => p },

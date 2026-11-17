@@ -4,6 +4,7 @@ import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { getCurrentUser, requireUser } from "@/lib/auth"
 import { canShopAsMember, couldShopOnceVerified } from "@/lib/member-shopping"
+import { getMyBuyerAccess } from "@/lib/member-shopping-server"
 import { MODULES, MULTI_INSTANCE, canUse, type DashboardCtx, type DashboardSummary, type ModuleKey } from "@/lib/modules"
 
 type Supabase = Awaited<ReturnType<typeof createClient>>
@@ -55,9 +56,10 @@ export const getMyMemberships = cache(async (userId: string) => getMemberships(a
 export async function requireDashboard(module: ModuleKey, perm: string | null = null): Promise<DashboardCtx> {
   // Profile and memberships load side by side (both only need the user id)
   const user = await getCurrentUser()
-  const [{ id: userId, email, profile }, memberships] = await Promise.all([
+  const [{ id: userId, email, profile }, memberships, buyerAccess] = await Promise.all([
     requireUser(),
     user ? getMyMemberships(user.id) : Promise.resolve([]),
+    user ? getMyBuyerAccess(user.id) : Promise.resolve(null),
   ])
   const candidates = memberships.filter((m) => m.module === module)
   if (candidates.length === 0) redirect(`/dashboard?denied=${module}`)
@@ -92,8 +94,8 @@ export async function requireDashboard(module: ModuleKey, perm: string | null = 
     isMain: current.isMain,
     permissions: current.permissions,
     dashboards: memberships.map(({ id, module, name, storeId, isMain }) => ({ id, module, name, storeId, isMain })),
-    canShop: canShopAsMember(profile, memberships.map((m) => m.module), user),
-    verifyToShop: couldShopOnceVerified(profile, memberships.map((m) => m.module), user),
+    canShop: canShopAsMember(profile, memberships.map((m) => m.module), user, buyerAccess),
+    verifyToShop: couldShopOnceVerified(profile, memberships.map((m) => m.module), user, buyerAccess),
   }
 }
 

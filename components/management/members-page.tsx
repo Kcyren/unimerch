@@ -7,6 +7,8 @@ import { addMember, removeMember, transferMainAdmin, updateMemberPermissions } f
 import { MODULES, grantablePages, type DashboardCtx } from "@/lib/modules"
 import { profilesById } from "@/lib/admin"
 import { ActionForm } from "@/components/ui/action-form"
+import { BuyerAccessBadge, BuyerAccessChoice } from "@/components/management/buyer-access"
+import { buyerAccessById } from "@/lib/member-shopping-server"
 
 /** Members of a dashboard. Only rendered for the Main Admin (guarded by requireDashboard(module, "members")). */
 export async function MembersPage({ ctx }: { ctx: DashboardCtx }) {
@@ -16,7 +18,10 @@ export async function MembersPage({ ctx }: { ctx: DashboardCtx }) {
     supabase.rpc("dashboard_member_emails", { p_dashboard: ctx.dashboardId }),
   ])
   const members = (rows ?? []) as { user_id: string; is_main: boolean; permissions: string[] | null; created_at: string }[]
-  const people = await profilesById(supabase, members.map((m) => m.user_id))
+  const [people, access] = await Promise.all([
+    profilesById(supabase, members.map((m) => m.user_id)),
+    buyerAccessById(supabase, members.map((m) => m.user_id)),
+  ])
   const emails = new Map(((emailRows ?? []) as { user_id: string; email: string }[]).map((e) => [e.user_id, e.email]))
   const pages = grantablePages(ctx.module)
   const moduleName = MODULES[ctx.module].name
@@ -43,6 +48,7 @@ export async function MembersPage({ ctx }: { ctx: DashboardCtx }) {
             </label>
           ))}
         </div>
+        <BuyerAccessChoice />
         <button type="submit" className="mt-4 h-9 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
           Add member
         </button>
@@ -68,7 +74,10 @@ export async function MembersPage({ ctx }: { ctx: DashboardCtx }) {
                     )}
                   </p>
                   <p className="text-xs text-muted-foreground">{emails.get(m.user_id) ?? "—"}</p>
-                  <VerifiedBadge verified={person?.is_identity_verified} affiliation={person?.affiliation} className="mt-1" />
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                    <VerifiedBadge verified={person?.is_identity_verified} affiliation={person?.affiliation} />
+                    <BuyerAccessBadge allowed={access.get(m.user_id)} />
+                  </div>
                 </div>
                 {!m.is_main && (
                   <div className="flex gap-2">

@@ -7,6 +7,7 @@ import { validateFullName } from "@/lib/profile-rules"
 import { PAYMENT_METHOD_MODE, parsePaymentModes } from "@/lib/product-pricing"
 import { loadVariants } from "@/lib/variants"
 import { canShopAsMember } from "@/lib/member-shopping"
+import { getBuyerAccess } from "@/lib/member-shopping-server"
 import { loadRunningSales, saleUnitsUsed } from "@/lib/sales-data"
 import { saleBlock, salePieces, salePrice } from "@/lib/sales"
 
@@ -38,16 +39,17 @@ async function submitOrderImpl(args: {
   if (args.items.length === 0) throw new Error("Cart is empty")
 
   // Buyers need a real, complete profile and an account in good standing to order.
-  const [{ data: buyer }, { data: memberRows }] = await Promise.all([
+  const [{ data: buyer }, { data: memberRows }, buyerAccess] = await Promise.all([
     supabase.from("profiles").select("full_name, contact, account_status, is_identity_verified, affiliation, campus, department").eq("id", user.id).maybeSingle(),
     supabase.from("dashboard_members").select("dashboards(module)").eq("user_id", user.id),
+    getBuyerAccess(supabase, user.id),
   ])
-  // Plain accounts buy, and so do members of store dashboards (as themselves, with buyer rules).
-  // Verification Admin and BAO accounts oversee the stores and don't buy.
+  // Plain accounts buy. People on a dashboard buy only when their "Buyer account" setting is Yes
+  // (scripts/72); store logins never do.
   const memberModules = ((memberRows ?? []) as { dashboards: { module: string } | { module: string }[] | null }[])
     .flatMap((r) => (Array.isArray(r.dashboards) ? r.dashboards : r.dashboards ? [r.dashboards] : []).map((d) => d.module))
-  if (!canShopAsMember(buyer, memberModules, user)) {
-    throw new Error("This account runs a store or an office and can't place orders. Sign in with your own account to buy.")
+  if (!canShopAsMember(buyer, memberModules, user, buyerAccess)) {
+    throw new Error("This account is for work only and can't place orders. Ask the Verification Admin for a buyer account from My Account, or sign in with your own account.")
   }
   if (buyer?.account_status === "suspended" || buyer?.account_status === "banned") {
     throw new Error("Your account is restricted and can't place orders. Contact the Verification Admin.")

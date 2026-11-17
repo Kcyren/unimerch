@@ -35,7 +35,10 @@ export function ActionForm({
     async (_prev: ActionResult<unknown> | null, formData: FormData) => {
       const result = await action(formData)
       if (result.ok) {
-        if (successMessage) toast({ title: successMessage })
+        // An action may return { message } to say something more specific than successMessage
+        const own = result.data && typeof result.data === "object" && typeof (result.data as { message?: unknown }).message === "string"
+          ? (result.data as { message: string }).message : null
+        if (own || successMessage) toast({ title: own ?? successMessage! })
         if (resetOnSuccess) formRef.current?.reset()
       } else if (successMessage) {
         toast({ title: "That didn't work", description: result.error, variant: "error" })

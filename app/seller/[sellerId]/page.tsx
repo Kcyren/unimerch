@@ -3,6 +3,7 @@ import { notFound } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { getCurrentUser, getProfileRow } from "@/lib/auth"
 import { canShopAsMember } from "@/lib/member-shopping"
+import { getMyBuyerAccess } from "@/lib/member-shopping-server"
 import { MarketplaceChrome } from "@/components/marketplace/marketplace-chrome"
 import { ManagementShell } from "@/components/management/management-shell"
 import { getMyMemberships, requireDashboard } from "@/lib/dashboards"
@@ -65,7 +66,8 @@ export default async function SellerStorefrontPage({ params, searchParams }: Pro
   // actions. Verified students / faculty / staff on store dashboards shop here like any buyer.
   const memberships = user ? await getMyMemberships(user.id) : []
   const primary = primaryDashboard(memberships)
-  const shops = !primary || canShopAsMember(user ? await getProfileRow(user.id) : null, memberships.map((m) => m.module), user)
+  const shops = !primary || canShopAsMember(user ? await getProfileRow(user.id) : null, memberships.map((m) => m.module), user,
+    user ? await getMyBuyerAccess(user.id) : null)
   const sellerCtx = primary && !shops ? await requireDashboard(primary.module) : null
 
   const base = storefrontHref(storefront.id)

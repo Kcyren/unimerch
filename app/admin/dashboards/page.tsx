@@ -5,6 +5,7 @@ import { ManagementShell } from "@/components/management/management-shell"
 import { PageHeading } from "@/components/management/dashboard-ui"
 import { Building2, Crown, Users } from "lucide-react"
 import { appointMainAdmin } from "@/app/dashboard-actions"
+import { BuyerAccessChoice } from "@/components/management/buyer-access"
 import { MODULES, type ModuleKey } from "@/lib/modules"
 import { profilesById } from "@/lib/admin"
 import { ActionForm } from "@/components/ui/action-form"
@@ -62,6 +63,7 @@ export default async function DashboardsPage() {
                 <button type="submit" className="h-8 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90">
                   {mainProfile ? "Replace" : "Appoint"}
                 </button>
+                <BuyerAccessChoice compact />
               </ActionForm>
               <p className="mt-2 text-[11px] text-muted-foreground">The previous Main Admin stays on as a regular member.</p>
             </div>

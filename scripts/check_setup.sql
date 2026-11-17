@@ -128,7 +128,9 @@ with checks(script, what, applied) as (values
   ('70_document_requests.sql',     'shops can ask any buyer for an I.D., COR or both',
      to_regprocedure('public.request_buyer_documents(uuid,text,text)') is not null),
   ('71_store_logins.sql',         'store logins (Supply Office, branches, organizations) are tagged and never buy',
-     exists (select 1 from auth.users where raw_app_meta_data ->> 'store_login' = 'true'))
+     exists (select 1 from auth.users where raw_app_meta_data ->> 'store_login' = 'true')),
+  ('72_buyer_access.sql',         'one "Buyer account: Yes / No" setting per person on a dashboard',
+     to_regclass('public.buyer_access') is not null and to_regprocedure('public.decide_buyer_access_request(uuid,boolean)') is not null)
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,

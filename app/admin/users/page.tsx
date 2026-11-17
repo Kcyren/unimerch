@@ -16,6 +16,7 @@ const FILTERS = [
   { key: "guest",      label: "Guests" },
   { key: "staff",      label: "Dashboard members" },
   { key: "restricted", label: "Flagged / suspended / banned" },
+  { key: "buyer-requests", label: "Buyer account requests" },
 ] as const
 
 const ACCOUNT_STYLES: Record<string, string> = {
@@ -45,6 +46,10 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   }
   if (filter === "staff") query = query.in("id", [...membershipsByUser.keys()].length ? [...membershipsByUser.keys()] : ["00000000-0000-0000-0000-000000000000"])
   if (filter === "restricted") query = query.in("account_status", ["suspended", "flagged", "banned"])
+  // People asking to turn their buyer account on or off (scripts/72)
+  const { data: requestRows } = await supabase.from("buyer_access_requests").select("user_id").eq("status", "pending")
+  const requesting = ((requestRows ?? []) as { user_id: string }[]).map((r) => r.user_id)
+  if (filter === "buyer-requests") query = query.in("id", requesting.length ? requesting : ["00000000-0000-0000-0000-000000000000"])
   const term = q.trim().replace(/[,()]/g, "")
   if (term) query = query.or(`full_name.ilike.%${term}%,student_employee_id.ilike.%${term}%,department.ilike.%${term}%`)
 
@@ -66,7 +71,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         {FILTERS.map((f) => (
           <Link key={f.key} href={`/admin/users?filter=${f.key}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
             className={cn("rounded-full border px-3 py-1 text-xs font-medium", filter === f.key ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground")}>
-            {f.label}
+            {f.label}{f.key === "buyer-requests" && requesting.length > 0 ? ` · ${requesting.length}` : ""}
           </Link>
         ))}
       </div>
@@ -92,7 +97,14 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
               <tr key={u.id} className="border-b border-border/60 last:border-0 hover:bg-muted/30">
                 <td className="px-4 py-2.5">
                   <Link href={`/admin/users/${u.id}`} className="font-medium text-foreground hover:text-primary hover:underline">{u.full_name || "Unnamed user"}</Link>
-                  <div><VerifiedBadge verified={u.is_identity_verified} affiliation={u.affiliation} className="mt-0.5" /></div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <VerifiedBadge verified={u.is_identity_verified} affiliation={u.affiliation} className="mt-0.5" />
+                    {requesting.includes(u.id) && (
+                      <Link href={`/admin/users/${u.id}#buyer-account`} className="mt-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 hover:underline dark:bg-amber-500/15 dark:text-amber-300">
+                        Buyer account request
+                      </Link>
+                    )}
+                  </div>
                 </td>
                 <td className="px-4 py-2.5 text-muted-foreground">{u.student_employee_id || "—"} · {collegeLabel(u.department, { short: true }) || "—"}</td>
                 <td className="px-4 py-2.5 text-xs">{membershipsByUser.get(u.id)?.join(", ") ?? <span className="text-muted-foreground">—</span>}</td>

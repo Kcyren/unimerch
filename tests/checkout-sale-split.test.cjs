@@ -57,6 +57,7 @@ async function buy({ quantity = 3, sale = SALE, used = { total: 0, mine: 0 }, bu
     "@/lib/product-pricing": { PAYMENT_METHOD_MODE: { cash: "walk_in", gcash: "online" }, parsePaymentModes: () => ["walk_in", "online"] },
     "@/lib/variants": { loadVariants: async () => new Map() },
     "@/lib/member-shopping": { canShopAsMember: () => true },
+    "@/lib/member-shopping-server": { getBuyerAccess: async () => null },
     "@/lib/sales-data": {
       loadRunningSales: async () => new Map(sale ? [["p", sale]] : []),
       saleUnitsUsed: async () => used,

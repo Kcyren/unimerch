@@ -6,6 +6,7 @@ import { PageHeading } from "@/components/management/dashboard-ui"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { CreateCashierBranchForm } from "@/components/admin/create-branch-form"
 import { appointMainAdmin } from "@/app/dashboard-actions"
+import { BuyerAccessChoice } from "@/components/management/buyer-access"
 import { Crown, MapPin, Plus, Users, Wallet } from "lucide-react"
 import { profilesById } from "@/lib/admin"
 import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
@@ -88,11 +89,12 @@ export default async function CashierBranchesPage({ searchParams }: { searchPara
                         <span className="ml-auto flex items-center gap-1 text-muted-foreground"><Users className="size-3.5" />{b.dashboard_members.length}</span>
                       </p>
                       {main && <p className="mt-0.5 break-all pl-5 text-xs text-muted-foreground">{emails.get(main.user_id) ?? "Email unavailable"}</p>}
-                      <ActionForm action={appointMainAdmin} className="mt-3 flex gap-2">
+                      <ActionForm action={appointMainAdmin} successMessage="Main Admin saved." className="mt-3 flex flex-wrap gap-2">
                         <input type="hidden" name="dashboard_id" value={b.id} />
                         <input name="email" type="email" required placeholder={main ? "Replace Main Admin (email)" : "Appoint Main Admin (email)"}
                           className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-xs" />
                         <button type="submit" className="h-8 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-muted">Save</button>
+                        <BuyerAccessChoice compact />
                       </ActionForm>
                       {b.store_id && <Link href={storefrontHref(b.store_id)} className="mt-2 inline-block text-xs font-medium text-primary hover:underline">Storefront →</Link>}
                     </div>
