@@ -18,7 +18,7 @@ export function VerificationNavItem({ state, layout, onNavigate }: { state: Veri
   if (state === "update") {
     return (
       <Link href="/marketplace/account" onClick={onNavigate}
-        className={cn("group flex items-center gap-3 rounded-xl bg-gold px-3 py-2.5 text-primary shadow-sm transition-colors hover:bg-gold/90",
+        className={cn("group flex items-center gap-3 rounded-xl bg-gold px-3 py-2.5 text-on-gold shadow-sm transition-colors hover:bg-gold/90",
           drawer ? "mx-4 mb-2" : "mx-2 mb-1")}>
         <GraduationCap className="size-5 shrink-0" />
         <span className="min-w-0 flex-1 leading-tight">
@@ -46,7 +46,7 @@ export function VerificationNavItem({ state, layout, onNavigate }: { state: Veri
   const Icon = redo ? RotateCcw : BadgeCheck
   return (
     <Link href="/verify" onClick={onNavigate}
-      className={cn("group flex items-center gap-3 rounded-xl bg-gold px-3 py-2.5 text-primary shadow-sm transition-colors hover:bg-gold/90",
+      className={cn("group flex items-center gap-3 rounded-xl bg-gold px-3 py-2.5 text-on-gold shadow-sm transition-colors hover:bg-gold/90",
         drawer ? "mx-4 mb-2" : "mx-2 mb-1")}>
       <Icon className="size-5 shrink-0" />
       <span className="min-w-0 flex-1 leading-tight">

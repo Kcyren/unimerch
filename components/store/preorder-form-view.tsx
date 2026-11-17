@@ -380,7 +380,7 @@ export function PreorderFormView({ form, storeName, rows: records, stock, awaiti
             <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => { setTab(t.id); setSelected(new Set()); setPeriod(t.id === "claimed" ? "month" : "all"); setAnchor(new Date()) }}
               className={cn("flex flex-1 items-center justify-center gap-1.5 rounded-lg px-1 py-1.5 text-sm font-medium transition-colors", tab === t.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
               <span className="truncate">{t.label}</span>
-              {counts[t.id] > 0 && <span className={cn("min-w-5 rounded-full px-1.5 text-[11px] font-bold leading-5", t.id === "waitlist" ? "bg-gold text-primary" : "bg-muted text-muted-foreground")}>{counts[t.id]}</span>}
+              {counts[t.id] > 0 && <span className={cn("min-w-5 rounded-full px-1.5 text-[11px] font-bold leading-5", t.id === "waitlist" ? "bg-gold text-on-gold" : "bg-muted text-muted-foreground")}>{counts[t.id]}</span>}
             </button>
           ))}
         </div>

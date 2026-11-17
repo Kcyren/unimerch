@@ -149,7 +149,7 @@ export function ProductOptionsSheet({
 
             <button type="button" onClick={confirm} disabled={blocked}
               className={cn("mt-4 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground",
-                mode === "buy" ? "bg-primary text-primary-foreground hover:bg-primary/90" : "bg-gold text-primary hover:bg-gold/85")}>
+                mode === "buy" ? "bg-primary text-primary-foreground hover:bg-primary/90" : "bg-gold text-on-gold hover:bg-gold/85")}>
               {mode === "buy" ? <Zap className="size-4" /> : <ShoppingCart className="size-4" />}
               {d.soldOut ? "Out of stock" : d.needsChoice ? "Choose options"
                 : `${mode === "buy" ? "Buy Now" : "Add to Cart"} · ₱${(d.price * qty).toLocaleString()}`}

@@ -68,7 +68,7 @@ export function MarketplaceBottomTabs({ dashboards = [] }: { dashboards?: Dashbo
                 <span className="relative">
                   <Icon className="size-5" />
                   {tab.href === "/marketplace/cart" && itemCount > 0 && (
-                    <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold text-primary">
+                    <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold text-on-gold">
                       {itemCount > 99 ? "99+" : itemCount}
                     </span>
                   )}

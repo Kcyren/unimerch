@@ -95,7 +95,7 @@ export async function BranchInventoryPage({ ctx, tab, branchId }: { ctx: Dashboa
                     className={cn("flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium",
                       b.store_id === selected?.store_id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground")}>
                     {b.name.replace(/^Supply Office — /, "")}
-                    {pendingBy(b.store_id) > 0 && <span className="min-w-4 rounded-full bg-gold px-1 text-center text-[10px] font-bold leading-4 text-primary">{pendingBy(b.store_id)}</span>}
+                    {pendingBy(b.store_id) > 0 && <span className="min-w-4 rounded-full bg-gold px-1 text-center text-[10px] font-bold leading-4 text-on-gold">{pendingBy(b.store_id)}</span>}
                   </Link>
                 ))}
               </nav>

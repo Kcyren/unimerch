@@ -51,7 +51,7 @@ export function SupplyRequestList({ requests, mode, hrefBase, newHref }: {
           <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
             className={cn("flex flex-1 items-center justify-center whitespace-nowrap rounded-lg px-1 py-1.5 text-sm font-medium", tab === t ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
             {l}{count(t) > 0 && <span className={cn("ml-1.5 inline-block min-w-5 rounded-full px-1.5 text-[11px] font-bold leading-5",
-              t === "todo" ? "bg-gold text-primary" : "bg-muted text-muted-foreground")}>{count(t)}</span>}
+              t === "todo" ? "bg-gold text-on-gold" : "bg-muted text-muted-foreground")}>{count(t)}</span>}
           </button>
         ))}
       </div>

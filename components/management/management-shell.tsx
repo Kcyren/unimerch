@@ -129,7 +129,7 @@ export function ManagementShell({
             {!sameName(ctx.dashboardName, moduleDef.name) && <p className="line-clamp-2 text-sm font-semibold leading-snug text-primary-foreground" title={ctx.dashboardName}>{ctx.dashboardName}</p>}
           </div>
           {othersWaiting > 0 && (
-            <span className="min-w-5 shrink-0 rounded-full bg-gold px-1.5 text-center text-[11px] font-bold leading-5 text-primary" aria-label={`${othersWaiting} waiting in your other dashboards`}
+            <span className="min-w-5 shrink-0 rounded-full bg-gold px-1.5 text-center text-[11px] font-bold leading-5 text-on-gold" aria-label={`${othersWaiting} waiting in your other dashboards`}
               title="Waiting in your other dashboards">{badgeText(othersWaiting)}</span>
           )}
           {canSwitch && <ChevronsUpDown className="size-4 shrink-0 text-primary-foreground/80" />}
@@ -165,7 +165,7 @@ export function ManagementShell({
       {/* Verified students / faculty / staff on a store dashboard also shop (lib/member-shopping.ts) */}
       {ctx.canShop ? (
         <Link href="/marketplace" onClick={() => setDrawerOpen(false)}
-          className="group mx-3 mt-1 flex items-center gap-3 rounded-xl bg-gold px-3 py-2.5 text-primary shadow-sm transition-colors hover:bg-gold/90">
+          className="group mx-3 mt-1 flex items-center gap-3 rounded-xl bg-gold px-3 py-2.5 text-on-gold shadow-sm transition-colors hover:bg-gold/90">
           <ShoppingBag className="size-5 shrink-0" />
           <span className="min-w-0 flex-1 leading-tight">
             <span className="block text-sm font-semibold">Shop as buyer</span>
@@ -208,7 +208,7 @@ export function ManagementShell({
               <Icon className={cn("size-4 shrink-0", active ? "text-gold" : "text-gold/50 group-hover:text-gold/70")} />
               <span className="min-w-0 flex-1 truncate">{item.label}</span>
               {badgeOf(item.href) > 0 && (
-                <span className="ml-auto min-w-5 rounded-full bg-gold px-1.5 text-center text-[11px] font-bold leading-5 text-primary"
+                <span className="ml-auto min-w-5 rounded-full bg-gold px-1.5 text-center text-[11px] font-bold leading-5 text-on-gold"
                   aria-label={`${badgeOf(item.href)} waiting`}>{badgeText(badgeOf(item.href))}</span>
               )}
             </Link>
@@ -222,7 +222,7 @@ export function ManagementShell({
 
       {/* User footer */}
       <div className="flex items-center gap-3 p-4">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gold text-primary text-sm font-bold">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gold text-on-gold text-sm font-bold">
           {initials}
         </span>
         <div className="min-w-0 flex-1 leading-tight">
@@ -302,7 +302,7 @@ export function ManagementShell({
               {/* Avatar + name */}
               <ProfileMenu name={fullName} email={email} showName
                 items={[{ label: "My Account", href: "/account", icon: "profile" }]}>
-                <span className="flex size-8 items-center justify-center rounded-full bg-gold text-primary text-xs font-bold">
+                <span className="flex size-8 items-center justify-center rounded-full bg-gold text-on-gold text-xs font-bold">
                   {initials}
                 </span>
               </ProfileMenu>

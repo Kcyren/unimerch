@@ -28,7 +28,7 @@ export function TabLinks({ tabs, className }: {
           className={cn("flex min-w-max flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
             t.active ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
           {t.label}
-          {!!t.count && <span className="min-w-5 rounded-full bg-gold px-1.5 text-center text-[11px] font-bold leading-5 text-primary">{t.count > 99 ? "99+" : t.count}</span>}
+          {!!t.count && <span className="min-w-5 rounded-full bg-gold px-1.5 text-center text-[11px] font-bold leading-5 text-on-gold">{t.count > 99 ? "99+" : t.count}</span>}
         </Link>
       ))}
     </nav>

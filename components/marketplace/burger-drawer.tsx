@@ -87,7 +87,7 @@ export function BurgerDrawer({
                 <Icon className={cn("size-5 shrink-0", active ? "text-gold" : "text-gold/60 group-hover:text-gold/80")} />
                 <span className="flex-1 font-medium">{label}</span>
                 {badgeOf(href) > 0 && (
-                  <span className="min-w-5 rounded-full bg-gold px-1.5 text-center text-[11px] font-bold leading-5 text-primary">{badgeText(badgeOf(href))}</span>
+                  <span className="min-w-5 rounded-full bg-gold px-1.5 text-center text-[11px] font-bold leading-5 text-on-gold">{badgeText(badgeOf(href))}</span>
                 )}
                 <ChevronRight className="size-4 opacity-30 group-hover:opacity-60" />
               </Link>

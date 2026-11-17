@@ -56,7 +56,7 @@ export function MarketplaceDesktopSidebar({ dashboards = [] }: { dashboards?: Da
               <Icon className={cn("size-4 shrink-0", active ? "text-gold" : "text-gold/50 group-hover:text-gold/70")} />
               <span className="min-w-0 flex-1 truncate">{item.label}</span>
               {badgeOf(item.href) > 0 && (
-                <span className="min-w-5 rounded-full bg-gold px-1.5 text-center text-[11px] font-bold leading-5 text-primary">{badgeText(badgeOf(item.href))}</span>
+                <span className="min-w-5 rounded-full bg-gold px-1.5 text-center text-[11px] font-bold leading-5 text-on-gold">{badgeText(badgeOf(item.href))}</span>
               )}
             </Link>
           )

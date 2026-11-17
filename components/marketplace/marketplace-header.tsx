@@ -105,7 +105,7 @@ export function MarketplaceHeader({
             <Link href="/marketplace/cart" className="relative hidden rounded-lg p-2 text-primary-foreground/80 transition-colors hover:bg-primary-foreground/10 active:scale-95 lg:block" aria-label="Cart">
               <ShoppingCart className="size-5" />
               {itemCount > 0 && (
-                <span className="absolute right-1 top-1 flex size-4 items-center justify-center rounded-full bg-gold text-[10px] font-bold text-primary">
+                <span className="absolute right-1 top-1 flex size-4 items-center justify-center rounded-full bg-gold text-[10px] font-bold text-on-gold">
                   {itemCount > 99 ? "99+" : itemCount}
                 </span>
               )}
@@ -131,7 +131,7 @@ export function MarketplaceHeader({
                 { label: "Settings", href: "/marketplace/settings", icon: "settings" },
               ]}>
               <span
-                className="relative flex size-8 items-center justify-center rounded-full bg-gold text-primary text-xs font-bold"
+                className="relative flex size-8 items-center justify-center rounded-full bg-gold text-on-gold text-xs font-bold"
                 title={isVerified ? `Verified ${AFFILIATION_LABELS[affiliation as Affiliation] ?? ""}`.trim() : "Guest — not verified"}
               >
                 {avatarUrl ? <Image src={avatarUrl} alt="" fill sizes="32px" className="rounded-full object-cover" /> : initials}
