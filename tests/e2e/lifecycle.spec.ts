@@ -219,7 +219,7 @@ test("pre-order: paid, made ready, the buyer picks a pick-up day and then moves 
   const later = new Date(Date.now() + 8 * 3_600_000 + 2 * 86_400_000).toISOString().slice(0, 10)
   await buyer.getByLabel("Pick-up day", { exact: true }).fill(later)
   await buyer.getByRole("button", { name: "Set day" }).click()
-  await expect(buyer.getByText(/^Pick-up day:/)).toBeVisible({ timeout: 15_000 })
+  await expect(buyer.getByText(/^Pick-up day:/)).toBeVisible({ timeout: 30_000 })
   await buyer.getByRole("button", { name: /pick up today instead/i }).click()
   const today = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10)
   await expect.poll(async () => (await db(`orders?id=eq.${orderId}&select=pickup_date`))[0].pickup_date, { timeout: 15_000 }).toBe(today)

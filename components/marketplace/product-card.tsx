@@ -122,7 +122,7 @@ export function ProductCard({ product, readOnly = false }: { product: Product; r
           </span>
         )}
         {saleEndsLabel(product.sellUntil, product.badge) && (
-          <span suppressHydrationWarning className="absolute bottom-1.5 left-1.5 z-10 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white shadow">
+          <span suppressHydrationWarning className="absolute bottom-1.5 left-1.5 z-10 rounded-full bg-amber-700 px-2 py-0.5 text-[10px] font-bold text-white shadow">
             {saleEndsLabel(product.sellUntil, product.badge)}
           </span>
         )}

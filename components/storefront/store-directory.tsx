@@ -69,7 +69,7 @@ export async function StoreDirectory({ title = "Browse Stores", campus }: { titl
                   <p className="line-clamp-2 text-sm font-semibold leading-tight text-foreground group-hover:text-primary">{s.org_name}</p>
                   {s.category && <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{s.category}</p>}
                   {!campus && s.campus && s.campus in CAMPUS_LABELS && (
-                    <p className="mt-0.5 line-clamp-1 text-[10px] text-muted-foreground/80">{CAMPUS_LABELS[s.campus as Campus]}</p>
+                    <p className="mt-0.5 line-clamp-1 text-[10px] text-muted-foreground">{CAMPUS_LABELS[s.campus as Campus]}</p>
                   )}
                 </div>
                 <div className="mt-auto flex items-center gap-3 text-[11px] text-muted-foreground">
