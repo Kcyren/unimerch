@@ -125,7 +125,7 @@ export async function updateSession(request: NextRequest) {
         (rows ?? []).flatMap((r: { dashboards: { module: string } | { module: string }[] | null }) =>
           (Array.isArray(r.dashboards) ? r.dashboards : r.dashboards ? [r.dashboards] : []).map((d) => d.module)),
       )
-      // Verified students / faculty / staff on store dashboards also shop: no redirect for them.
+      // Members of store dashboards also shop with their own account: no redirect for them.
       // Otherwise the first dashboard, in the same order as DASHBOARD_PRIORITY in lib/modules.ts.
       primaryModule = canShopAsMember(profile, [...modules]) ? undefined : KNOWN.find((m) => modules.has(m))
       supabaseResponse.cookies.set('um_dash', `${user.id}:${primaryModule ?? '-'}`, {

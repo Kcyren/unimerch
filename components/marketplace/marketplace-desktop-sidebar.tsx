@@ -65,7 +65,7 @@ export function MarketplaceDesktopSidebar({ dashboards = [] }: { dashboards?: Da
 
       {dashboards.length > 0 && (
         <div className="px-2 pb-3">
-          <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-widest text-primary-foreground/70">My dashboards</p>
+          <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-widest text-primary-foreground/70">My work</p>
           {dashboards.map((d) => (
             <a key={d.id} href={dashboardHref(d)}
               className="group flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-primary-foreground/75 hover:bg-primary-foreground/8 hover:text-primary-foreground">

@@ -168,8 +168,8 @@ export function ManagementShell({
           className="group mx-3 mt-1 flex items-center gap-3 rounded-xl bg-gold px-3 py-2.5 text-on-gold shadow-sm transition-colors hover:bg-gold/90">
           <ShoppingBag className="size-5 shrink-0" />
           <span className="min-w-0 flex-1 leading-tight">
-            <span className="block text-sm font-semibold">Shop as buyer</span>
-            <span className="block text-[11px] text-primary/75">Open the marketplace</span>
+            <span className="block text-sm font-semibold">My buyer account</span>
+            <span className="block text-[11px] opacity-75">Shop, orders and messages as you</span>
           </span>
           <ChevronRight className="size-4 shrink-0 opacity-60 group-hover:opacity-100" />
         </Link>

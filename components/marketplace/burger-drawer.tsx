@@ -101,7 +101,7 @@ export function BurgerDrawer({
           <InstallAppMenuItem onDone={onClose} />
           {dashboards.length > 0 && (
             <>
-              <p className="px-5 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-widest text-primary-foreground/70">My dashboards</p>
+              <p className="px-5 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-widest text-primary-foreground/70">My work</p>
               {dashboards.map((d) => (
                 <a key={d.id} href={dashboardHref(d)} onClick={onClose}
                   className="group flex items-center gap-3 px-5 py-3 text-sm text-primary-foreground/80 hover:bg-primary-foreground/8 hover:text-primary-foreground">
