@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button"
 import { PagedRows } from "@/components/ui/paged-rows"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
-import { ShoppingCart, Package, Receipt, Check, Loader2, AlertTriangle, Bell, BadgeCheck, MessageCircle, Banknote, Search, CalendarClock, RotateCcw, FileSpreadsheet } from "lucide-react"
+import { ShoppingCart, Package, Receipt, Check, Loader2, AlertTriangle, Bell, BadgeCheck, MessageCircle, Banknote, Search, CalendarClock, RotateCcw, FileSpreadsheet, QrCode } from "lucide-react"
 import { OrderChat } from "@/components/orders/order-chat"
 import { PreorderIdReview } from "@/components/store/preorder-id-review"
 import { StorePenalties } from "@/components/store/store-penalties"
@@ -487,8 +487,21 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
   return (
     <ManagementShell ctx={ctx}>
       <PageHeading title="Orders" description="Manage incoming orders from your shop." />
+      {/* The two daily counter tasks, first on the page */}
+      {ctx.storeId && (
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <Link href={`${MODULES[ctx.module].basePath}/pickups`}
+            className="flex items-center gap-3 rounded-2xl bg-primary p-4 text-primary-foreground shadow-sm transition hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-white/15"><QrCode className="size-6" aria-hidden /></span>
+            <span className="min-w-0">
+              <span className="block text-base font-bold">Scan QR &amp; Pick-ups</span>
+              <span className="block text-xs text-primary-foreground/80">Scan the buyer&apos;s QR or search today&apos;s pick-up list</span>
+            </span>
+          </Link>
+          <BatchRelease storeId={ctx.storeId} onDone={load} />
+        </div>
+      )}
       {ctx.storeId && <div className="mt-4"><BusyDays storeId={ctx.storeId} card /></div>}
-      {ctx.storeId && <div className="mt-3 flex flex-wrap gap-2"><BatchRelease storeId={ctx.storeId} onDone={load} /><Button asChild variant="outline"><Link href={`${MODULES[ctx.module].basePath}/pickups`}>Pick-ups &amp; QR scan</Link></Button></div>}
 
       {error && (
         <div className="mt-4 flex items-center gap-2 rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/15 p-3 text-sm text-amber-700 dark:text-amber-300">

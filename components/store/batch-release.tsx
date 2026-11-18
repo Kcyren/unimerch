@@ -75,7 +75,14 @@ export function BatchRelease({ storeId, onDone }: { storeId: string; onDone: () 
 
   return (
     <>
-      <Button type="button" variant="outline" onClick={() => setOpen(true)} className="gap-1.5"><PackagePlus className="size-4" />Pre-order stock arrived</Button>
+      <button type="button" onClick={() => setOpen(true)}
+        className="flex w-full items-center gap-3 rounded-2xl border-2 border-gold bg-gold/15 p-4 text-left shadow-sm transition hover:bg-gold/25 focus-visible:outline-2 focus-visible:outline-primary">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-gold text-on-gold"><PackagePlus className="size-6" aria-hidden /></span>
+        <span className="min-w-0">
+          <span className="block text-base font-bold text-foreground">Pre-order stock arrived</span>
+          <span className="block text-xs text-muted-foreground">Enter what came per size: buyers are notified first come, first served</span>
+        </span>
+      </button>
       {open && (
         <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 sm:items-center sm:p-4" onClick={() => setOpen(false)}>
           <div role="dialog" aria-modal="true" aria-label="Pre-order stock arrived" onClick={(e) => e.stopPropagation()}
