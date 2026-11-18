@@ -1,12 +1,13 @@
 import { notFound, redirect } from "next/navigation"
 import Link from "next/link"
-import { Headset, MessageCircle, Receipt } from "lucide-react"
+import { ChevronDown, Headset, MessageCircle, Package, Receipt } from "lucide-react"
 import { createClient } from "@/lib/supabase/server"
 import { ReceiptButton } from "@/components/orders/receipt-button"
 import { BalancePayment } from "@/components/orders/balance-payment"
 import { getCurrentUser } from "@/lib/auth"
 import { getBuyerOrders } from "@/lib/orders"
-import { OrderHeader, OrderProductCard, OrderStepper, OrderTimeline, PickupLocationCard } from "@/components/orders/order-parts"
+import { OrderHeader, OrderStepper, OrderTimeline, PickupLocationCard } from "@/components/orders/order-parts"
+import Image from "@/components/ui/smart-image"
 import { OrderChat } from "@/components/orders/order-chat"
 import { PreorderPickup } from "@/components/orders/preorder-pickup"
 import { PickupQr } from "@/components/orders/pickup-qr"
@@ -66,7 +67,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6">
+    <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6">
       <BackLink href="/marketplace/orders" className="mb-4" />
 
       {/* Header: store + status, progress stepper, actions */}
@@ -84,14 +85,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         </div>
       </section>
 
-      <div className="mt-4 grid gap-4 md:grid-cols-[1fr_1.2fr]">
-        {/* Status timeline */}
-        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-          <h2 className="mb-4 font-serif text-base font-semibold">Order status</h2>
-          <OrderTimeline order={order} />
-        </section>
-
-        <div className="space-y-4">
+      {/* 1 · What to do now: only the cards that apply to this order */}
+      <div className="mt-4">
+        <div className="space-y-3">
           {idFix && order.store && <ReplacePreorderId orderId={order.id} storeId={order.store.id} userId={user.id} reason={idFix.reason} savedIdPath={idFix.savedIdPath} docs={idFix.docs} askedAt={idFix.askedAt} />}
           {order.store && !(["completed", "cancelled", "refunded"] as string[]).includes(order.status) && <ShopClosedNotice storeId={order.store.id} storeName={order.store.name} />}
           {/* Part-paid: what's left and how to pay it, until it's fully paid */}
@@ -113,47 +109,64 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                 ? !!order.pickupDate || (!!order.pickupDeadline && new Date(order.pickupDeadline) < new Date())
                 : !!order.pickupDeadline && new Date(order.pickupDeadline).getTime() > new Date().getTime() - 7 * 24 * 60 * 60 * 1000} />
           )}
-          <PickupLocationCard location={order.pickupLocation} notes={order.pickupNotes} storeHours={order.storeHours} deadline={order.pickupDeadline} />
-
-          {/* Product summary */}
-          <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-            <h2 className="mb-4 font-serif text-base font-semibold">Items</h2>
-            <div className="space-y-4 divide-y divide-border [&>*+*]:pt-4">
-              {order.items.map((item) => (
-                <div key={item.id} className="space-y-3">
-                  <OrderProductCard item={item} />
-                  {/* Verified reviews: only once the order is completed */}
-                  {order.status === "completed" && item.productId && order.store && (
-                    <ReviewForm orderId={order.id} productId={item.productId} sellerId={order.store.id} productName={item.name} />
-                  )}
-                </div>
-              ))}
-            </div>
-            <dl className="mt-4 space-y-1 border-t border-border pt-3 text-sm">
-              <div className="flex justify-between"><dt className="text-muted-foreground">Subtotal (original prices)</dt><dd>{peso(originalTotal)}</dd></div>
-              {discount > 0 && <div className="flex justify-between"><dt className="text-muted-foreground">Discount</dt><dd className="text-emerald-700 dark:text-emerald-400">−{peso(discount)}</dd></div>}
-              <div className="flex justify-between text-base font-bold"><dt>Order total</dt><dd className="text-gold">{peso(order.total)}</dd></div>
-            </dl>
-          </section>
-
-          <section className="rounded-2xl border border-border bg-card p-5 text-sm shadow-sm">
-            <h2 className="mb-2 font-serif text-base font-semibold">Payment</h2>
-            <dl className="space-y-1">
-              <div className="flex justify-between"><dt className="text-muted-foreground">Method</dt><dd>{PAYMENT_LABELS[order.paymentMethod] ?? order.paymentMethod}</dd></div>
-              {order.paymentPlan === "half" && <div className="flex justify-between"><dt className="text-muted-foreground">Plan</dt><dd>Half now, balance before pick-up</dd></div>}
-              {order.isPreorder && order.amountPaid != null && order.amountPaid > 0 && (
-                <div className="flex justify-between"><dt className="text-muted-foreground">Paid so far</dt><dd>{peso(order.amountPaid)} of {peso(order.total)}</dd></div>
-              )}
-              {order.referenceNumber && <div className="flex justify-between"><dt className="text-muted-foreground">Reference no.</dt><dd>{order.referenceNumber}</dd></div>}
-            </dl>
-            {order.receiptUrl && (
-              <a href={order.receiptUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
-                <Receipt className="size-3.5" /> View uploaded payment receipt
-              </a>
-            )}
-          </section>
+          {/* Where to go (the claim-by time only until a pick-up day is chosen) */}
+          {!isPast && <PickupLocationCard compact location={order.pickupLocation} notes={order.pickupNotes} storeHours={order.storeHours} deadline={order.pickupDate ? null : order.pickupDeadline} />}
         </div>
       </div>
+
+      {/* 2 · Order summary: items, totals and payment in one place */}
+      <section className="mt-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <h2 className="mb-3 font-serif text-base font-semibold">Order summary</h2>
+        <ul className="divide-y divide-border">
+          {order.items.map((item) => (
+            <li key={item.id} className="py-3 first:pt-0">
+              <div className="flex items-center gap-3">
+                <div className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-muted">
+                  {item.image ? <Image src={item.image} alt="" fill className="object-cover" sizes="56px" /> : <Package className="m-auto mt-4 size-6 text-muted-foreground/40" />}
+                </div>
+                <div className="min-w-0 flex-1">
+                  {item.productId
+                    ? <Link href={`/marketplace/product/${item.productId}`} className="line-clamp-2 text-sm font-medium text-foreground hover:text-primary">{item.name}</Link>
+                    : <p className="line-clamp-2 text-sm font-medium">{item.name}</p>}
+                  <p className="text-xs text-muted-foreground">
+                    {item.variant ? `${item.variant} · ` : ""}Qty {item.quantity} × {peso(item.unitPrice)}
+                    {item.originalPrice > item.unitPrice && <span className="ml-1 line-through">{peso(item.originalPrice)}</span>}
+                  </p>
+                </div>
+                <p className="shrink-0 text-sm font-semibold tabular-nums">{peso(item.unitPrice * item.quantity)}</p>
+              </div>
+              {/* Verified reviews: only once the order is completed */}
+              {order.status === "completed" && item.productId && order.store && (
+                <div className="mt-3"><ReviewForm orderId={order.id} productId={item.productId} sellerId={order.store.id} productName={item.name} /></div>
+              )}
+            </li>
+          ))}
+        </ul>
+        <dl className="mt-3 space-y-1 border-t border-border pt-3 text-sm">
+          {discount > 0 && <div className="flex justify-between"><dt className="text-muted-foreground">Discount</dt><dd className="text-emerald-700 dark:text-emerald-400">−{peso(discount)}</dd></div>}
+          <div className="flex justify-between text-base font-bold"><dt>Total</dt><dd className="text-gold">{peso(order.total)}</dd></div>
+          <div className="flex justify-between"><dt className="text-muted-foreground">Payment</dt>
+            <dd>{PAYMENT_LABELS[order.paymentMethod] ?? order.paymentMethod}{order.paymentPlan === "half" ? " · half now" : ""}</dd></div>
+          {order.amountPaid != null && order.amountPaid > 0 && order.amountPaid < order.total && (
+            <div className="flex justify-between"><dt className="text-muted-foreground">Paid so far</dt><dd className="font-medium text-blue-700 dark:text-blue-300">{peso(order.amountPaid)} of {peso(order.total)}</dd></div>
+          )}
+          {order.referenceNumber && <div className="flex justify-between"><dt className="text-muted-foreground">Reference no.</dt><dd>{order.referenceNumber}</dd></div>}
+        </dl>
+        {order.receiptUrl && (
+          <a href={order.receiptUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+            <Receipt className="size-3.5" /> View uploaded payment receipt
+          </a>
+        )}
+      </section>
+
+      {/* 3 · Full history, folded away (the steps at the top already show where the order is) */}
+      <details className="group mt-4 rounded-2xl border border-border bg-card shadow-sm">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-5 py-4 font-serif text-base font-semibold [&::-webkit-details-marker]:hidden">
+          Order history
+          <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+        </summary>
+        <div className="border-t border-border px-5 py-4"><OrderTimeline order={order} /></div>
+      </details>
 
       {/* Buyer ↔ seller conversation about this order */}
       <section id="chat" className="mt-4 scroll-mt-24 rounded-2xl border border-border bg-card p-5 shadow-sm">
