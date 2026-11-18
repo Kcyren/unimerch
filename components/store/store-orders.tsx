@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button"
 import { PagedRows } from "@/components/ui/paged-rows"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
-import { ShoppingCart, Package, Receipt, Check, Loader2, AlertTriangle, Bell, BadgeCheck, MessageCircle, Banknote, Search, CalendarClock, RotateCcw, FileSpreadsheet, QrCode } from "lucide-react"
+import { ShoppingCart, Package, Receipt, Check, Loader2, AlertTriangle, Bell, BadgeCheck, MessageCircle, Banknote, Search, CalendarClock, RotateCcw, FileSpreadsheet, QrCode, ArrowRight, ChevronDown, MoreHorizontal, X } from "lucide-react"
 import { OrderChat } from "@/components/orders/order-chat"
 import { PreorderIdReview } from "@/components/store/preorder-id-review"
 import { StorePenalties } from "@/components/store/store-penalties"
@@ -102,15 +102,15 @@ function ThumbStack({ items }: { items: OrderLine[] }) {
 
 /** What the store should do next with an order, shown above its buttons */
 function nextStep(o: Order, needsId: boolean): string | null {
-  if (needsId) return "This order has restricted items — check the buyer's I.D. before confirming it."
+  if (needsId) return "Restricted item: open the buyer's I.D. below and confirm it before anything else."
   if (o.is_preorder) return preorderStep(o)
   const balance = o.total - (o.amount_paid ?? 0)
   switch (o.status) {
     case "pending": return o.payment_method === "cash" ? "Waiting for the buyer to pay at the counter." : "Check the payment receipt, then mark the order paid."
     case "partially_paid": return `Balance of ${peso(balance)} still due.`
-    case "paid": return "Prepare the items, then mark the order for pick up."
+    case "paid": return "Paid. Prepare the items, then tap Mark Ready for Pick Up. The buyer is notified."
     case "ready_for_pickup": return o.pickup_date && o.payment_method === "cash" && balance > 0
-      ? `Collect ${peso(balance)} when the buyer picks up.` : "Hand the items over when the buyer arrives, then mark it completed."
+      ? `Collect ${peso(balance)} when the buyer comes, then tap Picked Up · Complete.` : "Hand the items over when the buyer comes (scan their QR on Pick-ups), then tap Picked Up · Complete."
   }
   return null
 }
@@ -125,16 +125,35 @@ function preorderStep(o: Order): string | null {
       return o.payment_method === "cash"
         ? "Walk-in: record the payment when the buyer pays at the counter (half or full) to put them on the waitlist."
         : `Check the receipt (${o.payment_plan === "half" ? `half: ${peso(Math.round(o.total * 50) / 100)}` : `full: ${peso(o.total)}`}), then record the payment.`
-    case "partially_paid": return `On the waitlist (half paid, ${peso(balance)} due). Mark it ready when the size arrives — here or from the Pre-order Form.`
-    case "paid": return "On the waitlist (paid in full). Mark it ready when the size arrives — here or from the Pre-order Form. The buyer is notified."
+    case "partially_paid": return `Half paid (${peso(balance)} still due), waiting for stock. When the size arrives, tap Mark Ready for Pick Up, or use Pre-order stock arrived for many orders at once.`
+    case "paid": return "Paid in full, waiting for stock. When the size arrives, tap Mark Ready for Pick Up, or use Pre-order stock arrived for many orders at once."
     case "ready_for_pickup":
-      if (pickupMissed(o)) return "The buyer missed their pick-up day. Give a new day, or return / refund the payment."
-      if (!o.pickup_date) return `Waiting for the buyer to choose a pick-up day${o.pickup_deadline ? ` (by ${deadlineDay(o.pickup_deadline)})` : ""}.`
+      if (pickupMissed(o)) return "The buyer missed their pick-up day. Tap More to give a new pick-up day or to refund."
+      if (!o.pickup_date) return `Ready. Waiting for the buyer to choose a pick-up day${o.pickup_deadline ? ` (by ${deadlineDay(o.pickup_deadline)})` : ""}. Nothing to do yet.`
       return balance > 0
-        ? `Pick-up on ${shortDay(o.pickup_date)}. Collect the ${peso(balance)} balance and mark it fully paid before completing.`
-        : `Pick-up on ${shortDay(o.pickup_date)}. Hand the items over, then mark it completed.`
+        ? `Picks up on ${shortDay(o.pickup_date)}. Collect the ${peso(balance)} balance with Receive Payment, then hand the items over.`
+        : `Picks up on ${shortDay(o.pickup_date)}. Scan their QR on Pick-ups or hand the items over here, then tap Picked Up · Complete.`
   }
   return null
+}
+
+/** Less common actions (new pick-up day, refund, cancel): shown in the same row only when asked for */
+function MoreActions({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+      {open && children}
+      <Button type="button" size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)} className="gap-1 text-muted-foreground">
+        {open ? <X className="size-3.5" /> : <MoreHorizontal className="size-3.5" />}{open ? "Close" : "More"}
+      </Button>
+    </div>
+  )
+}
+function MenuItem({ children, onClick, disabled, danger }: { children: ReactNode; onClick: () => void; disabled?: boolean; danger?: boolean }) {
+  return (
+    <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={onClick}
+      className={cn("gap-1", danger ? "border-destructive/30 text-destructive hover:bg-destructive/5" : "")}>{children}</Button>
+  )
 }
 
 const SectionLabel = ({ children }: { children: ReactNode }) =>
@@ -311,6 +330,9 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
   // false while the first lookup runs; "failed" if it couldn't load (instead of "Loading…" forever)
   const [buyersState, setBuyersState] = useState<"loading" | "ready" | "failed">("loading")
   const [exporting, setExporting] = useState(false)
+  // Order cards start folded: summary, next step and buttons; "Details" shows the rest
+  const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  const toggleOpen = (id: string) => setExpanded((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next })
   // Balance payments buyers sent for part-paid orders (scripts/66), waiting to be checked
   const [balancePays, setBalancePays] = useState<Record<string, PendingBalancePayment>>({})
   /** Ready pre-orders that can't be handed over yet: not enough stock (order id → what to restock) */
@@ -620,7 +642,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
       )}
 
       {/* Order list */}
-      <div className="mt-4 max-w-4xl space-y-3">
+      <div className="mt-4 max-w-3xl space-y-3">
         {loading ? (
           <div className="space-y-3">{[1, 2, 3].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-muted" />)}</div>
         ) : filteredOrders.length === 0 ? (
@@ -640,13 +662,21 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
             const editRef = tab === "active" && o.payment_method !== "cash"
               && (["pending", "paid", "partially_paid"].includes(o.status) || (!!o.is_preorder && o.status === "ready_for_pickup"))
             const hint = tab === "active" ? nextStep(o, needsIdCheck(o.id)) : null
+            const open = expanded.has(o.id) || chatOpen === o.id
+            const tone = needsIdCheck(o.id) || pickupMissed(o) ? "warn" : o.status === "ready_for_pickup" ? "go" : "info"
+            const pickupLine = o.status === "ready_for_pickup"
+              ? pickupMissed(o) ? `Missed pick-up day${o.pickup_date ? ` (${shortDay(o.pickup_date)})` : ""}`
+                : o.pickup_date ? `Picks up ${shortDay(o.pickup_date)}` : "No pick-up day yet"
+              : null
             return (
             <div key={o.id} id={`order-${o.id}`} className="overflow-hidden rounded-2xl border border-primary/10 bg-card shadow-sm">
-              {/* 1 · Which order: number, status, when, total */}
-              <div className="flex items-start justify-between gap-3 border-b border-border bg-muted/30 px-4 py-3">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-mono text-sm font-semibold text-foreground">#{o.id.slice(0, 8)}</p>
+              {/* 1 · Summary: tap to show or hide the details */}
+              <button type="button" onClick={() => toggleOpen(o.id)} aria-expanded={open} aria-controls={`order-details-${o.id}`}
+                className="flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-muted/30">
+                <ThumbStack items={o.items} />
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-mono text-sm font-semibold text-foreground">#{o.id.slice(0, 8)}</span>
                     <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-bold", STATUS_COLORS[o.status] ?? STATUS_COLORS.pending)}>
                       {STATUS_LABELS[o.status] ?? o.status}
                     </span>
@@ -660,105 +690,132 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                     {held[o.id] > 0 && (
                       <span title="Only part arrived: waiting for the buyer to take these now or wait for all" className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800 dark:bg-sky-500/15 dark:text-sky-300">Partial offer · {held[o.id]} held</span>
                     )}
-                  </div>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{orderDate(o.created_at)} · {itemCount} item{itemCount === 1 ? "" : "s"}</p>
-                </div>
-                <div className="shrink-0 text-right">
-                  <p className="font-serif text-lg font-bold leading-tight text-gold">{peso(o.total)}</p>
+                  </span>
+                  <span className="mt-1 flex items-center gap-1 text-sm font-medium text-foreground">
+                    <span className="truncate">{buyer ? buyer.name || "No name" : buyersState === "failed" ? "Buyer" : "Loading buyer…"}</span>
+                    {buyer?.verified && <BadgeCheck className="size-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-label="Verified" />}
+                    {buyer && buyer.accountStatus !== "active" && (
+                      <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-semibold capitalize text-destructive">{buyer.accountStatus}</span>
+                    )}
+                  </span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {o.items.map((l) => `${l.name}${l.variant ? ` (${l.variant})` : ""} ×${l.quantity}`).join(", ")}
+                  </span>
+                  <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                    {orderDate(o.created_at)} · {PAYMENT_LABELS[o.payment_method] ?? o.payment_method}
+                    {pickupLine && <> · <span className={cn("font-semibold", pickupMissed(o) ? "text-destructive" : o.pickup_date ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-300")}>{pickupLine}</span></>}
+                  </span>
+                </span>
+                <span className="flex shrink-0 flex-col items-end gap-1">
+                  <span className="font-serif text-lg font-bold leading-tight text-gold">{peso(o.total)}</span>
                   {partlyPaid && !["cancelled", "refunded"].includes(o.status) && (
-                    <p className="text-[11px] font-medium text-blue-600 dark:text-blue-400">{peso(balance)} left</p>
+                    <span className="text-[11px] font-medium text-blue-600 dark:text-blue-400">{peso(balance)} left</span>
                   )}
-                </div>
-              </div>
+                  <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-primary">
+                    {open ? "Hide" : "Details"}<ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} aria-hidden />
+                  </span>
+                </span>
+              </button>
 
-              {/* 2 · What was ordered */}
-              <ul className="divide-y divide-border px-4">
-                {o.items.map((l, i) => (
-                  <li key={i} className="flex items-center gap-3 py-2.5">
-                    <ItemThumb item={l} className="size-12" />
-                    <div className="min-w-0 flex-1">
-                      <p className="line-clamp-2 text-sm font-medium leading-snug text-foreground">{l.name}</p>
-                      <dl className="mt-1 flex flex-wrap gap-x-5 gap-y-1">
-                        {[...variantFields(l.variant), ["Qty", String(l.quantity)], ["Price", peso(l.unitPrice)]].map(([k, v]) => (
-                          <div key={k}>
-                            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">{k}</dt>
-                            <dd className="text-xs font-semibold text-foreground">{v}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <p className="text-[10px] uppercase text-muted-foreground">Subtotal</p>
-                      <p className="text-sm font-semibold tabular-nums">{peso(l.unitPrice * l.quantity)}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+              {/* 2 · What to do now, in one line */}
+              {hint && (
+                <p className={cn("flex items-start gap-2 border-t px-4 py-2 text-xs font-medium",
+                  tone === "warn" ? "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200"
+                    : tone === "go" ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200"
+                    : "border-border bg-muted/40 text-foreground")}>
+                  <ArrowRight className="mt-0.5 size-3.5 shrink-0" aria-hidden /><span><span className="font-bold">Next step:</span> {hint}</span>
+                </p>
+              )}
 
-              {/* 3 · Who ordered it and how they pay */}
-              <div className="grid gap-4 border-t border-border px-4 py-3 sm:grid-cols-2">
-                <div className="min-w-0">
-                  <SectionLabel>Buyer</SectionLabel>
-                  {buyer ? (
-                    <>
-                      <p className="flex items-center gap-1 text-sm font-medium text-foreground">
-                        <span className="truncate">{buyer.name || "No name"}</span>
-                        {buyer.verified && <BadgeCheck className="size-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-label="Verified" />}
-                        {buyer.accountStatus !== "active" && (
-                          <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-semibold capitalize text-destructive">{buyer.accountStatus}</span>
-                        )}
-                      </p>
-                      <p className="text-xs text-muted-foreground">{buyer.contact || "No contact number"}</p>
-                      <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <button onClick={() => setChatOpen(chatOpen === o.id ? null : o.id)} aria-expanded={chatOpen === o.id}
-                          className="inline-flex items-center gap-1 rounded-lg border border-primary/30 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary/5">
-                          <MessageCircle className="size-3" />{chatOpen === o.id ? "Hide chat" : "Chat"}
-                        </button>
-                        <ReportBuyerButton orderId={o.id} module={ctx.module} buyerName={buyer.name} />
-                        {/* Any order: the buyer's I.D. (verified, sent with the order, or saved in their account) */}
-                        {!restricted.has(o.id) && <BuyerIdCheck orderId={o.id} module={ctx.module} label="View buyer's I.D." />}
-                      </div>
-                    </>
-                  ) : buyersState === "failed" ? (
-                    <p className="text-xs text-muted-foreground">Buyer details couldn&apos;t load. <button type="button" onClick={() => load()} className="font-semibold text-primary hover:underline">Try again</button></p>
-                  ) : (
-                    <p className="text-xs text-muted-foreground">Loading buyer…</p>
-                  )}
+              {/* Restricted items: the I.D. check has to be done first, so it is never hidden */}
+              {restricted.has(o.id) && tab === "active" && (
+                <div className="border-t border-border px-4 py-2.5">
+                  <BuyerIdCheck orderId={o.id} module={ctx.module} checked={idChecked.has(o.id)}
+                    onChecked={() => setIdChecked((prev) => new Set(prev).add(o.id))} />
                 </div>
-
-                <div className="min-w-0">
-                  <SectionLabel>Payment</SectionLabel>
-                  <p className="text-sm font-medium text-foreground">
-                    {PAYMENT_LABELS[o.payment_method] ?? o.payment_method}
-                    {o.payment_plan === "half" && <span className="font-normal text-muted-foreground"> · half now</span>}
-                  </p>
-                  {o.amount_paid != null && partlyPaid && (
-                    <p className="text-xs text-blue-600 dark:text-blue-400">Paid {peso(o.amount_paid)} of {peso(o.total)}</p>
-                  )}
-                  {!editRef && o.reference_number && <p className="text-xs text-muted-foreground">Ref # {o.reference_number}</p>}
-                  {editRef && (
-                    <div className="mt-1.5 flex items-center gap-2">
-                      <Input placeholder="Reference # from receipt" defaultValue={o.reference_number ?? ""} className="h-8 flex-1 text-xs"
-                        aria-label="Reference number" onChange={(e) => setRefNums((r) => ({ ...r, [o.id]: e.target.value }))} />
-                      <Button size="sm" variant="outline" className="h-8 text-xs" disabled={updating === o.id}
-                        onClick={() => setStatus(o.id, o.status, refNums[o.id] ?? o.reference_number ?? "")}>
-                        Save
-                      </Button>
-                    </div>
-                  )}
-                  {o.receipt_url && (
-                    <button onClick={() => setReceiptOpen(receiptOpen === o.id ? null : o.id)}
-                      className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-primary hover:underline">
-                      <Receipt className="size-3.5" />{receiptOpen === o.id ? "Hide" : "View"} payment receipt
-                    </button>
-                  )}
-                </div>
-              </div>
+              )}
 
               {balancePays[o.id] && <BalancePaymentReview payment={balancePays[o.id]} onDone={() => load()} />}
 
+              {/* 3 · Details: items, buyer, payment, receipt */}
+              {open && (
+                <div id={`order-details-${o.id}`} className="border-t border-border">
+                  <ul className="divide-y divide-border px-4">
+                    {o.items.map((l, i) => (
+                      <li key={i} className="flex items-center gap-3 py-2.5">
+                        <ItemThumb item={l} className="size-12" />
+                        <div className="min-w-0 flex-1">
+                          <p className="line-clamp-2 text-sm font-medium leading-snug text-foreground">{l.name}</p>
+                          <dl className="mt-1 flex flex-wrap gap-x-5 gap-y-1">
+                            {[...variantFields(l.variant), ["Qty", String(l.quantity)], ["Price", peso(l.unitPrice)]].map(([k, v]) => (
+                              <div key={k}>
+                                <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">{k}</dt>
+                                <dd className="text-xs font-semibold text-foreground">{v}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </div>
+                        <p className="shrink-0 text-sm font-semibold tabular-nums">{peso(l.unitPrice * l.quantity)}</p>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <div className="grid gap-4 border-t border-border px-4 py-3 sm:grid-cols-2">
+                    <div className="min-w-0">
+                      <SectionLabel>Buyer</SectionLabel>
+                      {buyer ? (
+                        <>
+                          <p className="text-xs text-muted-foreground">{buyer.contact || "No contact number"}</p>
+                          <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <button onClick={() => setChatOpen(chatOpen === o.id ? null : o.id)} aria-expanded={chatOpen === o.id}
+                              className="inline-flex items-center gap-1 rounded-lg border border-primary/30 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary/5">
+                              <MessageCircle className="size-3" />{chatOpen === o.id ? "Hide chat" : "Chat"}
+                            </button>
+                            <ReportBuyerButton orderId={o.id} module={ctx.module} buyerName={buyer.name} />
+                            {!restricted.has(o.id) && <BuyerIdCheck orderId={o.id} module={ctx.module} label="View buyer's I.D." />}
+                          </div>
+                        </>
+                      ) : buyersState === "failed" ? (
+                        <p className="text-xs text-muted-foreground">Buyer details couldn&apos;t load. <button type="button" onClick={() => load()} className="font-semibold text-primary hover:underline">Try again</button></p>
+                      ) : (
+                        <p className="text-xs text-muted-foreground">Loading buyer…</p>
+                      )}
+                      {o.is_preorder && o.id_status && (
+                        <p className="mt-2 text-xs">
+                          {o.id_status === "pending" && <span className="text-muted-foreground">I.D. not checked yet</span>}
+                          {o.id_status === "rejected" && <span className="font-medium text-sky-700 dark:text-sky-300">I.D. needs fixing (waiting on buyer)</span>}
+                          {o.id_status === "approved" && <span className="text-emerald-700 dark:text-emerald-400">I.D. approved</span>}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="min-w-0">
+                      <SectionLabel>Payment</SectionLabel>
+                      <p className="text-sm font-medium text-foreground">
+                        {PAYMENT_LABELS[o.payment_method] ?? o.payment_method}
+                        {o.payment_plan === "half" && <span className="font-normal text-muted-foreground"> · half now</span>}
+                      </p>
+                      {o.amount_paid != null && partlyPaid && (
+                        <p className="text-xs text-blue-600 dark:text-blue-400">Paid {peso(o.amount_paid)} of {peso(o.total)}</p>
+                      )}
+                      {!editRef && o.reference_number && <p className="text-xs text-muted-foreground">Ref # {o.reference_number}</p>}
+                      {editRef && (
+                        <div className="mt-1.5 flex items-center gap-2">
+                          <Input placeholder="Reference # from receipt" defaultValue={o.reference_number ?? ""} className="h-8 flex-1 text-xs"
+                            aria-label="Reference number" onChange={(e) => setRefNums((r) => ({ ...r, [o.id]: e.target.value }))} />
+                          <Button size="sm" variant="outline" className="h-8 text-xs" disabled={updating === o.id}
+                            onClick={() => setStatus(o.id, o.status, refNums[o.id] ?? o.reference_number ?? "")}>
+                            Save
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {receiptOpen === o.id && o.receipt_url && (
-                <div className="px-4 pb-3">
+                <div className="border-t border-border px-4 py-3">
                   <div className="max-h-64 overflow-hidden rounded-xl border border-border">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={o.receipt_url} alt="Receipt" className="max-h-64 w-full object-contain" />
@@ -772,131 +829,92 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                 </div>
               )}
 
-              {/* 4 · Pick-up and I.D. checks */}
-              {(o.is_preorder || o.status === "ready_for_pickup" || restricted.has(o.id)) && (
-                <div className="space-y-2 border-t border-border px-4 py-3">
-                  {(o.is_preorder || o.status === "ready_for_pickup") && (
-                    <p className="flex flex-wrap items-center gap-x-2 text-xs">
-                      <CalendarClock className="size-3.5 text-amber-600 dark:text-amber-300" />
-                      {o.status === "ready_for_pickup" ? (
-                        pickupMissed(o)
-                          ? <span className="font-semibold text-destructive">Missed pick-up day{o.pickup_date ? ` (${shortDay(o.pickup_date)})` : ""}</span>
-                          : o.pickup_date
-                            ? <span className="font-semibold text-emerald-700 dark:text-emerald-400">Buyer picks up on {shortDay(o.pickup_date)}</span>
-                            : <span className="font-medium text-amber-700 dark:text-amber-300">Buyer hasn&apos;t chosen a pick-up day{o.pickup_deadline ? ` (by ${deadlineDay(o.pickup_deadline)})` : ""}</span>
-                      ) : o.pickup_date ? (
-                        <span className="font-medium text-amber-700 dark:text-amber-300">Pick-up day {shortDay(o.pickup_date)}</span>
-                      ) : (
-                        <span className="text-muted-foreground">The buyer chooses a pick-up day once it&apos;s ready</span>
-                      )}
-                      {o.id_status === "pending" && <span className="text-muted-foreground">· I.D. not checked yet</span>}
-                      {o.id_status === "rejected" && <span className="font-medium text-sky-700 dark:text-sky-300">· I.D. needs fixing (waiting on buyer)</span>}
-                      {o.id_status === "approved" && <span className="text-emerald-700 dark:text-emerald-400">· I.D. approved</span>}
-                    </p>
-                  )}
-                  {restricted.has(o.id) && (
-                    <BuyerIdCheck
-                      orderId={o.id}
-                      module={ctx.module}
-                      checked={idChecked.has(o.id)}
-                      onChecked={() => setIdChecked((prev) => new Set(prev).add(o.id))}
-                    />
-                  )}
-                </div>
-              )}
-
-              {/* 5 · Next step */}
+              {/* 4 · Only the buttons that apply now */}
               {tab === "active" && activeStatuses.includes(o.status) && (
-                <div className="border-t border-border bg-muted/20 px-4 py-3">
-                  {hint && (
-                    <p className={cn("mb-2 text-xs", needsIdCheck(o.id) ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground")}>
-                      <span className="font-semibold">Next:</span> {hint}
-                    </p>
-                  )}
-                  <div className="flex flex-wrap gap-2">
-                    {o.is_preorder ? (
-                      <>
-                        {o.status === "pending" && o.id_status !== "approved" && (
-                          <PreorderIdReview orderId={o.id} idPath={o.buyer_id_path ?? null} idStatus={o.id_status} onDone={load} />
-                        )}
-                        {/* Verified buyers don't upload an I.D. at checkout: open the one the Verification Admin approved */}
-                        {!o.buyer_id_path && o.id_status === "approved" && !restricted.has(o.id) && (
-                          <BuyerIdCheck orderId={o.id} module={ctx.module} checked label="Verified buyer — I.D. on file" />
-                        )}
-                        {(o.status !== "pending" || o.id_status === "approved") && balance > 0 && (
-                          <RecordPayment key={`${o.status}-${o.amount_paid}`} order={o} busy={updating === o.id} blocked={needsIdCheck(o.id)}
-                            onRecord={(status, amountPaid) => setStatus(o.id, status, undefined, amountPaid)} />
-                        )}
-                        {/* Only paid pre-orders (half or full) are on the waitlist and can be marked ready */}
-                        {(o.status === "paid" || o.status === "partially_paid") && (
-                          <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "ready_for_pickup")}
-                            className="gap-1 bg-primary text-primary-foreground hover:bg-primary/90">
-                            {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Package className="size-3" />}Mark Ready for Pick Up
-                          </Button>
-                        )}
-                        {o.status === "ready_for_pickup" && balance <= 0 && (
-                          <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id) || !!shortages[o.id]} onClick={() => setStatus(o.id, "completed")}
-                            className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
-                            {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Mark Completed
-                          </Button>
-                        )}
-                        {o.status === "ready_for_pickup" && shortages[o.id] && (
-                          <p role="status" className="flex basis-full items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-300">
-                            <AlertTriangle className="size-3.5 shrink-0" />{shortages[o.id]}{" "}
-                            <Link href={`${MODULES[ctx.module].basePath}/inventory`} className="font-semibold underline">Add stock</Link>
-                          </p>
-                        )}
-                        {o.status === "ready_for_pickup" && (o.pickup_date || pickupMissed(o)) && (
-                          <Button size="sm" variant="outline" disabled={updating === o.id} onClick={() => updateOrder(o.id, { pickup_date: null, pickup_deadline: null })}
-                            title="The buyer chooses a pick-up day again, within your claim window" className="gap-1">
-                            <CalendarClock className="size-3" />Give New Pick-up Day
-                          </Button>
-                        )}
-                        {preorderPaid(o) && (
-                          <Button size="sm" variant="outline" disabled={updating === o.id} onClick={() => refund(o)}
-                            className="gap-1 border-orange-300 text-orange-700 hover:bg-orange-50 dark:text-orange-300">
-                            <RotateCcw className="size-3" />Return / Refund
-                          </Button>
-                        )}
-                      </>
-                    ) : (
-                      <>
-                        {/* Walk-in: paid in cash at the counter, like a register */}
-                        {o.payment_method === "cash" && (o.status === "pending" || o.status === "partially_paid") && (
-                          <CounterPayment order={o} busy={updating === o.id} blocked={needsIdCheck(o.id)}
-                            onPaid={(status, amountPaid) => setStatus(o.id, status, undefined, amountPaid)} />
-                        )}
-                        {o.status === "pending" && o.payment_method !== "cash" && (
-                          <>
-                            <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "paid")}
-                              className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
-                              {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Payment Received
-                            </Button>
-                            <Button size="sm" variant="outline" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "partially_paid")}
-                              className="gap-1 border-blue-300 dark:border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/15">
-                              Partially Paid
-                            </Button>
-                          </>
-                        )}
-                        {(o.status === "paid" || (o.status === "partially_paid" && o.payment_method !== "cash")) && (
-                          <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "ready_for_pickup")}
-                            className="gap-1 bg-primary text-primary-foreground hover:bg-primary/90">
-                            {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Package className="size-3" />}Mark For Pick Up
-                          </Button>
-                        )}
-                        {o.status === "ready_for_pickup" && (
-                          <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "completed")}
-                            className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
-                            {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Mark Completed
-                          </Button>
-                        )}
-                      </>
-                    )}
-                    <Button size="sm" variant="outline" disabled={updating === o.id} onClick={async () => { if (await confirmAction({ title: `Cancel order #${o.id.slice(0, 8)}?`, message: "The buyer is notified and the items go back to stock. This can't be undone.", confirmLabel: "Cancel order", cancelLabel: "Keep order" })) setStatus(o.id, "cancelled") }}
-                      className="gap-1 border-destructive/30 text-destructive hover:bg-destructive/5 ml-auto">
-                      Cancel
+                <div className="flex flex-wrap items-center gap-2 border-t border-border px-4 py-3">
+                  {o.receipt_url && (
+                    <Button size="sm" variant="outline" onClick={() => setReceiptOpen(receiptOpen === o.id ? null : o.id)} className="gap-1">
+                      <Receipt className="size-3" />{receiptOpen === o.id ? "Hide receipt" : "View receipt"}
                     </Button>
-                  </div>
+                  )}
+                  {o.is_preorder ? (
+                    <>
+                      {o.status === "pending" && o.id_status !== "approved" && (
+                        <PreorderIdReview orderId={o.id} idPath={o.buyer_id_path ?? null} idStatus={o.id_status} onDone={load} />
+                      )}
+                      {(o.status !== "pending" || o.id_status === "approved") && balance > 0 && (
+                        <RecordPayment key={`${o.status}-${o.amount_paid}`} order={o} busy={updating === o.id} blocked={needsIdCheck(o.id)}
+                          onRecord={(status, amountPaid) => setStatus(o.id, status, undefined, amountPaid)} />
+                      )}
+                      {/* Only paid pre-orders (half or full) are on the waitlist and can be marked ready */}
+                      {(o.status === "paid" || o.status === "partially_paid") && (
+                        <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "ready_for_pickup")}
+                          className="gap-1 bg-primary text-primary-foreground hover:bg-primary/90">
+                          {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Package className="size-3" />}Mark Ready for Pick Up
+                        </Button>
+                      )}
+                      {o.status === "ready_for_pickup" && balance <= 0 && (
+                        <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id) || !!shortages[o.id]} onClick={() => setStatus(o.id, "completed")}
+                          className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
+                          {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Picked Up · Complete
+                        </Button>
+                      )}
+                      {o.status === "ready_for_pickup" && shortages[o.id] && (
+                        <p role="status" className="flex basis-full items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+                          <AlertTriangle className="size-3.5 shrink-0" />{shortages[o.id]}{" "}
+                          <Link href={`${MODULES[ctx.module].basePath}/inventory`} className="font-semibold underline">Add stock</Link>
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      {/* Walk-in: paid in cash at the counter, like a register */}
+                      {o.payment_method === "cash" && (o.status === "pending" || o.status === "partially_paid") && (
+                        <CounterPayment order={o} busy={updating === o.id} blocked={needsIdCheck(o.id)}
+                          onPaid={(status, amountPaid) => setStatus(o.id, status, undefined, amountPaid)} />
+                      )}
+                      {o.status === "pending" && o.payment_method !== "cash" && (
+                        <>
+                          <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "paid")}
+                            className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
+                            {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Payment Received
+                          </Button>
+                          <Button size="sm" variant="outline" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "partially_paid")}
+                            className="gap-1 border-blue-300 dark:border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/15">
+                            Partially Paid
+                          </Button>
+                        </>
+                      )}
+                      {(o.status === "paid" || (o.status === "partially_paid" && o.payment_method !== "cash")) && (
+                        <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "ready_for_pickup")}
+                          className="gap-1 bg-primary text-primary-foreground hover:bg-primary/90">
+                          {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Package className="size-3" />}Mark Ready for Pick Up
+                        </Button>
+                      )}
+                      {o.status === "ready_for_pickup" && (
+                        <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "completed")}
+                          className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
+                          {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Picked Up · Complete
+                        </Button>
+                      )}
+                    </>
+                  )}
+                  {/* Less common actions, out of the way */}
+                  <MoreActions>
+                    {o.is_preorder && o.status === "ready_for_pickup" && (o.pickup_date || pickupMissed(o)) && (
+                      <MenuItem disabled={updating === o.id} onClick={() => updateOrder(o.id, { pickup_date: null, pickup_deadline: null })}>
+                        <CalendarClock className="size-3.5" />Give new pick-up day
+                      </MenuItem>
+                    )}
+                    {o.is_preorder && preorderPaid(o) && (
+                      <MenuItem disabled={updating === o.id} onClick={() => refund(o)}>
+                        <RotateCcw className="size-3.5" />Return / refund
+                      </MenuItem>
+                    )}
+                    <MenuItem danger disabled={updating === o.id} onClick={async () => { if (await confirmAction({ title: `Cancel order #${o.id.slice(0, 8)}?`, message: "The buyer is notified and the items go back to stock. This can't be undone.", confirmLabel: "Cancel order", cancelLabel: "Keep order" })) setStatus(o.id, "cancelled") }}>
+                      <X className="size-3.5" />Cancel order
+                    </MenuItem>
+                  </MoreActions>
                 </div>
               )}
               {tab === "history" && o.is_preorder && o.status === "completed" && (
