@@ -13,6 +13,7 @@ import { PreorderPickup } from "@/components/orders/preorder-pickup"
 import { PickupQr } from "@/components/orders/pickup-qr"
 import { RescheduleRequest } from "@/components/orders/reschedule-request"
 import { PickupProxy } from "@/components/orders/pickup-proxy"
+import { InfoTip } from "@/components/ui/info-tip"
 import { PreorderOffer } from "@/components/orders/preorder-offer"
 import { ShopClosedNotice } from "@/components/orders/shop-closed-notice"
 import { ReplacePreorderId } from "@/components/orders/replace-preorder-id"
@@ -76,12 +77,30 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         <div className="mt-5 border-t border-border pt-5">
           <OrderStepper order={order} />
         </div>
-        <div className="mt-5 flex flex-wrap items-start gap-2 border-t border-border pt-4">
-          <Button asChild size="sm" className="gap-1.5">
-            <a href="#chat"><MessageCircle className="size-3.5" />Chat with Seller</a>
-          </Button>
+        {/* Everything the buyer can do with this order, in one row; ⓘ explains each */}
+        <div className="mt-5 flex flex-wrap items-center gap-x-1 gap-y-2 border-t border-border pt-4">
+          <span className="inline-flex items-center">
+            <Button asChild size="sm" className="gap-1.5">
+              <a href="#chat"><MessageCircle className="size-3.5" />Chat with Seller</a>
+            </Button>
+            <InfoTip text="Message the shop about this order: payment, sizes or pick-up. They're notified of every message." label="What is Chat with Seller?" />
+          </span>
+          {order.status !== "cancelled" && (
+            <span className="inline-flex items-center">
+              <ReceiptButton order={order} buyerName={(me?.full_name as string | null) ?? null} />
+              <InfoTip text="Download or print a copy of this order (items, total and payment) as a PDF." label="What is Receipt?" />
+            </span>
+          )}
+          {/* Can't come: ask the shop for a new day (scripts/75), also soon after a missed pre-order was cancelled */}
+          {order.store && (order.status === "ready_for_pickup" || (order.status === "cancelled" && order.isPreorder && order.pickupDeadline)) && (
+            <RescheduleRequest orderId={order.id} storeId={order.store.id} userId={user.id}
+              canAsk={order.status === "ready_for_pickup"
+                ? !!order.pickupDate || (!!order.pickupDeadline && new Date(order.pickupDeadline) < new Date())
+                : !!order.pickupDeadline && new Date(order.pickupDeadline).getTime() > new Date().getTime() - 7 * 24 * 60 * 60 * 1000} />
+          )}
+          {/* Pasalo (scripts/76): someone else picks up for the buyer */}
+          {order.store && !isPast && <PickupProxy orderId={order.id} code={order.id.slice(0, 8).toUpperCase()} />}
           {isPast && <ReorderButton items={order.items} storeName={order.store?.name ?? "Campus Seller"} />}
-          {order.status !== "cancelled" && <ReceiptButton order={order} buyerName={(me?.full_name as string | null) ?? null} />}
         </div>
       </section>
 
@@ -100,17 +119,8 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           <PreorderPickup order={order} storeId={order.store?.id}>
             {pickupToken && order.status === "ready_for_pickup" && order.pickupDate && <PickupQr orderId={order.id} token={pickupToken} code={order.id.slice(0, 8).toUpperCase()} />}
           </PreorderPickup>
-          {/* Pasalo (scripts/76): someone else picks up for the buyer */}
-          {order.store && !isPast && <PickupProxy orderId={order.id} code={order.id.slice(0, 8).toUpperCase()} />}
-          {/* Sick or can't come: ask the shop for a new day (scripts/75), also soon after a missed pre-order was cancelled */}
-          {order.store && (order.status === "ready_for_pickup" || (order.status === "cancelled" && order.isPreorder && order.pickupDeadline)) && (
-            <RescheduleRequest orderId={order.id} storeId={order.store.id} userId={user.id}
-              canAsk={order.status === "ready_for_pickup"
-                ? !!order.pickupDate || (!!order.pickupDeadline && new Date(order.pickupDeadline) < new Date())
-                : !!order.pickupDeadline && new Date(order.pickupDeadline).getTime() > new Date().getTime() - 7 * 24 * 60 * 60 * 1000} />
-          )}
-          {/* Where to go (the claim-by time only until a pick-up day is chosen) */}
-          {!isPast && <PickupLocationCard compact location={order.pickupLocation} notes={order.pickupNotes} storeHours={order.storeHours} deadline={order.pickupDate ? null : order.pickupDeadline} />}
+          {/* Where to go (the claim-by time only until a pick-up day is chosen; the I.D. reminder is on the QR) */}
+          {!isPast && <PickupLocationCard compact hideIdHint={!!order.pickupDate} location={order.pickupLocation} notes={order.pickupNotes} storeHours={order.storeHours} deadline={order.pickupDate ? null : order.pickupDeadline} />}
         </div>
       </div>
 

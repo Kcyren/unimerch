@@ -92,7 +92,7 @@ export function PreorderPickup({ order, storeId, children }: {
     return (
       <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
         <p className="flex items-center gap-2 font-semibold text-destructive"><AlertTriangle className="size-4" />Pick-up day missed</p>
-        <p className="mt-1 text-xs text-muted-foreground">Can&apos;t come? Ask for a new day below, or message the shop about a refund.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Use <b>Request reschedule</b> above for a new day, or chat with the shop about a refund.</p>
         {balanceNote}
       </div>
     )
@@ -103,7 +103,7 @@ export function PreorderPickup({ order, storeId, children }: {
       {order.pickupDate ? (
         <>
           <p className="flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-300"><CalendarCheck className="size-4" />Pick-up day: {pretty(order.pickupDate)}</p>
-          <p className="mt-1 text-xs text-muted-foreground">Bring your school I.D. and show your pick-up QR below. If you don&apos;t pick it up by the end of that day{paid > 0 || !preorder ? ", the shop will contact you" : ", the pre-order is cancelled and the shop's penalty is added"}.</p>
+          <p className="mt-1 text-xs text-muted-foreground">If you don&apos;t pick it up by the end of that day{paid > 0 || !preorder ? ", the shop will contact you" : ", the pre-order is cancelled and the shop's penalty is added"}.</p>
           {order.pickupDate > today && (
             <div className="mt-3 flex flex-wrap items-end gap-2">
               <Button size="sm" variant="outline" disabled={pending} onClick={() => choose(today)}>Pick up today instead</Button>
@@ -111,7 +111,6 @@ export function PreorderPickup({ order, storeId, children }: {
               <Button size="sm" variant="outline" disabled={pending || !date} onClick={() => choose(date)}>Move earlier</Button>
             </div>
           )}
-          <p className="mt-2 text-[11px] text-muted-foreground">Can&apos;t come that day? Ask for a new day below.</p>
           {children}
         </>
       ) : (

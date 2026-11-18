@@ -2,49 +2,63 @@
 
 import { useEffect, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { Copy, Loader2, Share2, Users } from "lucide-react"
+import { Copy, Eye, EyeOff, Loader2, Share2, Users } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Dialog } from "@/components/ui/dialog"
+import { InfoTip } from "@/components/ui/info-tip"
 import { createClient } from "@/lib/supabase/client"
 import { confirmAction } from "@/components/ui/confirm"
+import { cn } from "@/lib/utils"
 
 type Proxy = { kind: "student" | "guest"; full_name: string; id_number: string; relation: string | null; status: string }
 const STATUS: Record<string, string> = {
-  pending: "waiting for them to accept", active: "can pick up with the PIN", locked: "locked after 5 wrong PINs: name the person again",
-  used: "picked it up", declined: "declined", revoked: "cancelled",
+  pending: "Waiting for them to accept", active: "Can pick up with the PIN", locked: "Locked after 5 wrong PINs. Name the person again.",
+  used: "Picked it up", declined: "Declined", revoked: "Cancelled",
 }
+export const PASALO_HELP = "Can't pick up yourself? Name one friend (a verified student or a guest). They bring your pick-up QR, their own I.D. and a 6-digit PIN. You're told who picked it up."
 
 /**
- * Pasalo (scripts/76): the buyer names one person to pick up for them — a verified student (found
- * by I.D. number; they accept in their account and get the QR) or a guest (full name and I.D. number;
- * the buyer sends them the QR image). A 6-digit PIN is shown once; the store asks for it and checks
- * the person's I.D. The buyer is told who picked it up and when. Hidden before scripts/76 is run.
+ * Pasalo (scripts/76, 78): a button in the order's action row. Its window names one person to pick up
+ * for the buyer — a verified student (by I.D. number; they accept and get the QR) or a guest (full
+ * name and I.D. number). The buyer can show the PIN again any time to send it. Hidden before scripts/76.
  */
 export function PickupProxy({ orderId, code }: { orderId: string; code: string }) {
   const router = useRouter()
   const [proxy, setProxy] = useState<Proxy | null | undefined>(undefined)
   const [open, setOpen] = useState(false)
+  const [editing, setEditing] = useState(false)
   const [kind, setKind] = useState<"student" | "guest">("student")
   const [idNumber, setIdNumber] = useState("")
   const [name, setName] = useState("")
   const [relation, setRelation] = useState("")
   const [pin, setPin] = useState<string | null>(null)
+  const [showPin, setShowPin] = useState(false)
+  const [pinMissing, setPinMissing] = useState(false)
+  const [copied, setCopied] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
 
-  async function load() {
-    const { data, error: err } = await createClient().from("pickup_proxies")
-      .select("kind, full_name, id_number, relation, status").eq("order_id", orderId).maybeSingle()
-    setProxy(err ? undefined : ((data as Proxy | null) ?? null))
-    return !err
-  }
+  const fetchProxy = () => createClient().from("pickup_proxies")
+    .select("kind, full_name, id_number, relation, status").eq("order_id", orderId).maybeSingle()
   useEffect(() => {
-    createClient().from("pickup_proxies").select("kind, full_name, id_number, relation, status").eq("order_id", orderId).maybeSingle()
-      .then(({ data, error: err }) => setProxy(err ? undefined : ((data as Proxy | null) ?? null)))
+    fetchProxy().then(({ data, error: err }) => setProxy(err ? undefined : ((data as Proxy | null) ?? null)))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per order
   }, [orderId])
 
   if (proxy === undefined) return null // scripts/76 not run yet
-  const live = proxy && ["pending", "active", "locked"].includes(proxy.status)
+  const live = !!proxy && ["pending", "active", "locked"].includes(proxy.status)
+  const formOpen = editing || !live
+
+  async function reveal() {
+    if (showPin) { setShowPin(false); return }
+    if (!pin) {
+      const { data, error: err } = await createClient().rpc("my_pickup_proxy_pin", { p_order: orderId })
+      if (err || !data) { setPinMissing(true); return }
+      setPin(String(data))
+    }
+    setShowPin(true)
+  }
 
   function save() {
     setError(null)
@@ -53,9 +67,9 @@ export function PickupProxy({ orderId, code }: { orderId: string; code: string }
         p_order: orderId, p_kind: kind, p_id_number: idNumber.trim(), p_full_name: kind === "guest" ? name.trim() : null, p_relation: relation.trim() || null,
       })
       if (err) { setError(err.message); return }
-      setPin(String(data))
-      setOpen(false)
-      await load()
+      setPin(String(data)); setShowPin(true); setPinMissing(false); setEditing(false)
+      const { data: p } = await fetchProxy()
+      setProxy((p as Proxy | null) ?? null)
       router.refresh() // a changed person gets a new QR
     })
   }
@@ -64,79 +78,104 @@ export function PickupProxy({ orderId, code }: { orderId: string; code: string }
     if (!(await confirmAction({ title: "Cancel the pasalo?", message: `${proxy?.full_name} won't be able to pick up this order.`, confirmLabel: "Cancel pasalo", cancelLabel: "Keep" }))) return
     startTransition(async () => {
       const { error: err } = await createClient().rpc("revoke_pickup_proxy", { p_order: orderId })
-      if (err) setError(err.message)
-      else { setPin(null); await load() }
+      if (err) { setError(err.message); return }
+      setPin(null); setShowPin(false)
+      const { data: p } = await fetchProxy()
+      setProxy((p as Proxy | null) ?? null)
     })
   }
 
-  const shareText = pin && proxy
+  const message = pin && proxy
     ? `UniMerch pasalo for order #${code}: show the pick-up QR I sent you and your I.D. (${proxy.full_name}, ${proxy.id_number}) at the counter. PIN: ${pin}`
     : ""
+  const firstName = proxy?.full_name.split(" ")[0]
 
   return (
-    <div className="rounded-xl border border-border bg-card p-4 text-sm">
-      <p className="flex items-center gap-2 font-semibold"><Users className="size-4 text-primary" />Pasalo: someone picks up for you</p>
+    <span className="inline-flex items-center">
+      <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)} className="gap-1.5">
+        <Users className="size-3.5" />Pasalo
+        {live && (
+          <span className={cn("max-w-28 truncate rounded-full px-1.5 text-[10px] font-bold",
+            proxy!.status === "locked" ? "bg-destructive/10 text-destructive" : proxy!.status === "pending" ? "bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300" : "bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300")}>
+            {firstName}
+          </span>
+        )}
+      </Button>
+      <InfoTip text={PASALO_HELP} label="What is Pasalo?" align="right" />
 
-      {live && proxy && (
-        <p className="mt-1 text-xs">
-          <b>{proxy.full_name}</b> <span className="text-muted-foreground">({proxy.kind === "student" ? "verified student" : "guest"}, I.D. {proxy.id_number}{proxy.relation ? `, ${proxy.relation}` : ""})</span>
-          <span className={`block ${proxy.status === "locked" ? "text-destructive" : "text-muted-foreground"}`}>Status: {STATUS[proxy.status]}</span>
-        </p>
-      )}
-      {proxy?.status === "used" && <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-400">{proxy.full_name} picked up this order.</p>}
+      <Dialog open={open} onClose={() => setOpen(false)} title="Pasalo: someone picks up for you" description={PASALO_HELP} size="sm">
+        <div className="space-y-3 text-sm">
+          {proxy?.status === "used" && <p className="rounded-lg bg-emerald-50 p-2.5 text-xs text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">{proxy.full_name} picked up this order.</p>}
 
-      {pin && proxy && (
-        <div role="status" className="mt-3 rounded-lg border border-orange-300 bg-orange-50 p-3 dark:border-orange-500/30 dark:bg-orange-500/10">
-          <p className="text-xs font-semibold">PIN for {proxy.full_name} (shown only now)</p>
-          <p className="mt-1 font-mono text-3xl font-bold tracking-[0.3em]">{pin}</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {proxy.kind === "student"
-              ? "Send them this PIN. Once they accept, the pick-up QR shows in their account."
-              : "Send them this PIN and your pick-up QR (Save image above). They show both and their I.D. at the counter."}
-          </p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => navigator.clipboard?.writeText(shareText)}><Copy className="size-3.5" />Copy message</Button>
-            {typeof navigator !== "undefined" && "share" in navigator && (
-              <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => navigator.share({ text: shareText }).catch(() => {})}><Share2 className="size-3.5" />Share</Button>
-            )}
-          </div>
+          {live && proxy && (
+            <div className="rounded-lg border border-border p-3">
+              <p className="font-semibold">{proxy.full_name}</p>
+              <p className="text-xs text-muted-foreground">{proxy.kind === "student" ? "Verified student" : "Guest"} · I.D. {proxy.id_number}{proxy.relation ? ` · ${proxy.relation}` : ""}</p>
+              <p className={cn("mt-1 text-xs font-medium", proxy.status === "locked" ? "text-destructive" : "text-foreground")}>{STATUS[proxy.status]}</p>
+
+              {proxy.status !== "locked" && (
+                <div className="mt-3 rounded-lg bg-muted/60 p-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-semibold">PIN</span>
+                    <span className="font-mono text-xl font-bold tracking-[0.3em]" aria-live="polite">{showPin && pin ? pin : "••••••"}</span>
+                    <Button type="button" size="sm" variant="ghost" onClick={reveal} className="ml-auto gap-1">
+                      {showPin ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}{showPin ? "Hide" : "Show PIN"}
+                    </Button>
+                  </div>
+                  {pinMissing && <p className="mt-1 text-xs text-muted-foreground">This PIN can&apos;t be shown again. Tap Change person to make a new one.</p>}
+                  {showPin && pin && (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => { navigator.clipboard?.writeText(message); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>
+                        <Copy className="size-3.5" />{copied ? "Copied" : "Copy message"}
+                      </Button>
+                      {"share" in navigator && (
+                        <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => navigator.share({ text: message }).catch(() => {})}><Share2 className="size-3.5" />Share</Button>
+                      )}
+                    </div>
+                  )}
+                  <p className="mt-1.5 text-[11px] text-muted-foreground">
+                    {proxy.kind === "student" ? "Once they accept, the QR shows in their account." : "Also send them your pick-up QR (Save image)."}
+                  </p>
+                </div>
+              )}
+
+              {!editing && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button type="button" size="sm" variant="outline" onClick={() => setEditing(true)}>Change person</Button>
+                  <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={revoke} className="text-destructive">Cancel pasalo</Button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {formOpen && proxy?.status !== "used" && (
+            <div className="space-y-2">
+              <div className="flex gap-1.5" role="radiogroup" aria-label="Who">
+                {(["student", "guest"] as const).map((k) => (
+                  <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)}
+                    className={cn("rounded-full border px-3 py-1 text-xs font-semibold", kind === k ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted")}>
+                    {k === "student" ? "Verified student" : "Guest (no account)"}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {kind === "student" ? "Their UniMerch account must be verified. They accept, then get the QR." : "Type their name exactly as on their I.D. The store will check it."}
+              </p>
+              {kind === "guest" && <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name (first and last)" aria-label="Full name" maxLength={120} className="h-9 text-sm" />}
+              <Input value={idNumber} onChange={(e) => setIdNumber(e.target.value)} placeholder={kind === "student" ? "Their student I.D. number" : "I.D. number (school or government I.D.)"} aria-label="I.D. number" maxLength={40} className="h-9 text-sm" />
+              <Input value={relation} onChange={(e) => setRelation(e.target.value)} placeholder="Relation (optional, e.g. classmate, sister)" aria-label="Relation" maxLength={60} className="h-9 text-sm" />
+              {live && <p className="text-xs text-muted-foreground">Naming someone new makes a new PIN and a new QR.</p>}
+              <div className="flex gap-2">
+                <Button type="button" size="sm" onClick={save} disabled={pending || idNumber.trim().length < 3 || (kind === "guest" && name.trim().length < 5)} className="gap-1">
+                  {pending && <Loader2 className="size-3 animate-spin" />}Save and get PIN
+                </Button>
+                {editing && <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>}
+              </div>
+            </div>
+          )}
+          {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
         </div>
-      )}
-
-      {!open && proxy?.status !== "used" && (
-        <div className="mt-2 flex flex-wrap gap-2">
-          <Button type="button" size="sm" variant="outline" onClick={() => { setOpen(true); setPin(null) }}>{live ? "Change person" : "Name someone to pick up"}</Button>
-          {live && <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={revoke} className="text-destructive">Cancel pasalo</Button>}
-        </div>
-      )}
-
-      {open && (
-        <div className="mt-3 space-y-2 text-xs">
-          <div className="flex gap-1.5" role="radiogroup" aria-label="Who">
-            {(["student", "guest"] as const).map((k) => (
-              <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)}
-                className={`rounded-full border px-3 py-1 font-semibold ${kind === k ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted"}`}>
-                {k === "student" ? "Verified student" : "Guest (no account)"}
-              </button>
-            ))}
-          </div>
-          <p className="text-muted-foreground">
-            {kind === "student" ? "Their UniMerch account must be verified. They accept, then get the QR." : "Type their name exactly as on their I.D. The store will check it."}
-          </p>
-          {kind === "guest" && <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name (first and last)" aria-label="Full name" maxLength={120} className="h-9 text-xs" />}
-          <Input value={idNumber} onChange={(e) => setIdNumber(e.target.value)} placeholder={kind === "student" ? "Their student I.D. number" : "I.D. number (school or government I.D.)"} aria-label="I.D. number" maxLength={40} className="h-9 text-xs" />
-          <Input value={relation} onChange={(e) => setRelation(e.target.value)} placeholder="Relation (optional, e.g. classmate, sister)" aria-label="Relation" maxLength={60} className="h-9 text-xs" />
-          <p className="text-muted-foreground">Only one person at a time. Naming someone new makes a new PIN and a new QR.</p>
-          {error && <p role="alert" className="text-destructive">{error}</p>}
-          <div className="flex gap-2">
-            <Button type="button" size="sm" onClick={save} disabled={pending || idNumber.trim().length < 3 || (kind === "guest" && name.trim().length < 5)} className="gap-1">
-              {pending && <Loader2 className="size-3 animate-spin" />}Save and get PIN
-            </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
-          </div>
-        </div>
-      )}
-      {error && !open && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}
-    </div>
+      </Dialog>
+    </span>
   )
 }

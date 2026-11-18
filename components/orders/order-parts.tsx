@@ -169,7 +169,7 @@ export function OrderProductCard({ item }: { item: BuyerOrderItem }) {
 }
 
 /** Where to claim the order, as set by the seller. */
-export function PickupLocationCard({ location, notes, storeHours = null, deadline = null, compact = false }: { location: string | null; notes: string | null; storeHours?: string | null; deadline?: string | null; compact?: boolean }) {
+export function PickupLocationCard({ location, notes, storeHours = null, deadline = null, compact = false, hideIdHint = false }: { location: string | null; notes: string | null; storeHours?: string | null; deadline?: string | null; compact?: boolean; hideIdHint?: boolean }) {
   return (
     <div className={cn("flex items-start gap-3 rounded-xl border border-gold/30 bg-gold/8 text-sm", compact ? "p-3" : "p-4")}>
       <MapPin className="mt-0.5 size-4 shrink-0 text-gold" />
@@ -187,7 +187,7 @@ export function PickupLocationCard({ location, notes, storeHours = null, deadlin
             <Clock3 className="size-3.5" />Claim by {formatOrderTime(deadline)}
           </p>
         )}
-        <p className="mt-1 text-xs text-muted-foreground">Bring your I.D. and this order number when claiming your items.</p>
+        {!hideIdHint && <p className="mt-1 text-xs text-muted-foreground">Bring your I.D. and this order number when claiming your items.</p>}
       </div>
     </div>
   )

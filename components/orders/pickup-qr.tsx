@@ -52,7 +52,7 @@ export function PickupQr({ orderId, token, code, canRenew = true }: { orderId: s
         ? <div role="img" aria-label={`Pick-up QR for order ${code}`} className="mx-auto mt-2 w-56 max-w-full [&>svg]:h-auto [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />
         : !error && <div className="mx-auto mt-2 flex size-56 items-center justify-center"><Loader2 className="size-6 animate-spin text-neutral-400" /></div>}
       <p className="mt-1 font-mono text-base font-bold tracking-widest">#{code}</p>
-      <p className="text-xs text-neutral-600">Show this and your school I.D. at the counter. Turn up your screen brightness.</p>
+      <p className="text-xs text-neutral-600">Show this QR and your school I.D. at the counter. Turn up your screen brightness.</p>
       {error && <p role="alert" className="mt-2 text-xs text-red-700">{error}</p>}
       <div className="mt-3 flex flex-wrap justify-center gap-2">
         <Button type="button" size="sm" variant="outline" onClick={save} className="gap-1 border-neutral-300 bg-white text-black hover:bg-neutral-100"><Download className="size-3.5" />Save image</Button>
