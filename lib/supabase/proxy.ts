@@ -64,6 +64,7 @@ export async function updateSession(request: NextRequest) {
     '/supply-branch',
     '/admin',
     '/account',
+    '/pickup/',
   ]
   // Seller storefronts (/seller/{uuid}) are public; the rest of /seller is the Seller Dashboard.
   const isPublicStorefront = /^\/seller\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/?$/i.test(request.nextUrl.pathname)

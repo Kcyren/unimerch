@@ -2,7 +2,7 @@ import {
   BadgePercent,
   LayoutDashboard, ShieldCheck, Users, AlertOctagon, Store, ClipboardList, Building2,
   CheckSquare, BarChart2, FileText, Settings, Boxes, ShoppingCart, Package,
-  Tag, CreditCard, MessageCircle, MessagesSquare, Megaphone, Wallet, Globe, UserCog, Flag, Coins, ReceiptText, HandCoins, ClipboardCheck, Warehouse, Truck, type LucideIcon,
+  Tag, CreditCard, MessageCircle, MessagesSquare, Megaphone, Wallet, Globe, UserCog, Flag, Coins, ReceiptText, HandCoins, ClipboardCheck, Warehouse, Truck, QrCode, type LucideIcon,
 } from "lucide-react"
 
 /**
@@ -66,6 +66,7 @@ export const MODULES: Record<ModuleKey, ModuleDef> = {
     pages: [
       { perm: null,         label: "Dashboard",        href: "/supply-office",            icon: LayoutDashboard },
       { group: "Daily", perm: "orders",     label: "Orders",           href: "/supply-office/orders",     icon: ShoppingCart },
+      { group: "Daily", perm: "orders",     label: "Pick-ups", href: "/supply-office/pickups", icon: QrCode },
       { group: "Daily", perm: "orders",     label: "Pre-order Forms", short: "Pre-orders", href: "/supply-office/preorders", icon: ClipboardCheck },
       { group: "Daily", perm: "messages",   label: "Buyer Messages", short: "Messages",   href: "/supply-office/messages",   icon: MessageCircle },
       { group: "Products & stock", perm: "products",   label: "Products",         href: "/supply-office/products",   icon: Package },
@@ -86,6 +87,7 @@ export const MODULES: Record<ModuleKey, ModuleDef> = {
     pages: [
       { perm: null,         label: "Dashboard",           href: "/supply-branch",            icon: LayoutDashboard },
       { group: "Daily", perm: "orders",     label: "Orders",              href: "/supply-branch/orders",     icon: ShoppingCart },
+      { group: "Daily", perm: "orders",     label: "Pick-ups", href: "/supply-branch/pickups", icon: QrCode },
       { group: "Daily", perm: "orders",     label: "Pre-order Forms", short: "Pre-orders", href: "/supply-branch/preorders", icon: ClipboardCheck },
       { group: "Daily", perm: "messages",   label: "Buyer Messages", short: "Messages",      href: "/supply-branch/messages",   icon: MessageCircle },
       { group: "Products & stock", perm: "products",   label: "Products",            href: "/supply-branch/products",   icon: Package },
@@ -106,6 +108,7 @@ export const MODULES: Record<ModuleKey, ModuleDef> = {
     pages: [
       { perm: null,         label: "Dashboard",   href: "/seller",           icon: LayoutDashboard },
       { group: "Daily", perm: "orders",     label: "Orders",      href: "/seller/orders",    icon: ReceiptText },
+      { group: "Daily", perm: "orders",     label: "Pick-ups", href: "/seller/pickups", icon: QrCode },
       { group: "Daily", perm: "orders",     label: "Pre-order Forms", short: "Pre-orders", href: "/seller/preorders", icon: ClipboardCheck },
       { group: "Daily", perm: "messages",   label: "Buyer Messages", short: "Messages", href: "/seller/messages", icon: MessageCircle },
       { group: "Products & stock", perm: "products",   label: "Products",    href: "/seller/products",  icon: Tag },

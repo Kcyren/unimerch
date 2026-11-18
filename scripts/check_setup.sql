@@ -132,7 +132,10 @@ with checks(script, what, applied) as (values
   ('72_buyer_access.sql',         'one "Buyer account: Yes / No" setting per person on a dashboard',
      to_regclass('public.buyer_access') is not null and to_regprocedure('public.decide_buyer_access_request(uuid,boolean)') is not null),
   ('73_admin_document_requests.sql', 'the Verification Admin can ask a verified person for a newer I.D. / COR',
-     to_regclass('public.verification_doc_requests') is not null and to_regprocedure('public.answer_doc_request()') is not null)
+     to_regclass('public.verification_doc_requests') is not null and to_regprocedure('public.answer_doc_request()') is not null),
+  ('74_pickup_qr.sql',            'buyers choose the pick-up day for every order and get a pick-up QR',
+     exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'orders' and column_name = 'pickup_token')
+     and to_regprocedure('public.set_pickup_day(uuid,date)') is not null)
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,

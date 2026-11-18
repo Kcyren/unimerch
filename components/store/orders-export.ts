@@ -72,3 +72,52 @@ export async function downloadOrdersExcel(orders: ExportOrder[], buyers: Record<
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
+
+type PickupExportRow = {
+  code: string; buyerName: string | null; idNumber: string | null; course: string | null; department: string | null
+  pickupDate: string | null; balance: number; status: string; items: { name: string; variant: string | null; quantity: number }[]
+}
+
+/** "Surname, First names" so a printed list can be searched by surname */
+export const surnameFirst = (name: string | null) => {
+  const parts = (name ?? "").trim().split(/\s+/).filter(Boolean)
+  return parts.length > 1 ? `${parts[parts.length - 1]}, ${parts.slice(0, -1).join(" ")}` : parts[0] ?? "—"
+}
+
+/**
+ * Pick-ups → Excel, for a store working offline: one row per order, sorted by surname, with
+ * blank "Claimed" and "Signature" columns to fill in at the counter.
+ */
+export async function downloadPickupListExcel(rows: PickupExportRow[], { store, view }: { store: string; view: string }) {
+  const ExcelJS = (await import("exceljs")).default
+  const wb = new ExcelJS.Workbook()
+  wb.creator = "UniMerch"
+  const ws = wb.addWorksheet("Pick-ups", { views: [{ state: "frozen", ySplit: 4 }], pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 } })
+  ws.addRow([`${store} · Pick-up list · ${view}`]).font = { bold: true, size: 14 }
+  ws.addRow([`${rows.length} order${rows.length === 1 ? "" : "s"} · downloaded ${when(new Date().toISOString())} · check each person's school I.D. against the name and I.D. no.`])
+  ws.addRow([])
+  const head = ws.addRow(["#", "Name (surname first)", "I.D. no.", "Course / department", "Order #", "Items", "Pick-up day", "Balance", "Claimed ✓", "Signature"])
+  head.font = { bold: true, color: { argb: "FFFFFFFF" } }
+  head.eachCell((c) => { c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF7A1F2B" } } })
+  ;[5, 28, 16, 22, 11, 40, 14, 11, 10, 22].forEach((w, i) => { ws.getColumn(i + 1).width = w })
+  ws.getColumn(8).numFmt = '"₱"#,##0.00'
+  ws.getColumn(6).alignment = { wrapText: true, vertical: "top" }
+
+  const sorted = [...rows].sort((a, b) => surnameFirst(a.buyerName).localeCompare(surnameFirst(b.buyerName)))
+  sorted.forEach((r, i) => {
+    ws.addRow([
+      i + 1, surnameFirst(r.buyerName), r.idNumber ?? "", [r.course, r.department].filter(Boolean).join(" · "), `#${r.code}`,
+      r.items.map((l) => `${l.quantity}× ${l.name}${l.variant ? ` (${l.variant})` : ""}`).join("\n"),
+      r.pickupDate ?? "Not chosen", r.balance > 0 ? r.balance : null, r.status === "completed" ? "✓" : "", "",
+    ])
+  })
+  ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4, column: 10 } }
+
+  const buf = await wb.xlsx.writeBuffer()
+  const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }))
+  const a = document.createElement("a")
+  a.href = url
+  a.download = `${store} - Pick-ups - ${view} - ${new Date().toISOString().slice(0, 10)}.xlsx`.replace(/[\/:*?"<>|]/g, "-")
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 2000)
+}

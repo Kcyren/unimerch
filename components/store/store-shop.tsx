@@ -31,6 +31,8 @@ type ShopProfile = {
   preorder_penalty?: number
   /** Share of a pre-order paid online up front: 50 or 100 (scripts/33) */
   preorder_downpayment?: number
+  /** At most this many pick-ups a day (scripts/74); empty = no limit */
+  daily_pickup_cap?: number | null
   theme: StorefrontTheme
 }
 
@@ -47,7 +49,7 @@ const textareaClass =
   "mt-1.5 w-full resize-none rounded-lg border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
 
 const BASE_COLUMNS = "org_name, description, gcash_number, gcash_qr_url, bank_qr_url, bank_account_name, bank_account_number"
-const ALL_COLUMNS = `${BASE_COLUMNS}, logo_url, banner_url, theme, pickup_location, pickup_notes, store_hours, claim_window_days, preorder_penalty, preorder_downpayment`
+const ALL_COLUMNS = `${BASE_COLUMNS}, logo_url, banner_url, theme, pickup_location, pickup_notes, store_hours, claim_window_days, preorder_penalty, preorder_downpayment, daily_pickup_cap`
 
 /**
  * Storefront editor (opened from the Storefront page's "Edit storefront"). Grouped sections with
@@ -67,6 +69,7 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
   const [hoursAvailable, setHoursAvailable] = useState(true)
   const [penaltyAvailable, setPenaltyAvailable] = useState(true)
   const [downpaymentAvailable, setDownpaymentAvailable] = useState(true)
+  const [capAvailable, setCapAvailable] = useState(true)
 
   useEffect(() => {
     if (!storeId) return
@@ -80,12 +83,12 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
           const { data, error: err } = await supabase.from("seller_profiles").select(cols).eq("id", storeId).maybeSingle()
           return err ? null : (data as Record<string, unknown> | null)
         }
-        const [base, branding, pickup, hours, penalty, downpayment] = await Promise.all([
+        const [base, branding, pickup, hours, penalty, downpayment, cap] = await Promise.all([
           pick(BASE_COLUMNS), pick("logo_url, banner_url, theme"), pick("pickup_location, pickup_notes"),
-          pick("store_hours, claim_window_days"), pick("preorder_penalty"), pick("preorder_downpayment"),
+          pick("store_hours, claim_window_days"), pick("preorder_penalty"), pick("preorder_downpayment"), pick("daily_pickup_cap"),
         ])
-        setBrandingAvailable(!!branding); setPickupAvailable(!!pickup); setHoursAvailable(!!hours); setPenaltyAvailable(!!penalty); setDownpaymentAvailable(!!downpayment)
-        row = base ? { ...base, ...branding, ...pickup, ...hours, ...penalty, ...downpayment } : null
+        setBrandingAvailable(!!branding); setPickupAvailable(!!pickup); setHoursAvailable(!!hours); setPenaltyAvailable(!!penalty); setDownpaymentAvailable(!!downpayment); setCapAvailable(!!cap)
+        row = base ? { ...base, ...branding, ...pickup, ...hours, ...penalty, ...downpayment, ...cap } : null
       }
       const next: Partial<ShopProfile> = row ? {
         ...(row as Partial<ShopProfile>),
@@ -142,7 +145,7 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
     setError(null)
     // Section 8 — QR upload logic: mark the e-wallet QR active once any QR image is on file.
     const qrStatus = shop.gcash_qr_url ? "active" : "inactive"
-    const { logo_url, banner_url, theme: shopTheme, pickup_location, pickup_notes, store_hours, claim_window_days, preorder_penalty, preorder_downpayment, ...rest } = shop
+    const { logo_url, banner_url, theme: shopTheme, pickup_location, pickup_notes, store_hours, claim_window_days, preorder_penalty, preorder_downpayment, daily_pickup_cap, ...rest } = shop
     const payload = {
       ...rest,
       ...(brandingAvailable ? { logo_url, banner_url, theme: shopTheme ?? DEFAULT_THEME } : {}),
@@ -150,6 +153,7 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
       ...(hoursAvailable ? { store_hours: store_hours?.trim() || null, claim_window_days: Math.min(7, Math.max(3, Math.round(Number(claim_window_days) || 7))) } : {}),
       ...(penaltyAvailable ? { preorder_penalty: Math.min(10000, Math.max(0, Math.round((Number(preorder_penalty) || 0) * 100) / 100)) } : {}),
       ...(downpaymentAvailable ? { preorder_downpayment: preorder_downpayment === 50 ? 50 : preorder_downpayment === 0 ? 0 : 100 } : {}),
+      ...(capAvailable ? { daily_pickup_cap: daily_pickup_cap && Number(daily_pickup_cap) > 0 ? Math.min(5000, Math.round(Number(daily_pickup_cap))) : null } : {}),
       org_name: shop.org_name.trim(),
       qr_status: qrStatus,
       qr_updated_at: new Date().toISOString(),
@@ -302,7 +306,13 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
                     <Label htmlFor="claim_window_days">Pick-up window (days)</Label>
                     <Input id="claim_window_days" type="number" min={3} max={7} disabled={!hoursAvailable} className="mt-1.5 w-28"
                       value={shop.claim_window_days ?? 7} onChange={(e) => set({ claim_window_days: Number(e.target.value) })} />
-                    <Hint>3 to 7. Buyers pick a date from tomorrow up to this many days ahead.</Hint>
+                    <Hint>3 to 7. Once an order is ready, buyers pick a day up to this many days ahead.</Hint>
+                  </div>
+                  <div>
+                    <Label htmlFor="daily_pickup_cap">Pick-ups per day (limit)</Label>
+                    <Input id="daily_pickup_cap" type="number" min={1} max={5000} placeholder="No limit" disabled={!capAvailable} className="mt-1.5 w-28"
+                      value={shop.daily_pickup_cap ?? ""} onChange={(e) => set({ daily_pickup_cap: e.target.value === "" ? null : Number(e.target.value) })} />
+                    <Hint>{capAvailable ? "Optional. When a day is full, buyers choose another day, so the counter isn't crowded." : "Run scripts/74_pickup_qr.sql to turn this on."}</Hint>
                   </div>
                   <div>
                     <Label htmlFor="preorder_penalty">Unclaimed pre-order penalty (₱)</Label>

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useTransition } from "react"
+import { useEffect, useState, useTransition, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { AlertTriangle, CalendarCheck, CalendarDays, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -14,12 +14,15 @@ const manilaDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Asia/M
 const pretty = (ymd: string) => new Date(`${ymd}T00:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })
 
 /**
- * Pre-orders (scripts/29): once the shop marks the pre-order Ready for Pick Up, the buyer chooses to
- * pick it up today or on a day up to the shop's deadline. Before that, it explains what comes next.
+ * Walk-in pick-up (scripts/29, 74): once the shop marks the order Ready for Pick Up, the buyer
+ * chooses to pick it up today or on a day up to the shop's deadline — pre-orders and in-stock
+ * orders alike. Before that (pre-orders only), it explains what comes next.
  */
-export function PreorderPickup({ order, storeId }: {
-  order: { id: string; status: string; total: number; amountPaid: number | null; pickupDate: string | null; pickupDeadline: string | null; paymentMethod: string }
+export function PreorderPickup({ order, storeId, children }: {
+  order: { id: string; status: string; total: number; amountPaid: number | null; pickupDate: string | null; pickupDeadline: string | null; paymentMethod: string; isPreorder?: boolean }
   storeId?: string | null
+  /** Shown under a chosen day (the pick-up QR) */
+  children?: ReactNode
 }) {
   const router = useRouter()
   const [date, setDate] = useState("")
@@ -51,7 +54,10 @@ export function PreorderPickup({ order, storeId }: {
     setError(null)
     if (isBusy(day)) { setError("The shop is busy on that day. Choose another day."); return }
     startTransition(async () => {
-      const { error: err } = await createClient().rpc("set_preorder_pickup", { p_order: order.id, p_date: day })
+      const supabase = createClient()
+      let { error: err } = await supabase.rpc("set_pickup_day", { p_order: order.id, p_date: day })
+      // Before scripts/74: only pre-orders have a pick-up day
+      if (err && /set_pickup_day/.test(err.message)) ({ error: err } = await supabase.rpc("set_preorder_pickup", { p_order: order.id, p_date: day }))
       if (err) setError(err.message)
       else { setDate(""); router.refresh() }
     })
@@ -64,7 +70,8 @@ export function PreorderPickup({ order, storeId }: {
     </p>
   )
 
-  if (order.status === "pending" || order.status === "paid" || order.status === "partially_paid") {
+  const preorder = order.isPreorder !== false
+  if (preorder && (order.status === "pending" || order.status === "paid" || order.status === "partially_paid")) {
     return (
       <div className="rounded-xl border border-gold/30 bg-gold/8 p-4 text-sm">
         <p className="flex items-center gap-2 font-semibold text-foreground"><CalendarDays className="size-4 text-gold" />Pre-order</p>
@@ -96,7 +103,7 @@ export function PreorderPickup({ order, storeId }: {
       {order.pickupDate ? (
         <>
           <p className="flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-300"><CalendarCheck className="size-4" />Pick-up day: {pretty(order.pickupDate)}</p>
-          <p className="mt-1 text-xs text-muted-foreground">Bring your I.D. and order number. If you don&apos;t pick it up by the end of that day{paid > 0 ? ", the shop will contact you" : ", the pre-order is cancelled and the shop's penalty is added"}.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Bring your school I.D. and show your pick-up QR below. If you don&apos;t pick it up by the end of that day{paid > 0 || !preorder ? ", the shop will contact you" : ", the pre-order is cancelled and the shop's penalty is added"}.</p>
           {order.pickupDate > today && (
             <div className="mt-3 flex flex-wrap items-end gap-2">
               <Button size="sm" variant="outline" disabled={pending} onClick={() => choose(today)}>Pick up today instead</Button>
@@ -105,10 +112,11 @@ export function PreorderPickup({ order, storeId }: {
             </div>
           )}
           <p className="mt-2 text-[11px] text-muted-foreground">Need a later day? Message the shop.</p>
+          {children}
         </>
       ) : (
         <>
-          <p className="flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-300"><CalendarDays className="size-4" />Your pre-order is ready. Choose your pick-up day</p>
+          <p className="flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-300"><CalendarDays className="size-4" />Your {preorder ? "pre-order" : "order"} is ready. Choose your pick-up day</p>
           <p className="mt-1 text-xs text-muted-foreground">
             {windowFull ? `The shop is busy for your whole pick-up window, so you can schedule up to ${lastDay ? pretty(lastDay) : "a week later"}.` : `Today or any day up to ${lastDay ? pretty(lastDay) : "the shop's deadline"}.`}
             {busyLabel && <span className="block">Shop busy: {busyLabel}. No penalty if you pick a free day.</span>}

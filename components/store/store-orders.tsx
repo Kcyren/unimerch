@@ -358,7 +358,8 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
       if (!o) continue
       const cur: Order = map.get(o.id) ?? {
         ...o, total: Number(o.total), amount_paid: o.amount_paid ? Number(o.amount_paid) : null, items: [],
-        is_preorder: !!o.is_preorder || !!o.pickup_date || !!o.buyer_id_path,
+        // Since scripts/74 every ready order gets a pick-up day: only older rows (no is_preorder) go by the day / I.D.
+        is_preorder: o.is_preorder ?? (!!o.pickup_date || !!o.buyer_id_path),
       }
       cur.items.push({ name: item.product_name, variant: item.variant, quantity: item.quantity, unitPrice: Number(item.unit_price), image: item.product_image_url })
       map.set(o.id, cur)
@@ -746,9 +747,9 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
               )}
 
               {/* 4 · Pick-up and I.D. checks */}
-              {(o.is_preorder || restricted.has(o.id)) && (
+              {(o.is_preorder || o.status === "ready_for_pickup" || restricted.has(o.id)) && (
                 <div className="space-y-2 border-t border-border px-4 py-3">
-                  {o.is_preorder && (
+                  {(o.is_preorder || o.status === "ready_for_pickup") && (
                     <p className="flex flex-wrap items-center gap-x-2 text-xs">
                       <CalendarClock className="size-3.5 text-amber-600 dark:text-amber-300" />
                       {o.status === "ready_for_pickup" ? (

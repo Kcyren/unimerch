@@ -116,7 +116,8 @@ export async function getBuyerOrders(supabase: Supabase, opts: { ids?: string[];
       pickupNotes: o.pickup_notes ?? store?.pickup_notes ?? null,
       storeHours: storeId ? hoursByStore.get(storeId) ?? null : null,
       pickupDeadline: extraByOrder.get(o.id)?.pickup_deadline ?? null,
-      isPreorder: !!extraByOrder.get(o.id)?.is_preorder || !!extraByOrder.get(o.id)?.pickup_date,
+      // Every ready order has a pick-up day since scripts/74: only older databases (no is_preorder) go by the day
+      isPreorder: extraByOrder.get(o.id)?.is_preorder ?? !!extraByOrder.get(o.id)?.pickup_date,
       pickupDate: extraByOrder.get(o.id)?.pickup_date ?? null,
       amountPaid: extraByOrder.get(o.id)?.amount_paid != null ? Number(extraByOrder.get(o.id)!.amount_paid) : null,
       paymentPlan: extraByOrder.get(o.id)?.payment_plan ?? null,

@@ -1,0 +1,225 @@
+"use server"
+
+import { createClient as createServiceClient } from "@supabase/supabase-js"
+import { attempt } from "@/lib/action-result"
+import { assertDashboard } from "@/lib/dashboards"
+import { notifyUserFromServer } from "@/lib/notify-server"
+import type { ModuleKey } from "@/lib/modules"
+
+/**
+ * Walk-in pick-ups (scripts/74): the store's list of orders to hand over, the QR lookup and
+ * "Mark as claimed". Every action checks the caller's Orders permission for this store first;
+ * buyer details are private, so after that check they are read with the service role.
+ */
+
+const STORE_MODULES: ModuleKey[] = ["seller", "cashier", "supply_office"]
+const MIGRATION = "Pick-ups aren't set up yet — run scripts/74_pickup_qr.sql in Supabase."
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
+
+export type PickupItem = { name: string; variant: string | null; quantity: number; imageUrl: string | null }
+export type PickupRow = {
+  orderId: string
+  code: string
+  status: string
+  isPreorder: boolean
+  pickupDate: string | null
+  pickupDeadline: string | null
+  createdAt: string
+  readyAt: string | null
+  pickedUpAt: string | null
+  total: number
+  balance: number
+  paymentMethod: string
+  buyerName: string | null
+  idNumber: string | null
+  department: string | null
+  course: string | null
+  contact: string | null
+  verified: boolean
+  items: PickupItem[]
+}
+
+export type PickupLookup =
+  | { ok: true; row: PickupRow }
+  | { ok: false; reason: "invalid" | "other_store" | "not_ready" | "claimed" | "cancelled"; message: string; row?: PickupRow }
+
+function serviceClient() {
+  const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !key) throw new Error("Missing service role configuration.")
+  return createServiceClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } })
+}
+
+async function storeFor(module: ModuleKey) {
+  if (!STORE_MODULES.includes(module)) throw new Error("Invalid dashboard")
+  const ctx = await assertDashboard(module, "orders")
+  if (!ctx.storeId) throw new Error("This dashboard has no store.")
+  return ctx as typeof ctx & { storeId: string }
+}
+
+type OrderRow = {
+  id: string; status: string; buyer_id: string; seller_id: string | null; total: number; amount_paid: number | null
+  payment_method: string; is_preorder: boolean | null; pickup_date: string | null; pickup_deadline: string | null
+  created_at: string; updated_at: string | null; picked_up_at: string | null; pickup_scan_alerted_at?: string | null
+}
+const ORDER_COLUMNS = "id, status, buyer_id, seller_id, total, amount_paid, payment_method, is_preorder, pickup_date, pickup_deadline, created_at, updated_at, picked_up_at"
+
+/** What is still to pay at the counter. Older paid online orders may have no amount recorded. */
+function balanceOf(o: OrderRow) {
+  const paid = o.amount_paid ?? (o.payment_method === "cash" && !o.is_preorder ? 0 : ["paid", "ready_for_pickup", "completed"].includes(o.status) ? o.total : 0)
+  return Math.max(0, Number(o.total) - Number(paid))
+}
+
+async function inBatches<T>(ids: string[], query: (batch: string[]) => PromiseLike<{ data: unknown; error?: unknown }>): Promise<T[]> {
+  const batches: string[][] = []
+  for (let i = 0; i < ids.length; i += 150) batches.push(ids.slice(i, i + 150))
+  const results = await Promise.all(batches.map((b) => query(b)))
+  return results.flatMap((r) => (r.data ?? []) as T[])
+}
+
+/** Orders → rows with the buyer's name, I.D. number and this store's items. */
+async function toRows(service: ReturnType<typeof serviceClient>, orders: OrderRow[], storeId: string | null): Promise<PickupRow[]> {
+  if (orders.length === 0) return []
+  const ids = orders.map((o) => o.id)
+  type Line = { order_id: string; seller_id: string | null; product_name: string; variant: string | null; quantity: number; product_image_url: string | null }
+  const lines = await inBatches<Line>(ids, (b) => service.from("order_items")
+    .select("order_id, seller_id, product_name, variant, quantity, product_image_url").in("order_id", b))
+  type Person = { id: string; full_name: string | null; student_employee_id: string | null; department: string | null; course: string | null; contact: string | null; is_identity_verified: boolean | null }
+  const people = await inBatches<Person>([...new Set(orders.map((o) => o.buyer_id))], (b) => service.from("profiles")
+    .select("id, full_name, student_employee_id, department, course, contact, is_identity_verified").in("id", b))
+  const personById = new Map(people.map((p) => [p.id, p]))
+
+  return orders.map((o) => {
+    const p = personById.get(o.buyer_id)
+    return {
+      orderId: o.id,
+      code: o.id.slice(0, 8).toUpperCase(),
+      status: o.status,
+      isPreorder: !!o.is_preorder,
+      pickupDate: o.pickup_date,
+      pickupDeadline: o.pickup_deadline,
+      createdAt: o.created_at,
+      readyAt: o.status === "ready_for_pickup" ? o.updated_at : null,
+      pickedUpAt: o.picked_up_at,
+      total: Number(o.total),
+      balance: balanceOf(o),
+      paymentMethod: o.payment_method,
+      buyerName: p?.full_name ?? null,
+      idNumber: p?.student_employee_id ?? null,
+      department: p?.department ?? null,
+      course: p?.course ?? null,
+      contact: p?.contact ?? null,
+      verified: !!p?.is_identity_verified,
+      items: lines.filter((l) => l.order_id === o.id && (!storeId || l.seller_id === storeId))
+        .map((l) => ({ name: l.product_name, variant: l.variant, quantity: l.quantity, imageUrl: l.product_image_url })),
+    }
+  })
+}
+
+/** Manila midnight today, as an ISO time (orders claimed since then are listed as done). */
+function manilaTodayStart() {
+  const ymd = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })
+  return new Date(`${ymd}T00:00:00+08:00`).toISOString()
+}
+
+/** Every order of this store waiting to be picked up, plus the ones handed over today. */
+async function getPickupListImpl(module: ModuleKey): Promise<PickupRow[]> {
+  const { storeId } = await storeFor(module)
+  const service = serviceClient()
+  const [ready, claimed] = await Promise.all([
+    service.from("orders").select(ORDER_COLUMNS).eq("seller_id", storeId).eq("status", "ready_for_pickup")
+      .order("pickup_date", { ascending: true, nullsFirst: false }).limit(3000),
+    service.from("orders").select(ORDER_COLUMNS).eq("seller_id", storeId).eq("status", "completed")
+      .gte("picked_up_at", manilaTodayStart()).limit(3000),
+  ])
+  if (ready.error) throw new Error(ready.error.message.includes("picked_up_at") ? MIGRATION : ready.error.message)
+  return toRows(service, [...(ready.data ?? []), ...(claimed.data ?? [])] as OrderRow[], storeId)
+}
+
+const REASONS = {
+  not_ready: "This order isn't ready for pick up yet.",
+  claimed: "This order was already picked up.",
+  cancelled: "This order was cancelled or refunded.",
+} as const
+
+/**
+ * A scanned QR (the link, or just the code) or a typed order number. A QR that doesn't match one
+ * of this store's ready orders is turned down with the reason; the buyer is told (once an hour), so
+ * a copied QR can't be used without them knowing.
+ */
+async function lookupPickupImpl(module: ModuleKey, input: string): Promise<PickupLookup> {
+  const { storeId } = await storeFor(module)
+  const service = serviceClient()
+  const text = input.trim()
+  const token = text.match(UUID)?.[0]?.toLowerCase()
+
+  let order: OrderRow | null = null
+  if (token) {
+    const { data, error } = await service.from("orders").select(`${ORDER_COLUMNS}, pickup_scan_alerted_at`).eq("pickup_token", token).maybeSingle()
+    if (error) throw new Error(error.message.includes("pickup_token") ? MIGRATION : error.message)
+    order = data as OrderRow | null
+  } else {
+    // Typed order number (the first 8 characters): only this store's orders
+    const code = text.replace(/^#/, "").toLowerCase()
+    if (!/^[0-9a-f]{6,8}$/.test(code)) return { ok: false, reason: "invalid", message: "Type the 8-character order number, or scan the buyer's QR." }
+    const { data } = await service.from("orders").select(ORDER_COLUMNS).eq("seller_id", storeId)
+      .gte("id", `${code}${"0".repeat(8 - code.length)}-0000-0000-0000-000000000000`)
+      .lte("id", `${code}${"f".repeat(8 - code.length)}-ffff-ffff-ffff-ffffffffffff`).limit(2)
+    if ((data ?? []).length > 1) return { ok: false, reason: "invalid", message: "More than one order starts with that number. Type all 8 characters, or scan the QR." }
+    order = ((data ?? [])[0] as OrderRow | undefined) ?? null
+    if (!order) return { ok: false, reason: "invalid", message: "No order of your store has that number." }
+  }
+
+  if (!order) return { ok: false, reason: "invalid", message: "Invalid QR. Ask the buyer to open the order in My Orders and show the QR there." }
+
+  const [row] = await toRows(service, [order], order.seller_id === storeId ? storeId : null)
+  let reason: Exclude<PickupLookup, { ok: true }>["reason"] | null = null
+  let message = ""
+  if (order.seller_id !== storeId) {
+    const { data: shop } = await service.from("seller_profiles").select("org_name").eq("id", order.seller_id ?? "").maybeSingle()
+    reason = "other_store"
+    message = `This order is from ${shop?.org_name ?? "another store"}, not yours. Don't hand anything over.`
+  } else if (order.status === "completed") { reason = "claimed"; message = REASONS.claimed }
+  else if (order.status === "cancelled" || order.status === "refunded") { reason = "cancelled"; message = REASONS.cancelled }
+  else if (order.status !== "ready_for_pickup") { reason = "not_ready"; message = REASONS.not_ready }
+
+  if (!reason) return { ok: true, row }
+
+  // Tell the buyer (QR scans only, at most once an hour per order)
+  const last = order.pickup_scan_alerted_at ? new Date(order.pickup_scan_alerted_at).getTime() : 0
+  if (token && Date.now() - last > 60 * 60 * 1000) {
+    await service.from("orders").update({ pickup_scan_alerted_at: new Date().toISOString() }).eq("id", order.id)
+    const why = reason === "other_store" ? "it was shown at a different store" : message.replace(/^This order /, "the order ").replace(/\.$/, "")
+    await notifyUserFromServer(order.buyer_id, "Your pick-up QR was turned down",
+      `Your QR for order #${row.code} was scanned, but ${why}. If this wasn't you, open the order and tap "Make new QR".`,
+      `/marketplace/orders/${order.id}`, { email: false })
+  }
+  // The other store sees only why, never the buyer's details
+  return { ok: false, reason, message, row: reason === "other_store" ? undefined : row }
+}
+
+/** Hand the order over. A balance still due is collected at the counter first (collected = true). */
+async function markPickedUpImpl(module: ModuleKey, orderId: string, collected: boolean): Promise<void> {
+  const { supabase, storeId } = await storeFor(module)
+  const { data: o, error } = await supabase.from("orders").select("id, status, seller_id, total, amount_paid, payment_method, is_preorder").eq("id", orderId).maybeSingle()
+  if (error || !o || o.seller_id !== storeId) throw new Error("Order not found")
+  if (o.status !== "ready_for_pickup") throw new Error(o.status === "completed" ? "This order was already picked up." : "This order isn't ready for pick up.")
+  const balance = balanceOf({ ...(o as unknown as OrderRow), status: o.status })
+  if (balance > 0 && !collected) throw new Error(`Collect the ₱${balance.toFixed(2)} balance first.`)
+  const update: Record<string, unknown> = { status: "completed" }
+  if (balance > 0) update.amount_paid = o.total
+  // Under the store's own permissions: the database checks it, takes pre-order stock and records who handed it over
+  const { data: changed, error: err } = await supabase.from("orders").update(update).eq("id", orderId).eq("status", "ready_for_pickup").select("id")
+  if (err) throw new Error(err.message)
+  if (!changed?.length) throw new Error("The order changed in the meantime. Refresh and try again.")
+}
+
+export async function getPickupList(module: ModuleKey) {
+  return attempt(() => getPickupListImpl(module))
+}
+export async function lookupPickup(module: ModuleKey, input: string) {
+  return attempt(() => lookupPickupImpl(module, input))
+}
+export async function markPickedUp(module: ModuleKey, orderId: string, collected = false) {
+  return attempt(() => markPickedUpImpl(module, orderId, collected))
+}

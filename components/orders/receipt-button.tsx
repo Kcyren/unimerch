@@ -49,7 +49,7 @@ export function ReceiptButton({ order, buyerName }: { order: BuyerOrder; buyerNa
               {order.pickupLocation && <p>Pick-up: {order.pickupLocation}</p>}{order.pickupNotes && <p>{order.pickupNotes}</p>}</div>
             <div><p className="font-semibold">Buyer</p><p>{buyerName ?? "—"}</p>
               <p>Payment: {PAYMENT[order.paymentMethod] ?? order.paymentMethod}{order.referenceNumber ? ` · Ref ${order.referenceNumber}` : ""}</p>
-              {order.isPreorder && order.pickupDate && <p>Pick-up date: {order.pickupDate}</p>}</div>
+              {order.pickupDate && <p>Pick-up date: {order.pickupDate}</p>}</div>
           </div>
           <table className="mt-4 w-full border-collapse">
             <thead><tr className="border-b border-black text-left"><th className="py-1">Item</th><th>Design / color / size</th><th className="text-right">Qty</th><th className="text-right">Price</th><th className="text-right">Amount</th></tr></thead>

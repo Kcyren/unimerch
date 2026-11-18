@@ -9,6 +9,7 @@ import { getBuyerOrders } from "@/lib/orders"
 import { OrderHeader, OrderProductCard, OrderStepper, OrderTimeline, PickupLocationCard } from "@/components/orders/order-parts"
 import { OrderChat } from "@/components/orders/order-chat"
 import { PreorderPickup } from "@/components/orders/preorder-pickup"
+import { PickupQr } from "@/components/orders/pickup-qr"
 import { ShopClosedNotice } from "@/components/orders/shop-closed-notice"
 import { ReplacePreorderId } from "@/components/orders/replace-preorder-id"
 import { ReorderButton } from "@/components/orders/reorder-button"
@@ -31,7 +32,14 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   ])
   if (!order) notFound()
 
-  const originalTotal = order.items.reduce((sum, i) => sum + i.originalPrice * i.quantity, 0)
+  // The pick-up QR's secret code (scripts/74; none before it is run)
+  let pickupToken: string | null = null
+  if (order.status === "ready_for_pickup") {
+    const { data: qrRow } = await supabase.from("orders").select("pickup_token").eq("id", order.id).maybeSingle()
+    pickupToken = (qrRow?.pickup_token as string | null) ?? null
+  }
+
+  const originalTotal =order.items.reduce((sum, i) => sum + i.originalPrice * i.quantity, 0)
   const discount = Math.max(0, originalTotal - order.total)
   const isPast = ["completed", "cancelled", "refunded"].includes(order.status)
   // Pre-order I.D. the shop couldn't accept (scripts/50): the buyer sends a new one here
@@ -87,7 +95,10 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           {order.amountPaid != null && order.amountPaid > 0 && order.amountPaid < order.total && (
             <BalancePayment orderId={order.id} storeId={order.store?.id ?? null} total={order.total} paid={order.amountPaid} status={order.status} pickupLocation={order.pickupLocation} />
           )}
-          {order.isPreorder && <PreorderPickup order={order} storeId={order.store?.id} />}
+          {/* Every order is picked up on campus: the buyer chooses the day, then gets the pick-up QR */}
+          <PreorderPickup order={order} storeId={order.store?.id}>
+            {pickupToken && order.status === "ready_for_pickup" && order.pickupDate && <PickupQr orderId={order.id} token={pickupToken} code={order.id.slice(0, 8).toUpperCase()} />}
+          </PreorderPickup>
           <PickupLocationCard location={order.pickupLocation} notes={order.pickupNotes} storeHours={order.storeHours} deadline={order.pickupDeadline} />
 
           {/* Product summary */}

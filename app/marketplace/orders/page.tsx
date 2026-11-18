@@ -1,7 +1,7 @@
 import Image from "@/components/ui/smart-image"
 import Link from "next/link"
 import { redirect } from "next/navigation"
-import { ChevronRight, MapPin, Package } from "lucide-react"
+import { ChevronRight, MapPin, Package, QrCode } from "lucide-react"
 import { createClient } from "@/lib/supabase/server"
 import { getCurrentUser } from "@/lib/auth"
 import { getBuyerOrders } from "@/lib/orders"
@@ -69,6 +69,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                     <p className="font-semibold text-foreground">{order.store?.name ?? "Campus Seller"}</p>
                     <span className="flex flex-wrap items-center gap-1.5">
                       {needsIdFix.has(order.id) && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">I.D. needs fixing</span>}
+                      {/* Walk-in pick-up (scripts/74): choose the day, then the QR is on the order page */}
+                      {order.status === "ready_for_pickup" && (order.pickupDate
+                        ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300"><QrCode className="size-3" aria-hidden />QR ready</span>
+                        : <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">Choose pick-up day</span>)}
                       <OrderStatusBadge status={order.status} preOrder={order.items.some((i) => i.preOrder)} />
                     </span>
                   </div>
