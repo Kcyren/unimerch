@@ -10,6 +10,7 @@ import { DeleteUserButton } from "@/components/admin/delete-user-button"
 import { Building2, Crown, History, ClipboardList, ShieldCheck, ShoppingBag, UserX } from "lucide-react"
 import { BuyerAccessBadge } from "@/components/management/buyer-access"
 import { decideBuyerAccessRequest, setBuyerAccess } from "@/app/buyer-access-actions"
+import { cancelDocumentRequest, requestNewerDocuments } from "@/app/admin/document-request-actions"
 import { createMissingProfile, updateAccountStatus } from "../../verification-actions"
 import { createClient as createServiceClient } from "@supabase/supabase-js"
 import { ACTION_LABELS, formatDateTime, profilesById, signedDocUrl } from "@/lib/admin"
@@ -80,14 +81,21 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
   if (!user && service) user = (await profilesById(service, [id])).get(id)
   if (!user) return <MissingProfile ctx={ctx} id={id} />
 
-  const [changes, logs, requests, memberships, access, accessRequests] = await Promise.all([
+  const [changes, logs, requests, memberships, access, accessRequests, docAsk] = await Promise.all([
     supabase.from("profile_change_log").select("id, changed_by, field, old_value, new_value, created_at").eq("user_id", id).order("created_at", { ascending: false }).limit(100),
     supabase.from("verification_audit_log").select("id, actor_id, action, reason, created_at").eq("user_id", id).order("created_at", { ascending: false }).limit(50),
     supabase.from("verification_requests").select("id, status, claimed_affiliation, created_at, document_url, cor_url").eq("user_id", id).order("created_at", { ascending: false }),
     supabase.from("dashboard_members").select("is_main, permissions, dashboards(id, module, name)").eq("user_id", id),
     supabase.from("buyer_access").select("allowed, set_by, set_at").eq("user_id", id).maybeSingle(),
     supabase.from("buyer_access_requests").select("id, want, reason, status, created_at").eq("user_id", id).order("created_at", { ascending: false }).limit(5),
+    // The Verification Admin's own requests for newer documents (scripts/73)
+    supabase.from("verification_doc_requests").select("id, items, reason, status, created_at, sent_at, request_id").eq("user_id", id).order("created_at", { ascending: false }).limit(3),
   ])
+  type DocAsk = { id: string; items: string[]; reason: string; status: string; created_at: string; sent_at: string | null; request_id: string | null }
+  const asks = (docAsk.data ?? []) as DocAsk[]
+  const openAsk = asks.find((a) => a.status === "open") ?? null
+  const lastAsk = asks[0] ?? null
+  const askLabel = (items: string[]) => items.includes("id") && items.includes("cor") ? "I.D. and COR" : items.includes("cor") ? "COR" : "I.D."
   const buyerAccess = access.error ? null : (access.data as { allowed: boolean; set_by: string | null; set_at: string } | null)
   const pendingAccess = ((accessRequests.data ?? []) as { id: string; want: boolean; reason: string | null; status: string; created_at: string }[])
     .find((r) => r.status === "pending") ?? null
@@ -127,12 +135,48 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
             </CardHeader>
             <CardContent className="space-y-4">
               {!docRequest ? <p className="text-sm text-muted-foreground">No I.D. or COR submitted yet. This account is a guest.</p> : (
-                <>
+                <div className="grid gap-3 sm:grid-cols-2">
                   <DocumentPreview label="School / employee I.D." url={idUrl} path={docRequest.document_url} />
                   {(docRequest.claimed_affiliation === "student" || docRequest.cor_url) && (
                     <DocumentPreview label="Certificate of Registration (COR)" url={corUrl} path={docRequest.cor_url} />
                   )}
-                </>
+                </div>
+              )}
+              {user.is_identity_verified && !docAsk.error && (
+                <div id="ask-documents" className="border-t border-border pt-4">
+                  <p className="text-sm font-semibold text-foreground">Ask for newer documents</p>
+                  {openAsk ? (
+                    <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs dark:border-amber-700 dark:bg-amber-950/30">
+                      <p className="font-semibold text-foreground">Asked for a newer {askLabel(openAsk.items)} · waiting</p>
+                      <p className="mt-1 text-muted-foreground">&ldquo;{openAsk.reason}&rdquo; · {formatDateTime(openAsk.created_at)}</p>
+                      <p className="mt-1 text-muted-foreground">They stay verified. Their update will appear in the Verification Queue.</p>
+                      <ActionForm action={cancelDocumentRequest} successMessage="Request cancelled." confirmMessage="Cancel this request for newer documents?" className="mt-2">
+                        <input type="hidden" name="request_id" value={openAsk.id} />
+                        <button type="submit" className="h-8 rounded-lg border border-border bg-background px-3 text-xs font-semibold hover:bg-muted">Cancel request</button>
+                      </ActionForm>
+                    </div>
+                  ) : (
+                    <>
+                      {lastAsk?.status === "sent" && lastAsk.request_id && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Last request ({askLabel(lastAsk.items)}) was answered {lastAsk.sent_at ? formatDateTime(lastAsk.sent_at) : ""} ·{" "}
+                          <Link href={`/admin/queue/${lastAsk.request_id}`} className="font-medium text-primary hover:underline">Open their update</Link>
+                        </p>
+                      )}
+                      <ActionForm action={requestNewerDocuments} successMessage="Request sent. They were notified." resetOnSuccess className="mt-2 space-y-2">
+                        <input type="hidden" name="user_id" value={user.id} />
+                        <p className="text-xs text-muted-foreground">They stay verified. Tick what they should send again; the rest is kept.</p>
+                        <div className="flex flex-wrap gap-3 text-xs">
+                          <label className="flex items-center gap-1.5"><input type="checkbox" name="items" value="id" className="size-4 accent-primary" />School / employee I.D.</label>
+                          <label className="flex items-center gap-1.5"><input type="checkbox" name="items" value="cor" className="size-4 accent-primary" />COR</label>
+                        </div>
+                        <input name="reason" required maxLength={500} placeholder={'Reason they will see, e.g. "Please send this semester\'s COR."'}
+                          className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm" />
+                        <button type="submit" className="h-8 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90">Ask for newer documents</button>
+                      </ActionForm>
+                    </>
+                  )}
+                </div>
               )}
             </CardContent>
           </Card>

@@ -130,7 +130,9 @@ with checks(script, what, applied) as (values
   ('71_store_logins.sql',         'store logins (Supply Office, branches, organizations) are tagged and never buy',
      exists (select 1 from auth.users where raw_app_meta_data ->> 'store_login' = 'true')),
   ('72_buyer_access.sql',         'one "Buyer account: Yes / No" setting per person on a dashboard',
-     to_regclass('public.buyer_access') is not null and to_regprocedure('public.decide_buyer_access_request(uuid,boolean)') is not null)
+     to_regclass('public.buyer_access') is not null and to_regprocedure('public.decide_buyer_access_request(uuid,boolean)') is not null),
+  ('73_admin_document_requests.sql', 'the Verification Admin can ask a verified person for a newer I.D. / COR',
+     to_regclass('public.verification_doc_requests') is not null and to_regprocedure('public.answer_doc_request()') is not null)
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,

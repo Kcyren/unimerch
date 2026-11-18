@@ -25,6 +25,8 @@ export async function logAudit(
 }
 
 export const ACTION_LABELS: Record<string, string> = {
+  documents_requested: "Asked for newer I.D. / COR",
+  documents_request_cancelled: "Cancelled I.D. / COR request",
   buyer_access_changed: "Changed buyer account",
   buyer_access_requested: "Asked to change buyer account",
   buyer_access_request_decided: "Decided buyer account request",

@@ -9,6 +9,7 @@ import { VerifyForm } from "@/components/verify/verify-form"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ShieldCheck, Info, BadgeCheck, Clock } from "lucide-react"
 import { BackLink } from "@/components/navigation/history-nav"
+import { DocumentViewer } from "@/components/admin/document-viewer"
 
 export default async function VerifyPage({ searchParams }: { searchParams: Promise<{ update?: string }> }) {
   const wantsUpdate = (await searchParams).update === "1"
@@ -57,6 +58,22 @@ export default async function VerifyPage({ searchParams }: { searchParams: Promi
       when: (approved?.updated_at as string | null) ?? null,
     }
   }
+  // The Verification Admin asked for newer documents (scripts/73); missing table = nothing asked
+  const { data: openAsk } = verified
+    ? await supabase.from("verification_doc_requests").select("items, reason, created_at")
+        .eq("user_id", user.id).eq("status", "open").maybeSingle()
+    : { data: null }
+  const asked = (openAsk?.items as string[] | undefined) ?? []
+  const askedLabel = asked.includes("id") && asked.includes("cor") ? "I.D. and COR" : asked.includes("cor") ? "COR" : "I.D."
+  // While answering it, documents the admin didn't ask for can be kept
+  const { data: approvedRow } = openAsk
+    ? await supabase.from("verification_requests").select("id, document_url, cor_url")
+        .eq("user_id", user.id).eq("status", "approved").order("updated_at", { ascending: false }).limit(1).maybeSingle()
+    : { data: null }
+  const keepFrom = openAsk && approvedRow ? {
+    id: approvedRow.id as string, documentUrl: (approvedRow.document_url as string | null) ?? null,
+    corUrl: (approvedRow.cor_url as string | null) ?? null, fixItems: asked,
+  } : null
   const affiliation = resolvedProfile.affiliation
   const status = resolvedProfile.verification_status
   const canResubmit = !latestRequest || ["rejected", "needs_resubmission"].includes(latestRequest.status)
@@ -100,6 +117,22 @@ export default async function VerifyPage({ searchParams }: { searchParams: Promi
               </CardContent>
             </Card>
 
+            {openAsk && !isPendingReview && (
+              <div id="admin-request" role="status" className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-700 dark:bg-amber-950/30">
+                <Info className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-300" />
+                <div>
+                  <p className="font-semibold text-foreground">The Verification Admin asks for a newer {askedLabel}</p>
+                  <p className="mt-1 text-muted-foreground">&ldquo;{openAsk.reason as string}&rdquo;</p>
+                  <p className="mt-1 text-muted-foreground">You stay verified meanwhile. Only the {askedLabel} needs to be sent again.</p>
+                  {!wantsUpdate && (
+                    <a href="/verify?update=1" className="mt-2 inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
+                      <ShieldCheck className="size-4" />Send it now
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
+
             {isPendingReview ? (
               <Card>
                 <CardHeader>
@@ -123,6 +156,7 @@ export default async function VerifyPage({ searchParams }: { searchParams: Promi
                   <VerifyForm
                     userId={user.id}
                     updating
+                    previous={keepFrom}
                     defaultAffiliation={affiliation}
                     defaultFullName={resolvedProfile.full_name}
                     defaultStudentId={studentEmployeeId}
@@ -204,19 +238,15 @@ function MyDoc({ label, url, path }: { label: string; url: string | null; path: 
   const ext = (path ?? "").split(".").pop()?.toLowerCase() ?? ""
   return (
     <div className="rounded-xl border border-border p-3">
-      <div className="mb-2 flex items-center justify-between gap-2 text-xs">
-        <span className="font-semibold">{label}</span>
-        {url && <a href={url} target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline">Open</a>}
-      </div>
+      <p className="mb-2 text-xs font-semibold">{label}</p>
       {!path ? (
         <p className="text-xs text-muted-foreground">Not on file.</p>
       ) : !url ? (
         <p className="text-xs text-destructive">Couldn&apos;t load it. Refresh the page to try again.</p>
-      ) : ["jpg", "jpeg", "png", "webp", "gif"].includes(ext) ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt={label} className="max-h-60 w-full rounded-lg object-contain" />
+      ) : ["jpg", "jpeg", "png", "webp", "gif", "pdf"].includes(ext) ? (
+        <DocumentViewer label={label} url={url} kind={ext === "pdf" ? "pdf" : "image"} />
       ) : (
-        <p className="text-xs text-muted-foreground">{ext === "pdf" ? "PDF" : "Document"}: use Open to view it.</p>
+        <p className="text-xs text-muted-foreground">Document: <a href={url} target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline">open or download it</a>.</p>
       )}
     </div>
   )
