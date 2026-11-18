@@ -92,7 +92,7 @@ export function PickupProxy({ orderId, code }: { orderId: string; code: string }
 
   return (
     <span className="relative flex">
-      <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)} className="h-10 w-full min-w-0 justify-center gap-1.5 pr-8 text-xs sm:text-sm">
+      <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)} className="h-10 w-full min-w-0 justify-center gap-1.5 pr-8 text-xs sm:text-sm border-orange-200 bg-orange-50 text-orange-800 hover:bg-orange-100 hover:text-orange-900 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-orange-200 dark:hover:bg-orange-500/20">
         <Users className="size-3.5 shrink-0" />Pasalo
         {live && (
           <span className={cn("min-w-0 max-w-24 truncate rounded-full px-1.5 text-[10px] font-bold",

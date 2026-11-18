@@ -87,7 +87,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           </span>
           {order.status !== "cancelled" && (
             <span className="relative flex">
-              <ReceiptButton order={order} buyerName={(me?.full_name as string | null) ?? null} className="h-10 w-full min-w-0 justify-center gap-1.5 pr-8 text-xs sm:text-sm" />
+              <ReceiptButton order={order} buyerName={(me?.full_name as string | null) ?? null} className="h-10 w-full min-w-0 justify-center gap-1.5 pr-8 text-xs sm:text-sm border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100 hover:text-sky-900 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200 dark:hover:bg-sky-500/20" />
               <InfoTip text="Download or print a copy of this order (items, total and payment) as a PDF." label="What is Receipt?" align="right" className="absolute right-1 top-1/2 -translate-y-1/2" />
             </span>
           )}

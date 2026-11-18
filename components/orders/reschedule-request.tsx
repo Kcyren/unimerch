@@ -76,7 +76,7 @@ export function RescheduleRequest({ orderId, storeId, userId, canAsk }: { orderI
 
   return (
     <span className="relative flex">
-      <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)} className="h-10 w-full min-w-0 justify-center gap-1.5 pr-8 text-xs sm:text-sm">
+      <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)} className="h-10 w-full min-w-0 justify-center gap-1.5 pr-8 text-xs sm:text-sm border-violet-200 bg-violet-50 text-violet-800 hover:bg-violet-100 hover:text-violet-900 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-200 dark:hover:bg-violet-500/20">
         <CalendarClock className="size-3.5 shrink-0" /><span className="truncate">Request reschedule</span>
         {chip && (
           <span className={cn("shrink-0 rounded-full px-1.5 text-[10px] font-bold",
