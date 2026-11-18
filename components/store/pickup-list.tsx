@@ -1,6 +1,6 @@
 "use client"
 
-import { startTransition, useCallback, useEffect, useMemo, useState } from "react"
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { useRouter, useSearchParams } from "next/navigation"
 import { AlertTriangle, BadgeCheck, CalendarDays, FileSpreadsheet, Loader2, Printer, QrCode, RefreshCw, Search, ShieldAlert, X } from "lucide-react"
@@ -38,7 +38,8 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
   const [query, setQuery] = useState("")
   const [limit, setLimit] = useState(100)
   const [batchId, setBatchId] = useState("")
-  const [open, setOpen] = useState<{ row: PickupRow; warning?: string | null } | null>(null)
+  // fromScan: after "Mark as claimed" the scanner opens again for the next person in line
+  const [open, setOpen] = useState<{ row: PickupRow; warning?: string | null; fromScan?: boolean } | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
   const [scanning, setScanning] = useState(false)
   const [looking, setLooking] = useState(false)
@@ -49,13 +50,26 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
     if (res.ok) { setRows(res.data); setError(null) } else { setError(res.error); setRows((r) => r ?? []) }
   }, [ctx.module])
 
-  const find = useCallback(async (text: string) => {
+  // The loaded list, read by the scanner without restarting the camera when the list changes
+  const rowsRef = useRef<PickupRow[] | null>(null)
+  useEffect(() => { rowsRef.current = rows }, [rows])
+
+  const find = useCallback(async (text: string, fromScan = false) => {
     setScanning(false)
-    setLooking(true)
     setRefused(null)
+    // Instant: a ready order of this store that is already on the list opens with no server wait
+    const t = text.trim().toLowerCase()
+    const token = t.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/)?.[0]
+    const ready = (rowsRef.current ?? []).filter((r) => r.status === "ready_for_pickup")
+    const local = token
+      ? ready.find((r) => r.token === token)
+      : /^#?[0-9a-f]{6,8}$/.test(t) ? (() => { const hits = ready.filter((r) => r.code.toLowerCase().startsWith(t.replace(/^#/, ""))); return hits.length === 1 ? hits[0] : undefined })() : undefined
+    if (local) { setOpen({ row: local, fromScan }); return }
+    // Anything else (another store, already claimed, unknown) is checked by the server, which also tells the buyer
+    setLooking(true)
     try {
       const res = unwrap(await lookupPickup(ctx.module, text))
-      if (res.ok) setOpen({ row: res.row })
+      if (res.ok) setOpen({ row: res.row, fromScan })
       else if (res.row) setOpen({ row: res.row, warning: res.message })
       else setRefused(res.message)
     } catch (e) {
@@ -63,6 +77,7 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
     } finally { setLooking(false) }
   }, [ctx.module])
   const closeScanner = useCallback(() => setScanning(false), [])
+  const onScan = useCallback((text: string) => { find(text, true) }, [find])
 
   useEffect(() => { startTransition(() => { load() }) }, [load])
   // Opened from a QR scanned with the phone's own camera (/pickup/<token>)
@@ -117,8 +132,10 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
   const storeName = ctx.dashboardName
 
   function claimed() {
+    const next = open?.fromScan
     setOpen(null)
     load()
+    if (next) setScanning(true) // next person in line
   }
 
   return (
@@ -233,7 +250,7 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
           </div>
         </div>
       )}
-      {scanning && <QrScanner onResult={find} onClose={closeScanner} />}
+      {scanning && <QrScanner onResult={onScan} onClose={closeScanner} />}
       {printing && typeof document !== "undefined" && createPortal(<PrintablePickups rows={printing.rows} store={storeName} view={printing.view} />, document.body)}
     </ManagementShell>
   )

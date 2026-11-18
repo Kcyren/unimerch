@@ -20,6 +20,8 @@ export type PickupItem = { name: string; variant: string | null; quantity: numbe
 export type PickupRow = {
   orderId: string
   code: string
+  /** The pick-up QR secret: lets the Pick-ups page match a scanned QR on the phone itself, with no wait */
+  token: string | null
   status: string
   isPreorder: boolean
   pickupDate: string | null
@@ -65,9 +67,9 @@ async function storeFor(module: ModuleKey) {
 type OrderRow = {
   id: string; status: string; buyer_id: string; seller_id: string | null; total: number; amount_paid: number | null
   payment_method: string; is_preorder: boolean | null; pickup_date: string | null; pickup_deadline: string | null
-  created_at: string; updated_at: string | null; picked_up_at: string | null; pickup_scan_alerted_at?: string | null
+  created_at: string; updated_at: string | null; picked_up_at: string | null; pickup_scan_alerted_at?: string | null; pickup_token?: string | null
 }
-const ORDER_COLUMNS = "id, status, buyer_id, seller_id, total, amount_paid, payment_method, is_preorder, pickup_date, pickup_deadline, created_at, updated_at, picked_up_at"
+const ORDER_COLUMNS = "id, status, buyer_id, seller_id, total, amount_paid, payment_method, is_preorder, pickup_date, pickup_deadline, created_at, updated_at, picked_up_at, pickup_token"
 
 /** What is still to pay at the counter. Older paid online orders may have no amount recorded. */
 function balanceOf(o: OrderRow) {
@@ -87,18 +89,19 @@ async function toRows(service: ReturnType<typeof serviceClient>, orders: OrderRo
   if (orders.length === 0) return []
   const ids = orders.map((o) => o.id)
   type Line = { order_id: string; seller_id: string | null; product_name: string; variant: string | null; quantity: number; product_image_url: string | null }
-  const lines = await inBatches<Line>(ids, (b) => service.from("order_items")
-    .select("order_id, seller_id, product_name, variant, quantity, product_image_url").in("order_id", b))
   type Person = { id: string; full_name: string | null; student_employee_id: string | null; department: string | null; course: string | null; contact: string | null; is_identity_verified: boolean | null }
-  const people = await inBatches<Person>([...new Set(orders.map((o) => o.buyer_id))], (b) => service.from("profiles")
-    .select("id, full_name, student_employee_id, department, course, contact, is_identity_verified").in("id", b))
-  const personById = new Map(people.map((p) => [p.id, p]))
-  // Pasalo details (empty before scripts/76)
   type Proxy = { order_id: string; kind: "student" | "guest"; full_name: string; id_number: string; relation: string | null; status: string }
-  const proxies = await inBatches<Proxy>(ids, (b) => service.from("pickup_proxies")
-    .select("order_id, kind, full_name, id_number, relation, status").in("order_id", b).in("status", ["pending", "active", "locked", "used"]))
-  // Delivery batch (empty before scripts/77)
-  const batchRows = await inBatches<{ id: string; batch_id: string | null }>(ids, (b) => service.from("orders").select("id, batch_id").in("id", b))
+  // All at once (one round trip of waiting, not four): items, buyers, pasalo (scripts/76), delivery batch (scripts/77)
+  const [lines, people, proxies, batchRows] = await Promise.all([
+    inBatches<Line>(ids, (b) => service.from("order_items")
+      .select("order_id, seller_id, product_name, variant, quantity, product_image_url").in("order_id", b)),
+    inBatches<Person>([...new Set(orders.map((o) => o.buyer_id))], (b) => service.from("profiles")
+      .select("id, full_name, student_employee_id, department, course, contact, is_identity_verified").in("id", b)),
+    inBatches<Proxy>(ids, (b) => service.from("pickup_proxies")
+      .select("order_id, kind, full_name, id_number, relation, status").in("order_id", b).in("status", ["pending", "active", "locked", "used"])),
+    inBatches<{ id: string; batch_id: string | null }>(ids, (b) => service.from("orders").select("id, batch_id").in("id", b)),
+  ])
+  const personById = new Map(people.map((p) => [p.id, p]))
   const batchIds = [...new Set(batchRows.map((r) => r.batch_id).filter((x): x is string => !!x))]
   const batches = batchIds.length ? await inBatches<{ id: string; product_name: string | null; arrived_label: string | null; created_at: string }>(batchIds, (b) =>
     service.from("preorder_batches").select("id, product_name, arrived_label, created_at").in("id", b)) : []
@@ -111,6 +114,8 @@ async function toRows(service: ReturnType<typeof serviceClient>, orders: OrderRo
     return {
       orderId: o.id,
       code: o.id.slice(0, 8).toUpperCase(),
+      // Only this store's own orders carry the code back to the page
+      token: storeId && o.seller_id === storeId ? o.pickup_token ?? null : null,
       status: o.status,
       isPreorder: !!o.is_preorder,
       pickupDate: o.pickup_date,
