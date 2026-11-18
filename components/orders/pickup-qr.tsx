@@ -12,7 +12,7 @@ import { confirmAction } from "@/components/ui/confirm"
  * scans it, sees the buyer, the items and the day, and hands the order over. "Make new QR" turns
  * the old one off (e.g. a screenshot was shared by mistake).
  */
-export function PickupQr({ orderId, token, code }: { orderId: string; token: string; code: string }) {
+export function PickupQr({ orderId, token, code, canRenew = true }: { orderId: string; token: string; code: string; canRenew?: boolean }) {
   const router = useRouter()
   const [svg, setSvg] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -56,9 +56,9 @@ export function PickupQr({ orderId, token, code }: { orderId: string; token: str
       {error && <p role="alert" className="mt-2 text-xs text-red-700">{error}</p>}
       <div className="mt-3 flex flex-wrap justify-center gap-2">
         <Button type="button" size="sm" variant="outline" onClick={save} className="gap-1 border-neutral-300 bg-white text-black hover:bg-neutral-100"><Download className="size-3.5" />Save image</Button>
-        <Button type="button" size="sm" variant="outline" onClick={renew} disabled={pending} className="gap-1 border-neutral-300 bg-white text-black hover:bg-neutral-100">
+        {canRenew && <Button type="button" size="sm" variant="outline" onClick={renew} disabled={pending} className="gap-1 border-neutral-300 bg-white text-black hover:bg-neutral-100">
           {pending ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}Make new QR
-        </Button>
+        </Button>}
       </div>
     </div>
   )

@@ -37,7 +37,10 @@ export type PickupRow = {
   contact: string | null
   verified: boolean
   items: PickupItem[]
+  /** Pasalo (scripts/76): someone else picks up for the buyer */
+  proxy: PickupProxy | null
 }
+export type PickupProxy = { kind: "student" | "guest"; fullName: string; idNumber: string; relation: string | null; status: string }
 
 export type PickupLookup =
   | { ok: true; row: PickupRow }
@@ -88,6 +91,11 @@ async function toRows(service: ReturnType<typeof serviceClient>, orders: OrderRo
   const people = await inBatches<Person>([...new Set(orders.map((o) => o.buyer_id))], (b) => service.from("profiles")
     .select("id, full_name, student_employee_id, department, course, contact, is_identity_verified").in("id", b))
   const personById = new Map(people.map((p) => [p.id, p]))
+  // Pasalo details (empty before scripts/76)
+  type Proxy = { order_id: string; kind: "student" | "guest"; full_name: string; id_number: string; relation: string | null; status: string }
+  const proxies = await inBatches<Proxy>(ids, (b) => service.from("pickup_proxies")
+    .select("order_id, kind, full_name, id_number, relation, status").in("order_id", b).in("status", ["pending", "active", "locked", "used"]))
+  const proxyByOrder = new Map(proxies.map((p) => [p.order_id, { kind: p.kind, fullName: p.full_name, idNumber: p.id_number, relation: p.relation, status: p.status }]))
 
   return orders.map((o) => {
     const p = personById.get(o.buyer_id)
@@ -112,6 +120,7 @@ async function toRows(service: ReturnType<typeof serviceClient>, orders: OrderRo
       verified: !!p?.is_identity_verified,
       items: lines.filter((l) => l.order_id === o.id && (!storeId || l.seller_id === storeId))
         .map((l) => ({ name: l.product_name, variant: l.variant, quantity: l.quantity, imageUrl: l.product_image_url })),
+      proxy: proxyByOrder.get(o.id) ?? null,
     }
   })
 }
@@ -267,6 +276,27 @@ export async function getRescheduleRequests(module: ModuleKey) {
 }
 export async function decideReschedule(module: ModuleKey, id: string, approve: boolean, note = "") {
   return attempt(() => decideRescheduleImpl(module, id, approve, note))
+}
+
+// ── Pasalo at the counter (scripts/76) ───────────────────────────────────────
+export type ProxyClaim = { ok: true } | { ok: false; message: string }
+
+/** Checks the pasalo PIN and hands the order over in one step (5 wrong PINs lock it and tell the buyer). */
+async function claimByProxyImpl(module: ModuleKey, orderId: string, pin: string, collected: boolean): Promise<ProxyClaim> {
+  const { supabase } = await storeFor(module)
+  if (!/^\d{6}$/.test(pin.trim())) return { ok: false, message: "The PIN has 6 digits." }
+  const { data, error } = await supabase.rpc("claim_by_proxy", { p_order: orderId, p_pin: pin.trim(), p_collected: collected })
+  if (error) throw new Error(error.message)
+  const res = String(data)
+  if (res === "ok") return { ok: true }
+  if (res.startsWith("wrong_pin")) return { ok: false, message: `Wrong PIN. ${res.split(":")[1] ?? "A few"} tries left before it locks.` }
+  if (res === "locked") return { ok: false, message: "Locked after 5 wrong PINs. The buyer was told; they must name the person again." }
+  if (res === "not_ready") return { ok: false, message: "This order isn't ready for pick up." }
+  return { ok: false, message: "This pasalo isn't active (not accepted yet, or cancelled by the buyer)." }
+}
+
+export async function claimByProxy(module: ModuleKey, orderId: string, pin: string, collected = false) {
+  return attempt(() => claimByProxyImpl(module, orderId, pin, collected))
 }
 
 export async function getPickupList(module: ModuleKey) {

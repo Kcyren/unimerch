@@ -137,7 +137,9 @@ with checks(script, what, applied) as (values
      exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'orders' and column_name = 'pickup_token')
      and to_regprocedure('public.set_pickup_day(uuid,date)') is not null),
   ('75_pickup_reschedule.sql',    'buyers who can''t come ask for a new pick-up day; the shop approves',
-     to_regclass('public.pickup_reschedules') is not null and to_regprocedure('public.decide_reschedule(uuid,boolean,text)') is not null)
+     to_regclass('public.pickup_reschedules') is not null and to_regprocedure('public.decide_reschedule(uuid,boolean,text)') is not null),
+  ('76_pickup_proxy.sql',         'pasalo: a verified student or a guest picks up for the buyer with a PIN',
+     to_regclass('public.pickup_proxy_pins') is not null and to_regprocedure('public.claim_by_proxy(uuid,text,boolean)') is not null)
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,

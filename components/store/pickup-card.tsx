@@ -1,11 +1,12 @@
 "use client"
 
 import { useState } from "react"
-import { AlertTriangle, BadgeCheck, CalendarCheck, Check, CheckCircle2, Eye, EyeOff, Loader2, ShieldAlert, X } from "lucide-react"
+import { AlertTriangle, BadgeCheck, CalendarCheck, Check, CheckCircle2, Eye, EyeOff, Loader2, ShieldAlert, Users, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { DocumentViewer } from "@/components/admin/document-viewer"
 import { getBuyerIdentity, type BuyerIdentity } from "@/app/store-order-actions"
-import { markPickedUp, type PickupRow } from "@/app/pickup-actions"
+import { claimByProxy, markPickedUp, type PickupRow } from "@/app/pickup-actions"
+import { Input } from "@/components/ui/input"
 import { confirmAction } from "@/components/ui/confirm"
 import { toast } from "@/components/ui/toaster"
 import { unwrap } from "@/lib/action-result"
@@ -151,8 +152,11 @@ export function PickupCard({ row, module, warning, onClose, onClaimed }: {
         </div>
       )}
 
+      {row.proxy && !claimed && <ProxyPanel row={row} module={module} ready={ready && !warning} onClaimed={onClaimed} />}
+
       {ready && !warning && (
         <div className="mt-4">
+          {row.proxy?.status === "active" && <p className="mb-1.5 text-center text-xs text-muted-foreground">Or, if the buyer came in person:</p>}
           {row.balance > 0 && (
             <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-300">
               <AlertTriangle className="size-3.5" />Collect {peso(row.balance)} before handing over.
@@ -165,5 +169,56 @@ export function PickupCard({ row, module, warning, onClose, onClaimed }: {
         </div>
       )}
     </article>
+  )
+}
+
+/**
+ * Pasalo (scripts/76): the buyer named someone else. Staff compare that person's I.D. with the
+ * name and I.D. number here, type the 6-digit PIN the buyer gave them, and hand over.
+ */
+function ProxyPanel({ row, module, ready, onClaimed }: { row: PickupRow; module: ModuleKey; ready: boolean; onClaimed: () => void }) {
+  const p = row.proxy!
+  const [pin, setPin] = useState("")
+  const [matches, setMatches] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function handOver() {
+    setBusy(true); setError(null)
+    try {
+      const res = unwrap(await claimByProxy(module, row.orderId, pin, row.balance > 0))
+      if (!res.ok) { setError(res.message); return }
+      toast({ title: `Handed to ${p.fullName}`, description: "The buyer was told who picked it up.", variant: "success" })
+      onClaimed()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally { setBusy(false) }
+  }
+
+  return (
+    <div className="mt-3 rounded-xl border border-orange-300 bg-orange-50 p-3 text-sm dark:border-orange-500/30 dark:bg-orange-500/10">
+      <p className="flex items-center gap-1.5 font-semibold text-orange-900 dark:text-orange-200"><Users className="size-4" />Pasalo</p>
+      <p className="mt-1">
+        Picked up by <b>{p.fullName}</b> <span className="text-xs text-muted-foreground">({p.kind === "student" ? "verified student" : "guest"}{p.relation ? `, ${p.relation}` : ""})</span>
+        <span className="block text-xs">I.D. no. <span className="font-mono font-semibold">{p.idNumber}</span> · for {row.buyerName ?? "the buyer"}</span>
+      </p>
+      {p.status === "pending" && <p className="mt-1 text-xs font-medium text-amber-800 dark:text-amber-300">Waiting for {p.fullName} to accept. They can&apos;t pick up yet.</p>}
+      {p.status === "locked" && <p className="mt-1 text-xs font-medium text-destructive">Locked after 5 wrong PINs. Only the buyer can pick up until they name the person again.</p>}
+      {p.status === "active" && ready && (
+        <div className="mt-2 space-y-2">
+          <Input value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="off"
+            placeholder="6-digit PIN" aria-label="Pasalo PIN" className="h-10 w-40 font-mono text-base tracking-widest" />
+          <label className="flex items-start gap-2 text-xs">
+            <input type="checkbox" checked={matches} onChange={(e) => setMatches(e.target.checked)} className="mt-0.5 size-4" />
+            The name and I.D. number above match this person&apos;s I.D.
+          </label>
+          {error && <p role="alert" className="text-xs font-medium text-destructive">{error}</p>}
+          <Button type="button" onClick={handOver} disabled={busy || pin.length !== 6 || !matches} className="h-10 w-full gap-1.5 bg-orange-700 text-white hover:bg-orange-800">
+            {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
+            {row.balance > 0 ? `Collected ${peso(row.balance)} · Hand to ${p.fullName.split(" ")[0]}` : `Hand to ${p.fullName.split(" ")[0]}`}
+          </Button>
+        </div>
+      )}
+    </div>
   )
 }

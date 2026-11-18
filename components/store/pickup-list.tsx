@@ -105,7 +105,8 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
   const q = query.trim().toLowerCase().replace(/^#/, "")
   const searching = q.length > 0
   const shown = searching
-    ? (rows ?? []).filter((r) => (r.buyerName ?? "").toLowerCase().includes(q) || (r.idNumber ?? "").toLowerCase().includes(q) || r.code.toLowerCase().startsWith(q))
+    ? (rows ?? []).filter((r) => (r.buyerName ?? "").toLowerCase().includes(q) || (r.idNumber ?? "").toLowerCase().includes(q) || r.code.toLowerCase().startsWith(q)
+        || (r.proxy ? r.proxy.fullName.toLowerCase().includes(q) || r.proxy.idNumber.toLowerCase().includes(q) : false))
     : groups[tab]
   const view = searching ? `Search "${query.trim()}"` : tab === "today" ? `Today (${dayLabel(today)})` : tab === "week" ? `${dayLabel(today)} – ${dayLabel(weekEnd)}` : TAB_LABELS[tab]
   const storeName = ctx.dashboardName
@@ -189,6 +190,7 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
                   <span className="block truncate text-xs text-muted-foreground">
                     <span className="font-mono">{r.idNumber ?? "no I.D. no."}</span> · #{r.code} · {r.items.reduce((n, i) => n + i.quantity, 0)} item{r.items.reduce((n, i) => n + i.quantity, 0) === 1 ? "" : "s"}
                   </span>
+                  {r.proxy && r.proxy.status !== "used" && <span className="block truncate text-xs font-medium text-orange-700 dark:text-orange-300">Pasalo: {r.proxy.fullName}{r.proxy.status === "pending" ? " (not accepted yet)" : r.proxy.status === "locked" ? " (locked)" : ""}</span>}
                 </span>
                 <span className="shrink-0 text-right text-xs">
                   {r.status === "completed"
@@ -232,7 +234,7 @@ function PrintablePickups({ rows, store, view }: { rows: PickupRow[]; store: str
       <table className="w-full border-collapse">
         <thead>
           <tr>
-            {["#", "Name (surname first)", "I.D. no.", "Order #", "Items", "Day", "Balance", "Claimed", "Signature"].map((h) => (
+            {["#", "Name (surname first)", "I.D. no.", "Order #", "Items", "Day", "Balance", "Pasalo (name · I.D.)", "Claimed", "Signature"].map((h) => (
               <th key={h} className="border border-black px-1 py-0.5 text-left">{h}</th>
             ))}
           </tr>
@@ -247,6 +249,7 @@ function PrintablePickups({ rows, store, view }: { rows: PickupRow[]; store: str
               <td className="border border-black px-1 py-0.5">{r.items.map((l) => `${l.quantity}× ${l.name}${l.variant ? ` (${l.variant})` : ""}`).join("; ")}</td>
               <td className="border border-black px-1 py-0.5">{r.pickupDate ?? "—"}</td>
               <td className="border border-black px-1 py-0.5">{r.balance > 0 && r.status !== "completed" ? peso(r.balance) : ""}</td>
+              <td className="border border-black px-1 py-0.5">{r.proxy && r.proxy.status === "active" ? `${r.proxy.fullName} · ${r.proxy.idNumber}` : ""}</td>
               <td className="border border-black px-1 py-0.5 text-center">{r.status === "completed" ? "✓" : "☐"}</td>
               <td className="w-28 border border-black px-1 py-0.5" />
             </tr>

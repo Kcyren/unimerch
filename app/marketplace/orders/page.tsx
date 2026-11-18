@@ -36,7 +36,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6">
-      <h1 className="font-serif text-2xl font-semibold tracking-tight">My Orders</h1>
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <h1 className="font-serif text-2xl font-semibold tracking-tight">My Orders</h1>
+        <Link href="/marketplace/pasalo" className="text-xs font-semibold text-primary underline underline-offset-2">Pasalo for friends</Link>
+      </div>
       <div className="mt-1.5 h-px bg-linear-to-r from-gold/60 via-gold/20 to-transparent" />
 
       <nav className="mt-4 flex gap-1 rounded-xl border border-border bg-muted/40 p-1" aria-label="Order status">
