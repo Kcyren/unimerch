@@ -214,6 +214,61 @@ async function markPickedUpImpl(module: ModuleKey, orderId: string, collected: b
   if (!changed?.length) throw new Error("The order changed in the meantime. Refresh and try again.")
 }
 
+// ── "Can't come?" requests (scripts/75) ──────────────────────────────────────
+export type RescheduleRequest = {
+  id: string
+  orderId: string
+  code: string
+  buyerName: string | null
+  idNumber: string | null
+  requestedDate: string
+  previousDate: string | null
+  reason: string
+  proofUrl: string | null
+  orderStatus: string
+  createdAt: string
+}
+
+/** Waiting requests for this store's orders, oldest first. Empty before scripts/75 is run. */
+async function getRescheduleRequestsImpl(module: ModuleKey): Promise<RescheduleRequest[]> {
+  const { storeId } = await storeFor(module)
+  const service = serviceClient()
+  type Req = { id: string; order_id: string; requested_date: string; previous_date: string | null; reason: string; proof_path: string | null; created_at: string; orders: { buyer_id: string; status: string; seller_id: string } | null }
+  const { data, error } = await service.from("pickup_reschedules")
+    .select("id, order_id, requested_date, previous_date, reason, proof_path, created_at, orders!inner(buyer_id, status, seller_id)")
+    .eq("status", "pending").eq("orders.seller_id", storeId).order("created_at").limit(500)
+  if (error) return []
+  const reqs = (data ?? []) as unknown as Req[]
+  const people = await inBatches<{ id: string; full_name: string | null; student_employee_id: string | null }>(
+    [...new Set(reqs.map((r) => r.orders?.buyer_id).filter((x): x is string => !!x))],
+    (b) => service.from("profiles").select("id, full_name, student_employee_id").in("id", b))
+  const byId = new Map(people.map((p) => [p.id, p]))
+  return Promise.all(reqs.map(async (r) => {
+    const p = byId.get(r.orders?.buyer_id ?? "")
+    const proofUrl = r.proof_path ? (await service.storage.from("preorder-ids").createSignedUrl(r.proof_path, 60 * 10)).data?.signedUrl ?? null : null
+    return {
+      id: r.id, orderId: r.order_id, code: r.order_id.slice(0, 8).toUpperCase(),
+      buyerName: p?.full_name ?? null, idNumber: p?.student_employee_id ?? null,
+      requestedDate: r.requested_date, previousDate: r.previous_date, reason: r.reason, proofUrl,
+      orderStatus: r.orders?.status ?? "", createdAt: r.created_at,
+    }
+  }))
+}
+
+async function decideRescheduleImpl(module: ModuleKey, id: string, approve: boolean, note: string): Promise<void> {
+  const { supabase } = await storeFor(module)
+  // The database checks this store's Orders access again
+  const { error } = await supabase.rpc("decide_reschedule", { p_id: id, p_approve: approve, p_note: note.trim() || null })
+  if (error) throw new Error(error.message)
+}
+
+export async function getRescheduleRequests(module: ModuleKey) {
+  return attempt(() => getRescheduleRequestsImpl(module))
+}
+export async function decideReschedule(module: ModuleKey, id: string, approve: boolean, note = "") {
+  return attempt(() => decideRescheduleImpl(module, id, approve, note))
+}
+
 export async function getPickupList(module: ModuleKey) {
   return attempt(() => getPickupListImpl(module))
 }

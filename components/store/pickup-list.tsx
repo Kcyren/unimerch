@@ -9,6 +9,7 @@ import { PageHeading } from "@/components/management/dashboard-ui"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { QrScanner } from "@/components/store/qr-scanner"
+import { RescheduleRequests } from "@/components/store/reschedule-requests"
 import { PickupCard, dayLabel } from "@/components/store/pickup-card"
 import { downloadPickupListExcel, surnameFirst } from "@/components/store/orders-export"
 import { getPickupList, lookupPickup, type PickupRow } from "@/app/pickup-actions"
@@ -144,6 +145,8 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
           <AlertTriangle className="size-4 shrink-0" />{error}
         </p>
       )}
+
+      <RescheduleRequests module={ctx.module} onChanged={load} />
 
       <div className="relative mt-4">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />

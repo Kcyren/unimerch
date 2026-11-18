@@ -92,7 +92,7 @@ export function PreorderPickup({ order, storeId, children }: {
     return (
       <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
         <p className="flex items-center gap-2 font-semibold text-destructive"><AlertTriangle className="size-4" />Pick-up day missed</p>
-        <p className="mt-1 text-xs text-muted-foreground">Message the shop below to arrange a new pick-up day or a refund.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Can&apos;t come? Ask for a new day below, or message the shop about a refund.</p>
         {balanceNote}
       </div>
     )
@@ -111,7 +111,7 @@ export function PreorderPickup({ order, storeId, children }: {
               <Button size="sm" variant="outline" disabled={pending || !date} onClick={() => choose(date)}>Move earlier</Button>
             </div>
           )}
-          <p className="mt-2 text-[11px] text-muted-foreground">Need a later day? Message the shop.</p>
+          <p className="mt-2 text-[11px] text-muted-foreground">Can&apos;t come that day? Ask for a new day below.</p>
           {children}
         </>
       ) : (

@@ -10,6 +10,7 @@ import { OrderHeader, OrderProductCard, OrderStepper, OrderTimeline, PickupLocat
 import { OrderChat } from "@/components/orders/order-chat"
 import { PreorderPickup } from "@/components/orders/preorder-pickup"
 import { PickupQr } from "@/components/orders/pickup-qr"
+import { RescheduleRequest } from "@/components/orders/reschedule-request"
 import { ShopClosedNotice } from "@/components/orders/shop-closed-notice"
 import { ReplacePreorderId } from "@/components/orders/replace-preorder-id"
 import { ReorderButton } from "@/components/orders/reorder-button"
@@ -99,6 +100,13 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           <PreorderPickup order={order} storeId={order.store?.id}>
             {pickupToken && order.status === "ready_for_pickup" && order.pickupDate && <PickupQr orderId={order.id} token={pickupToken} code={order.id.slice(0, 8).toUpperCase()} />}
           </PreorderPickup>
+          {/* Sick or can't come: ask the shop for a new day (scripts/75), also soon after a missed pre-order was cancelled */}
+          {order.store && (order.status === "ready_for_pickup" || (order.status === "cancelled" && order.isPreorder && order.pickupDeadline)) && (
+            <RescheduleRequest orderId={order.id} storeId={order.store.id} userId={user.id}
+              canAsk={order.status === "ready_for_pickup"
+                ? !!order.pickupDate || (!!order.pickupDeadline && new Date(order.pickupDeadline) < new Date())
+                : !!order.pickupDeadline && new Date(order.pickupDeadline).getTime() > new Date().getTime() - 7 * 24 * 60 * 60 * 1000} />
+          )}
           <PickupLocationCard location={order.pickupLocation} notes={order.pickupNotes} storeHours={order.storeHours} deadline={order.pickupDeadline} />
 
           {/* Product summary */}
