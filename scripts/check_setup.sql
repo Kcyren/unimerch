@@ -139,7 +139,9 @@ with checks(script, what, applied) as (values
   ('75_pickup_reschedule.sql',    'buyers who can''t come ask for a new pick-up day; the shop approves',
      to_regclass('public.pickup_reschedules') is not null and to_regprocedure('public.decide_reschedule(uuid,boolean,text)') is not null),
   ('76_pickup_proxy.sql',         'pasalo: a verified student or a guest picks up for the buyer with a PIN',
-     to_regclass('public.pickup_proxy_pins') is not null and to_regprocedure('public.claim_by_proxy(uuid,text,boolean)') is not null)
+     to_regclass('public.pickup_proxy_pins') is not null and to_regprocedure('public.claim_by_proxy(uuid,text,boolean)') is not null),
+  ('77_preorder_batches.sql',     'pre-order stock arrives in batches: first come, first served, "take now or wait" for partial orders',
+     to_regclass('public.preorder_offers') is not null and to_regprocedure('public.release_preorder_batch(uuid,jsonb,boolean,text)') is not null)
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,

@@ -10,6 +10,7 @@ import { getOrderBuyers, restrictedOrderIds, type OrderBuyer } from "@/app/store
 import { ReportBuyerButton } from "@/components/store/report-buyer-button"
 import { PageHeading } from "@/components/management/dashboard-ui"
 import { BusyDays } from "@/components/store/busy-days"
+import { BatchRelease } from "@/components/store/batch-release"
 import { Button } from "@/components/ui/button"
 import { PagedRows } from "@/components/ui/paged-rows"
 import { Input } from "@/components/ui/input"
@@ -314,6 +315,8 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
   const [balancePays, setBalancePays] = useState<Record<string, PendingBalancePayment>>({})
   /** Ready pre-orders that can't be handed over yet: not enough stock (order id → what to restock) */
   const [shortages, setShortages] = useState<Record<string, string>>({})
+  // "Only part arrived" offers waiting for the buyer (scripts/77): pieces held per order
+  const [held, setHeld] = useState<Record<string, number>>({})
   const [idChecked, setIdChecked] = useState<Set<string>>(new Set())
   const needsIdCheck = (id: string) => restricted.has(id) && !idChecked.has(id)
 
@@ -326,6 +329,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
     const expiring = Promise.all([
       supabase.rpc("expire_overdue_preorders").then(({ data }) => Number(data) || 0, () => 0),
       supabase.rpc("expire_document_requests").then(({ data }) => Number(data) || 0, () => 0),
+      supabase.rpc("expire_preorder_offers").then(({ data }) => Number(data) || 0, () => 0), // scripts/77
     ]).then(([a, b]) => a + b)
 
     // One request returns up to 1000 lines: newest orders first, so only the oldest history is left
@@ -391,6 +395,11 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
           setShortages(short)
         })
     } else setShortages({})
+    const waitingPre = [...map.values()].filter((o) => o.is_preorder && (o.status === "paid" || o.status === "partially_paid")).map((o) => o.id)
+    if (waitingPre.length) {
+      supabase.from("preorder_offers").select("order_id, lines").eq("status", "pending").in("order_id", waitingPre.slice(0, 300))
+        .then(({ data }) => setHeld(Object.fromEntries(((data ?? []) as { order_id: string; lines: { take: number }[] }[]).map((r) => [r.order_id, r.lines.reduce((n, l) => n + l.take, 0)]))), () => {})
+    } else setHeld({})
     const chatParam = new URLSearchParams(window.location.search).get("chat")
     const chatOrder = chatParam && !chatParamHandled.current ? map.get(chatParam) : undefined
     if (chatOrder) {
@@ -479,6 +488,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
     <ManagementShell ctx={ctx}>
       <PageHeading title="Orders" description="Manage incoming orders from your shop." />
       {ctx.storeId && <div className="mt-4"><BusyDays storeId={ctx.storeId} card /></div>}
+      {ctx.storeId && <div className="mt-3 flex flex-wrap gap-2"><BatchRelease storeId={ctx.storeId} onDone={load} /><Button asChild variant="outline"><Link href={`${MODULES[ctx.module].basePath}/pickups`}>Pick-ups &amp; QR scan</Link></Button></div>}
 
       {error && (
         <div className="mt-4 flex items-center gap-2 rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/15 p-3 text-sm text-amber-700 dark:text-amber-300">
@@ -633,6 +643,9 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                     {queue.has(o.id) && (
                       <span title={preorderPaid(o) ? "Paid: served first" : "Unpaid: served after paid pre-orders"}
                         className="rounded-full border border-primary/20 px-2 py-0.5 text-[10px] font-bold text-primary">Queue #{queue.get(o.id)}</span>
+                    )}
+                    {held[o.id] > 0 && (
+                      <span title="Only part arrived: waiting for the buyer to take these now or wait for all" className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800 dark:bg-sky-500/15 dark:text-sky-300">Partial offer · {held[o.id]} held</span>
                     )}
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">{orderDate(o.created_at)} · {itemCount} item{itemCount === 1 ? "" : "s"}</p>

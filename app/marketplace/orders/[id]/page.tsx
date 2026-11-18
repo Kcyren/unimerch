@@ -12,6 +12,7 @@ import { PreorderPickup } from "@/components/orders/preorder-pickup"
 import { PickupQr } from "@/components/orders/pickup-qr"
 import { RescheduleRequest } from "@/components/orders/reschedule-request"
 import { PickupProxy } from "@/components/orders/pickup-proxy"
+import { PreorderOffer } from "@/components/orders/preorder-offer"
 import { ShopClosedNotice } from "@/components/orders/shop-closed-notice"
 import { ReplacePreorderId } from "@/components/orders/replace-preorder-id"
 import { ReorderButton } from "@/components/orders/reorder-button"
@@ -97,6 +98,8 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           {order.amountPaid != null && order.amountPaid > 0 && order.amountPaid < order.total && (
             <BalancePayment orderId={order.id} storeId={order.store?.id ?? null} total={order.total} paid={order.amountPaid} status={order.status} pickupLocation={order.pickupLocation} />
           )}
+          {/* Pre-orders in line (scripts/77): place per size; "only part arrived: take now or wait" */}
+          {order.isPreorder && !isPast && <PreorderOffer orderId={order.id} status={order.status} />}
           {/* Every order is picked up on campus: the buyer chooses the day, then gets the pick-up QR */}
           <PreorderPickup order={order} storeId={order.store?.id}>
             {pickupToken && order.status === "ready_for_pickup" && order.pickupDate && <PickupQr orderId={order.id} token={pickupToken} code={order.id.slice(0, 8).toUpperCase()} />}

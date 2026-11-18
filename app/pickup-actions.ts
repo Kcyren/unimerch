@@ -39,6 +39,8 @@ export type PickupRow = {
   items: PickupItem[]
   /** Pasalo (scripts/76): someone else picks up for the buyer */
   proxy: PickupProxy | null
+  /** The pre-order delivery this order came in (scripts/77), e.g. "Polo shirt · S ×40, M ×40 · Nov 18" */
+  batch: { id: string; label: string } | null
 }
 export type PickupProxy = { kind: "student" | "guest"; fullName: string; idNumber: string; relation: string | null; status: string }
 
@@ -95,6 +97,13 @@ async function toRows(service: ReturnType<typeof serviceClient>, orders: OrderRo
   type Proxy = { order_id: string; kind: "student" | "guest"; full_name: string; id_number: string; relation: string | null; status: string }
   const proxies = await inBatches<Proxy>(ids, (b) => service.from("pickup_proxies")
     .select("order_id, kind, full_name, id_number, relation, status").in("order_id", b).in("status", ["pending", "active", "locked", "used"]))
+  // Delivery batch (empty before scripts/77)
+  const batchRows = await inBatches<{ id: string; batch_id: string | null }>(ids, (b) => service.from("orders").select("id, batch_id").in("id", b))
+  const batchIds = [...new Set(batchRows.map((r) => r.batch_id).filter((x): x is string => !!x))]
+  const batches = batchIds.length ? await inBatches<{ id: string; product_name: string | null; arrived_label: string | null; created_at: string }>(batchIds, (b) =>
+    service.from("preorder_batches").select("id, product_name, arrived_label, created_at").in("id", b)) : []
+  const batchLabel = new Map(batches.map((b) => [b.id, [b.product_name, b.arrived_label, new Date(b.created_at).toLocaleDateString("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric" })].filter(Boolean).join(" · ")]))
+  const batchOf = new Map(batchRows.map((r) => [r.id, r.batch_id]))
   const proxyByOrder = new Map(proxies.map((p) => [p.order_id, { kind: p.kind, fullName: p.full_name, idNumber: p.id_number, relation: p.relation, status: p.status }]))
 
   return orders.map((o) => {
@@ -121,6 +130,7 @@ async function toRows(service: ReturnType<typeof serviceClient>, orders: OrderRo
       items: lines.filter((l) => l.order_id === o.id && (!storeId || l.seller_id === storeId))
         .map((l) => ({ name: l.product_name, variant: l.variant, quantity: l.quantity, imageUrl: l.product_image_url })),
       proxy: proxyByOrder.get(o.id) ?? null,
+      batch: batchOf.get(o.id) && batchLabel.has(batchOf.get(o.id)!) ? { id: batchOf.get(o.id)!, label: batchLabel.get(batchOf.get(o.id)!)! } : null,
     }
   })
 }

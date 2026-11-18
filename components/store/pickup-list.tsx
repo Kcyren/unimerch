@@ -37,6 +37,7 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
   const [tab, setTab] = useState<Tab>("today")
   const [query, setQuery] = useState("")
   const [limit, setLimit] = useState(100)
+  const [batchId, setBatchId] = useState("")
   const [open, setOpen] = useState<{ row: PickupRow; warning?: string | null } | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
   const [scanning, setScanning] = useState(false)
@@ -104,11 +105,15 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
   // Searching looks through every order on the page, not only the open tab
   const q = query.trim().toLowerCase().replace(/^#/, "")
   const searching = q.length > 0
-  const shown = searching
+  const listed = searching
     ? (rows ?? []).filter((r) => (r.buyerName ?? "").toLowerCase().includes(q) || (r.idNumber ?? "").toLowerCase().includes(q) || r.code.toLowerCase().startsWith(q)
         || (r.proxy ? r.proxy.fullName.toLowerCase().includes(q) || r.proxy.idNumber.toLowerCase().includes(q) : false))
     : groups[tab]
-  const view = searching ? `Search "${query.trim()}"` : tab === "today" ? `Today (${dayLabel(today)})` : tab === "week" ? `${dayLabel(today)} – ${dayLabel(weekEnd)}` : TAB_LABELS[tab]
+  // Pre-order deliveries (scripts/77): print and hand over one batch at a time
+  const batchOptions = [...new Map((rows ?? []).filter((r) => r.batch).map((r) => [r.batch!.id, r.batch!.label])).entries()]
+  const batch = batchOptions.find(([id]) => id === batchId)
+  const shown = batch ? listed.filter((r) => r.batch?.id === batch[0]) : listed
+  const view = (searching ? `Search "${query.trim()}"` : tab === "today" ? `Today (${dayLabel(today)})` : tab === "week" ? `${dayLabel(today)} – ${dayLabel(weekEnd)}` : TAB_LABELS[tab]) + (batch ? ` · ${batch[1]}` : "")
   const storeName = ctx.dashboardName
 
   function claimed() {
@@ -166,6 +171,16 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
             </button>
           ))}
         </div>
+      )}
+      {batchOptions.length > 0 && (
+        <label className="mt-3 flex items-center gap-2 text-xs">
+          <span className="text-muted-foreground">Delivery batch</span>
+          <select value={batchId} onChange={(e) => { setBatchId(e.target.value); setLimit(100) }}
+            className="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-xs sm:flex-none">
+            <option value="">All</option>
+            {batchOptions.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </label>
       )}
 
       <p className="mt-3 text-xs text-muted-foreground" aria-live="polite">

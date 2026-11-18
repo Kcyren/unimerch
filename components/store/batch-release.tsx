@@ -1,0 +1,158 @@
+"use client"
+
+import { startTransition, useCallback, useEffect, useMemo, useState } from "react"
+import { Loader2, PackagePlus, X } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { createClient } from "@/lib/supabase/client"
+import { confirmAction } from "@/components/ui/confirm"
+import { toast } from "@/components/ui/toaster"
+
+type QueueRow = { product_id: string; product_name: string; variant_id: string | null; variant_name: string | null; in_stock: number; waiting_qty: number; waiting_orders: number; ready_qty: number; held_qty: number }
+type Result = { ready: number; offers: number; waiting: number; arrived?: string }
+type Batch = { id: string; product_name: string | null; arrived_label: string | null; released_count: number; offered_count: number; waiting_count: number; created_at: string }
+
+/**
+ * "Stock arrived" (scripts/77): the store enters what arrived per size. Paid pre-orders are served
+ * oldest first: whole orders become ready, orders that only partly fit get a 2-day "take now or wait"
+ * offer, and everyone still in line is told their place — all in one go. Preview first.
+ */
+export function BatchRelease({ storeId, onDone }: { storeId: string; onDone: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [queue, setQueue] = useState<QueueRow[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [product, setProduct] = useState("")
+  const [counts, setCounts] = useState<Record<string, string>>({})
+  const [preview, setPreview] = useState<Result | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [batches, setBatches] = useState<Batch[]>([])
+
+  const load = useCallback(async () => {
+    const supabase = createClient()
+    const { data, error: err } = await supabase.rpc("preorder_queue", { p_store: storeId })
+    if (err) { setError(/preorder_queue/.test(err.message) ? "Run scripts/77_preorder_batches.sql in Supabase to turn this on." : err.message); setQueue([]); return }
+    setQueue((data ?? []) as QueueRow[])
+    const { data: b } = await supabase.from("preorder_batches").select("id, product_name, arrived_label, released_count, offered_count, waiting_count, created_at")
+      .eq("store_id", storeId).order("created_at", { ascending: false }).limit(8)
+    setBatches((b ?? []) as Batch[])
+  }, [storeId])
+  useEffect(() => { if (open) startTransition(() => { load() }) }, [open, load])
+
+  const products = useMemo(() => {
+    const m = new Map<string, { name: string; rows: QueueRow[] }>()
+    for (const r of queue ?? []) {
+      const p = m.get(r.product_id) ?? { name: r.product_name, rows: [] }
+      p.rows.push(r)
+      m.set(r.product_id, p)
+    }
+    return [...m.entries()]
+  }, [queue])
+  const rows = products.find(([id]) => id === product)?.[1].rows ?? []
+  const arrived = Object.fromEntries(Object.entries(counts).map(([k, v]) => [k, Math.max(0, Math.round(Number(v) || 0))]).filter(([, v]) => (v as number) > 0))
+
+  async function run(previewOnly: boolean) {
+    setBusy(true); setError(null)
+    const { data, error: err } = await createClient().rpc("release_preorder_batch", { p_product: product, p_arrived: arrived, p_preview: previewOnly, p_note: null })
+    setBusy(false)
+    if (err) { setError(err.message); return null }
+    return data as Result
+  }
+
+  async function doPreview() {
+    const r = await run(true)
+    if (r) setPreview(r)
+  }
+  async function doRelease() {
+    if (!preview) return
+    if (!(await confirmAction({ title: "Release and notify buyers?", message: `${preview.arrived || "The stock"} goes into stock. ${preview.ready} order(s) become ready, ${preview.offers} buyer(s) get a "take now or wait" offer, and ${preview.waiting} keep waiting. Everyone is notified.`, confirmLabel: "Release & notify", tone: "default" }))) return
+    const r = await run(false)
+    if (!r) return
+    toast({ title: `${r.ready} ready · ${r.offers} offered · ${r.waiting} still waiting`, description: "Buyers were notified.", variant: "success" })
+    setCounts({}); setPreview(null)
+    await load()
+    onDone()
+  }
+
+  return (
+    <>
+      <Button type="button" variant="outline" onClick={() => setOpen(true)} className="gap-1.5"><PackagePlus className="size-4" />Pre-order stock arrived</Button>
+      {open && (
+        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 sm:items-center sm:p-4" onClick={() => setOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-label="Pre-order stock arrived" onClick={(e) => e.stopPropagation()}
+            className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-card p-4 shadow-xl sm:rounded-2xl sm:p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="font-serif text-lg font-semibold">Pre-order stock arrived</h2>
+                <p className="text-xs text-muted-foreground">Enter what arrived. Paid pre-orders are served first come, first served.</p>
+              </div>
+              <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="rounded-full p-1.5 hover:bg-muted"><X className="size-5" /></button>
+            </div>
+
+            {queue === null ? <div className="flex justify-center py-8"><Loader2 className="size-5 animate-spin text-primary" /></div> : (
+              <>
+                {products.length === 0 && !error && <p className="mt-4 text-sm text-muted-foreground">No paid pre-orders are waiting.</p>}
+                {products.length > 0 && (
+                  <label className="mt-4 block text-sm font-medium">Product
+                    <select value={product} onChange={(e) => { setProduct(e.target.value); setCounts({}); setPreview(null) }}
+                      className="mt-1 block h-10 w-full rounded-md border border-input bg-background px-2 text-sm">
+                      <option value="">Choose…</option>
+                      {products.map(([id, p]) => <option key={id} value={id}>{p.name} ({p.rows.reduce((n, r) => n + r.waiting_qty, 0)} pcs waiting)</option>)}
+                    </select>
+                  </label>
+                )}
+                {rows.length > 0 && (
+                  <table className="mt-3 w-full text-xs">
+                    <thead className="text-left text-muted-foreground">
+                      <tr><th className="py-1">Size</th><th>Waiting</th><th>Ready</th><th>Held</th><th>In stock</th><th className="w-24">Arrived</th></tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r) => {
+                        const key = r.variant_id ?? r.product_id
+                        return (
+                          <tr key={key} className="border-t border-border">
+                            <td className="py-1.5 font-semibold">{r.variant_name ?? "—"}</td>
+                            <td>{r.waiting_qty} <span className="text-muted-foreground">({r.waiting_orders})</span></td>
+                            <td>{r.ready_qty}</td>
+                            <td>{r.held_qty}</td>
+                            <td>{r.in_stock}</td>
+                            <td><Input type="number" min={0} inputMode="numeric" value={counts[key] ?? ""} aria-label={`Arrived ${r.variant_name ?? r.product_name}`}
+                              onChange={(e) => { setCounts((c) => ({ ...c, [key]: e.target.value })); setPreview(null) }} className="h-8 w-20 text-xs" /></td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                )}
+                {preview && (
+                  <p role="status" className="mt-3 rounded-lg bg-muted p-3 text-sm">
+                    <b>{preview.ready}</b> order(s) ready · <b>{preview.offers}</b> partial offer(s) · <b>{preview.waiting}</b> keep waiting
+                    {preview.arrived && <span className="block text-xs text-muted-foreground">Arrived: {preview.arrived}</span>}
+                  </p>
+                )}
+                {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+                {rows.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button variant="outline" disabled={busy || Object.keys(arrived).length === 0} onClick={doPreview}>{busy && !preview ? <Loader2 className="size-4 animate-spin" /> : null}Preview</Button>
+                    <Button disabled={busy || !preview} onClick={doRelease} className="gap-1">{busy && preview ? <Loader2 className="size-4 animate-spin" /> : null}Release &amp; notify</Button>
+                  </div>
+                )}
+                {batches.length > 0 && (
+                  <div className="mt-5 border-t border-border pt-3">
+                    <p className="text-xs font-semibold text-muted-foreground">Recent batches</p>
+                    <ul className="mt-1 space-y-1 text-xs">
+                      {batches.map((b) => (
+                        <li key={b.id}>
+                          {new Date(b.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })} · <b>{b.product_name}</b> {b.arrived_label && `(${b.arrived_label})`} · {b.released_count} ready, {b.offered_count} offered, {b.waiting_count} waiting
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
