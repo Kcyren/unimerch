@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { cn } from "@/lib/utils"
 import { createPortal } from "react-dom"
 import { FileDown } from "lucide-react"
 import type { BuyerOrder } from "@/lib/orders"
@@ -12,7 +13,7 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-PH", { timeZone: 
 const PAYMENT: Record<string, string> = { gcash: "GCash", cash: "Cash (walk-in)", bank: "Bank transfer" }
 
 /** Buyer's receipt for one order: opens the print dialog, where "Save as PDF" downloads it. */
-export function ReceiptButton({ order, buyerName }: { order: BuyerOrder; buyerName: string | null }) {
+export function ReceiptButton({ order, buyerName , className }: { order: BuyerOrder; buyerName: string | null ; className?: string }) {
   const [printing, setPrinting] = useState(false)
   useEffect(() => {
     if (!printing) return
@@ -28,7 +29,7 @@ export function ReceiptButton({ order, buyerName }: { order: BuyerOrder; buyerNa
 
   return (
     <>
-      <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={() => setPrinting(true)}>
+      <Button type="button" size="sm" variant="outline" className={cn("gap-1.5", className)} onClick={() => setPrinting(true)}>
         <FileDown className="size-3.5" />Receipt (PDF)
       </Button>
       {printing && typeof document !== "undefined" && createPortal(

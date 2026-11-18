@@ -78,17 +78,17 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           <OrderStepper order={order} />
         </div>
         {/* Everything the buyer can do with this order, in one row; ⓘ explains each */}
-        <div className="mt-5 flex flex-wrap items-center gap-x-1 gap-y-2 border-t border-border pt-4">
-          <span className="inline-flex items-center">
-            <Button asChild size="sm" className="gap-1.5">
-              <a href="#chat"><MessageCircle className="size-3.5" />Chat with Seller</a>
+        <div className="mt-5 grid grid-cols-2 gap-2 border-t border-border pt-4 sm:grid-cols-4">
+          <span className="relative flex">
+            <Button asChild size="sm" className="h-10 w-full min-w-0 justify-center gap-1.5 pr-8 text-xs sm:text-sm">
+              <a href="#chat"><MessageCircle className="size-3.5 shrink-0" /><span className="truncate">Chat with Seller</span></a>
             </Button>
-            <InfoTip text="Message the shop about this order: payment, sizes or pick-up. They're notified of every message." label="What is Chat with Seller?" />
+            <InfoTip text="Message the shop about this order: payment, sizes or pick-up. They're notified of every message." label="What is Chat with Seller?" className="absolute right-1 top-1/2 -translate-y-1/2 text-primary-foreground/80 [&>button]:text-primary-foreground/80 [&>button:hover]:bg-white/15" />
           </span>
           {order.status !== "cancelled" && (
-            <span className="inline-flex items-center">
-              <ReceiptButton order={order} buyerName={(me?.full_name as string | null) ?? null} />
-              <InfoTip text="Download or print a copy of this order (items, total and payment) as a PDF." label="What is Receipt?" />
+            <span className="relative flex">
+              <ReceiptButton order={order} buyerName={(me?.full_name as string | null) ?? null} className="h-10 w-full min-w-0 justify-center gap-1.5 pr-8 text-xs sm:text-sm" />
+              <InfoTip text="Download or print a copy of this order (items, total and payment) as a PDF." label="What is Receipt?" align="right" className="absolute right-1 top-1/2 -translate-y-1/2" />
             </span>
           )}
           {/* Can't come: ask the shop for a new day (scripts/75), also soon after a missed pre-order was cancelled */}
@@ -100,7 +100,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           )}
           {/* Pasalo (scripts/76): someone else picks up for the buyer */}
           {order.store && !isPast && <PickupProxy orderId={order.id} code={order.id.slice(0, 8).toUpperCase()} />}
-          {isPast && <ReorderButton items={order.items} storeName={order.store?.name ?? "Campus Seller"} />}
+          {isPast && <ReorderButton items={order.items} storeName={order.store?.name ?? "Campus Seller"} className="w-full" />}
         </div>
       </section>
 

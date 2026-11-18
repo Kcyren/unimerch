@@ -75,17 +75,17 @@ export function RescheduleRequest({ orderId, storeId, userId, canAsk }: { orderI
   const chip = waiting ? "Waiting" : latest?.status === "approved" ? "Approved" : latest?.status === "declined" ? "Declined" : null
 
   return (
-    <span className="inline-flex items-center">
-      <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)} className="gap-1.5">
-        <CalendarClock className="size-3.5" />Request reschedule
+    <span className="relative flex">
+      <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)} className="h-10 w-full min-w-0 justify-center gap-1.5 pr-8 text-xs sm:text-sm">
+        <CalendarClock className="size-3.5 shrink-0" /><span className="truncate">Request reschedule</span>
         {chip && (
-          <span className={cn("rounded-full px-1.5 text-[10px] font-bold",
+          <span className={cn("shrink-0 rounded-full px-1.5 text-[10px] font-bold",
             chip === "Waiting" ? "bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300"
               : chip === "Approved" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300"
               : "bg-destructive/10 text-destructive")}>{chip}</span>
         )}
       </Button>
-      <InfoTip text={RESCHEDULE_HELP} label="What is Request reschedule?" />
+      <InfoTip text={RESCHEDULE_HELP} label="What is Request reschedule?" className="absolute right-1 top-1/2 -translate-y-1/2" />
 
       <Dialog open={open} onClose={() => setOpen(false)} title="Request reschedule" description={RESCHEDULE_HELP} size="sm"
         footer={canSend ? (

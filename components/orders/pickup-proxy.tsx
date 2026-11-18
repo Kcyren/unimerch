@@ -91,17 +91,17 @@ export function PickupProxy({ orderId, code }: { orderId: string; code: string }
   const firstName = proxy?.full_name.split(" ")[0]
 
   return (
-    <span className="inline-flex items-center">
-      <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)} className="gap-1.5">
-        <Users className="size-3.5" />Pasalo
+    <span className="relative flex">
+      <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)} className="h-10 w-full min-w-0 justify-center gap-1.5 pr-8 text-xs sm:text-sm">
+        <Users className="size-3.5 shrink-0" />Pasalo
         {live && (
-          <span className={cn("max-w-28 truncate rounded-full px-1.5 text-[10px] font-bold",
+          <span className={cn("min-w-0 max-w-24 truncate rounded-full px-1.5 text-[10px] font-bold",
             proxy!.status === "locked" ? "bg-destructive/10 text-destructive" : proxy!.status === "pending" ? "bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300" : "bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300")}>
             {firstName}
           </span>
         )}
       </Button>
-      <InfoTip text={PASALO_HELP} label="What is Pasalo?" align="right" />
+      <InfoTip text={PASALO_HELP} label="What is Pasalo?" align="right" className="absolute right-1 top-1/2 -translate-y-1/2" />
 
       <Dialog open={open} onClose={() => setOpen(false)} title="Pasalo: someone picks up for you" description={PASALO_HELP} size="sm">
         <div className="space-y-3 text-sm">
