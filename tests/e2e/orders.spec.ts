@@ -35,7 +35,8 @@ test("seller cancels an order and the buyer sees it", async ({ browser }) => {
   await signIn(seller, "SELLER")
   const card = await sellerOrderCard(seller, orderId)
   await card.getByRole("button", { name: /^more$/i }).click()
-  await card.getByRole("button", { name: /^cancel order$/i }).click()
+  // "More" turns into "Close" once open, so the card filter no longer matches: find the button on the page
+  await seller.getByRole("button", { name: /^cancel order$/i }).first().click()
   await confirmPopup(seller)
   await expect(seller.getByText(`#${orderId.slice(0, 8)}`)).toHaveCount(0, { timeout: 15_000 })
 

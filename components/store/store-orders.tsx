@@ -690,6 +690,16 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                     {held[o.id] > 0 && (
                       <span title="Only part arrived: waiting for the buyer to take these now or wait for all" className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800 dark:bg-sky-500/15 dark:text-sky-300">Partial offer · {held[o.id]} held</span>
                     )}
+                    {/* Pre-order I.D. check, visible without opening the details */}
+                    {o.is_preorder && o.id_status === "approved" && (
+                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">I.D. approved</span>
+                    )}
+                    {o.is_preorder && o.id_status === "pending" && (
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">I.D. not checked</span>
+                    )}
+                    {o.is_preorder && o.id_status === "rejected" && (
+                      <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800 dark:bg-sky-500/15 dark:text-sky-300">I.D. needs fixing</span>
+                    )}
                   </span>
                   <span className="mt-1 flex items-center gap-1 text-sm font-medium text-foreground">
                     <span className="truncate">{buyer ? buyer.name || "No name" : buyersState === "failed" ? "Buyer" : "Loading buyer…"}</span>
@@ -779,13 +789,6 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                         <p className="text-xs text-muted-foreground">Buyer details couldn&apos;t load. <button type="button" onClick={() => load()} className="font-semibold text-primary hover:underline">Try again</button></p>
                       ) : (
                         <p className="text-xs text-muted-foreground">Loading buyer…</p>
-                      )}
-                      {o.is_preorder && o.id_status && (
-                        <p className="mt-2 text-xs">
-                          {o.id_status === "pending" && <span className="text-muted-foreground">I.D. not checked yet</span>}
-                          {o.id_status === "rejected" && <span className="font-medium text-sky-700 dark:text-sky-300">I.D. needs fixing (waiting on buyer)</span>}
-                          {o.id_status === "approved" && <span className="text-emerald-700 dark:text-emerald-400">I.D. approved</span>}
-                        </p>
                       )}
                     </div>
 

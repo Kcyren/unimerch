@@ -207,7 +207,7 @@ test("a new account becomes an organization's Main Admin and sells its first pro
       return card
     }
     let card = await findCard()
-    await expect(card.getByText(productName)).toBeVisible()
+    await expect(card.getByText(productName).first()).toBeVisible()
     await card.getByRole("button", { name: /receive payment/i }).click()
     await card.getByRole("spinbutton").fill("199")
     await card.getByRole("button", { name: /paid — prepare items/i }).click()
