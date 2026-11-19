@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
-import { confirmPopup, needs, runId, signIn, testPhoto } from "./helpers"
+import { confirmPopup, needs, runId, signIn, testPhoto, openDetails } from "./helpers"
 
 /**
  * Everything after "add": declining, fixing and resubmitting, deleting, paying online, guests buying,
@@ -56,10 +56,11 @@ async function orderCard(page: Page, orderId: string) {
   const number = orderId.slice(0, 8)
   await page.goto("/seller/orders")
   await page.getByPlaceholder(/find an order/i).fill(number)
-  const card = page.locator("div.rounded-2xl").filter({ hasText: `#${number}` }).filter({ has: page.getByRole("button", { name: /^cancel$/i }) }).last()
+  const card = page.locator("div.rounded-2xl").filter({ hasText: `#${number}` }).filter({ has: page.getByRole("button", { name: /^more$/i }) }).last()
   await expect(card).toBeVisible({ timeout: 15_000 })
   // Wait until the buyer details have loaded: the card redraws then, and an earlier click is lost
-  await expect(card.getByRole("button", { name: /^chat$/i })).toBeVisible({ timeout: 20_000 })
+  await openDetails(card)
+    await expect(card.getByRole("button", { name: /^chat$/i })).toBeVisible({ timeout: 20_000 })
   return card
 }
 
@@ -146,14 +147,14 @@ test("buyer pays by GCash with a receipt; the shop confirms, prepares and hands 
   const orderId = new URL(buyer.url()).searchParams.get("orders")!.split(",")[0]
 
   let card = await orderCard(seller, orderId)
-  await expect(card.getByText(/view payment receipt/i)).toBeVisible()
+  await expect(card.getByRole("button", { name: /view receipt/i })).toBeVisible()
   await card.getByRole("button", { name: /^payment received$/i }).click()
   await saved(orderId, "paid")
   card = await orderCard(seller, orderId)
-  await card.getByRole("button", { name: /mark for pick up/i }).click()
+  await card.getByRole("button", { name: /mark ready for pick up/i }).click()
   await saved(orderId, "ready_for_pickup")
   card = await orderCard(seller, orderId)
-  await card.getByRole("button", { name: /mark completed/i }).click()
+  await card.getByRole("button", { name: /picked up · complete/i }).click()
   await saved(orderId, "completed")
   await buyer.goto(`/marketplace/orders/${orderId}`)
   await expect(buyer.getByText(/completed/i).first()).toBeVisible({ timeout: 15_000 })
@@ -227,11 +228,11 @@ test("pre-order: paid, made ready, the buyer picks a pick-up day and then moves 
   // Handing over takes the units from stock: with none, the shop is told what to restock first
   card = await orderCard(seller, orderId)
   await expect(card.getByText(/restock first/i)).toBeVisible({ timeout: 15_000 })
-  await expect(card.getByRole("button", { name: /mark completed/i })).toBeDisabled()
+  await expect(card.getByRole("button", { name: /picked up · complete/i })).toBeDisabled()
   // The shop has made them by now (adding stock is tested in products-manage)
   await db(`products?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ stock: 5 }) })
   card = await orderCard(seller, orderId)
-  await card.getByRole("button", { name: /mark completed/i }).click()
+  await card.getByRole("button", { name: /picked up · complete/i }).click()
   await saved(orderId, "completed")
   await buyer.goto(`/marketplace/orders/${orderId}`)
   await expect(buyer.getByText(/completed/i).first()).toBeVisible({ timeout: 15_000 })

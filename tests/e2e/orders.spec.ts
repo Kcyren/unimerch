@@ -14,10 +14,10 @@ test("seller receives payment, prepares and completes an order", async ({ browse
   await card.getByRole("button", { name: /receive payment/i }).click()
   await card.getByRole("spinbutton").fill("100")
   await card.getByRole("button", { name: /paid — prepare items/i }).click()
-  await expect(card.getByRole("button", { name: /mark for pick up/i })).toBeVisible()
-  await card.getByRole("button", { name: /mark for pick up/i }).click()
+  await expect(card.getByRole("button", { name: /mark ready for pick up/i })).toBeVisible()
+  await card.getByRole("button", { name: /mark ready for pick up/i }).click()
   card = await sellerOrderCard(seller, orderId)
-  await card.getByRole("button", { name: /mark completed/i }).click()
+  await card.getByRole("button", { name: /picked up · complete/i }).click()
 
   // The buyer's order shows it was completed
   await buyer.goto(`/marketplace/orders/${orderId}`)
@@ -34,7 +34,8 @@ test("seller cancels an order and the buyer sees it", async ({ browser }) => {
   const seller = await browser.newPage()
   await signIn(seller, "SELLER")
   const card = await sellerOrderCard(seller, orderId)
-  await card.getByRole("button", { name: /^cancel$/i }).click()
+  await card.getByRole("button", { name: /^more$/i }).click()
+  await card.getByRole("button", { name: /^cancel order$/i }).click()
   await confirmPopup(seller)
   await expect(seller.getByText(`#${orderId.slice(0, 8)}`)).toHaveCount(0, { timeout: 15_000 })
 

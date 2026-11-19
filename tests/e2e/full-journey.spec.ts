@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
-import { needs, placeWalkInOrder, runId, signIn, testPhoto } from "./helpers"
+import { needs, placeWalkInOrder, runId, signIn, testPhoto, openDetails } from "./helpers"
 
 /**
  * The whole life of a new seller, everything created through the app like a real person would:
@@ -200,9 +200,10 @@ test("a new account becomes an organization's Main Admin and sells its first pro
     const findCard = async () => {
       await person.goto("/seller/orders")
       await person.getByPlaceholder(/find an order/i).fill(number)
-      const card = person.locator("div.rounded-2xl").filter({ hasText: `#${number}` }).filter({ has: person.getByRole("button", { name: /^cancel$/i }) }).last()
+      const card = person.locator("div.rounded-2xl").filter({ hasText: `#${number}` }).filter({ has: person.getByRole("button", { name: /^more$/i }) }).last()
       await expect(card).toBeVisible({ timeout: 15_000 })
-      await expect(card.getByRole("button", { name: /^chat$/i })).toBeVisible({ timeout: 20_000 })
+      await openDetails(card)
+    await expect(card.getByRole("button", { name: /^chat$/i })).toBeVisible({ timeout: 20_000 })
       return card
     }
     let card = await findCard()
@@ -210,10 +211,10 @@ test("a new account becomes an organization's Main Admin and sells its first pro
     await card.getByRole("button", { name: /receive payment/i }).click()
     await card.getByRole("spinbutton").fill("199")
     await card.getByRole("button", { name: /paid — prepare items/i }).click()
-    await expect(card.getByRole("button", { name: /mark for pick up/i })).toBeVisible()
-    await card.getByRole("button", { name: /mark for pick up/i }).click()
+    await expect(card.getByRole("button", { name: /mark ready for pick up/i })).toBeVisible()
+    await card.getByRole("button", { name: /mark ready for pick up/i }).click()
     card = await findCard()
-    await card.getByRole("button", { name: /mark completed/i }).click()
+    await card.getByRole("button", { name: /picked up · complete/i }).click()
 
     // ── 7. The buyer sees it completed ──────────────────────────────────────
     await buyer.goto(`/marketplace/orders/${orderId}`)

@@ -51,7 +51,8 @@ create or replace function public.set_pickup_proxy(p_order uuid, p_kind text, p_
 returns text language plpgsql security definer set search_path = public as $$
 declare
   o public.orders;
-  friend record;
+  friend_id uuid;
+  friend_name text;
   -- 6 digits from a secure random source
   pin text := lpad(((('x' || encode(extensions.gen_random_bytes(4), 'hex'))::bit(32)::bigint % 1000000))::text, 6, '0');
   had boolean;
@@ -65,10 +66,10 @@ begin
   had := exists (select 1 from public.pickup_proxies where order_id = p_order and status in ('pending', 'active', 'locked'));
 
   if p_kind = 'student' then
-    select id, full_name into friend from public.profiles
+    select id, full_name into friend_id, friend_name from public.profiles
     where lower(btrim(student_employee_id)) = lower(btrim(p_id_number)) and is_identity_verified and id <> auth.uid()
     limit 1;
-    if friend.id is null then
+    if friend_id is null then
       raise exception 'No verified UniMerch account has that I.D. number. Add them as a guest instead.';
     end if;
   else
@@ -78,7 +79,7 @@ begin
   end if;
 
   insert into public.pickup_proxies (order_id, kind, proxy_user_id, full_name, id_number, relation, status, accepted_at, used_at, created_at, updated_at)
-  values (p_order, p_kind, friend.id, case when p_kind = 'student' then coalesce(friend.full_name, 'Student') else btrim(p_full_name) end,
+  values (p_order, p_kind, friend_id, case when p_kind = 'student' then coalesce(friend_name, 'Student') else btrim(p_full_name) end,
           upper(btrim(p_id_number)), nullif(btrim(coalesce(p_relation, '')), ''),
           case when p_kind = 'student' then 'pending' else 'active' end, null, null, now(), now())
   on conflict (order_id) do update set
@@ -93,7 +94,7 @@ begin
 
   if p_kind = 'student' then
     select full_name into me from public.profiles where id = auth.uid();
-    perform public.notify_user(friend.id, 'order', 'Pasalo request',
+    perform public.notify_user(friend_id, 'order', 'Pasalo request',
       format('%s asks you to pick up their order #%s. Accept to get the pick-up QR.', coalesce(me, 'A buyer'), upper(left(o.id::text, 8))),
       '/marketplace/pasalo');
   end if;

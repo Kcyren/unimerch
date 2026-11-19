@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "@playwright/test"
 
 /**
  * Shared steps for the click-through tests. Accounts and data come from .env.test (docs/TESTING.md):
@@ -68,9 +68,23 @@ export async function sellerOrderCard(page: Page, orderId: string) {
   const number = orderId.slice(0, 8)
   await page.goto("/seller/orders")
   await page.getByPlaceholder(/find an order/i).fill(number)
-  const card = page.locator("div.rounded-2xl, div.rounded-xl").filter({ hasText: `#${number}` }).filter({ has: page.getByRole("button", { name: /^cancel$/i }) }).last()
+  const card = page.locator("div.rounded-2xl, div.rounded-xl").filter({ hasText: `#${number}` }).filter({ has: page.getByRole("button", { name: /^more$/i }) }).last()
   await expect(card).toBeVisible()
+  await openDetails(card)
   return card
+}
+
+/**
+ * Order cards on the store's Orders page start folded (summary, next step, buttons): this waits until
+ * the buyer has loaded (the card redraws then, and an earlier click is lost) and opens the details
+ * (items, buyer contact, Chat, I.D., reference number).
+ */
+export async function openDetails(card: Locator) {
+  const toggle = card.locator('button[aria-controls^="order-details-"]')
+  await expect(toggle).toBeVisible({ timeout: 20_000 })
+  await expect(toggle).not.toContainText("Loading buyer", { timeout: 20_000 })
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click()
+  await expect(toggle).toHaveAttribute("aria-expanded", "true")
 }
 
 /** Answers "yes" in the app's centred confirmation pop-up (components/ui/confirm.tsx) */

@@ -13,10 +13,13 @@ async function takePreorderOfferImpl(offerId: string): Promise<string> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error("Not authenticated")
-  // Visible to the buyer only through their own order (row level security)
-  const { data: offer } = await supabase.from("preorder_offers").select("id, status, orders!inner(buyer_id)").eq("id", offerId).maybeSingle()
-  const buyer = (offer?.orders as unknown as { buyer_id: string } | null)?.buyer_id
-  if (!offer || buyer !== user.id) throw new Error("Offer not found.")
+  // Visible to the buyer only through their own order (row level security). Two plain reads: an offer
+  // links to two orders (order_id and the split-off new_order), so an embedded join is ambiguous.
+  const { data: offer } = await supabase.from("preorder_offers").select("id, status, order_id").eq("id", offerId).maybeSingle()
+  const { data: own } = offer
+    ? await supabase.from("orders").select("buyer_id").eq("id", offer.order_id as string).maybeSingle()
+    : { data: null }
+  if (!offer || own?.buyer_id !== user.id) throw new Error("Offer not found.")
   if (offer.status !== "pending") throw new Error("This offer is no longer open.")
 
   const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
