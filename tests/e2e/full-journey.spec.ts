@@ -200,7 +200,7 @@ test("a new account becomes an organization's Main Admin and sells its first pro
     const findCard = async () => {
       await person.goto("/seller/orders")
       await person.getByPlaceholder(/find an order/i).fill(number)
-      const card = person.locator("div.rounded-2xl").filter({ hasText: `#${number}` }).filter({ has: person.getByRole("button", { name: /^more$/i }) }).last()
+      const card = person.locator("div.rounded-2xl").filter({ hasText: `#${number}` }).filter({ has: person.getByRole("button", { name: /^cancel order$/i }) }).last()
       await expect(card).toBeVisible({ timeout: 15_000 })
       await openDetails(card)
     await expect(card.getByRole("button", { name: /^chat$/i })).toBeVisible({ timeout: 20_000 })

@@ -16,8 +16,10 @@ import { RunningSales } from "@/components/bao/running-sales"
 
 const FILTERS = [
   { key: "approved", label: "Live" },
-  { key: "pulled", label: "Pulled out" },
   { key: "pending", label: "Pending" },
+  { key: "ended", label: "Sale ended" },
+  { key: "rejected", label: "Rejected" },
+  { key: "pulled", label: "Pulled out" },
   { key: "all", label: "All" },
 ] as const
 
@@ -53,7 +55,8 @@ export default async function ProductMonitorPage({ searchParams }: { searchParam
   const build = (withPulled: boolean) => {
     let query = supabase.from("products").select(withPulled ? `${cols}, pulled_reason` : cols).order("created_at", { ascending: false }).limit(200)
     if (scopeIds) query = query.in("seller_id", scopeIds)
-    if (status !== "all") query = query.eq("status", status)
+    if (status === "ended") query = query.eq("status", "approved").lte("sell_until", new Date().toISOString())
+    else if (status !== "all") query = query.eq("status", status)
     const term = q.trim().replace(/[,()%]/g, "")
     if (term) query = query.ilike("name", `%${term}%`)
     return query
@@ -85,10 +88,10 @@ export default async function ProductMonitorPage({ searchParams }: { searchParam
       <div className="mt-6"><StatGrid stats={stats} /></div>
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
-        <div className="flex gap-1 rounded-xl border border-border bg-muted/40 p-1">
+        <div className="scrollbar-none flex max-w-full gap-1 overflow-x-auto rounded-xl border border-border bg-muted/40 p-1">
           {FILTERS.map((f) => (
             <Link key={f.key} href={params({ status: f.key })}
-              className={cn("rounded-lg px-3 py-1 text-sm font-medium", status === f.key ? "bg-card shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+              className={cn("min-w-max rounded-lg px-3 py-1 text-sm font-medium", status === f.key ? "bg-card shadow-sm" : "text-muted-foreground hover:text-foreground")}>
               {f.label}
             </Link>
           ))}

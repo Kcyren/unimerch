@@ -1,9 +1,9 @@
 import { requireDashboard } from "@/lib/dashboards"
 import { createClient } from "@/lib/supabase/server"
 import { ManagementShell } from "@/components/management/management-shell"
-import { PageHeading } from "@/components/management/dashboard-ui"
+import { PageHeading, TabLinks } from "@/components/management/dashboard-ui"
+import { PRODUCT_TAB_LABELS, parseProductTab, productTab, productTabLinks } from "@/lib/product-status"
 import { AddProductModal } from "@/components/seller/add-product-modal"
-import { Card } from "@/components/ui/card"
 import Image from "@/components/ui/smart-image"
 import { cn } from "@/lib/utils"
 import { Package, Clock, CheckCircle2, XCircle, AlertTriangle, FilePenLine, Lock, Award } from "lucide-react"
@@ -25,9 +25,11 @@ const STATUS_STYLES = {
   pulled:   { label: "Pulled out by BAO",   icon: XCircle,      color: "bg-destructive/90 text-destructive-foreground" },
 }
 
-export default async function SellerProductsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  // Dashboard header search (?q=) filters products by name
-  const term = ((await searchParams).q ?? "").trim().replace(/[%,()]/g, "")
+export default async function SellerProductsPage({ searchParams }: { searchParams: Promise<{ q?: string; tab?: string }> }) {
+  // Dashboard header search (?q=) filters products by name; ?tab= picks the status tab
+  const params = await searchParams
+  const term = (params.q ?? "").trim().replace(/[%,()]/g, "")
+  const tab = parseProductTab(params.tab)
   const ctx = await requireDashboard("seller", "products")
   const sellerId = ctx.storeId ?? ""
   const supabase = await createClient()
@@ -44,12 +46,15 @@ export default async function SellerProductsPage({ searchParams }: { searchParam
   const draftVariants = await loadVariants(supabase, items.filter((product) => product.status === "draft").map((product) => product.id))
   const { demand, error: demandError } = await loadProductDemand(supabase, sellerId, items.map((p) => p.id))
   const pendingEdits = await loadPendingEdits(supabase, sellerId)
-  const counts = {
-    all: items.length,
-    pending: items.filter((p) => p.status === "pending").length,
-    approved: items.filter((p) => p.status === "approved").length,
-    rejected: items.filter((p) => p.status === "rejected").length,
+  const tabHref = (t: string) => {
+    const p = new URLSearchParams()
+    if (term) p.set("q", term)
+    if (t !== "all") p.set("tab", t)
+    const qs = p.toString()
+    return qs ? `/seller/products?${qs}` : "/seller/products"
   }
+  const now = new Date()
+  const shown = tab === "all" ? items : items.filter((p) => productTab(p, now) === tab)
 
   return (
     <ManagementShell ctx={ctx}>
@@ -59,19 +64,8 @@ export default async function SellerProductsPage({ searchParams }: { searchParam
       </div>
 
       {/* Stats */}
-      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[
-          { label: "Total",    value: counts.all,      color: "text-foreground" },
-          { label: "Pending",  value: counts.pending,  color: "text-amber-600 dark:text-amber-400" },
-          { label: "Approved", value: counts.approved, color: "text-emerald-700 dark:text-emerald-400" },
-          { label: "Rejected", value: counts.rejected, color: "text-destructive" },
-        ].map((s) => (
-          <Card key={s.label} className="border-primary/10 p-4">
-            <p className="text-xs text-muted-foreground">{s.label}</p>
-            <p className={cn("mt-1 font-serif text-2xl font-bold", s.color)}>{s.value}</p>
-          </Card>
-        ))}
-      </div>
+      {/* One tab per state: live, waiting for BAO, draft, ended, refused */}
+      <TabLinks className="mt-5" tabs={productTabLinks(items, tab, tabHref)} />
 
       {error && (
         <div className="mt-4 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
@@ -81,15 +75,15 @@ export default async function SellerProductsPage({ searchParams }: { searchParam
       )}
 
       <div className="mt-6">
-        {!error && items.length === 0 ? (
+        {!error && shown.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-muted/30 py-16 text-center">
             <Package className="size-10 text-muted-foreground/40" />
-            <p className="mt-3 text-sm font-medium text-muted-foreground">No products yet</p>
-            <p className="text-xs text-muted-foreground/60">Click &ldquo;+ Add Product&rdquo; to submit your first listing.</p>
+            <p className="mt-3 text-sm font-medium text-muted-foreground">{items.length === 0 ? "No products yet" : `Nothing in ${PRODUCT_TAB_LABELS[tab]}`}</p>
+            {items.length === 0 && <p className="text-xs text-muted-foreground/60">Click &ldquo;+ Add Product&rdquo; to submit your first listing.</p>}
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {items.map((product) => {
+            {shown.map((product) => {
               const s = STATUS_STYLES[product.status as keyof typeof STATUS_STYLES] ?? STATUS_STYLES.pending
               const Icon = s.icon
               const draftPrice = product.status === "draft" && draftVariants ? draftPriceSummary(Number(product.price), draftVariants.get(product.id) ?? []) : null

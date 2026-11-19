@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation"
 import Link from "next/link"
-import { ChevronDown, Headset, MessageCircle, Package, Receipt } from "lucide-react"
+import { ChevronDown, Headset, MessageCircle, Package, Receipt, Star } from "lucide-react"
 import { createClient } from "@/lib/supabase/server"
 import { ReceiptButton } from "@/components/orders/receipt-button"
 import { BalancePayment } from "@/components/orders/balance-payment"
@@ -50,6 +50,23 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const { data: refundRows } = await supabase.from("order_refunds").select("id, amount, method, reason, created_at").eq("order_id", order.id).order("created_at")
   const refunds = (refundRows ?? []) as { id: string; amount: number; method: string; reason: string; created_at: string }[]
   const refundable = ["paid", "partially_paid", "ready_for_pickup", "completed"].includes(order.status) && (order.amountPaid ?? 0) > 0
+
+  // Rating a picked-up order makes it final: refunds close (scripts/82). A waiting refund request puts rating on hold.
+  const completed = order.status === "completed" && !!order.store
+  const [{ data: myReviews }, { data: pendingReq }, { data: doneRow }] = completed
+    ? await Promise.all([
+      supabase.from("product_reviews").select("rating").eq("order_id", order.id).eq("buyer_id", user.id),
+      supabase.from("refund_requests").select("id").eq("order_id", order.id).eq("status", "pending").limit(1),
+      supabase.from("orders").select("picked_up_at, updated_at").eq("id", order.id).maybeSingle(),
+    ])
+    : [{ data: null }, { data: null }, { data: null }]
+  const ratings = ((myReviews ?? []) as { rating: number }[]).map((r) => r.rating)
+  const rated = ratings.length > 0
+  const refundPending = (pendingReq ?? []).length > 0
+  const doneAt = (doneRow as { picked_up_at?: string | null; updated_at?: string | null } | null)?.picked_up_at ?? (doneRow as { updated_at?: string | null } | null)?.updated_at ?? null
+  const refundWindowOpen = !completed || !doneAt || new Date(doneAt).getTime() > new Date().getTime() - 7 * 24 * 60 * 60 * 1000
+  const showRefund = refundable && !rated && (refundWindowOpen || refundPending)
+  const rateable = completed && order.items.some((i) => i.productId)
 
   const originalTotal = order.items.reduce((sum, i) => sum + i.originalPrice * i.quantity, 0)
   const discount = Math.max(0, originalTotal - order.total)
@@ -107,8 +124,17 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           )}
           {/* Pasalo (scripts/76): someone else picks up for the buyer */}
           {order.store && !isPast && <PickupProxy orderId={order.id} code={order.id.slice(0, 8).toUpperCase()} />}
-          {/* Not happy with it: ask the shop for a refund or return (scripts/81) */}
-          {order.store && refundable && <RequestRefund orderId={order.id} storeId={order.store.id} userId={user.id}
+          {/* Picked up: rate the items (rating makes the order final, so refunds close) */}
+          {rateable && (
+            <span className="relative flex">
+              <Button asChild size="sm" variant="outline" className="h-10 w-full min-w-0 justify-center gap-1.5 pr-8 text-xs sm:text-sm border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 hover:text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200 dark:hover:bg-amber-500/20">
+                <a href="#rate"><Star className={`size-3.5 shrink-0 ${rated ? "fill-amber-500 text-amber-500" : ""}`} /><span className="truncate">{rated ? `Rated ★${(ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1).replace(/.0$/, "")}` : "Rate items"}</span></a>
+              </Button>
+              <InfoTip text="Rate each item you picked up and add photos if you like. Rating means you're happy with it, so the order becomes final and a refund can no longer be requested." label="What is Rate items?" align="right" className="absolute right-1 top-1/2 -translate-y-1/2" />
+            </span>
+          )}
+          {/* Not happy with it: ask the shop for a refund or return (scripts/81); gone once rated */}
+          {order.store && showRefund && <RequestRefund orderId={order.id} storeId={order.store.id} userId={user.id}
             className="h-10 w-full min-w-0 justify-center gap-1.5 pr-8 text-xs sm:text-sm border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100 hover:text-rose-900 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200 dark:hover:bg-rose-500/20" />}
           {isPast && <ReorderButton items={order.items} storeName={order.store?.name ?? "Campus Seller"} className="w-full" />}
         </div>
@@ -135,8 +161,11 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
       </div>
 
       {/* 2 · Order summary: items, totals and payment in one place */}
-      <section className="mt-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
+      <section id="rate" className="mt-4 scroll-mt-24 rounded-2xl border border-border bg-card p-5 shadow-sm">
         <h2 className="mb-3 font-serif text-base font-semibold">Order summary</h2>
+        {rated && refundable && (
+          <p className="mb-3 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">You rated this order, so it&apos;s final and refunds are closed. If something is wrong, message the shop.</p>
+        )}
         <ul className="divide-y divide-border">
           {order.items.map((item) => (
             <li key={item.id} className="py-3 first:pt-0">
@@ -157,7 +186,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               </div>
               {/* Verified reviews: only once the order is completed */}
               {order.status === "completed" && item.productId && order.store && (
-                <div className="mt-3"><ReviewForm orderId={order.id} productId={item.productId} sellerId={order.store.id} productName={item.name} /></div>
+                <div className="mt-3"><ReviewForm orderId={order.id} productId={item.productId} sellerId={order.store.id} productName={item.name} refundPending={refundPending} /></div>
               )}
             </li>
           ))}

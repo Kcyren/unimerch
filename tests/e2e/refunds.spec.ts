@@ -48,9 +48,11 @@ test("the buyer asks for a refund of a picked-up order; the store refunds it in 
 
   const seller = await browser.newPage()
   await signIn(seller, "SELLER")
+  // The Orders page points to the Refunds page, where requests are answered
   await seller.goto("/seller/orders")
-  const requests = seller.getByRole("region", { name: "Refund requests" })
-  await requests.getByRole("listitem").filter({ hasText: `#${code}` }).getByRole("button", { name: /^refund$/i }).click()
+  await seller.getByRole("link", { name: "Refund requests" }).click()
+  await expect(seller).toHaveURL(/\/seller\/refunds/)
+  await seller.getByRole("listitem").filter({ hasText: `Order #${code}` }).getByRole("button", { name: /^refund$/i }).click()
   const dialog = seller.getByRole("dialog", { name: "Refund" })
   await expect(dialog.getByRole("textbox", { name: "Reason" })).toHaveValue("Not to my liking")
   await dialog.getByRole("radio", { name: "GCash" }).click()
@@ -58,6 +60,11 @@ test("the buyer asks for a refund of a picked-up order; the store refunds it in 
   await expect.poll(async () => (await order(id)).status, { timeout: 20_000 }).toBe("refunded")
   expect(Number((await order(id)).refunded_amount)).toBeCloseTo(total, 2)
   expect((await db(`refund_requests?order_id=eq.${id}&select=status`))[0].status).toBe("approved")
+  // History: it moves to Refunded, and Refunds given lists it
+  await seller.getByRole("tab", { name: /^refunded/i }).click()
+  await expect(seller.getByRole("listitem").filter({ hasText: `Order #${code}` })).toContainText(/refunded/i)
+  await seller.getByRole("tab", { name: /refunds given/i }).click()
+  await expect(seller.getByRole("listitem").filter({ hasText: `Order #${code}` }).first()).toBeVisible()
 
   await buyer.reload()
   await expect(buyer.getByText(/paid after refunds/i)).toBeVisible({ timeout: 15_000 })
@@ -77,9 +84,8 @@ test("a partial refund keeps the order; more than was paid is refused; the rest 
   const openRefund = async () => {
     await seller.goto("/seller/orders")
     await seller.getByPlaceholder(/find an order/i).fill(code.toLowerCase())
-    const card = seller.locator("div.rounded-2xl").filter({ hasText: `#${code.toLowerCase()}` }).last()
-    await card.getByRole("button", { name: /^more$/i }).click()
-    await seller.getByRole("button", { name: /^refund$/i }).first().click()
+    const card = seller.locator("div.rounded-2xl").filter({ hasText: `#${code.toLowerCase()}` }).filter({ has: seller.getByRole("button", { name: /^refund buyer$/i }) }).last()
+    await card.getByRole("button", { name: /^refund buyer$/i }).click()
     return seller.getByRole("dialog", { name: "Refund" })
   }
 
@@ -123,7 +129,7 @@ test("royalty already remitted becomes a credit taken off the next remittance", 
     await seller.goto("/seller/orders")
     await seller.getByRole("tab", { name: /transaction history/i }).or(seller.getByRole("button", { name: /transaction history/i })).first().click()
     await seller.getByPlaceholder(/find an order/i).fill(id.slice(0, 8))
-    await seller.getByRole("button", { name: /^refund$/i }).first().click()
+    await seller.getByRole("button", { name: /^refund buyer$/i }).first().click()
     const dialog = seller.getByRole("dialog", { name: "Refund" })
     await dialog.getByRole("button", { name: "Defective" }).click()
     await dialog.getByRole("button", { name: /record refund/i }).click()

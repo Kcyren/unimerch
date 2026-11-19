@@ -39,7 +39,7 @@ test("the shop asks a verified buyer for their COR; the buyer sends it; the shop
   const openCheck = async () => {
     await seller.goto("/seller/orders")
     await seller.getByPlaceholder(/find an order/i).fill(number)
-    const card = seller.locator("div.rounded-2xl").filter({ hasText: `#${number}` }).filter({ has: seller.getByRole("button", { name: /^more$/i }) }).last()
+    const card = seller.locator("div.rounded-2xl").filter({ hasText: `#${number}` }).filter({ has: seller.getByRole("button", { name: /^cancel order$/i }) }).last()
     await openDetails(card)
     await expect(card.getByRole("button", { name: /^chat$/i })).toBeVisible({ timeout: 20_000 })
     await card.getByRole("button", { name: /i\.d\./i }).first().click()

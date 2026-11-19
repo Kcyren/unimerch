@@ -68,7 +68,7 @@ export async function sellerOrderCard(page: Page, orderId: string) {
   const number = orderId.slice(0, 8)
   await page.goto("/seller/orders")
   await page.getByPlaceholder(/find an order/i).fill(number)
-  const card = page.locator("div.rounded-2xl, div.rounded-xl").filter({ hasText: `#${number}` }).filter({ has: page.getByRole("button", { name: /^more$/i }) }).last()
+  const card = page.locator("div.rounded-2xl, div.rounded-xl").filter({ hasText: `#${number}` }).filter({ has: page.getByRole("button", { name: /^cancel order$/i }) }).last()
   await expect(card).toBeVisible()
   await openDetails(card)
   return card

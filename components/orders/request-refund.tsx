@@ -14,7 +14,7 @@ type Req = { id: string; status: "pending" | "approved" | "declined"; store_note
 type Item = { id: string; product_name: string; variant: string | null; quantity: number }
 const REASONS = [["not_liking", "Not to my liking"], ["wrong_size", "Wrong size"], ["defective", "Defective"], ["changed_mind", "Changed my mind"], ["other", "Other"]] as const
 
-export const REFUND_HELP = "Not happy with your item? Ask the shop for a refund or return. If you already picked it up, bring it back unused within 7 days."
+export const REFUND_HELP = "Not happy with your item? Ask the shop for a refund or return. If you already picked it up, ask within 7 days and before you rate it, and bring it back unused."
 
 /**
  * "Request refund" (scripts/81): a button in the order's action row. The buyer picks a reason, the

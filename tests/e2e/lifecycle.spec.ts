@@ -56,7 +56,7 @@ async function orderCard(page: Page, orderId: string) {
   const number = orderId.slice(0, 8)
   await page.goto("/seller/orders")
   await page.getByPlaceholder(/find an order/i).fill(number)
-  const card = page.locator("div.rounded-2xl").filter({ hasText: `#${number}` }).filter({ has: page.getByRole("button", { name: /^more$/i }) }).last()
+  const card = page.locator("div.rounded-2xl").filter({ hasText: `#${number}` }).filter({ has: page.getByRole("button", { name: /^cancel order$/i }) }).last()
   await expect(card).toBeVisible({ timeout: 15_000 })
   // Wait until the buyer details have loaded: the card redraws then, and an earlier click is lost
   await openDetails(card)

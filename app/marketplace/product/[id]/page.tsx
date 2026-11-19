@@ -173,7 +173,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
         footer={<MessageSellerButton productId={product.id} />}
       />
 
-      <ProductReviews productId={product.id} />
+      <ProductReviews productId={product.id} storeName={sellerName} />
 
       {storefront && <SellerVisitBar storefront={storefront} />}
 

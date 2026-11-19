@@ -150,7 +150,9 @@ with checks(script, what, applied) as (values
      to_regclass('public.pickup_sessions') is not null and to_regprocedure('public.mark_orders_ready(uuid,jsonb)') is not null),
   ('81_refunds_deals.sql',        'full or partial refunds out of sales, buyer refund requests, royalty credits, Interest Check estimates',
      to_regclass('public.order_refunds') is not null and to_regclass('public.royalty_credits') is not null
-     and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'products' and column_name = 'est_price_min'))
+     and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'products' and column_name = 'est_price_min')),
+  ('82_reviews_refund_rules.sql', 'review photos and store replies; rating an order closes refund requests',
+     to_regprocedure('public.reply_to_review(uuid,text)') is not null and exists (select 1 from storage.buckets where id = 'review-images'))
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,

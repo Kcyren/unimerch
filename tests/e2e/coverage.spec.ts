@@ -217,7 +217,7 @@ test("buyer and shop message each other on an order, and the buyer reviews it on
   const number = orderId.slice(0, 8)
   await seller.goto("/seller/orders")
   await seller.getByPlaceholder(/find an order/i).fill(number)
-  const card = seller.locator("div.rounded-2xl").filter({ hasText: `#${number}` }).filter({ has: seller.getByRole("button", { name: /^more$/i }) }).last()
+  const card = seller.locator("div.rounded-2xl").filter({ hasText: `#${number}` }).filter({ has: seller.getByRole("button", { name: /^cancel order$/i }) }).last()
   await openDetails(card)
   await card.getByRole("button", { name: /^chat$/i }).click()
   await expect(card.getByText(ask)).toBeVisible({ timeout: 15_000 })

@@ -8,6 +8,7 @@ import { Eye, Package, Search } from "lucide-react"
 import { storeNames } from "@/lib/analytics"
 import { loadVariants, priceRangeLabel } from "@/lib/variants"
 import { cn } from "@/lib/utils"
+import { StoreScopeSelects, loadStoreScope } from "@/components/bao/store-scope"
 
 type Row = { id: string; name: string; category: string; price: number; stock: number; badge: string; image_url: string | null; seller_id: string; has_logo: boolean | null; is_restricted: boolean | null }
 
@@ -15,10 +16,11 @@ type Row = { id: string; name: string; category: string; price: number; stock: n
  * The marketplace as BAO sees it — inside the BAO dashboard, view-only.
  * No cart, no ordering: BAO opens a product to review it, pull it out, or flag the seller.
  */
-export default async function BaoBrowsePage({ searchParams }: { searchParams: Promise<{ q?: string; category?: string }> }) {
+export default async function BaoBrowsePage({ searchParams }: { searchParams: Promise<{ q?: string; category?: string; campus?: string; store?: string }> }) {
   const ctx = await requireDashboard("bao", "marketplace")
-  const { q = "", category = "" } = await searchParams
+  const { q = "", category = "", campus = "", store = "" } = await searchParams
   const supabase = await createClient()
+  const { stores, storesInCampus, selectedStore, scopeIds } = await loadStoreScope(supabase, campus, store)
 
   let query = supabase
     .from("products")
@@ -29,6 +31,7 @@ export default async function BaoBrowsePage({ searchParams }: { searchParams: Pr
   const term = q.trim().replace(/[,()%]/g, "")
   if (term) query = query.or(`name.ilike.%${term}%,description.ilike.%${term}%`)
   if (category) query = query.eq("category", category)
+  if (scopeIds) query = query.in("seller_id", scopeIds)
   const { data, error } = await query
   if (error) throw new Error(`Could not load products: ${error.message}`)
   const products = (data ?? []) as Row[]
@@ -54,7 +57,9 @@ export default async function BaoBrowsePage({ searchParams }: { searchParams: Pr
           <option value="">All categories</option>
           {categories.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
+        <StoreScopeSelects stores={stores} storesInCampus={storesInCampus} campus={campus} selectedStore={selectedStore} />
         <button type="submit" className="h-9 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90">Filter</button>
+        {(q || category || campus || selectedStore) && <Link href="/bao/browse" className="flex h-9 items-center text-sm font-medium text-muted-foreground hover:text-foreground">Clear</Link>}
       </form>
 
       <p className="mt-3 text-xs text-muted-foreground">{products.length} live product{products.length === 1 ? "" : "s"}</p>

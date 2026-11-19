@@ -10,17 +10,26 @@ import { loadEditRequestsForBao } from "@/lib/product-edits"
 import { Card, CardContent } from "@/components/ui/card"
 import { AlertTriangle, CheckCircle2, XCircle, Clock } from "lucide-react"
 import { storeNames } from "@/lib/analytics"
+import { StoreScopeSelects, loadStoreScope } from "@/components/bao/store-scope"
 
 const PAGE_SIZE = 8
 
-export default async function BaoApprovalsPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+export default async function BaoApprovalsPage({ searchParams }: { searchParams: Promise<{ page?: string; campus?: string; store?: string }> }) {
   const ctx = await requireDashboard("bao", "approvals")
   const supabase = await createClient()
+  const sp = await searchParams
+  const campus = sp.campus ?? ""
+  const { stores, storesInCampus, selectedStore, scopeIds } = await loadStoreScope(supabase, campus, sp.store ?? "")
+  const pageHref = (n: number) => {
+    const qs = new URLSearchParams({ ...(campus ? { campus } : {}), ...(selectedStore ? { store: selectedStore } : {}), ...(n > 1 ? { page: String(n) } : {}) })
+    return qs.size ? `/bao/approvals?${qs.toString()}` : "/bao/approvals"
+  }
 
-  const rawPage = Number((await searchParams).page)
+  const rawPage = Number(sp.page)
   const requestedPage = Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1
+  const pendingQuery = supabase.from("products").select("id", { count: "exact", head: true }).eq("status", "pending")
   const [pendingCount, approvedCount, rejectedCount, recent] = await Promise.all([
-    supabase.from("products").select("id", { count: "exact", head: true }).eq("status", "pending"),
+    scopeIds ? pendingQuery.in("seller_id", scopeIds) : pendingQuery,
     supabase.from("products").select("id", { count: "exact", head: true }).eq("status", "approved"),
     supabase.from("products").select("id", { count: "exact", head: true }).eq("status", "rejected"),
     supabase.from("products").select("id, name, category, price, status, bao_comment, created_at")
@@ -28,11 +37,15 @@ export default async function BaoApprovalsPage({ searchParams }: { searchParams:
   ])
   const pages = Math.max(1, Math.ceil((pendingCount.count ?? 0) / PAGE_SIZE))
   const page = Math.min(requestedPage, pages)
-  const { data: pendingData, error: pendingError } = await supabase.from("products")
-    .select("id, name, category, image_url, stock")
-    .eq("status", "pending").order("created_at", { ascending: true }).order("id")
+  let pendingList = supabase.from("products")
+    .select("id, name, category, image_url, stock, seller_id")
+    .eq("status", "pending")
+  if (scopeIds) pendingList = pendingList.in("seller_id", scopeIds)
+  const { data: pendingData, error: pendingError } = await pendingList
+    .order("created_at", { ascending: true }).order("id")
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
   const pending = pendingData ?? []
+  const pendingStores = new Map(stores.map((s) => [s.id, s.org_name]))
   const reviewed = recent.data ?? []
   const error = pendingError ?? pendingCount.error ?? approvedCount.error ?? rejectedCount.error ?? recent.error
   // Separate query so this page still loads before scripts/42 is run
@@ -93,11 +106,19 @@ export default async function BaoApprovalsPage({ searchParams }: { searchParams:
       )}
 
       <div className="mt-6 space-y-4">
-        <h2 className="font-serif text-lg font-semibold text-foreground">Pending Review ({pendingCount.count ?? "—"})</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-serif text-lg font-semibold text-foreground">Pending Review ({pendingCount.count ?? "—"})</h2>
+          {/* Narrow the queue to one campus or store */}
+          <form className="flex flex-wrap items-center gap-2" aria-label="Filter pending products">
+            <StoreScopeSelects stores={stores} storesInCampus={storesInCampus} campus={campus} selectedStore={selectedStore} />
+            <button type="submit" className="h-9 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90">Apply</button>
+            {(campus || selectedStore) && <Link href="/bao/approvals" className="text-sm font-medium text-muted-foreground hover:text-foreground">Clear</Link>}
+          </form>
+        </div>
         {pending.length === 0 && !error ? (
           <Card className="border-primary/10">
             <CardContent className="py-8 text-center text-sm text-muted-foreground">
-              No pending submissions right now.
+              {campus || selectedStore ? "No pending submissions from this campus or store." : "No pending submissions right now."}
             </CardContent>
           </Card>
         ) : (
@@ -108,7 +129,7 @@ export default async function BaoApprovalsPage({ searchParams }: { searchParams:
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{p.name}</p>
-                <p className="text-xs text-muted-foreground">{p.category} · Stock: {p.stock}</p>
+                <p className="text-xs text-muted-foreground">{pendingStores.get(p.seller_id) ?? "Store"} · {p.category} · Stock: {p.stock}</p>
               </div>
               <span className="shrink-0 text-sm font-medium text-primary">Review →</span>
             </Link>
@@ -117,8 +138,8 @@ export default async function BaoApprovalsPage({ searchParams }: { searchParams:
         {pages > 1 && <nav aria-label="Approval pages" className="flex items-center justify-between gap-3 text-sm">
           <span>Page {page} of {pages}</span>
           <div className="flex gap-2">
-            {page > 1 && <Link href={`/bao/approvals?page=${page - 1}`} className="rounded-lg border border-border px-3 py-2 hover:bg-muted">Previous</Link>}
-            {page < pages && <Link href={`/bao/approvals?page=${page + 1}`} className="rounded-lg bg-primary px-3 py-2 text-primary-foreground hover:bg-primary/85">Next</Link>}
+            {page > 1 && <Link href={pageHref(page - 1)} className="rounded-lg border border-border px-3 py-2 hover:bg-muted">Previous</Link>}
+            {page < pages && <Link href={pageHref(page + 1)} className="rounded-lg bg-primary px-3 py-2 text-primary-foreground hover:bg-primary/85">Next</Link>}
           </div>
         </nav>}
       </div>

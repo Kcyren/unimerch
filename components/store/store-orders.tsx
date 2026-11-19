@@ -13,12 +13,12 @@ import { BusyDays } from "@/components/store/busy-days"
 import { BatchRelease } from "@/components/store/batch-release"
 import { ProductOrders } from "@/components/store/product-orders"
 import { RefundDialog, type RefundPrefill } from "@/components/store/refund-dialog"
-import { RefundRequests } from "@/components/store/refund-requests"
+import { RefundRequestsNotice } from "@/components/store/refund-requests"
 import { Button } from "@/components/ui/button"
 import { PagedRows } from "@/components/ui/paged-rows"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
-import { ShoppingCart, Package, Receipt, Check, Loader2, AlertTriangle, Bell, BadgeCheck, MessageCircle, Banknote, Search, CalendarClock, RotateCcw, FileSpreadsheet, QrCode, ArrowRight, ChevronDown, MoreHorizontal, X } from "lucide-react"
+import { ShoppingCart, Package, Receipt, Check, Loader2, AlertTriangle, Bell, BadgeCheck, MessageCircle, Banknote, Search, CalendarClock, RotateCcw, FileSpreadsheet, QrCode, ArrowRight, ChevronDown, X } from "lucide-react"
 import { OrderChat } from "@/components/orders/order-chat"
 import { PreorderIdReview } from "@/components/store/preorder-id-review"
 import { StorePenalties } from "@/components/store/store-penalties"
@@ -140,22 +140,26 @@ function preorderStep(o: Order): string | null {
   return null
 }
 
-/** Less common actions (new pick-up day, refund, cancel): shown in the same row only when asked for */
-function MoreActions({ children }: { children: ReactNode }) {
-  const [open, setOpen] = useState(false)
+/**
+ * Less common actions (refund, new pick-up day, cancel): always visible in their own row under the
+ * main buttons, with one plain line saying what each does.
+ */
+function OtherActions({ children, hint }: { children: ReactNode; hint: string }) {
   return (
-    <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-      {open && children}
-      <Button type="button" size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)} className="gap-1 text-muted-foreground">
-        {open ? <X className="size-3.5" /> : <MoreHorizontal className="size-3.5" />}{open ? "Close" : "More"}
-      </Button>
+    <div className="basis-full border-t border-dashed border-border pt-2.5">
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
+      <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">{hint}</p>
     </div>
   )
 }
-function MenuItem({ children, onClick, disabled, danger }: { children: ReactNode; onClick: () => void; disabled?: boolean; danger?: boolean }) {
+const OTHER_TONES = {
+  refund: "border-orange-300 text-orange-800 hover:bg-orange-50 dark:border-orange-500/40 dark:text-orange-300 dark:hover:bg-orange-500/10",
+  day: "border-blue-300 text-blue-800 hover:bg-blue-50 dark:border-blue-500/40 dark:text-blue-300 dark:hover:bg-blue-500/10",
+  cancel: "border-destructive/40 text-destructive hover:bg-destructive/5",
+}
+function OtherButton({ children, onClick, disabled, tone }: { children: ReactNode; onClick: () => void; disabled?: boolean; tone: keyof typeof OTHER_TONES }) {
   return (
-    <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={onClick}
-      className={cn("gap-1", danger ? "border-destructive/30 text-destructive hover:bg-destructive/5" : "")}>{children}</Button>
+    <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={onClick} className={cn("gap-1", OTHER_TONES[tone])}>{children}</Button>
   )
 }
 
@@ -308,7 +312,9 @@ const DATE_FILTERS = [
   { label: "Today", days: 0 },
   { label: "This Week", days: 7 },
   { label: "This Month", days: 30 },
+  { label: "All time", days: 3650 },
 ]
+const HISTORY_STATUSES = [["all", "All"], ["completed", "Completed"], ["refunded", "Refunded"], ["cancelled", "Cancelled"]] as const
 
 export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
   const [profile, setProfile] = useState<{ role: string; full_name: string | null; email: string } | null>(null)
@@ -318,6 +324,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
   const [tab, setTab] = useState<"active" | "history">("active")
   const [statusFilter, setStatusFilter] = useState("all")
   const [historyDays, setHistoryDays] = useState(7)
+  const [historyStatus, setHistoryStatus] = useState<(typeof HISTORY_STATUSES)[number][0]>("all")
   // Counter search: the buyer reads out their order number (or name)
   const [search, setSearch] = useState("")
   const [updating, setUpdating] = useState<string | null>(null)
@@ -506,6 +513,9 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
       return true
     } else {
       if (!historyStatuses.includes(o.status)) return false
+      // "Refunded" also lists completed orders that were partly refunded
+      if (historyStatus === "refunded" && o.status !== "refunded" && !((refunded[o.id] ?? 0) > 0)) return false
+      if (historyStatus !== "all" && historyStatus !== "refunded" && o.status !== historyStatus) return false
       const diff = (now.getTime() - new Date(o.created_at).getTime()) / 86400000
       return historyDays === 0 ? diff < 1 : diff <= historyDays
     }
@@ -597,7 +607,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
       )}
 
       {ctx.storeId && <StorePenalties storeId={ctx.storeId} module={ctx.module} />}
-      {ctx.storeId && <RefundRequests storeId={ctx.storeId} onRefund={(orderId, prefill) => setRefundFor({ orderId, prefill })} onChanged={load} />}
+      {ctx.storeId && <RefundRequestsNotice storeId={ctx.storeId} href={`${MODULES[ctx.module].basePath}/refunds`} refreshKey={orders} />}
       {refundFor && <RefundDialog orderId={refundFor.orderId} prefill={refundFor.prefill} open onClose={() => setRefundFor(null)} onDone={load} />}
 
       {/* Tabs */}
@@ -623,7 +633,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
             try {
               const view = tab === "active"
                 ? `Active orders${statusFilter === "all" ? "" : ` (${statusFilter === "preorders" ? "pre-orders" : statusFilter.replace(/_/g, " ")})`}`
-                : `Transaction history (${historyDays === 0 ? "today" : `last ${historyDays} days`})`
+                : `Transaction history (${historyStatus === "all" ? "" : `${historyStatus}, `}${historyDays === 0 ? "today" : historyDays >= 3650 ? "all time" : `last ${historyDays} days`})`
               await downloadOrdersExcel(filteredOrders, buyers, { store: ctx.dashboardName, view: query ? `${view} matching "${search.trim()}"` : view })
             } finally { setExporting(false) }
           }}>
@@ -643,9 +653,19 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
         </div>
       )}
 
-      {/* History date filter */}
+      {/* History: what happened, and when */}
       {tab === "history" && (
-        <div className="mt-3 flex gap-2">
+        <div role="group" aria-label="Order result" className="mt-3 flex flex-wrap gap-2">
+          {HISTORY_STATUSES.map(([s, l]) => (
+            <button key={s} onClick={() => setHistoryStatus(s)} aria-pressed={historyStatus === s}
+              className={cn("rounded-full border px-3 py-1 text-xs font-medium transition-colors", historyStatus === s ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground")}>
+              {l}
+            </button>
+          ))}
+        </div>
+      )}
+      {tab === "history" && (
+        <div role="group" aria-label="Date range" className="mt-2 flex flex-wrap gap-2">
           {DATE_FILTERS.map(({ label, days }) => (
             <button key={days} onClick={() => setHistoryDays(days)}
               className={cn("rounded-full border px-3 py-1 text-xs font-medium transition-colors", historyDays === days ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground")}>
@@ -663,8 +683,8 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
           <div className="rounded-2xl border border-dashed border-border bg-card p-10 text-center">
             <ShoppingCart className="mx-auto size-8 text-muted-foreground/40" />
             <p className="mt-3 text-sm text-muted-foreground">No orders to show.</p>
-            {(query || (tab === "active" ? statusFilter !== "all" : historyDays !== 7)) && (
-              <Button size="sm" variant="outline" className="mt-3" onClick={() => { setSearch(""); setStatusFilter("all"); setHistoryDays(7) }}>Clear filters</Button>
+            {(query || (tab === "active" ? statusFilter !== "all" : historyDays !== 7 || historyStatus !== "all")) && (
+              <Button size="sm" variant="outline" className="mt-3" onClick={() => { setSearch(""); setStatusFilter("all"); setHistoryDays(7); setHistoryStatus("all") }}>Clear filters</Button>
             )}
           </div>
         ) : (
@@ -919,29 +939,39 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                       )}
                     </>
                   )}
-                  {/* Less common actions, out of the way */}
-                  <MoreActions>
-                    {o.is_preorder && o.status === "ready_for_pickup" && (o.pickup_date || pickupMissed(o)) && (
-                      <MenuItem disabled={updating === o.id} onClick={() => updateOrder(o.id, { pickup_date: null, pickup_deadline: null })}>
-                        <CalendarClock className="size-3.5" />Give new pick-up day
-                      </MenuItem>
-                    )}
-                    {canRefund(o) && (
-                      <MenuItem disabled={updating === o.id} onClick={() => refund(o)}>
-                        <RotateCcw className="size-3.5" />Refund
-                      </MenuItem>
-                    )}
-                    <MenuItem danger disabled={updating === o.id} onClick={async () => { if (await confirmAction({ title: `Cancel order #${o.id.slice(0, 8)}?`, message: "The buyer is notified and the items go back to stock. This can't be undone.", confirmLabel: "Cancel order", cancelLabel: "Keep order" })) setStatus(o.id, "cancelled") }}>
-                      <X className="size-3.5" />Cancel order
-                    </MenuItem>
-                  </MoreActions>
+                  {/* Less common actions: always visible, explained in one line */}
+                  {(() => {
+                    const newDay = !!o.is_preorder && o.status === "ready_for_pickup" && (!!o.pickup_date || pickupMissed(o))
+                    const hint = [
+                      canRefund(o) && "Refund buyer: give money back, all or part.",
+                      newDay && "New pick-up day: the buyer chooses again.",
+                      "Cancel: the buyer is notified and items go back to stock.",
+                    ].filter(Boolean).join(" ")
+                    return (
+                      <OtherActions hint={hint}>
+                        {canRefund(o) && (
+                          <OtherButton tone="refund" disabled={updating === o.id} onClick={() => refund(o)}>
+                            <RotateCcw className="size-3.5" />Refund buyer
+                          </OtherButton>
+                        )}
+                        {newDay && (
+                          <OtherButton tone="day" disabled={updating === o.id} onClick={() => updateOrder(o.id, { pickup_date: null, pickup_deadline: null })}>
+                            <CalendarClock className="size-3.5" />Give new pick-up day
+                          </OtherButton>
+                        )}
+                        <OtherButton tone="cancel" disabled={updating === o.id} onClick={async () => { if (await confirmAction({ title: `Cancel order #${o.id.slice(0, 8)}?`, message: "The buyer is notified and the items go back to stock. This can't be undone.", confirmLabel: "Cancel order", cancelLabel: "Keep order" })) setStatus(o.id, "cancelled") }}>
+                          <X className="size-3.5" />Cancel order
+                        </OtherButton>
+                      </OtherActions>
+                    )
+                  })()}
                 </div>
               )}
               {tab === "history" && o.status === "completed" && canRefund(o) && (
                 <div className="flex justify-end border-t border-border px-4 py-2.5">
                   <Button size="sm" variant="outline" disabled={updating === o.id} onClick={() => refund(o)}
                     className="gap-1 border-orange-300 text-orange-700 hover:bg-orange-50 dark:text-orange-300">
-                    <RotateCcw className="size-3" />Refund
+                    <RotateCcw className="size-3" />Refund buyer
                   </Button>
                 </div>
               )}

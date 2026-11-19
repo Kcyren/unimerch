@@ -1,11 +1,15 @@
-import { BadgeCheck, MessageSquareText } from "lucide-react"
+import { BadgeCheck, MessageSquareText, Store } from "lucide-react"
 import { createClient } from "@/lib/supabase/server"
 import { Stars } from "./stars"
+import { ReviewPhotos } from "./review-photos"
 
-type Row = { id: string; rating: number; comment: string | null; created_at: string; reviewer: string; mine: boolean }
+type Row = {
+  id: string; rating: number; comment: string | null; created_at: string; reviewer: string; mine: boolean
+  images?: string[] | null; seller_reply?: string | null; seller_replied_at?: string | null // scripts/82
+}
 
-/** Product page: average, star breakdown and the latest verified reviews. */
-export async function ProductReviews({ productId }: { productId: string }) {
+/** Product page: average, star breakdown and the latest verified reviews, with photos and the shop's replies. */
+export async function ProductReviews({ productId, storeName = "the shop" }: { productId: string; storeName?: string }) {
   const supabase = await createClient()
   const [{ data: list, error }, { data: all }] = await Promise.all([
     supabase.rpc("product_review_list", { p_product: productId, p_limit: 20 }),
@@ -64,6 +68,13 @@ export async function ProductReviews({ productId }: { productId: string }) {
                   </time>
                 </div>
                 {r.comment && <p className="mt-2 whitespace-pre-line text-sm text-muted-foreground">{r.comment}</p>}
+                <ReviewPhotos urls={r.images ?? []} alt={`${r.mine ? "Your" : `${r.reviewer}'s`} review photo`} className="mt-2" />
+                {r.seller_reply && (
+                  <div className="mt-3 rounded-xl border-l-2 border-primary/40 bg-muted/40 px-3 py-2 text-sm">
+                    <p className="flex items-center gap-1.5 text-xs font-semibold"><Store className="size-3.5 text-primary" />Reply from {storeName}</p>
+                    <p className="mt-0.5 whitespace-pre-line text-muted-foreground">{r.seller_reply}</p>
+                  </div>
+                )}
               </li>
             ))}
           </ul>

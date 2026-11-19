@@ -1,7 +1,7 @@
 import Image from "@/components/ui/smart-image"
 import Link from "next/link"
 import { redirect } from "next/navigation"
-import { ChevronRight, MapPin, Package, QrCode } from "lucide-react"
+import { ChevronRight, MapPin, Package, QrCode, Star } from "lucide-react"
 import { createClient } from "@/lib/supabase/server"
 import { getCurrentUser } from "@/lib/auth"
 import { getBuyerOrders } from "@/lib/orders"
@@ -14,7 +14,8 @@ import { PagedRows } from "@/components/ui/paged-rows"
 const TABS = [
   { id: "active", label: "Active", statuses: ["pending", "partially_paid", "paid", "ready_for_pickup"], empty: "No orders in progress." },
   { id: "completed", label: "Completed", statuses: ["completed"], empty: "No completed purchases yet." },
-  { id: "cancelled", label: "Cancelled", statuses: ["cancelled", "refunded"], empty: "No cancelled or refunded orders." },
+  { id: "refunded", label: "Refunded", statuses: ["refunded"], empty: "No refunded orders." },
+  { id: "cancelled", label: "Cancelled", statuses: ["cancelled"], empty: "No cancelled orders." },
 ] as const
 
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
@@ -33,6 +34,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   // Pre-orders whose I.D. the shop couldn't accept (scripts/50): flagged so the buyer notices
   const { data: idFixRows } = await supabase.from("orders").select("id").eq("buyer_id", user.id).eq("status", "pending").eq("id_status", "rejected")
   const needsIdFix = new Set((idFixRows ?? []).map((r) => r.id as string))
+  // Completed orders: "Rate" until the buyer rates them, then their stars
+  const stars = new Map<string, number[]>()
+  if (tab.id === "completed" && orders.length > 0) {
+    const { data: rows } = await supabase.from("product_reviews").select("order_id, rating").eq("buyer_id", user.id)
+    for (const r of (rows ?? []) as { order_id: string; rating: number }[]) stars.set(r.order_id, [...(stars.get(r.order_id) ?? []), r.rating])
+  }
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6">
@@ -46,7 +53,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         {TABS.map((t) => (
           <Link key={t.id} href={t.id === "active" ? "/marketplace/orders" : `/marketplace/orders?tab=${t.id}`}
             aria-current={t.id === tab.id ? "page" : undefined}
-            className={cn("flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-sm font-medium transition-colors",
+            className={cn("flex min-w-0 flex-1 items-center justify-center gap-1 rounded-lg px-1 py-1.5 text-xs font-medium transition-colors sm:gap-1.5 sm:text-sm",
               t.id === tab.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
             {t.label}
             <span className={cn("rounded-full px-1.5 text-[10px] font-bold", t.id === tab.id ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground")}>{countFor(t)}</span>
@@ -100,7 +107,17 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                   </div>
                 </Link>
                 {isPast && (
-                  <div className="flex justify-end border-t border-border px-4 py-2.5">
+                  <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-4 py-2.5">
+                    {order.status === "completed" && (stars.has(order.id) ? (
+                      <span className="mr-auto inline-flex items-center gap-1 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                        <Star className="size-3.5 fill-amber-500 text-amber-500" />Rated {(stars.get(order.id)!.reduce((a, b) => a + b, 0) / stars.get(order.id)!.length).toFixed(1).replace(/.0$/, "")}
+                      </span>
+                    ) : (
+                      <Link href={`/marketplace/orders/${order.id}#rate`}
+                        className="mr-auto inline-flex h-8 items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                        <Star className="size-3.5" />Rate
+                      </Link>
+                    ))}
                     <ReorderButton items={order.items} storeName={order.store?.name ?? "Campus Seller"} />
                   </div>
                 )}
