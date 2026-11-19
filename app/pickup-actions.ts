@@ -146,10 +146,35 @@ function manilaTodayStart() {
   return new Date(`${ymd}T00:00:00+08:00`).toISOString()
 }
 
+/**
+ * Data Privacy Act: photos a buyer sent WITH an order (pre-order I.D., requested COR) and reschedule
+ * proofs are deleted 30 days after the order closes — the files first, then their paths. The account's
+ * verified I.D./COR and an I.D. the buyer saved in their account are kept (scripts/79 lists only the rest).
+ */
+async function forgetClosedOrderDocuments(service: ReturnType<typeof serviceClient>, storeId: string) {
+  const { data, error } = await service.rpc("closed_order_documents", { p_store: storeId, p_days: 30, p_limit: 50 })
+  if (error || !data?.length) return
+  const docs = data as { kind: "order_id" | "order_cor" | "reschedule_proof"; row_id: string; path: string }[]
+  const { error: rmError } = await service.storage.from("preorder-ids").remove(docs.map((d) => d.path))
+  if (rmError) return // keep the paths so the next load tries again
+  const ids = (kind: string) => docs.filter((d) => d.kind === kind).map((d) => d.row_id)
+  await Promise.all([
+    ids("order_id").length ? service.from("orders").update({ buyer_id_path: null }).in("id", ids("order_id")) : null,
+    ids("order_cor").length ? service.from("orders").update({ buyer_cor_path: null }).in("id", ids("order_cor")) : null,
+    ids("reschedule_proof").length ? service.from("pickup_reschedules").update({ proof_path: null }).in("id", ids("reschedule_proof")) : null,
+  ])
+}
+
 /** Every order of this store waiting to be picked up, plus the ones handed over today. */
 async function getPickupListImpl(module: ModuleKey): Promise<PickupRow[]> {
-  const { storeId } = await storeFor(module)
+  const { supabase, storeId } = await storeFor(module)
   const service = serviceClient()
+  // Housekeeping while the list loads (no scheduler needed; each is ignored before its script is run):
+  // day-before reminders (scripts/79) and forgetting order I.D. photos of orders closed 30+ days ago
+  await Promise.all([
+    supabase.rpc("notify_pickup_reminders").then(() => {}, () => {}),
+    forgetClosedOrderDocuments(service, storeId).catch(() => {}),
+  ])
   const [ready, claimed] = await Promise.all([
     service.from("orders").select(ORDER_COLUMNS).eq("seller_id", storeId).eq("status", "ready_for_pickup")
       .order("pickup_date", { ascending: true, nullsFirst: false }).limit(3000),
@@ -312,6 +337,25 @@ async function claimByProxyImpl(module: ModuleKey, orderId: string, pin: string,
 
 export async function claimByProxy(module: ModuleKey, orderId: string, pin: string, collected = false) {
   return attempt(() => claimByProxyImpl(module, orderId, pin, collected))
+}
+
+// ── Pick-up report (scripts/79) ──────────────────────────────────────────────
+export type PickupReport = {
+  scheduled: number; on_time: number; late: number; missed: number; waiting: number
+  cancelled: number; pasalo: number; rescheduled: number; requests: number
+}
+
+/** Orders by pick-up day in a period: picked up on time / late, missed, still waiting, rescheduled, pasalo. */
+async function getPickupReportImpl(module: ModuleKey, from: string, to: string): Promise<PickupReport> {
+  const { supabase, storeId } = await storeFor(module)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) throw new Error("Choose a valid period.")
+  const { data, error } = await supabase.rpc("pickup_report", { p_store: storeId, p_from: from, p_to: to })
+  if (error) throw new Error(/pickup_report/.test(error.message) ? "Run scripts/79_pickup_tools.sql in Supabase to turn on the report." : error.message)
+  return data as PickupReport
+}
+
+export async function getPickupReport(module: ModuleKey, from: string, to: string) {
+  return attempt(() => getPickupReportImpl(module, from, to))
 }
 
 export async function getPickupList(module: ModuleKey) {

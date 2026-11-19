@@ -11,6 +11,7 @@ import { ReportBuyerButton } from "@/components/store/report-buyer-button"
 import { PageHeading } from "@/components/management/dashboard-ui"
 import { BusyDays } from "@/components/store/busy-days"
 import { BatchRelease } from "@/components/store/batch-release"
+import { ProductOrders } from "@/components/store/product-orders"
 import { Button } from "@/components/ui/button"
 import { PagedRows } from "@/components/ui/paged-rows"
 import { Input } from "@/components/ui/input"
@@ -511,7 +512,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
       <PageHeading title="Orders" description="Manage incoming orders from your shop." />
       {/* The two daily counter tasks, first on the page */}
       {ctx.storeId && (
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Link href={`${MODULES[ctx.module].basePath}/pickups`}
             className="flex items-center gap-3 rounded-2xl bg-primary p-4 text-primary-foreground shadow-sm transition hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
             <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-white/15"><QrCode className="size-6" aria-hidden /></span>
@@ -521,6 +522,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
             </span>
           </Link>
           <BatchRelease storeId={ctx.storeId} onDone={load} />
+          <ProductOrders storeId={ctx.storeId} onDone={load} />
         </div>
       )}
       {ctx.storeId && <div className="mt-4"><BusyDays storeId={ctx.storeId} card /></div>}

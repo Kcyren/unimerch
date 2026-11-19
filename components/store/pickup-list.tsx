@@ -3,13 +3,15 @@
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { useRouter, useSearchParams } from "next/navigation"
-import { AlertTriangle, BadgeCheck, CalendarDays, FileSpreadsheet, Loader2, Printer, QrCode, RefreshCw, Search, ShieldAlert, X } from "lucide-react"
+import { AlertTriangle, BadgeCheck, BarChart3, CalendarDays, FileSpreadsheet, Loader2, Printer, QrCode, RefreshCw, Search, ShieldAlert, WifiOff, X } from "lucide-react"
 import { ManagementShell } from "@/components/management/management-shell"
 import { PageHeading } from "@/components/management/dashboard-ui"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { QrScanner } from "@/components/store/qr-scanner"
 import { RescheduleRequests } from "@/components/store/reschedule-requests"
+import { PickupReportPanel } from "@/components/store/pickup-report"
+import { beep, unlockBeep } from "@/lib/beep"
 import { PickupCard, dayLabel } from "@/components/store/pickup-card"
 import { downloadPickupListExcel, surnameFirst } from "@/components/store/orders-export"
 import { getPickupList, lookupPickup, type PickupRow } from "@/app/pickup-actions"
@@ -44,11 +46,37 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
   const [scanning, setScanning] = useState(false)
   const [looking, setLooking] = useState(false)
   const [printing, setPrinting] = useState<{ rows: PickupRow[]; view: string } | null>(null)
+  const [showReport, setShowReport] = useState(false)
+
+  // Weak signal at the counter: the last list is kept on this phone (for the same day) and shown when
+  // the server can't be reached. Only staff of this store see it; it is replaced on every load.
+  const [offlineAt, setOfflineAt] = useState<number | null>(null)
+  const cacheKey = `unimerch-pickups-${ctx.storeId ?? ctx.dashboardId}`
 
   const load = useCallback(async () => {
-    const res = await getPickupList(ctx.module)
-    if (res.ok) { setRows(res.data); setError(null) } else { setError(res.error); setRows((r) => r ?? []) }
-  }, [ctx.module])
+    let res: Awaited<ReturnType<typeof getPickupList>> | null = null
+    try { res = await getPickupList(ctx.module) } catch { res = null } // no connection: the action itself fails
+    if (res?.ok) {
+      setRows(res.data); setError(null); setOfflineAt(null)
+      try { localStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), day: manilaDay(), rows: res.data })) } catch { /* storage full or blocked */ }
+      return
+    }
+    // Server unreachable (or refused): fall back to today's saved list, if there is one
+    try {
+      const saved = JSON.parse(localStorage.getItem(cacheKey) ?? "null") as { at: number; day: string; rows: PickupRow[] } | null
+      if (!res && saved?.day === manilaDay()) { setRows(saved.rows); setOfflineAt(saved.at); setError(null); return }
+      if (saved && saved.day !== manilaDay()) localStorage.removeItem(cacheKey) // yesterday's names don't stay on the phone
+    } catch { /* no saved list */ }
+    setError(res ? res.error : "No connection. The list couldn't load, and there is no list saved on this phone for today.")
+    setRows((r) => r ?? [])
+  }, [ctx.module, cacheKey])
+
+  // Back online: load the live list again
+  useEffect(() => {
+    const again = () => startTransition(() => { load() })
+    window.addEventListener("online", again)
+    return () => window.removeEventListener("online", again)
+  }, [load])
 
   // The loaded list, read by the scanner without restarting the camera when the list changes
   const rowsRef = useRef<PickupRow[] | null>(null)
@@ -64,16 +92,17 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
     const local = token
       ? ready.find((r) => r.token === token)
       : /^#?[0-9a-f]{6,8}$/.test(t) ? (() => { const hits = ready.filter((r) => r.code.toLowerCase().startsWith(t.replace(/^#/, ""))); return hits.length === 1 ? hits[0] : undefined })() : undefined
-    if (local) { setOpen({ row: local, fromScan }); return }
+    if (local) { beep("ok"); setOpen({ row: local, fromScan }); return }
     // Anything else (another store, already claimed, unknown) is checked by the server, which also tells the buyer
     setLooking(true)
     try {
       const res = unwrap(await lookupPickup(ctx.module, text))
-      if (res.ok) setOpen({ row: res.row, fromScan })
-      else if (res.row) setOpen({ row: res.row, warning: res.message })
-      else setRefused(res.message)
+      if (res.ok) { beep("ok"); setOpen({ row: res.row, fromScan }) }
+      else if (res.row) { beep("error"); setOpen({ row: res.row, warning: res.message }) }
+      else { beep("error"); setRefused(res.message) }
     } catch (e) {
-      setRefused((e as Error).message)
+      beep("error")
+      setRefused(navigator.onLine === false ? "No connection, and this QR isn't on the list saved on this phone. Check the person's I.D. against the printed list." : (e as Error).message)
     } finally { setLooking(false) }
   }, [ctx.module])
   const closeScanner = useCallback(() => setScanning(false), [])
@@ -143,7 +172,7 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
       <PageHeading title="Pick-ups" description="Find, scan and hand over orders. Download the list to work offline." />
 
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button onClick={() => setScanning(true)} className="h-11 flex-1 gap-2 text-base sm:flex-none">
+        <Button onClick={() => { unlockBeep(); setScanning(true) }} className="h-11 flex-1 gap-2 text-base sm:flex-none">
           {looking ? <Loader2 className="size-5 animate-spin" /> : <QrCode className="size-5" />}Scan QR
         </Button>
         <Button variant="outline" className="h-11 gap-1.5" disabled={!shown.length}
@@ -153,8 +182,19 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
         <Button variant="outline" className="h-11 gap-1.5" disabled={!shown.length} onClick={() => setPrinting({ rows: shown, view })}>
           <Printer className="size-4" />Print / PDF
         </Button>
+        <Button variant="outline" className="h-11 gap-1.5" aria-expanded={showReport} onClick={() => setShowReport((s) => !s)}>
+          <BarChart3 className="size-4" />Report
+        </Button>
         <Button variant="ghost" className="h-11" onClick={() => load()} aria-label="Refresh list"><RefreshCw className="size-4" /></Button>
       </div>
+
+      {offlineAt && (
+        <p role="status" className="mt-4 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200">
+          <WifiOff className="mt-0.5 size-4 shrink-0" />
+          <span><b>Offline.</b> Showing the list saved on this phone at {new Date(offlineAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}. Search and scanning still work; check the I.D., tick the printed list, and mark orders claimed once you&apos;re back online.</span>
+        </p>
+      )}
+      {showReport && <PickupReportPanel module={ctx.module} />}
 
       {refused && (
         <div role="alert" className="mt-4 flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">

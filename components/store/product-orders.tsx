@@ -1,0 +1,115 @@
+"use client"
+
+import { startTransition, useCallback, useEffect, useState } from "react"
+import { Loader2, Megaphone, PackageCheck, Send } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Dialog } from "@/components/ui/dialog"
+import { confirmAction } from "@/components/ui/confirm"
+import { toast } from "@/components/ui/toaster"
+import { createClient } from "@/lib/supabase/client"
+
+type Row = { product_id: string; product_name: string; ready_to_mark: number; open_buyers: number }
+
+/**
+ * "Orders by product" (scripts/79): for one product, mark every paid in-stock order ready at once (each
+ * buyer is notified to choose a pick-up day), or send one message to every buyer with an open order of
+ * it (a delay, a moved pick-up room). At most one message per product every 10 minutes.
+ */
+export function ProductOrders({ storeId, onDone }: { storeId: string; onDone: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [rows, setRows] = useState<Row[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [product, setProduct] = useState("")
+  const [message, setMessage] = useState("")
+  const [busy, setBusy] = useState<"ready" | "message" | null>(null)
+
+  const load = useCallback(async () => {
+    const { data, error: err } = await createClient().rpc("product_order_summary", { p_store: storeId })
+    if (err) { setError(/product_order_summary/.test(err.message) ? "Run scripts/79_pickup_tools.sql in Supabase to turn this on." : err.message); setRows([]); return }
+    setRows((data ?? []) as Row[])
+  }, [storeId])
+  useEffect(() => { if (open) startTransition(() => { load() }) }, [open, load])
+
+  const row = rows?.find((r) => r.product_id === product)
+
+  async function markReady() {
+    if (!row) return
+    if (!(await confirmAction({ title: `Mark ${row.ready_to_mark} order${row.ready_to_mark === 1 ? "" : "s"} ready?`, message: `Every paid in-stock order with ${row.product_name} becomes ready for pick-up, and each buyer is asked to choose a pick-up day.`, confirmLabel: "Mark ready & notify", tone: "default" }))) return
+    setBusy("ready"); setError(null)
+    const { data, error: err } = await createClient().rpc("mark_product_orders_ready", { p_product: row.product_id })
+    setBusy(null)
+    if (err) { setError(err.message); return }
+    toast({ title: `${data} order${data === 1 ? "" : "s"} marked ready`, description: "The buyers were notified.", variant: "success" })
+    await load(); onDone()
+  }
+
+  async function send() {
+    if (!row) return
+    setBusy("message"); setError(null)
+    const { data, error: err } = await createClient().rpc("message_product_buyers", { p_product: row.product_id, p_message: message.trim() })
+    setBusy(null)
+    if (err) { setError(err.message); return }
+    toast({ title: `Message sent to ${data} buyer${data === 1 ? "" : "s"}`, variant: "success" })
+    setMessage("")
+  }
+
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}
+        className="flex w-full items-center gap-3 rounded-2xl border-2 border-sky-300 bg-sky-50 p-4 text-left shadow-sm transition hover:bg-sky-100 focus-visible:outline-2 focus-visible:outline-primary dark:border-sky-500/40 dark:bg-sky-500/10 dark:hover:bg-sky-500/20">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-sky-600 text-white"><Megaphone className="size-6" aria-hidden /></span>
+        <span className="min-w-0">
+          <span className="block text-base font-bold text-foreground">Orders by product</span>
+          <span className="block text-xs text-muted-foreground">Mark all ready at once, or message every buyer of a product</span>
+        </span>
+      </button>
+
+      <Dialog open={open} onClose={() => setOpen(false)} title="Orders by product" description="Pick a product to mark its paid orders ready, or to message all its buyers." size="md">
+        <div className="space-y-4 text-sm">
+          {rows === null ? <div className="flex justify-center py-6"><Loader2 className="size-5 animate-spin text-primary" /></div> : (
+            <>
+              {rows.length === 0 && !error && <p className="text-muted-foreground">No open orders right now.</p>}
+              {rows.length > 0 && (
+                <label className="block font-medium">Product
+                  <select value={product} onChange={(e) => { setProduct(e.target.value); setError(null) }}
+                    className="mt-1 block h-10 w-full rounded-md border border-input bg-background px-2 text-sm">
+                    <option value="">Choose…</option>
+                    {rows.map((r) => <option key={r.product_id} value={r.product_id}>{r.product_name} ({r.open_buyers} buyer{r.open_buyers === 1 ? "" : "s"})</option>)}
+                  </select>
+                </label>
+              )}
+              {row && (
+                <>
+                  <section className="rounded-xl border border-border p-3">
+                    <p className="flex items-center gap-2 font-semibold"><PackageCheck className="size-4 text-emerald-700 dark:text-emerald-400" />Mark all ready</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {row.ready_to_mark > 0
+                        ? `${row.ready_to_mark} paid in-stock order${row.ready_to_mark === 1 ? " is" : "s are"} waiting to be marked ready. Pre-orders use "Pre-order stock arrived" instead.`
+                        : "No paid in-stock orders are waiting to be marked ready."}
+                    </p>
+                    <Button className="mt-2 gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800" disabled={busy !== null || row.ready_to_mark === 0} onClick={markReady}>
+                      {busy === "ready" ? <Loader2 className="size-4 animate-spin" /> : <PackageCheck className="size-4" />}Mark {row.ready_to_mark} ready &amp; notify
+                    </Button>
+                  </section>
+                  <section className="rounded-xl border border-border p-3">
+                    <p className="flex items-center gap-2 font-semibold"><Megaphone className="size-4 text-sky-700 dark:text-sky-300" />Message all {row.open_buyers} buyer{row.open_buyers === 1 ? "" : "s"}</p>
+                    <textarea value={message} onChange={(e) => setMessage(e.target.value)} maxLength={300} rows={3} aria-label="Message to buyers"
+                      placeholder="e.g. The shirts arrive on Friday. Pick-up moves to Room 101."
+                      className="mt-2 block w-full rounded-md border border-input bg-background p-2 text-sm" />
+                    <div className="mt-1 flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-muted-foreground">{message.trim().length}/300 · shown as a notification on their order</span>
+                      <Button disabled={busy !== null || message.trim().length < 5} onClick={send} className="gap-1.5">
+                        {busy === "message" ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}Send
+                      </Button>
+                    </div>
+                  </section>
+                </>
+              )}
+              {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            </>
+          )}
+        </div>
+      </Dialog>
+    </>
+  )
+}
