@@ -141,25 +141,21 @@ function preorderStep(o: Order): string | null {
 }
 
 /**
- * Less common actions (refund, new pick-up day, cancel): always visible in their own row under the
- * main buttons, with one plain line saying what each does.
+ * Small tools on an order card (receipt, refund, new pick-up day, cancel): quiet text buttons on the
+ * left of the action row, so the main step on the right stands out. Hover/long-press shows what each does.
  */
-function OtherActions({ children, hint }: { children: ReactNode; hint: string }) {
-  return (
-    <div className="basis-full border-t border-dashed border-border pt-2.5">
-      <div className="flex flex-wrap items-center gap-2">{children}</div>
-      <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">{hint}</p>
-    </div>
-  )
+const TOOL_TONES = {
+  plain: "text-muted-foreground hover:bg-muted hover:text-foreground",
+  refund: "text-orange-700 hover:bg-orange-50 hover:text-orange-800 dark:text-orange-300 dark:hover:bg-orange-500/10",
+  day: "text-blue-700 hover:bg-blue-50 hover:text-blue-800 dark:text-blue-300 dark:hover:bg-blue-500/10",
+  cancel: "text-destructive hover:bg-destructive/5",
 }
-const OTHER_TONES = {
-  refund: "border-orange-300 text-orange-800 hover:bg-orange-50 dark:border-orange-500/40 dark:text-orange-300 dark:hover:bg-orange-500/10",
-  day: "border-blue-300 text-blue-800 hover:bg-blue-50 dark:border-blue-500/40 dark:text-blue-300 dark:hover:bg-blue-500/10",
-  cancel: "border-destructive/40 text-destructive hover:bg-destructive/5",
-}
-function OtherButton({ children, onClick, disabled, tone }: { children: ReactNode; onClick: () => void; disabled?: boolean; tone: keyof typeof OTHER_TONES }) {
+function ToolButton({ children, onClick, disabled, tone = "plain", hint }: {
+  children: ReactNode; onClick: () => void; disabled?: boolean; tone?: keyof typeof TOOL_TONES; hint: string
+}) {
   return (
-    <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={onClick} className={cn("gap-1", OTHER_TONES[tone])}>{children}</Button>
+    <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={onClick} title={hint}
+      className={cn("h-8 gap-1 px-2.5 text-xs font-semibold", TOOL_TONES[tone])}>{children}</Button>
   )
 }
 
@@ -775,7 +771,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
               )}
 
               {/* Restricted items: the I.D. check has to be done first, so it is never hidden */}
-              {restricted.has(o.id) && tab === "active" && (
+              {restricted.has(o.id) && tab === "active" && !idChecked.has(o.id) && (
                 <div className="border-t border-border px-4 py-2.5">
                   <BuyerIdCheck orderId={o.id} module={ctx.module} checked={idChecked.has(o.id)}
                     onChecked={() => setIdChecked((prev) => new Set(prev).add(o.id))} />
@@ -869,109 +865,102 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                 </div>
               )}
 
-              {/* 4 · Only the buttons that apply now */}
+              {/* 4 · One row: small tools on the left, the main step on the right (on top on phones) */}
               {tab === "active" && activeStatuses.includes(o.status) && (
-                <div className="flex flex-wrap items-center gap-2 border-t border-border px-4 py-3">
-                  {o.receipt_url && (
-                    <Button size="sm" variant="outline" onClick={() => setReceiptOpen(receiptOpen === o.id ? null : o.id)} className="gap-1">
-                      <Receipt className="size-3" />{receiptOpen === o.id ? "Hide receipt" : "View receipt"}
-                    </Button>
-                  )}
-                  {o.is_preorder ? (
-                    <>
-                      {o.status === "pending" && o.id_status !== "approved" && (
-                        <PreorderIdReview orderId={o.id} idPath={o.buyer_id_path ?? null} idStatus={o.id_status} onDone={load} />
-                      )}
-                      {(o.status !== "pending" || o.id_status === "approved") && balance > 0 && (
-                        <RecordPayment key={`${o.status}-${o.amount_paid}`} order={o} busy={updating === o.id} blocked={needsIdCheck(o.id)}
-                          onRecord={(status, amountPaid) => setStatus(o.id, status, undefined, amountPaid)} />
-                      )}
-                      {/* Only paid pre-orders (half or full) are on the waitlist and can be marked ready */}
-                      {(o.status === "paid" || o.status === "partially_paid") && (
-                        <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "ready_for_pickup")}
-                          className="gap-1 bg-primary text-primary-foreground hover:bg-primary/90">
-                          {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Package className="size-3" />}Mark Ready for Pick Up
-                        </Button>
-                      )}
-                      {o.status === "ready_for_pickup" && balance <= 0 && (
-                        <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id) || !!shortages[o.id]} onClick={() => setStatus(o.id, "completed")}
-                          className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
-                          {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Picked Up · Complete
-                        </Button>
-                      )}
-                      {o.status === "ready_for_pickup" && shortages[o.id] && (
-                        <p role="status" className="flex basis-full items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-300">
-                          <AlertTriangle className="size-3.5 shrink-0" />{shortages[o.id]}{" "}
-                          <Link href={`${MODULES[ctx.module].basePath}/inventory`} className="font-semibold underline">Add stock</Link>
-                        </p>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      {/* Walk-in: paid in cash at the counter, like a register */}
-                      {o.payment_method === "cash" && (o.status === "pending" || o.status === "partially_paid") && (
-                        <CounterPayment order={o} busy={updating === o.id} blocked={needsIdCheck(o.id)}
-                          onPaid={(status, amountPaid) => setStatus(o.id, status, undefined, amountPaid)} />
-                      )}
-                      {o.status === "pending" && o.payment_method !== "cash" && (
-                        <>
-                          <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "paid")}
+                <div className="flex flex-wrap items-center gap-x-1 gap-y-2 border-t border-border px-4 py-3">
+                  <div className="order-first flex w-full flex-wrap items-center gap-2 sm:order-last sm:ml-auto sm:w-auto sm:justify-end">
+                    {o.is_preorder ? (
+                      <>
+                        {o.status === "pending" && o.id_status !== "approved" && (
+                          <PreorderIdReview orderId={o.id} idPath={o.buyer_id_path ?? null} idStatus={o.id_status} onDone={load} />
+                        )}
+                        {(o.status !== "pending" || o.id_status === "approved") && balance > 0 && (
+                          <RecordPayment key={`${o.status}-${o.amount_paid}`} order={o} busy={updating === o.id} blocked={needsIdCheck(o.id)}
+                            onRecord={(status, amountPaid) => setStatus(o.id, status, undefined, amountPaid)} />
+                        )}
+                        {/* Only paid pre-orders (half or full) are on the waitlist and can be marked ready */}
+                        {(o.status === "paid" || o.status === "partially_paid") && (
+                          <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "ready_for_pickup")}
+                            className="gap-1 bg-primary text-primary-foreground hover:bg-primary/90">
+                            {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Package className="size-3" />}Mark Ready for Pick Up
+                          </Button>
+                        )}
+                        {o.status === "ready_for_pickup" && balance <= 0 && (
+                          <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id) || !!shortages[o.id]} onClick={() => setStatus(o.id, "completed")}
                             className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
-                            {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Payment Received
+                            {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Picked Up · Complete
                           </Button>
-                          <Button size="sm" variant="outline" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "partially_paid")}
-                            className="gap-1 border-blue-300 dark:border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/15">
-                            Partially Paid
+                        )}
+                        {o.status === "ready_for_pickup" && shortages[o.id] && (
+                          <p role="status" className="flex basis-full items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+                            <AlertTriangle className="size-3.5 shrink-0" />{shortages[o.id]}{" "}
+                            <Link href={`${MODULES[ctx.module].basePath}/inventory`} className="font-semibold underline">Add stock</Link>
+                          </p>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        {/* Walk-in: paid in cash at the counter, like a register */}
+                        {o.payment_method === "cash" && (o.status === "pending" || o.status === "partially_paid") && (
+                          <CounterPayment order={o} busy={updating === o.id} blocked={needsIdCheck(o.id)}
+                            onPaid={(status, amountPaid) => setStatus(o.id, status, undefined, amountPaid)} />
+                        )}
+                        {o.status === "pending" && o.payment_method !== "cash" && (
+                          <>
+                            <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "paid")}
+                              className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
+                              {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Payment Received
+                            </Button>
+                            <Button size="sm" variant="outline" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "partially_paid")}
+                              className="gap-1 border-blue-300 dark:border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/15">
+                              Partially Paid
+                            </Button>
+                          </>
+                        )}
+                        {(o.status === "paid" || (o.status === "partially_paid" && o.payment_method !== "cash")) && (
+                          <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "ready_for_pickup")}
+                            className="gap-1 bg-primary text-primary-foreground hover:bg-primary/90">
+                            {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Package className="size-3" />}Mark Ready for Pick Up
                           </Button>
-                        </>
-                      )}
-                      {(o.status === "paid" || (o.status === "partially_paid" && o.payment_method !== "cash")) && (
-                        <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "ready_for_pickup")}
-                          className="gap-1 bg-primary text-primary-foreground hover:bg-primary/90">
-                          {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Package className="size-3" />}Mark Ready for Pick Up
-                        </Button>
-                      )}
-                      {o.status === "ready_for_pickup" && (
-                        <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "completed")}
-                          className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
-                          {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Picked Up · Complete
-                        </Button>
-                      )}
-                    </>
+                        )}
+                        {o.status === "ready_for_pickup" && (
+                          <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "completed")}
+                            className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
+                            {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Picked Up · Complete
+                          </Button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                  {restricted.has(o.id) && idChecked.has(o.id) && (
+                    <BuyerIdCheck orderId={o.id} module={ctx.module} checked onChecked={() => setIdChecked((prev) => new Set(prev).add(o.id))} />
                   )}
-                  {/* Less common actions: always visible, explained in one line */}
-                  {(() => {
-                    const newDay = !!o.is_preorder && o.status === "ready_for_pickup" && (!!o.pickup_date || pickupMissed(o))
-                    const hint = [
-                      canRefund(o) && "Refund buyer: give money back, all or part.",
-                      newDay && "New pick-up day: the buyer chooses again.",
-                      "Cancel: the buyer is notified and items go back to stock.",
-                    ].filter(Boolean).join(" ")
-                    return (
-                      <OtherActions hint={hint}>
-                        {canRefund(o) && (
-                          <OtherButton tone="refund" disabled={updating === o.id} onClick={() => refund(o)}>
-                            <RotateCcw className="size-3.5" />Refund buyer
-                          </OtherButton>
-                        )}
-                        {newDay && (
-                          <OtherButton tone="day" disabled={updating === o.id} onClick={() => updateOrder(o.id, { pickup_date: null, pickup_deadline: null })}>
-                            <CalendarClock className="size-3.5" />Give new pick-up day
-                          </OtherButton>
-                        )}
-                        <OtherButton tone="cancel" disabled={updating === o.id} onClick={async () => { if (await confirmAction({ title: `Cancel order #${o.id.slice(0, 8)}?`, message: "The buyer is notified and the items go back to stock. This can't be undone.", confirmLabel: "Cancel order", cancelLabel: "Keep order" })) setStatus(o.id, "cancelled") }}>
-                          <X className="size-3.5" />Cancel order
-                        </OtherButton>
-                      </OtherActions>
-                    )
-                  })()}
+                  {o.receipt_url && (
+                    <ToolButton hint="See the payment receipt the buyer uploaded" onClick={() => setReceiptOpen(receiptOpen === o.id ? null : o.id)}>
+                      <Receipt className="size-3.5" />{receiptOpen === o.id ? "Hide receipt" : "Receipt"}
+                    </ToolButton>
+                  )}
+                  {canRefund(o) && (
+                    <ToolButton tone="refund" hint="Give the buyer's money back, all or part" disabled={updating === o.id} onClick={() => refund(o)}>
+                      <RotateCcw className="size-3.5" />Refund
+                    </ToolButton>
+                  )}
+                  {!!o.is_preorder && o.status === "ready_for_pickup" && (!!o.pickup_date || pickupMissed(o)) && (
+                    <ToolButton tone="day" hint="Let the buyer choose a new pick-up day" disabled={updating === o.id} onClick={() => updateOrder(o.id, { pickup_date: null, pickup_deadline: null })}>
+                      <CalendarClock className="size-3.5" />New pick-up day
+                    </ToolButton>
+                  )}
+                  <ToolButton tone="cancel" hint="Cancel: the buyer is notified and the items go back to stock" disabled={updating === o.id}
+                    onClick={async () => { if (await confirmAction({ title: `Cancel order #${o.id.slice(0, 8)}?`, message: "The buyer is notified and the items go back to stock. This can't be undone.", confirmLabel: "Cancel order", cancelLabel: "Keep order" })) setStatus(o.id, "cancelled") }}>
+                    <X className="size-3.5" />Cancel order
+                  </ToolButton>
                 </div>
               )}
               {tab === "history" && o.status === "completed" && canRefund(o) && (
                 <div className="flex justify-end border-t border-border px-4 py-2.5">
                   <Button size="sm" variant="outline" disabled={updating === o.id} onClick={() => refund(o)}
                     className="gap-1 border-orange-300 text-orange-700 hover:bg-orange-50 dark:text-orange-300">
-                    <RotateCcw className="size-3" />Refund buyer
+                    <RotateCcw className="size-3" />Refund
                   </Button>
                 </div>
               )}

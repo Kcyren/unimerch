@@ -84,8 +84,8 @@ test("a partial refund keeps the order; more than was paid is refused; the rest 
   const openRefund = async () => {
     await seller.goto("/seller/orders")
     await seller.getByPlaceholder(/find an order/i).fill(code.toLowerCase())
-    const card = seller.locator("div.rounded-2xl").filter({ hasText: `#${code.toLowerCase()}` }).filter({ has: seller.getByRole("button", { name: /^refund buyer$/i }) }).last()
-    await card.getByRole("button", { name: /^refund buyer$/i }).click()
+    const card = seller.locator("div.rounded-2xl").filter({ hasText: `#${code.toLowerCase()}` }).filter({ has: seller.getByRole("button", { name: /^refund$/i }) }).last()
+    await card.getByRole("button", { name: /^refund$/i }).click()
     return seller.getByRole("dialog", { name: "Refund" })
   }
 
@@ -129,7 +129,7 @@ test("royalty already remitted becomes a credit taken off the next remittance", 
     await seller.goto("/seller/orders")
     await seller.getByRole("tab", { name: /transaction history/i }).or(seller.getByRole("button", { name: /transaction history/i })).first().click()
     await seller.getByPlaceholder(/find an order/i).fill(id.slice(0, 8))
-    await seller.getByRole("button", { name: /^refund buyer$/i }).first().click()
+    await seller.getByRole("button", { name: /^refund$/i }).first().click()
     const dialog = seller.getByRole("dialog", { name: "Refund" })
     await dialog.getByRole("button", { name: "Defective" }).click()
     await dialog.getByRole("button", { name: /record refund/i }).click()

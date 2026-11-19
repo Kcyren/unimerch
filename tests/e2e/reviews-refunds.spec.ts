@@ -42,7 +42,7 @@ test("rating with a photo closes refunds; the store replies and the reply shows 
   try {
     await buyer.goto(`/marketplace/orders/${id}`)
     await expect(buyer.getByRole("button", { name: /^request refund/i })).toBeVisible({ timeout: 15_000 })
-    await buyer.getByRole("link", { name: /^rate items/i }).click()
+    await buyer.getByText("Rate items", { exact: true }).click()
     const form = buyer.locator("form").filter({ hasText: `Rate ${name}` })
     await form.getByRole("button", { name: /^5 stars/i }).click()
     await form.getByRole("textbox", { name: /review comment/i }).fill(words)
@@ -130,8 +130,7 @@ test("store order cards show Refund buyer and Cancel order without a menu; histo
   await seller.goto("/seller/orders")
   await seller.getByPlaceholder(/find an order/i).fill(number)
   const card = seller.locator("div.rounded-2xl").filter({ hasText: `#${number}` }).filter({ has: seller.getByRole("button", { name: /^cancel order$/i }) }).last()
-  await expect(card.getByRole("button", { name: /^refund buyer$/i })).toBeVisible({ timeout: 15_000 })
-  await expect(card.getByText(/give money back, all or part/i)).toBeVisible()
+  await expect(card.getByRole("button", { name: /^refund$/i })).toBeVisible({ timeout: 15_000 })
   await expect(card.getByRole("button", { name: /^more$/i })).toHaveCount(0)
 
   // Cancelled orders are under History → Cancelled, not Refunded
@@ -185,11 +184,16 @@ test("BAO narrows Approvals and Browse to one store", async ({ page }) => {
     await signIn(page, "BAO")
     await page.goto(`/bao/approvals?store=${seller_id}`)
     await expect(page.getByRole("combobox", { name: "Store" })).toHaveValue(seller_id)
-    await expect(page.getByText(`E2E pending ${tag}`)).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByText(`${shop.org_name} ·`).first()).toBeVisible()
+    // The queue (8 a page, oldest first) holds only this store's products, and counts all of them
+    const waiting = (await db(`products?seller_id=eq.${seller_id}&status=eq.pending&select=id`)).length
+    await expect(page.getByRole("heading", { name: `Pending Review (${waiting})` })).toBeVisible({ timeout: 15_000 })
+    const rows = await page.locator('a[href^="/bao/approvals/"]').allInnerTexts()
+    expect(rows.length).toBeGreaterThan(0)
+    expect(rows.every((t) => t.includes(`${shop.org_name} ·`))).toBe(true)
     if (other) {
       await page.goto(`/bao/approvals?store=${other.id}`)
-      await expect(page.getByText(`E2E pending ${tag}`)).toHaveCount(0)
+      const otherRows = await page.locator('a[href^="/bao/approvals/"]').allInnerTexts()
+      expect(otherRows.some((t) => t.includes(`E2E pending ${tag}`))).toBe(false)
     }
     await page.goto(`/bao/browse?store=${seller_id}`)
     await expect(page.getByRole("combobox", { name: "Store" })).toHaveValue(seller_id)
