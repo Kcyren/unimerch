@@ -152,7 +152,13 @@ with checks(script, what, applied) as (values
      to_regclass('public.order_refunds') is not null and to_regclass('public.royalty_credits') is not null
      and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'products' and column_name = 'est_price_min')),
   ('82_reviews_refund_rules.sql', 'review photos and store replies; rating an order closes refund requests',
-     to_regprocedure('public.reply_to_review(uuid,text)') is not null and exists (select 1 from storage.buckets where id = 'review-images'))
+     to_regprocedure('public.reply_to_review(uuid,text)') is not null and exists (select 1 from storage.buckets where id = 'review-images')),
+  ('83_moderation_reminders_report.sql', 'review reports (admin hides), rating reminders, BAO refund report, return condition',
+     to_regclass('public.review_reports') is not null and to_regprocedure('public.notify_rating_reminders()') is not null
+     and to_regprocedure('public.bao_refund_summary(date,date)') is not null),
+  ('84_buyer_store_tools.sql', 'size guides, back-in-stock alerts, saved items, low-stock level, activity log, scorecard, demo reset',
+     to_regclass('public.saved_products') is not null and to_regclass('public.activity_log') is not null
+     and to_regprocedure('public.bao_store_scorecard(integer)') is not null)
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,

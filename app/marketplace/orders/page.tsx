@@ -23,7 +23,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const supabase = await createClient()
   const user = await getCurrentUser()
   if (!user) redirect("/auth/login")
-  await supabase.rpc("notify_pickup_reminders").then(() => {}, () => {}) // scripts/48; ignored until it is run
+  await Promise.all([
+    supabase.rpc("notify_pickup_reminders").then(() => {}, () => {}), // scripts/48; ignored until it is run
+    supabase.rpc("notify_rating_reminders").then(() => {}, () => {}), // scripts/83: "How was your …? Rate it"
+  ])
   // Completed is the buyer's full purchase history, so load well past the usual page size
   const allOrders = await getBuyerOrders(supabase, { limit: 500 })
 

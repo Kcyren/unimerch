@@ -39,6 +39,14 @@ export function PreorderPickup({ order, storeId, children }: {
       .gte("end_date", manilaDay(new Date())).then(({ data }) => setBusyDays((data ?? []) as BusyPeriod[]))
   }, [storeId])
 
+  // Days already full (the shop takes at most N pick-ups a day; scripts/84 lists them)
+  const [fullDays, setFullDays] = useState<string[]>([])
+  useEffect(() => {
+    if (!storeId) return
+    createClient().rpc("full_pickup_days", { p_store: storeId })
+      .then(({ data, error: err }) => { if (!err) setFullDays(((data ?? []) as unknown[]).map((d) => String(d))) }, () => {})
+  }, [storeId])
+
   // Pick-up sessions (scripts/80): when the shop uses them, the buyer books a seat instead of a day
   const [sessions, setSessions] = useState<PickupSession[] | null>(null)
   const [mine, setMine] = useState<Pick<PickupSession, "id" | "day" | "starts" | "ends" | "location"> | null>(null)
@@ -76,6 +84,7 @@ export function PreorderPickup({ order, storeId, children }: {
   function choose(day: string) {
     setError(null)
     if (isBusy(day)) { setError("The shop is busy on that day. Choose another day."); return }
+    if (fullDays.includes(day) && day !== order.pickupDate) { setError("That day is full. Choose another day."); return }
     startTransition(async () => {
       const supabase = createClient()
       let { error: err } = await supabase.rpc("set_pickup_day", { p_order: order.id, p_date: day })
@@ -188,6 +197,7 @@ export function PreorderPickup({ order, storeId, children }: {
           <p className="mt-1 text-xs text-muted-foreground">
             {windowFull ? `The shop is busy for your whole pick-up window, so you can schedule up to ${lastDay ? pretty(lastDay) : "a week later"}.` : `Today or any day up to ${lastDay ? pretty(lastDay) : "the shop's deadline"}.`}
             {busyLabel && <span className="block">Shop busy: {busyLabel}. No penalty if you pick a free day.</span>}
+            {fullDays.length > 0 && <span className="block">Full: {fullDays.map((d) => pretty(d)).join(", ")}. Choose another day.</span>}
           </p>
           <div className="mt-3 flex flex-wrap items-end gap-2">
             <Button size="sm" disabled={pending} onClick={() => choose(today)} className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">

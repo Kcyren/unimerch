@@ -1,5 +1,8 @@
 import Link from "next/link"
 import { QrReminder } from "@/components/store/qr-reminder"
+import { HelpTour } from "@/components/help/help-tour"
+import { TodoToday } from "@/components/store/todo-today"
+import { WeekSales } from "@/components/store/week-sales"
 import { MODULES, type DashboardCtx } from "@/lib/modules"
 import { createClient } from "@/lib/supabase/server"
 import { ManagementShell } from "@/components/management/management-shell"
@@ -53,8 +56,11 @@ export async function OfficeHome({ ctx, title, description }: { ctx: DashboardCt
   return (
     <ManagementShell ctx={ctx}>
       <PageHeading title={title} description={description} />
+      <div className="mt-2 flex justify-end"><HelpTour role={ctx.module === "cashier" ? "cashier" : "supply_office"} /></div>
 
       <div className="mt-6 space-y-6">
+        <TodoToday storeId={ctx.storeId} basePath={MODULES[ctx.module].basePath} />
+        <WeekSales lines={lines} />
         <QrReminder storeId={ctx.storeId} shopHref={`${MODULES[ctx.module].basePath}/shop`} />
         <StatGrid stats={stats} />
 

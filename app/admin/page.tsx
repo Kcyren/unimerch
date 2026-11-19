@@ -3,6 +3,8 @@ import { requireDashboard } from "@/lib/dashboards"
 import { createClient } from "@/lib/supabase/server"
 import { ManagementShell } from "@/components/management/management-shell"
 import { PageHeading, StatGrid, type Stat } from "@/components/management/dashboard-ui"
+import { DemoReset } from "@/components/admin/demo-reset"
+import { HelpTour } from "@/components/help/help-tour"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ShieldCheck, UserCheck, Users, AlertOctagon, Store, ClipboardList, ChevronRight, Building2, Flag, Wallet } from "lucide-react"
 import { canUse } from "@/lib/modules"
@@ -23,6 +25,8 @@ const SECTIONS = [
 export default async function AdminPage() {
   const ctx = await requireDashboard("verification")
   const supabase = await createClient()
+  // The Demo reset only appears on the test database (scripts/84)
+  const { data: demo } = await supabase.rpc("is_demo_database").then((r) => r, () => ({ data: false }))
 
   const [pending, verified, sellers, duplicates, recent] = await Promise.all([
     supabase.from("verification_requests").select("id", { count: "exact", head: true }).in("status", ["pending", "under_review"]),
@@ -45,6 +49,7 @@ export default async function AdminPage() {
   return (
     <ManagementShell ctx={ctx}>
       <PageHeading title="Verification Admin" description="Validates university identity, manages accounts and seller onboarding." />
+      <div className="mt-2 flex justify-end"><HelpTour role="verification" /></div>
 
       <div className="mt-6">
         <StatGrid stats={stats} />
@@ -88,6 +93,7 @@ export default async function AdminPage() {
         </CardContent>
       </Card>
       {ctx.isMain && <div className="mt-6"><StorageCleanup /></div>}
+      {demo === true && <div className="mt-6"><DemoReset /></div>}
     </ManagementShell>
   )
 }

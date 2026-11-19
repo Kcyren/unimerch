@@ -6,6 +6,9 @@ import { PageHeading, StatGrid, type Stat } from "@/components/management/dashbo
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ReceiptText, Tag, TrendingUp, Package } from "lucide-react"
 import { QrReminder } from "@/components/store/qr-reminder"
+import { HelpTour } from "@/components/help/help-tour"
+import { TodoToday } from "@/components/store/todo-today"
+import { WeekSales } from "@/components/store/week-sales"
 
 export default async function SellerPage() {
   const ctx = await requireDashboard("seller")
@@ -33,7 +36,10 @@ export default async function SellerPage() {
   return (
     <ManagementShell ctx={ctx}>
       <PageHeading title="Seller Dashboard" description="Manage your shop, orders, and products." />
+      <div className="mt-2 flex justify-end"><HelpTour role="seller" /></div>
       <div className="mt-6 space-y-6">
+        <TodoToday storeId={sellerId} basePath="/seller" />
+        <WeekSales lines={lines} />
         <QrReminder storeId={sellerId} shopHref="/seller/shop" />
         <StatGrid stats={stats} />
         <div className="grid gap-4 sm:grid-cols-2">

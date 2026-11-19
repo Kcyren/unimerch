@@ -45,9 +45,9 @@ function colorRows(rows: DesignGroup["rows"]) {
 export type StockItem = { id: string; name: string; image: string | null; subtitle?: ReactNode; royalty?: number | null; stock: number; sizes: StockSize[] }
 
 /** "12 in stock" / "Low · 3" / "Out of stock" */
-export function StockPill({ n, className }: { n: number; className?: string }) {
+export function StockPill({ n, className, lowAt = LOW_STOCK }: { n: number; className?: string; lowAt?: number }) {
   const [label, tone] = n === 0 ? ["Out of stock", "bg-destructive/10 text-destructive"]
-    : n <= LOW_STOCK ? [`Low · ${n}`, "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"]
+    : n <= lowAt ? [`Low · ${n}`, "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"]
     : [`${n} in stock`, "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300"]
   return <span className={cn("inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums", tone, className)}>{label}</span>
 }
@@ -56,8 +56,10 @@ export function StockPill({ n, className }: { n: number; className?: string }) {
  * Products and their sizes as cards — photo, name, stock — each with its own action (update,
  * request, correct…). Works the same on phones (no sideways scrolling) and on desktops.
  */
-export function StockList({ items, action, productAction, empty = "No products yet." }: {
+export function StockList({ items, action, productAction, empty = "No products yet.", lowAt = LOW_STOCK }: {
   items: StockItem[]
+  /** The store's low-stock level (scripts/84) */
+  lowAt?: number
   /** The action for a product without sizes (size = null), or for one size */
   action: (item: StockItem, size: StockSize | null) => ReactNode
   /** An action for the whole product, shown on its row even when it has sizes */
@@ -98,7 +100,7 @@ export function StockList({ items, action, productAction, empty = "No products y
                     <span className="font-semibold text-foreground">{g.design}</span>
                     <span className="sr-only"> of {p.name}</span>
                   </p>
-                  <StockPill n={g.rows.reduce((n, s) => n + s.stock, 0)} />
+                  <StockPill n={g.rows.reduce((n, s) => n + s.stock, 0)} lowAt={lowAt} />
                   <span className="flex shrink-0 items-center gap-1 rounded-full border border-primary/40 bg-primary/5 px-3 py-1 text-xs font-semibold text-primary transition-colors group-open:border-primary group-open:bg-primary group-open:text-primary-foreground">
                     <span className="group-open:hidden">Show</span><span className="hidden group-open:inline">Hide</span><ChevronDown className="size-3.5 transition-transform group-open:rotate-180" />
                   </span>
@@ -132,7 +134,7 @@ export function StockList({ items, action, productAction, empty = "No products y
                               if (!s) return <span key={z} className="text-center text-muted-foreground/40">—</span>
                               return (
                                 <div key={z} className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-border px-2 py-1">
-                                  <span className={cn("min-w-8 text-sm tabular-nums", s.stock === 0 ? "font-semibold text-destructive" : s.stock <= LOW_STOCK ? "font-semibold text-amber-600 dark:text-amber-400" : "font-medium")}>{s.stock === 0 ? "Out" : s.stock}</span>
+                                  <span className={cn("min-w-8 text-sm tabular-nums", s.stock === 0 ? "font-semibold text-destructive" : s.stock <= lowAt ? "font-semibold text-amber-600 dark:text-amber-400" : "font-medium")}>{s.stock === 0 ? "Out" : s.stock}</span>
                                   {action(p, s)}
                                 </div>
                               )

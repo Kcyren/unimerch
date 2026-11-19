@@ -11,6 +11,8 @@ import { MODULES, type ModuleKey } from "@/lib/modules"
 import { cn } from "@/lib/utils"
 import { ActionForm } from "@/components/ui/action-form"
 import { SalesExportPanel } from "@/components/reports/sales-export"
+import { RefundReportPanel } from "@/components/reports/refund-report"
+import { BackupPanel } from "@/components/reports/backup-panel"
 import { quickRanges } from "@/lib/date-ranges"
 
 const TABS = [
@@ -57,6 +59,9 @@ export default async function BaoReportsPage({ searchParams }: { searchParams: P
       <PageHeading title="Sales Reports" description="Reports submitted by stores (organizations, Supply Office and its branches). Figures are computed from recorded orders; acknowledge or flag each one." />
       {/* Any period, any store or campus, straight from recorded orders (not only submitted reports) */}
       <div className="mt-4"><SalesExportPanel module="bao" bao from={quickRanges()[2].from} to={quickRanges()[2].to} /></div>
+      {/* Refunds per store per month, with the royalty credited back (scripts/83) */}
+      <div className="mt-4"><RefundReportPanel /></div>
+      <div className="mt-4"><BackupPanel /></div>
 
       <div className="mt-5 flex gap-1 rounded-xl border border-border bg-muted/40 p-1">
         {TABS.map((t) => (

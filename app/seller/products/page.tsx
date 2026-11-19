@@ -10,6 +10,7 @@ import { Package, Clock, CheckCircle2, XCircle, AlertTriangle, FilePenLine, Lock
 import { deleteProduct, publishDraft } from "./actions"
 import { ActionForm } from "@/components/ui/action-form"
 import { EditVariantsButton } from "@/components/seller/edit-variants-button"
+import { SizeGuideButton } from "@/components/seller/size-guide-button"
 import { EditProductButton } from "@/components/seller/edit-product-button"
 import { RequestDeleteButton } from "@/components/seller/request-delete-button"
 import { draftPriceSummary, loadVariants, priceRangeLabel } from "@/lib/variants"
@@ -137,6 +138,7 @@ export default async function SellerProductsPage({ searchParams }: { searchParam
                       <EditProductButton product={product} pendingEdit={pendingEdits.get(product.id) ?? null} storeId={sellerId} module="seller" royaltyEligible={ctx.royaltyOrganization !== false} />
                       <EditVariantsButton productId={product.id} status={product.status} productName={product.name} productImage={product.image_url} productImages={Array.isArray(product.images) ? product.images.filter((url: unknown): url is string => typeof url === "string" && !!url) : []} storeId={sellerId} module="seller" lockStock={!!product.supply_office_collab} preOrder={product.badge === "Pre-Order"}
                         basePrice={Number(product.price)} legacySizes={Array.isArray(product.variations) ? product.variations : []} />
+                      {"size_guide" in product && product.badge !== "Interest Check" && <SizeGuideButton productId={product.id} productName={product.name} guide={product.size_guide ?? null} />}
                       {product.status === "draft" && (
                         <div className="mt-1.5 flex gap-1.5">
                           <ActionForm action={publishDraft.bind(null, product.id, "seller")} className="flex-1">

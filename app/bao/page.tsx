@@ -3,6 +3,7 @@ import { requireDashboard } from "@/lib/dashboards"
 import { createClient } from "@/lib/supabase/server"
 import { ManagementShell } from "@/components/management/management-shell"
 import { PageHeading, StatGrid, type Stat } from "@/components/management/dashboard-ui"
+import { HelpTour } from "@/components/help/help-tour"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ColumnChart } from "@/components/analytics/charts"
 import { Coins, ShoppingCart, Store, FileText, CheckSquare, ShieldAlert, ChevronRight } from "lucide-react"
@@ -47,6 +48,7 @@ export default async function BaoDashboardPage() {
         title="Business Affairs Office"
         description="System-wide monitoring, control and transparency: sales, royalty income, sellers, products and reports."
       />
+      <div className="mt-2 flex justify-end"><HelpTour role="bao" /></div>
 
       <div className="mt-6"><StatGrid stats={stats} /></div>
 

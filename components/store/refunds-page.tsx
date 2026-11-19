@@ -1,7 +1,8 @@
 "use client"
 
 import { startTransition, useCallback, useEffect, useMemo, useState } from "react"
-import { Check, FileSpreadsheet, ImageIcon, Loader2, Receipt, RotateCcw, X } from "lucide-react"
+import { Check, FileSpreadsheet, ImageIcon, Loader2, MessageCircle, Receipt, RotateCcw, X } from "lucide-react"
+import { OrderChat } from "@/components/orders/order-chat"
 import { ManagementShell } from "@/components/management/management-shell"
 import { PageHeading } from "@/components/management/dashboard-ui"
 import { Button } from "@/components/ui/button"
@@ -22,11 +23,12 @@ type Req = {
 }
 type Given = {
   id: string; order_id: string; amount: number; reason: string; method: string; reference: string | null
-  receipt_url: string | null; restocked: boolean; created_at: string
+  receipt_url: string | null; restocked: boolean; created_at: string; return_condition?: string | null
 }
 type ReqFilter = "all" | "pending" | "approved" | "declined"
 
 const FILTERS: [ReqFilter, string][] = [["all", "All"], ["pending", "Waiting"], ["approved", "Refunded"], ["declined", "Declined"]]
+const CONDITION: Record<string, string> = { unused: "came back unused", opened: "came back opened", damaged: "came back damaged" }
 const METHOD: Record<string, string> = { cash: "Cash", gcash: "GCash", bank: "Bank transfer" }
 const STATUS: Record<Req["status"], { label: string; cls: string }> = {
   pending: { label: "Waiting for you", cls: "bg-amber-100 text-amber-900 dark:bg-amber-500/15 dark:text-amber-200" },
@@ -54,6 +56,7 @@ export function RefundsPage({ ctx }: { ctx: DashboardCtx }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [refundFor, setRefundFor] = useState<{ orderId: string; prefill: RefundPrefill } | null>(null)
   const [missing, setMissing] = useState(false)
+  const [chatFor, setChatFor] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     const supabase = createClient()
@@ -62,8 +65,12 @@ export function RefundsPage({ ctx }: { ctx: DashboardCtx }) {
         .select("id, order_id, reason, details, photo_path, created_at, items, status, store_note, refund_id, decided_at, orders!inner(seller_id)")
         .eq("orders.seller_id", storeId).order("created_at", { ascending: false }).limit(500),
       supabase.from("order_refunds")
-        .select("id, order_id, amount, reason, method, reference, receipt_url, restocked, created_at")
-        .eq("store_id", storeId).order("created_at", { ascending: false }).limit(1000),
+        .select("id, order_id, amount, reason, method, reference, receipt_url, restocked, created_at, return_condition")
+        .eq("store_id", storeId).order("created_at", { ascending: false }).limit(1000)
+        .then(async (res) => res.error && /return_condition/.test(res.error.message)
+          ? await supabase.from("order_refunds").select("id, order_id, amount, reason, method, reference, receipt_url, restocked, created_at")
+            .eq("store_id", storeId).order("created_at", { ascending: false }).limit(1000)
+          : res),
     ])
     if (r.error || g.error) { setMissing(true); setReqs([]); return } // before scripts/81
     const rows = (r.data ?? []) as unknown as Req[]
@@ -112,14 +119,14 @@ export function RefundsPage({ ctx }: { ctx: DashboardCtx }) {
     ws.addRow([`${ctx.dashboardName} · Refunds given`]).font = { bold: true, size: 14 }
     ws.addRow([`${given.length} refund${given.length === 1 ? "" : "s"} · total ${peso(totals.all)} · downloaded ${day(new Date().toISOString())}`])
     ws.addRow([])
-    const head = ws.addRow(["Date", "Order #", "Buyer", "Amount", "Method", "Reference", "Reason", "Back to stock", "Receipt"])
+    const head = ws.addRow(["Date", "Order #", "Buyer", "Amount", "Method", "Reference", "Reason", "Came back", "Back to stock", "Receipt"])
     head.font = { bold: true, color: { argb: "FFFFFFFF" } }
     head.eachCell((c) => { c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF7A1F2B" } } })
-    ;[14, 12, 28, 12, 14, 18, 32, 13, 40].forEach((w, i) => { ws.getColumn(i + 1).width = w })
+    ;[14, 12, 28, 12, 14, 18, 32, 13, 13, 40].forEach((w, i) => { ws.getColumn(i + 1).width = w })
     ws.getColumn(4).numFmt = '"₱"#,##0.00'
     for (const g of given) {
       ws.addRow([day(g.created_at), code(g.order_id), buyers[g.order_id]?.name ?? "", g.amount, METHOD[g.method] ?? g.method,
-        g.reference ?? "", g.reason, g.restocked ? "Yes" : "No", g.receipt_url ?? ""])
+        g.reference ?? "", g.reason, g.return_condition ?? "", g.restocked ? "Yes" : "No", g.receipt_url ?? ""])
     }
     const buf = await wb.xlsx.writeBuffer()
     const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }))
@@ -221,8 +228,17 @@ export function RefundsPage({ ctx }: { ctx: DashboardCtx }) {
                                 className="gap-1 bg-orange-700 text-white hover:bg-orange-800"><RotateCcw className="size-3.5" />Refund</Button>
                               <Button size="sm" variant="outline" onClick={() => setDeclining(r.id)}
                                 className="gap-1 border-destructive/30 text-destructive hover:bg-destructive/5"><X className="size-3.5" />Decline</Button>
+                              <Button size="sm" variant="ghost" aria-expanded={chatFor === r.id} onClick={() => setChatFor(chatFor === r.id ? null : r.id)}
+                                className="ml-auto gap-1 text-primary" title="Offer an exchange or ask a question before you decide">
+                                <MessageCircle className="size-3.5" />{chatFor === r.id ? "Hide chat" : "Message buyer"}
+                              </Button>
                             </div>
                           )
+                        )}
+                        {chatFor === r.id && (
+                          <div className="mt-3 rounded-lg border border-border p-2">
+                            <OrderChat orderId={r.order_id} asStore otherParty={buyers[r.order_id]?.name ?? "Buyer"} />
+                          </div>
                         )}
                       </li>
                     )
@@ -245,7 +261,7 @@ export function RefundsPage({ ctx }: { ctx: DashboardCtx }) {
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold">Order {code(g.order_id)} <span className="font-normal text-muted-foreground">· {buyers[g.order_id]?.name ?? "Buyer"}</span></p>
                         <p className="text-xs text-muted-foreground">
-                          {day(g.created_at)} · {METHOD[g.method] ?? g.method}{g.reference ? ` · Ref ${g.reference}` : ""} · {g.reason}{g.restocked ? " · items back to stock" : ""}
+                          {day(g.created_at)} · {METHOD[g.method] ?? g.method}{g.reference ? ` · Ref ${g.reference}` : ""} · {g.reason}{g.return_condition ? ` · ${CONDITION[g.return_condition]}` : ""}{g.restocked ? " · back to stock" : ""}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">

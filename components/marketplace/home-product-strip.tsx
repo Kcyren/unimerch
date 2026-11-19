@@ -1,7 +1,7 @@
 import Link from "next/link"
-import { ChevronRight, Flame, TrendingUp } from "lucide-react"
+import { ChevronRight, Flame, RotateCcw, TrendingUp } from "lucide-react"
 import { createClient } from "@/lib/supabase/server"
-import { findBestSellers, findDeals } from "@/lib/products"
+import { findBestSellers, findDeals, findProducts } from "@/lib/products"
 import { ProductCard, type Product } from "@/components/marketplace/product-card"
 
 /** A titled row of product cards that scrolls sideways, with "See all". Hidden when empty. */
@@ -43,5 +43,22 @@ export async function HomeBestSellers() {
   return (
     <Strip id="home-best-sellers" title="Best sellers" href="/marketplace/search?sort=popular"
       icon={<TrendingUp className="size-5 text-primary" aria-hidden />} note="What other buyers picked up most" products={best} />
+  )
+}
+
+/** Buy again: things the signed-in buyer picked up before that are still sold. Hidden for visitors. */
+export async function HomeBuyAgain() {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return null
+  const { data } = await supabase.from("order_items").select("product_id, orders!inner(buyer_id, status, created_at)")
+    .eq("orders.buyer_id", user.id).eq("orders.status", "completed").not("product_id", "is", null)
+    .order("created_at", { referencedTable: "orders", ascending: false }).limit(60)
+  const ids = [...new Set(((data ?? []) as { product_id: string }[]).map((r) => r.product_id))].slice(0, 12)
+  if (ids.length === 0) return null
+  const products = await findProducts(supabase, { ids, limit: 12 }).catch(() => [])
+  return (
+    <Strip id="home-buy-again" title="Buy again" href="/marketplace/orders?tab=completed"
+      icon={<RotateCcw className="size-5 text-primary" aria-hidden />} note="Things you picked up before" products={products} />
   )
 }

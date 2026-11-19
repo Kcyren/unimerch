@@ -19,6 +19,7 @@ import { getEstimates, getInterestCount } from "@/lib/interest-checks"
 import { ProductDescription } from "@/components/marketplace/product-description"
 import { Clock } from "lucide-react"
 import { untilLabel } from "@/lib/manila-time"
+import { BackInStockButton, SaveProductButton, SizeGuideBox, type SizeGuide } from "@/components/marketplace/product-extras"
 
 const BADGE_STYLES: Record<string, string> = {
   "Available":      "bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30",
@@ -97,6 +98,13 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   const displayPrice = Number(product.price)
   const variations: string[] = Array.isArray(product.variations) ? product.variations : []
   const variants = variantMap?.get(product.id) ?? []
+  // Sold out (every size): buyers can ask to be told when it's back (scripts/84)
+  const soldOut = product.badge !== "Interest Check" && product.badge !== "Pre-Order"
+    && (variants.length ? variants.every((v) => Number(v.stock ?? 0) <= 0) : Number(product.stock ?? 0) <= 0)
+  // The store's size chart (scripts/84; none before it is run)
+  const { data: guideRow } = await supabase.from("products").select("size_guide").eq("id", product.id).maybeSingle()
+    .then((r) => r, () => ({ data: null }))
+  const sizeGuide = ((guideRow as { size_guide?: SizeGuide | null } | null)?.size_guide ?? null)
 
   const relatedProducts = (relatedRows ?? []).map((p) => ({
     id: p.id,
@@ -151,9 +159,11 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
             )}
             {/* Buyers know the pick-up window and the penalty before they buy */}
             {product.badge !== "Interest Check" && <div className="mt-3"><StorePickupRules storeId={product.seller_id} /></div>}
-            <Link href={sellerHref} className="mt-1 block text-sm text-muted-foreground hover:text-primary hover:underline">
-              Sold by {sellerName}
-            </Link>
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+              <Link href={sellerHref} className="text-sm text-muted-foreground hover:text-primary hover:underline">Sold by {sellerName}</Link>
+              <SaveProductButton productId={product.id} signedIn={!!user} />
+            </div>
+            {soldOut && <div className="mt-3"><BackInStockButton productId={product.id} signedIn={!!user} /></div>}
           </div>
         }
         details={
@@ -164,6 +174,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
             {product.description && (
               <ProductDescription text={product.description} />
             )}
+            <SizeGuideBox guide={sizeGuide} />
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <span>Category:</span>
               <Badge variant="secondary">{product.category}</Badge>

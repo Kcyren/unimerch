@@ -7,6 +7,7 @@ import { AlertTriangle, Boxes, Handshake, PackageX, Search, Truck, TrendingDown 
 import { StockControl } from "@/components/store/stock-control"
 import { BranchRequestsList, BranchStockActions, type BranchRequest } from "@/components/store/branch-requests"
 import { LOW_STOCK, StockList, type StockItem } from "@/components/store/stock-list"
+import { LowStockLevel } from "@/components/store/low-stock-level"
 import { ProductThumb } from "@/components/ui/product-thumb"
 import { formatDateTime } from "@/lib/admin"
 import { MODULES, type DashboardCtx } from "@/lib/modules"
@@ -52,13 +53,16 @@ export async function InventoryPage({ ctx, view, filter, q }: { ctx: DashboardCt
   if (!variantsByProduct) throw new Error("Could not load product variants for inventory.")
   const movements = (movementsRes.data ?? []) as Movement[]
   const totalUnits = products.reduce((n, p) => n + p.stock, 0)
-  const low = products.filter((p) => p.stock > 0 && p.stock <= LOW_STOCK).length
+  // The store's own low-stock level (scripts/84); the old fixed level before it is run
+  const { data: levelRow, error: levelError } = await supabase.from("seller_profiles").select("low_stock_at").eq("id", ctx.storeId ?? "").maybeSingle()
+  const lowAt = levelError ? LOW_STOCK : Number((levelRow as { low_stock_at?: number } | null)?.low_stock_at ?? LOW_STOCK)
+  const low = products.filter((p) => p.stock > 0 && p.stock <= lowAt).length
   const out = products.filter((p) => p.stock === 0 && p.badge !== "Pre-Order").length
   const soldRecently = movements.filter((m) => m.reason === "sale").reduce((n, m) => n - m.change, 0)
 
   const stats: Stat[] = [
     { label: "Units in stock", value: totalUnits, icon: Boxes, hint: `${products.length} products`, accent: "primary" },
-    { label: "Low stock", value: low, icon: AlertTriangle, hint: `${LOW_STOCK} or fewer left`, accent: "gold" },
+    { label: "Low stock", value: low, icon: AlertTriangle, hint: `${lowAt} or fewer left`, accent: "gold" },
     { label: "Out of stock", value: out, icon: PackageX, hint: "Buyers can't order", accent: "red" },
     { label: "Recently sold", value: soldRecently, icon: TrendingDown, hint: "Units in latest changes", accent: "green" },
   ]
@@ -66,7 +70,7 @@ export async function InventoryPage({ ctx, view, filter, q }: { ctx: DashboardCt
   // Stock view: filter (all / low / out) and search
   const query = (q ?? "").trim().toLowerCase()
   const items: StockItem[] = products
-    .filter((p) => (filter === "low" ? p.stock > 0 && p.stock <= LOW_STOCK : filter === "out" ? p.stock === 0 : true))
+    .filter((p) => (filter === "low" ? p.stock > 0 && p.stock <= lowAt : filter === "out" ? p.stock === 0 : true))
     .filter((p) => !query || p.name.toLowerCase().includes(query))
     .map((p) => ({
       id: p.id, name: p.name, image: p.image_url, stock: p.stock, royalty: (p as { royalty_percentage?: number | null }).royalty_percentage ?? null,
@@ -95,6 +99,7 @@ export async function InventoryPage({ ctx, view, filter, q }: { ctx: DashboardCt
           </Callout>
         )}
         <StatGrid stats={stats} />
+        {!levelError && ctx.storeId && <LowStockLevel storeId={ctx.storeId} level={lowAt} />}
 
         <TabLinks tabs={[
           { href: base, label: "Stock", active: tab === "stock" },
@@ -125,7 +130,7 @@ export async function InventoryPage({ ctx, view, filter, q }: { ctx: DashboardCt
                 ? <Link href={supplyHref} className="text-xs font-semibold text-primary hover:underline">Order stock from Main →</Link>
                 : <StockControl module={ctx.module} productId={p.id} variantId={v?.id} current={v?.stock ?? p.stock}
                     product={{ name: p.name, image: v?.imageUrl ?? p.image, size: v?.name ?? null }} />}
-            /> : <StockList items={items}
+            /> : <StockList items={items} lowAt={lowAt}
               empty={products.length === 0 ? "No products yet. Add one in Products." : "No products match."}
               action={(p, s) => {
                 const product = { name: p.name, image: p.image, size: s?.name ?? null }

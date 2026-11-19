@@ -15,6 +15,14 @@ export type RefundPrefill = { requestId: string; reason: string; items: { order_
 
 const REASONS = ["Not to the buyer's liking", "Wrong size", "Defective", "Out of stock", "Buyer cancelled"]
 const METHODS = [["cash", "Cash"], ["gcash", "GCash"], ["bank", "Bank transfer"]] as const
+/** What the buyer brought back (scripts/83): damaged items don't go back to stock */
+type Back = "none" | "unused" | "opened" | "damaged"
+const BACK: [Back, string, string][] = [
+  ["none", "Not picked up yet", "Items stay in stock"],
+  ["unused", "Unused", "Back to stock"],
+  ["opened", "Opened", "Back to stock"],
+  ["damaged", "Damaged", "Not put back"],
+]
 const peso = (n: number) => `₱${n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
 
 /**
@@ -37,7 +45,7 @@ export function RefundDialog({ orderId, open, onClose, onDone, prefill }: {
   const [reason, setReason] = useState("")
   const [reference, setReference] = useState("")
   const [file, setFile] = useState<File | null>(null)
-  const [restock, setRestock] = useState(true)
+  const [back, setBack] = useState<Back | null>(null)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -54,6 +62,7 @@ export function RefundDialog({ orderId, open, onClose, onDone, prefill }: {
       setItems(((it.data ?? []) as Item[]).map((x) => ({ ...x, unit_price: Number(x.unit_price) })))
       setPast(((r.data ?? []) as Refund[]).map((x) => ({ ...x, amount: Number(x.amount) })))
       setMethod(row.payment_method === "gcash" ? "gcash" : row.payment_method === "bank" ? "bank" : "cash")
+      setBack(row.status === "completed" ? "unused" : "none")
       if (prefill) {
         setReason(prefill.reason)
         if (prefill.items.length) { setMode("partial"); setQty(Object.fromEntries(prefill.items.map((p) => [p.order_item_id, p.qty]))) }
@@ -87,10 +96,14 @@ export function RefundDialog({ orderId, open, onClose, onDone, prefill }: {
       receipt = supabase.storage.from("order-receipts").getPublicUrl(path).data.publicUrl
     }
     const given = mode === "full" ? [] : Object.entries(qty).filter(([, q]) => q > 0).map(([order_item_id, q]) => ({ order_item_id, qty: q }))
-    const { error: err } = await supabase.rpc("record_refund", {
+    const came = back ?? "none"
+    const { data: refundId, error: err } = await supabase.rpc("record_refund", {
       p_order: orderId, p_amount: Math.round(value * 100) / 100, p_reason: reason.trim(), p_method: method,
-      p_reference: reference.trim() || null, p_receipt: receipt, p_items: given, p_restock: restock, p_request: prefill?.requestId ?? null,
+      p_reference: reference.trim() || null, p_receipt: receipt, p_items: given, p_restock: came !== "damaged", p_request: prefill?.requestId ?? null,
     })
+    if (!err && came !== "none" && refundId) {
+      await supabase.rpc("set_refund_condition", { p_refund: refundId, p_condition: came }).then(() => {}, () => {}) // before scripts/83: skipped
+    }
     setBusy(false)
     if (err) { setError(err.message); return }
     toast({ title: `${peso(value)} refunded`, description: "The buyer was notified. It no longer counts in your sales.", variant: "success" })
@@ -191,10 +204,20 @@ export function RefundDialog({ orderId, open, onClose, onDone, prefill }: {
                 <span className="underline underline-offset-2">{file ? file.name : "Attach the refund receipt (optional)"}</span>
                 <input type="file" accept="image/*" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
               </label>
-              <label className="flex items-start gap-2 text-xs">
-                <input type="checkbox" checked={restock} onChange={(e) => setRestock(e.target.checked)} className="mt-0.5 size-4" />
-                Put the items given back into stock
-              </label>
+              <fieldset>
+                <legend className="mb-1.5 text-xs font-semibold">What came back?</legend>
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                  {BACK.map(([v, label, hint]) => (
+                    <label key={v} className={cn("flex cursor-pointer flex-col rounded-lg border px-2.5 py-1.5 text-xs transition-colors",
+                      back === v ? (v === "damaged" ? "border-destructive bg-destructive/5" : "border-primary bg-primary/5") : "border-border hover:bg-muted/50")}>
+                      <span className="flex items-center gap-1.5 font-semibold">
+                        <input type="radio" name="came-back" checked={back === v} onChange={() => setBack(v)} className="size-3.5" />{label}
+                      </span>
+                      <span className="pl-5 text-[11px] text-muted-foreground">{hint}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
             </>
           )}
 

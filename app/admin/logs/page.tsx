@@ -22,6 +22,7 @@ const CATEGORIES = [
   { key: "account",      label: "Account Status" },
   { key: "identity",     label: "Identity Changes" },
   { key: "email",        label: "Email Changes" },
+  { key: "reviews",      label: "Review Moderation" },
 ] as const
 type CategoryKey = (typeof CATEGORIES)[number]["key"]
 
@@ -55,7 +56,7 @@ export default async function ActivityLogsPage({ searchParams }: { searchParams:
   const supabase = await createClient()
 
   const auditFilters = ACCOUNT_ACTIONS.filter((a) => want(a.category)).map((a) => a.filter)
-  const [audit, signups, requests] = await Promise.all([
+  const [audit, signups, requests, moderation] = await Promise.all([
     auditFilters.length
       ? supabase.from("verification_audit_log")
           .select("id, actor_id, user_id, request_id, action, reason, created_at")
@@ -68,6 +69,10 @@ export default async function ActivityLogsPage({ searchParams }: { searchParams:
       : null,
     want("submitted")
       ? supabase.from("verification_requests").select("id, user_id, created_at").order("created_at", { ascending: false }).limit(LIMIT)
+      : null,
+    // Reported, hidden, kept and restored reviews (scripts/84)
+    want("reviews")
+      ? supabase.from("activity_log").select("id, kind, actor_id, summary, created_at").like("kind", "review_%").order("created_at", { ascending: false }).limit(LIMIT)
       : null,
   ])
 
@@ -103,6 +108,16 @@ export default async function ActivityLogsPage({ searchParams }: { searchParams:
       requestId: r.id,
       details: null,
     })),
+    ...((moderation?.data ?? []) as { id: string; kind: string; actor_id: string | null; summary: string; created_at: string }[]).map((l): Entry => ({
+      id: `review-${l.id}`,
+      at: l.created_at,
+      category: "reviews",
+      action: ({ review_reported: "Review reported by store", review_hidden: "Review hidden", review_kept: "Review kept", review_restored: "Review restored" } as Record<string, string>)[l.kind] ?? l.kind,
+      actorId: l.actor_id,
+      userId: null,
+      requestId: null,
+      details: l.summary,
+    })),
   ]
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, LIMIT)
@@ -112,7 +127,7 @@ export default async function ActivityLogsPage({ searchParams }: { searchParams:
 
   return (
     <ManagementShell ctx={ctx}>
-      <PageHeading title="Activity Logs" description="User account activity — new accounts, verification requests and the decisions made on them, account status and login-email changes." />
+      <PageHeading title="Activity Logs" description="User account activity — new accounts, verification requests and the decisions made on them, account status and login-email changes, and review moderation." />
 
       <div className="mt-5 flex flex-wrap gap-2">
         {CATEGORIES.map((c) => (

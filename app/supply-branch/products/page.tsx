@@ -10,6 +10,7 @@ import { Package, Clock, CheckCircle2, XCircle, AlertTriangle, FilePenLine } fro
 import { deleteProduct, publishDraft } from "@/app/seller/products/actions"
 import { ActionForm } from "@/components/ui/action-form"
 import { EditVariantsButton } from "@/components/seller/edit-variants-button"
+import { SizeGuideButton } from "@/components/seller/size-guide-button"
 import { EditProductButton } from "@/components/seller/edit-product-button"
 import { RequestDeleteButton } from "@/components/seller/request-delete-button"
 import { draftPriceSummary, loadVariants, priceRangeLabel } from "@/lib/variants"
@@ -118,6 +119,7 @@ export default async function CashierProductsPage({ searchParams }: { searchPara
                       <EditProductButton product={product} pendingEdit={pendingEdits.get(product.id) ?? null} storeId={sellerId} module="cashier" />
                       <EditVariantsButton productId={product.id} status={product.status} productName={product.name} productImage={product.image_url} productImages={Array.isArray(product.images) ? product.images.filter((url: unknown): url is string => typeof url === "string" && !!url) : []} storeId={sellerId} module="cashier" preOrder={product.badge === "Pre-Order"}
                         basePrice={Number(product.price)} legacySizes={Array.isArray(product.variations) ? product.variations : []} />
+                      {"size_guide" in product && product.badge !== "Interest Check" && <SizeGuideButton productId={product.id} productName={product.name} guide={product.size_guide ?? null} />}
                       {product.status === "draft" && (
                         <ActionForm action={publishDraft.bind(null, product.id, "cashier")}>
                           <button type="submit" className="mt-1.5 w-full rounded-lg border border-primary/20 bg-primary/8 py-1 text-[10px] font-semibold text-primary hover:bg-primary/15">Submit for review</button>

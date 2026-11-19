@@ -19,6 +19,9 @@ export async function getNavBadges(dashboardId: string): Promise<Record<string, 
     if (dash?.module === "verification") {
       const { count } = await supabase.from("buyer_access_requests").select("id", { count: "exact", head: true }).eq("status", "pending")
       if (count) badges.users = (Number(badges.users) || 0) + count
+      // Reviews stores reported, waiting for a decision (scripts/83)
+      const { count: reviews } = await supabase.from("review_reports").select("id", { count: "exact", head: true }).eq("status", "open")
+      if (reviews) badges["review-reports"] = reviews
     }
     // Stores: buyers' refund requests waiting on the Refunds page (scripts/81)
     if (dash?.store_id) {

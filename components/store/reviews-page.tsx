@@ -1,7 +1,8 @@
 "use client"
 
 import { startTransition, useCallback, useEffect, useMemo, useState } from "react"
-import { Loader2, MessageSquareReply, MessageSquareText, Pencil, Star, Store, Trash2 } from "lucide-react"
+import { EyeOff, Flag, Loader2, MessageSquareReply, MessageSquareText, Pencil, Star, Store, Trash2 } from "lucide-react"
+import { Dialog } from "@/components/ui/dialog"
 import { ManagementShell } from "@/components/management/management-shell"
 import { PageHeading } from "@/components/management/dashboard-ui"
 import { Button } from "@/components/ui/button"
@@ -17,10 +18,15 @@ import type { DashboardCtx } from "@/lib/modules"
 type Review = {
   id: string; product_id: string; order_id: string; rating: number; comment: string | null; images: string[] | null
   seller_reply: string | null; seller_replied_at: string | null; created_at: string
+  hidden_at?: string | null; hidden_reason?: string | null // scripts/83
 }
 type Product = { id: string; name: string; image_url: string | null }
 type Filter = "all" | "reply" | 1 | 2 | 3 | 4 | 5
 
+const REPORT_REASONS = [
+  ["abusive", "Abusive or offensive"], ["fake", "Fake (not a real buyer experience)"], ["not_about_item", "Not about the item"],
+  ["personal_info", "Shares personal information"], ["other", "Other"],
+] as const
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "Asia/Manila" })
 const avgOf = (list: Review[]) => (list.length ? list.reduce((n, r) => n + r.rating, 0) / list.length : 0)
 
@@ -37,14 +43,19 @@ export function ReviewsPage({ ctx }: { ctx: DashboardCtx }) {
   const [filter, setFilter] = useState<Filter>("all")
   const [showAllProducts, setShowAllProducts] = useState(false)
   const [missing, setMissing] = useState<string | null>(null)
+  // Reviews this store reported, waiting for the Verification Admin (scripts/83; null = not set up)
+  const [reported, setReported] = useState<Set<string> | null>(null)
 
   const load = useCallback(async () => {
     const supabase = createClient()
-    const { data, error } = await supabase.from("product_reviews")
-      .select("id, product_id, order_id, rating, comment, images, seller_reply, seller_replied_at, created_at")
-      .eq("seller_id", storeId).order("created_at", { ascending: false }).limit(1000)
+    const cols = "id, product_id, order_id, rating, comment, images, seller_reply, seller_replied_at, created_at"
+    const q = (c: string) => supabase.from("product_reviews").select(c).eq("seller_id", storeId).order("created_at", { ascending: false }).limit(1000)
+    let { data, error } = await q(`${cols}, hidden_at, hidden_reason`)
+    if (error && /hidden_/.test(error.message)) ({ data, error } = await q(cols))
+    const { data: reps, error: repErr } = await supabase.from("review_reports").select("review_id").eq("store_id", storeId).eq("status", "open")
+    setReported(repErr ? null : new Set(((reps ?? []) as { review_id: string }[]).map((r) => r.review_id)))
     if (error) { setMissing(/seller_reply|images/.test(error.message) ? "Run scripts/82_reviews_refund_rules.sql in Supabase to turn on review photos and replies." : error.message); setReviews([]); return }
-    const rows = (data ?? []) as Review[]
+    const rows = (data ?? []) as unknown as Review[]
     setReviews(rows)
     const ids = [...new Set(rows.map((r) => r.product_id))]
     if (ids.length) {
@@ -55,7 +66,9 @@ export function ReviewsPage({ ctx }: { ctx: DashboardCtx }) {
   }, [storeId, ctx.module])
   useEffect(() => { startTransition(() => { load() }) }, [load])
 
-  const all = useMemo(() => reviews ?? [], [reviews])
+  // Hidden reviews (by the admin) are listed but don't count in the averages
+  const all = useMemo(() => (reviews ?? []).filter((r) => !r.hidden_at), [reviews])
+  const listed = useMemo(() => reviews ?? [], [reviews])
   const byProduct = useMemo(() => {
     const m = new Map<string, Review[]>()
     for (const r of all) m.set(r.product_id, [...(m.get(r.product_id) ?? []), r])
@@ -63,9 +76,9 @@ export function ReviewsPage({ ctx }: { ctx: DashboardCtx }) {
       .map(([id, list]) => ({ id, list, avg: avgOf(list), waiting: list.filter((r) => !r.seller_reply).length }))
       .sort((a, b) => b.waiting - a.waiting || b.list.length - a.list.length)
   }, [all])
-  const scoped = product ? all.filter((r) => r.product_id === product) : all
-  const shown = scoped.filter((r) => filter === "all" ? true : filter === "reply" ? !r.seller_reply : r.rating === filter)
-  const waiting = scoped.filter((r) => !r.seller_reply).length
+  const scoped = product ? listed.filter((r) => r.product_id === product) : listed
+  const shown = scoped.filter((r) => filter === "all" ? true : filter === "reply" ? !r.seller_reply && !r.hidden_at : r.rating === filter)
+  const waiting = scoped.filter((r) => !r.seller_reply && !r.hidden_at).length
   const productRows = showAllProducts ? byProduct : byProduct.slice(0, 6)
 
   function replaced(id: string, reply: string | null) {
@@ -80,7 +93,7 @@ export function ReviewsPage({ ctx }: { ctx: DashboardCtx }) {
         <div className="flex justify-center py-10"><Loader2 className="size-5 animate-spin text-primary" /></div>
       ) : missing ? (
         <p className="mt-6 rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{missing}</p>
-      ) : all.length === 0 ? (
+      ) : listed.length === 0 ? (
         <div className="mt-6 flex items-center gap-3 rounded-2xl border border-dashed border-border bg-card p-6 text-sm text-muted-foreground">
           <MessageSquareText className="size-5 shrink-0 text-muted-foreground/50" />
           No reviews yet. Buyers can rate an item after they pick up their order.
@@ -156,7 +169,9 @@ export function ReviewsPage({ ctx }: { ctx: DashboardCtx }) {
             <ul className="mt-3 space-y-2.5">
               {shown.map((r) => (
                 <ReviewCard key={r.id} review={r} name={names[r.id] ?? "Buyer"} productName={product ? null : products.get(r.product_id)?.name ?? null}
-                  storeName={ctx.dashboardName} onSaved={replaced} />
+                  storeName={ctx.dashboardName} onSaved={replaced}
+                  report={reported === null ? null : reported.has(r.id) ? "open" : "none"}
+                  onReported={() => setReported((cur) => new Set(cur ?? []).add(r.id))} />
               ))}
             </ul>
           )}
@@ -166,12 +181,27 @@ export function ReviewsPage({ ctx }: { ctx: DashboardCtx }) {
   )
 }
 
-function ReviewCard({ review: r, name, productName, storeName, onSaved }: {
+function ReviewCard({ review: r, name, productName, storeName, onSaved, report, onReported }: {
   review: Review; name: string; productName: string | null; storeName: string; onSaved: (id: string, reply: string | null) => void
+  report: "none" | "open" | null; onReported: () => void
 }) {
   const [editing, setEditing] = useState(false)
   const [text, setText] = useState(r.seller_reply ?? "")
   const [busy, setBusy] = useState(false)
+  const [reporting, setReporting] = useState(false)
+  const [reason, setReason] = useState<string>("")
+  const [details, setDetails] = useState("")
+  const [reportError, setReportError] = useState<string | null>(null)
+  async function sendReport() {
+    setReportError(null)
+    if (!reason) { setReportError("Choose a reason."); return }
+    setBusy(true)
+    const { error } = await createClient().rpc("report_review", { p_review: r.id, p_reason: reason, p_details: details.trim() || null })
+    setBusy(false)
+    if (error) { setReportError(error.message); return }
+    setReporting(false); onReported()
+    toast({ title: "Review reported", description: "The admin will check it. You'll be notified of the decision.", variant: "success" })
+  }
 
   async function save(reply: string) {
     setBusy(true)
@@ -190,11 +220,14 @@ function ReviewCard({ review: r, name, productName, storeName, onSaved }: {
         <Stars value={r.rating} size="xs" />
         <span className="font-medium">{name}</span>
         <span className="text-xs text-muted-foreground">· {day(r.created_at)} · Order #{r.order_id.slice(0, 8).toUpperCase()}</span>
-        {!r.seller_reply && <span className="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900 dark:bg-amber-500/15 dark:text-amber-200">Needs reply</span>}
+        {r.hidden_at ? <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground"><EyeOff className="size-3" />Hidden by admin</span>
+          : report === "open" ? <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground"><Flag className="size-3" />Reported · waiting for admin</span>
+          : !r.seller_reply && <span className="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900 dark:bg-amber-500/15 dark:text-amber-200">Needs reply</span>}
       </div>
       {productName && <p className="mt-0.5 text-xs text-muted-foreground">{productName}</p>}
       {r.comment ? <p className="mt-1.5 whitespace-pre-line">{r.comment}</p> : <p className="mt-1.5 text-xs italic text-muted-foreground">No comment, stars only.</p>}
       <ReviewPhotos urls={r.images ?? []} alt={`${name}'s photo`} className="mt-2" />
+      {r.hidden_at && <p className="mt-2 text-xs text-muted-foreground">Not shown to buyers and not counted in your rating. Reason: {r.hidden_reason ?? "—"}</p>}
 
       {editing ? (
         <div className="mt-3 space-y-2">
@@ -218,8 +251,39 @@ function ReviewCard({ review: r, name, productName, storeName, onSaved }: {
           </div>
           <p className="mt-0.5 whitespace-pre-line text-muted-foreground">{r.seller_reply}</p>
         </div>
-      ) : (
-        <Button size="sm" variant="outline" onClick={() => setEditing(true)} className="mt-3 gap-1.5"><MessageSquareReply className="size-3.5" />Reply</Button>
+      ) : r.hidden_at ? null : (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="outline" onClick={() => setEditing(true)} className="gap-1.5"><MessageSquareReply className="size-3.5" />Reply</Button>
+          {report === "none" && (
+            <Button size="sm" variant="ghost" onClick={() => setReporting(true)} className="ml-auto h-8 gap-1 px-2.5 text-xs text-muted-foreground hover:text-destructive"
+              title="Abusive, fake or not about the item? The admin checks and decides.">
+              <Flag className="size-3.5" />Report
+            </Button>
+          )}
+        </div>
+      )}
+      {reporting && (
+        <Dialog open onClose={() => setReporting(false)} title="Report this review"
+          description="Only for reviews that break the rules. Honest bad reviews stay up. The Verification Admin checks it and decides." size="sm"
+          footer={
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setReporting(false)}>Cancel</Button>
+              <Button type="button" disabled={busy} onClick={sendReport} className="gap-1.5">{busy && <Loader2 className="size-4 animate-spin" />}Send report</Button>
+            </div>
+          }>
+          <fieldset className="space-y-1.5 text-sm">
+            <legend className="mb-1 text-xs font-semibold">What&apos;s wrong with it?</legend>
+            {REPORT_REASONS.map(([v, label]) => (
+              <label key={v} className="flex cursor-pointer items-center gap-2">
+                <input type="radio" name={`report-${r.id}`} checked={reason === v} onChange={() => setReason(v)} className="size-4" />{label}
+              </label>
+            ))}
+          </fieldset>
+          <textarea value={details} onChange={(e) => setDetails(e.target.value)} maxLength={300} rows={2} aria-label="Details"
+            placeholder="Details for the admin (optional)"
+            className="mt-3 w-full resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20" />
+          {reportError && <p role="alert" className="mt-2 text-xs text-destructive">{reportError}</p>}
+        </Dialog>
       )}
     </li>
   )

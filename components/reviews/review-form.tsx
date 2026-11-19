@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { BadgeCheck, Camera, Clock, Loader2, Pencil, Star, Store, X } from "lucide-react"
+import { BadgeCheck, Camera, Clock, EyeOff, Loader2, Pencil, Star, Store, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
@@ -11,7 +11,7 @@ import { ReviewPhotos } from "./review-photos"
 
 const LABELS = ["", "Poor", "Fair", "Good", "Very good", "Excellent"]
 const MAX_PHOTOS = 3
-type Review = { id: string; rating: number; comment: string | null; images?: string[] | null; seller_reply?: string | null }
+type Review = { id: string; rating: number; comment: string | null; images?: string[] | null; seller_reply?: string | null; hidden_at?: string | null; hidden_reason?: string | null }
 
 /**
  * Rate one item of a completed order, with up to 3 photos as proof (scripts/26, 82). Only verified
@@ -44,6 +44,9 @@ export function ReviewForm({ orderId, productId, sellerId, productName, refundPe
       }
       if (err) { setError(err.message.includes("product_reviews") ? "Reviews aren't set up yet. Run scripts/26_reviews_banners_cart.sql." : err.message); setExisting(null); return }
       setExisting(data)
+      // Hidden by the admin (scripts/83): the buyer is told why
+      if (data) supabase.from("product_reviews").select("hidden_at, hidden_reason").eq("id", data.id).maybeSingle()
+        .then(({ data: h }) => { if (h?.hidden_at) setExisting((cur) => cur && { ...cur, hidden_at: h.hidden_at as string, hidden_reason: (h.hidden_reason as string | null) ?? null }) }, () => {})
       if (data) { setRating(data.rating); setComment(data.comment ?? ""); setPhotos(data.images ?? []) }
     })
   }, [orderId, productId])
@@ -97,6 +100,11 @@ export function ReviewForm({ orderId, productId, sellerId, productName, refundPe
         </div>
         {existing.comment && <p className="mt-1.5 whitespace-pre-line text-muted-foreground">{existing.comment}</p>}
         <ReviewPhotos urls={existing.images ?? []} alt={`Your photo of ${productName}`} className="mt-2" />
+        {existing.hidden_at && (
+          <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-destructive/5 px-3 py-2 text-xs text-destructive">
+            <EyeOff className="mt-0.5 size-3.5 shrink-0" />Hidden by the admin: {existing.hidden_reason ?? "it breaks the review rules"}. Only you can see it.
+          </p>
+        )}
         {existing.seller_reply && (
           <div className="mt-2 rounded-lg border-l-2 border-primary/40 bg-card px-3 py-2 text-xs">
             <p className="flex items-center gap-1 font-semibold"><Store className="size-3.5 text-primary" />Shop&apos;s reply</p>
