@@ -105,7 +105,7 @@ test("the pick-up report counts the period; the list stays on the phone when the
   await expect(page.getByRole("status").filter({ hasText: /offline/i })).toBeHidden({ timeout: 20_000 })
 })
 
-test("an I.D. photo sent with an order is deleted 30 days after the order closes", async ({ page }) => {
+test("an I.D. photo sent with an order is deleted 30 days after the order closes", async ({ page, browser }) => {
   await signIn(page, "BUYER")
   const id = await placeWalkInOrder(page)
   const o = await order(id)
@@ -120,8 +120,9 @@ test("an I.D. photo sent with an order is deleted 30 days after the order closes
   await db(`orders?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ status: "completed", buyer_id_path: path, picked_up_at: new Date(Date.now() - 40 * 86_400_000).toISOString() }) })
 
   // The store opens Pick-ups: the clean-up runs
-  await signIn(page, "SELLER")
-  await page.goto("/seller/pickups")
+  const seller = await browser.newPage() // a separate sign-in (this page is the buyer)
+  await signIn(seller, "SELLER")
+  await seller.goto("/seller/pickups")
   await expect.poll(async () => (await order(id)).buyer_id_path, { timeout: 30_000 }).toBeNull()
   const left = await fetch(`${url}/storage/v1/object/preorder-ids/${path}`, { headers: { apikey: key, Authorization: `Bearer ${key}` } })
   expect(left.status).not.toBe(200)
