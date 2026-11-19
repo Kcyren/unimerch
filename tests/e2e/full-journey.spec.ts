@@ -213,6 +213,8 @@ test("a new account becomes an organization's Main Admin and sells its first pro
     await card.getByRole("button", { name: /paid — prepare items/i }).click()
     await expect(card.getByRole("button", { name: /mark ready for pick up/i })).toBeVisible()
     await card.getByRole("button", { name: /mark ready for pick up/i }).click()
+    // Wait until the click is saved: opening the page again too early cancels it
+    await expect.poll(async () => (await db(`orders?id=eq.${orderId}&select=status`))[0].status, { timeout: 20_000 }).toBe("ready_for_pickup")
     card = await findCard()
     await card.getByRole("button", { name: /picked up · complete/i }).click()
 
