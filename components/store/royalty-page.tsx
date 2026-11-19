@@ -44,13 +44,16 @@ export async function RoyaltyPage({ ctx }: { ctx: DashboardCtx }) {
   const isOffice = ctx.module === "supply_office"
 
   const historicalOnly = isOffice || (ctx.module === "seller" && ctx.royaltyOrganization === false)
-  const [linesRes, remittancesRes, rate] = await Promise.all([
+  const [linesRes, remittancesRes, rate, creditsRes] = await Promise.all([
     supabase.rpc("royalty_lines", { p_store: storeId }),
     supabase.from("royalty_remittances")
       .select("id, amount, items_count, period_start, period_end, breakdown, method, reference_number, status, bao_note, created_at, reviewed_at")
       .eq("store_id", storeId).order("created_at", { ascending: false }).limit(30),
     historicalOnly ? Promise.resolve(null) : getGlobalRoyaltyPercentage(),
+    // Royalty on money refunded since the last remittance (scripts/81): taken off the next one
+    supabase.from("royalty_credits").select("amount").eq("store_id", storeId).is("applied_remittance_id", null),
   ])
+  const credits = creditsRes.error ? 0 : (creditsRes.data ?? []).reduce((n, c) => n + Number(c.amount), 0)
 
   // Database not updated yet (scripts/32_performance.sql adds remittances)
   if (linesRes.error) {
@@ -83,10 +86,10 @@ export async function RoyaltyPage({ ctx }: { ctx: DashboardCtx }) {
   const sum = (ls: Line[]) => ls.reduce((s, l) => s + Number(l.royalty_amount) * l.quantity, 0)
   const pending = remittances.find((r) => r.status === "pending")
   const approvedTotal = remittances.filter((r) => r.status === "approved").reduce((s, r) => s + Number(r.amount), 0)
-  const balance = sum(remittable)
+  const balance = Math.max(0, sum(remittable) - credits)
 
   const stats: Stat[] = [
-    { label: "Royalty to remit", value: peso(balance), icon: Coins, hint: `${remittable.length} paid sale line${remittable.length === 1 ? "" : "s"}`, accent: "gold" },
+    { label: "Royalty to remit", value: peso(balance), icon: Coins, hint: `${remittable.length} paid sale line${remittable.length === 1 ? "" : "s"}${credits > 0 ? ` · −${peso(credits)} credit for refunds` : ""}`, accent: "gold" },
     { label: "Not yet remittable", value: peso(sum(notYetPaid)), icon: Hourglass, hint: "Orders awaiting payment", accent: "primary" },
     { label: "Remitted (approved)", value: peso(approvedTotal), icon: Send, hint: pending ? `${peso(Number(pending.amount))} waiting for BAO` : "Approved by BAO", accent: "green" },
     ...(!historicalOnly ? [{ label: "Current royalty rate", value: `${rate}%`, icon: Percent, hint: "Set by BAO", accent: "primary" as const }] : []),

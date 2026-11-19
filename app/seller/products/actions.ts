@@ -83,6 +83,20 @@ async function addProductImpl(formData: FormData) {
   const supplyOfficeCollab = mod === "seller" && hasLogo && formData.get("supply_office_collab") === "true"
   const preorderLimit = parsePreorderLimit(formData.get("preorder_limit"))
   const maxPerBuyer = parseMaxPerBuyer(formData.get("max_per_buyer"))
+  // Interest Check: an estimated price range (scripts/81)
+  const est = (key: string) => {
+    const v = String(formData.get(key) ?? "").trim()
+    if (!v) return null
+    const n = Number(v)
+    if (!Number.isFinite(n) || n < 0) throw new Error("Enter the estimated price as a number.")
+    return Math.round(n * 100) / 100
+  }
+  const estMin = interest ? est("est_price_min") : null
+  const estMax = interest ? est("est_price_max") : null
+  if (estMin != null && estMax != null && estMin > estMax) throw new Error("The lowest estimated price can't be more than the highest.")
+  const estimate: { est_price_min?: number | null; est_price_max?: number | null; est_price_note?: string | null } = estMin != null || estMax != null
+    ? { est_price_min: estMin ?? estMax, est_price_max: estMax ?? estMin, est_price_note: String(formData.get("est_price_note") ?? "").trim().slice(0, 200) || null }
+    : {}
 
   if (!name?.trim()) throw new Error("Product name is required.")
   if (!draft && !interest && (!Number.isFinite(price) || price < 0.01)) throw new Error("Enter a price of at least ₱0.01 for every variant.")
@@ -107,6 +121,7 @@ async function addProductImpl(formData: FormData) {
     ...(supplyOfficeCollab ? { supply_office_collab: true } : {}),
     ...(badge === "Pre-Order" && preorderLimit ? { preorder_limit: preorderLimit } : {}),
     ...(!interest && maxPerBuyer ? { max_per_buyer: maxPerBuyer } : {}),
+    ...estimate,
   }
   let { data: created, error } = await supabase.from("products").insert({ ...row, payment_modes: paymentModes }).select("id").single()
   if (error && /supply_office_collab/.test(error.message)) {
@@ -114,6 +129,7 @@ async function addProductImpl(formData: FormData) {
   }
   if (error && /preorder_limit/.test(error.message)) throw new Error(NEEDS_SCRIPT_48)
   if (error && /max_per_buyer/.test(error.message)) throw new Error(NEEDS_SCRIPT_55)
+  if (error && /est_price/.test(error.message)) throw new Error("Estimated prices need scripts/81_refunds_deals.sql. Ask the admin to run it in Supabase, or leave the estimate empty.")
   if (error && /payment_modes/.test(error.message)) {
     if (paymentModes.length < 2) throw new Error("Payment modes need scripts/27_variant_prices_payment_modes.sql. Ask the admin to run it in Supabase.")
     ;({ data: created, error } = await supabase.from("products").insert(row).select("id").single()) // database without scripts/27 yet

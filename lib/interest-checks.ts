@@ -4,7 +4,22 @@ import type { Product } from "@/components/marketplace/product-card"
 
 type Supabase = Awaited<ReturnType<typeof createClient>>
 
-export type InterestCheck = Product & { interested: number | null; mine: boolean }
+/** The seller's estimated price range (scripts/81): not a price, only an estimate */
+export type PriceEstimate = { min: number; max: number; note: string | null }
+export type InterestCheck = Product & { interested: number | null; mine: boolean; estimate: PriceEstimate | null }
+
+/** "Est. ₱120 – ₱180" (or one value) */
+export const estimateLabel = (e: PriceEstimate) =>
+  `Est. ₱${e.min.toLocaleString()}${e.max > e.min ? ` – ₱${e.max.toLocaleString()}` : ""}`
+
+/** Estimated price ranges of these products (empty before scripts/81) */
+export async function getEstimates(supabase: Supabase, ids: string[]): Promise<Map<string, PriceEstimate>> {
+  if (ids.length === 0) return new Map()
+  const { data, error } = await supabase.from("products").select("id, est_price_min, est_price_max, est_price_note").in("id", ids).not("est_price_min", "is", null)
+  if (error) return new Map()
+  return new Map(((data ?? []) as { id: string; est_price_min: number; est_price_max: number | null; est_price_note: string | null }[])
+    .map((r) => [r.id, { min: Number(r.est_price_min), max: Number(r.est_price_max ?? r.est_price_min), note: r.est_price_note }]))
+}
 
 /**
  * Open Interest Checks (sellers asking "would you buy this?"), with how many people are interested
@@ -14,15 +29,16 @@ export async function getInterestChecks(supabase: Supabase, userId: string | nul
   const products = await findProducts(supabase, { badge: "Interest Check", limit })
   if (products.length === 0) return []
   const ids = products.map((p) => p.id)
-  const [counts, mine] = await Promise.all([
+  const [counts, mine, estimates] = await Promise.all([
     supabase.rpc("interest_counts", { p_products: ids }),
     userId
       ? supabase.from("product_interests").select("product_id").eq("user_id", userId).in("product_id", ids)
       : Promise.resolve({ data: [] as { product_id: string }[] }),
+    getEstimates(supabase, ids),
   ])
   const countOf = new Map(((counts.error ? [] : counts.data) as { product_id: string; interested: number }[] | null ?? []).map((r) => [r.product_id, Number(r.interested)]))
   const mineSet = new Set((mine.data ?? []).map((r) => r.product_id as string))
-  return products.map((p) => ({ ...p, interested: counts.error ? null : countOf.get(p.id) ?? 0, mine: mineSet.has(p.id) }))
+  return products.map((p) => ({ ...p, interested: counts.error ? null : countOf.get(p.id) ?? 0, mine: mineSet.has(p.id), estimate: estimates.get(p.id) ?? null }))
 }
 
 /** How many people are interested in one product (null before scripts/61) */

@@ -15,6 +15,7 @@ import { RescheduleRequest } from "@/components/orders/reschedule-request"
 import { PickupProxy } from "@/components/orders/pickup-proxy"
 import { InfoTip } from "@/components/ui/info-tip"
 import { PreorderOffer } from "@/components/orders/preorder-offer"
+import { RequestRefund } from "@/components/orders/request-refund"
 import { ShopClosedNotice } from "@/components/orders/shop-closed-notice"
 import { ReplacePreorderId } from "@/components/orders/replace-preorder-id"
 import { ReorderButton } from "@/components/orders/reorder-button"
@@ -24,6 +25,7 @@ import { peso } from "@/lib/order-status"
 import { BackLink } from "@/components/navigation/history-nav"
 
 const PAYMENT_LABELS: Record<string, string> = { gcash: "GCash", cash: "Cash (walk-in)", bank: "Bank transfer" }
+const REFUND_METHODS: Record<string, string> = { gcash: "GCash", cash: "cash", bank: "bank transfer" }
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -44,7 +46,12 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
     pickupToken = (qrRow?.pickup_token as string | null) ?? null
   }
 
-  const originalTotal =order.items.reduce((sum, i) => sum + i.originalPrice * i.quantity, 0)
+  // Refunds the shop recorded (scripts/81; none before it is run)
+  const { data: refundRows } = await supabase.from("order_refunds").select("id, amount, method, reason, created_at").eq("order_id", order.id).order("created_at")
+  const refunds = (refundRows ?? []) as { id: string; amount: number; method: string; reason: string; created_at: string }[]
+  const refundable = ["paid", "partially_paid", "ready_for_pickup", "completed"].includes(order.status) && (order.amountPaid ?? 0) > 0
+
+  const originalTotal = order.items.reduce((sum, i) => sum + i.originalPrice * i.quantity, 0)
   const discount = Math.max(0, originalTotal - order.total)
   const isPast = ["completed", "cancelled", "refunded"].includes(order.status)
   // Pre-order I.D. the shop couldn't accept (scripts/50): the buyer sends a new one here
@@ -100,6 +107,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           )}
           {/* Pasalo (scripts/76): someone else picks up for the buyer */}
           {order.store && !isPast && <PickupProxy orderId={order.id} code={order.id.slice(0, 8).toUpperCase()} />}
+          {/* Not happy with it: ask the shop for a refund or return (scripts/81) */}
+          {order.store && refundable && <RequestRefund orderId={order.id} storeId={order.store.id} userId={user.id}
+            className="h-10 w-full min-w-0 justify-center gap-1.5 pr-8 text-xs sm:text-sm border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100 hover:text-rose-900 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200 dark:hover:bg-rose-500/20" />}
           {isPast && <ReorderButton items={order.items} storeName={order.store?.name ?? "Campus Seller"} className="w-full" />}
         </div>
       </section>
@@ -161,6 +171,17 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             <div className="flex justify-between"><dt className="text-muted-foreground">Paid so far</dt><dd className="font-medium text-blue-700 dark:text-blue-300">{peso(order.amountPaid)} of {peso(order.total)}</dd></div>
           )}
           {order.referenceNumber && <div className="flex justify-between"><dt className="text-muted-foreground">Reference no.</dt><dd>{order.referenceNumber}</dd></div>}
+          {/* Money given back (scripts/81) */}
+          {refunds.map((r) => (
+            <div key={r.id} className="flex justify-between gap-3 text-orange-800 dark:text-orange-300">
+              <dt>Refunded {new Date(r.created_at).toLocaleDateString("en-PH", { month: "short", day: "numeric" })} · {REFUND_METHODS[r.method] ?? r.method}<span className="block text-xs text-muted-foreground">{r.reason}</span></dt>
+              <dd className="font-semibold">−{peso(Number(r.amount))}</dd>
+            </div>
+          ))}
+          {refunds.length > 0 && (
+            <div className="flex justify-between border-t border-border pt-1 font-semibold"><dt>Paid after refunds</dt>
+              <dd>{peso(Math.max(0, (order.amountPaid ?? order.total) - refunds.reduce((n, r) => n + Number(r.amount), 0)))}</dd></div>
+          )}
         </dl>
         {order.receiptUrl && (
           <a href={order.receiptUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">

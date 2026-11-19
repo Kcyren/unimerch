@@ -69,7 +69,7 @@ export async function updateSession(request: NextRequest) {
   // Seller storefronts (/seller/{uuid}) are public; the rest of /seller is the Seller Dashboard.
   const isPublicStorefront = /^\/seller\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/?$/i.test(request.nextUrl.pathname)
   // Guests can browse the marketplace; cart, checkout, orders, messages and account stay behind login.
-  const isPublicBrowse = /^\/marketplace(\/(product|categories|search|stores|help|cart|interest-checks)(\/.*)?)?\/?$/.test(request.nextUrl.pathname)
+  const isPublicBrowse = /^\/marketplace(\/(product|categories|search|stores|help|cart|interest-checks|deals)(\/.*)?)?\/?$/.test(request.nextUrl.pathname)
   const isProtected = !isPublicStorefront && !isPublicBrowse && protectedPrefixes.some((p) => request.nextUrl.pathname.startsWith(p))
 
   if (

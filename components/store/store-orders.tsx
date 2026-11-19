@@ -12,6 +12,8 @@ import { PageHeading } from "@/components/management/dashboard-ui"
 import { BusyDays } from "@/components/store/busy-days"
 import { BatchRelease } from "@/components/store/batch-release"
 import { ProductOrders } from "@/components/store/product-orders"
+import { RefundDialog, type RefundPrefill } from "@/components/store/refund-dialog"
+import { RefundRequests } from "@/components/store/refund-requests"
 import { Button } from "@/components/ui/button"
 import { PagedRows } from "@/components/ui/paged-rows"
 import { Input } from "@/components/ui/input"
@@ -340,6 +342,9 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
   const [shortages, setShortages] = useState<Record<string, string>>({})
   // "Only part arrived" offers waiting for the buyer (scripts/77): pieces held per order
   const [held, setHeld] = useState<Record<string, number>>({})
+  // Money refunded per order (scripts/81) and the refund window
+  const [refunded, setRefunded] = useState<Record<string, number>>({})
+  const [refundFor, setRefundFor] = useState<{ orderId: string; prefill?: RefundPrefill | null } | null>(null)
   const [idChecked, setIdChecked] = useState<Set<string>>(new Set())
   const needsIdCheck = (id: string) => restricted.has(id) && !idChecked.has(id)
 
@@ -418,6 +423,12 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
           setShortages(short)
         })
     } else setShortages({})
+    // Partly refunded orders (scripts/81): a chip on the card
+    const paidIds = [...map.values()].filter((o) => (o.amount_paid ?? 0) > 0).map((o) => o.id).slice(0, 300)
+    if (paidIds.length) {
+      supabase.from("orders").select("id, refunded_amount").in("id", paidIds).gt("refunded_amount", 0)
+        .then(({ data, error: err }) => { if (!err) setRefunded(Object.fromEntries(((data ?? []) as { id: string; refunded_amount: number }[]).map((r) => [r.id, Number(r.refunded_amount)]))) }, () => {})
+    } else setRefunded({})
     const waitingPre = [...map.values()].filter((o) => o.is_preorder && (o.status === "paid" || o.status === "partially_paid")).map((o) => o.id)
     if (waitingPre.length) {
       supabase.from("preorder_offers").select("order_id, lines").eq("status", "pending").in("order_id", waitingPre.slice(0, 300))
@@ -467,10 +478,9 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
     return updateOrder(orderId, update)
   }
 
-  async function refund(o: Order) {
-    if (!(await confirmAction(`Mark order #${o.id.slice(0, 8)} as returned / refunded? Give the buyer back ${peso(o.amount_paid ?? 0)}. The items go back to stock.`))) return
-    return setStatus(o.id, "refunded")
-  }
+  // Refund window (scripts/81): full or partial, any paid order; before scripts/81 the old status-only refund
+  function refund(o: Order) { setRefundFor({ orderId: o.id }) }
+  const canRefund = (o: Order) => (o.amount_paid ?? 0) - (refunded[o.id] ?? 0) > 0 && ["paid", "partially_paid", "ready_for_pickup", "completed"].includes(o.status)
 
   if (!profile) return <div className="flex min-h-screen items-center justify-center"><Loader2 className="size-6 animate-spin text-primary" /></div>
 
@@ -587,6 +597,8 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
       )}
 
       {ctx.storeId && <StorePenalties storeId={ctx.storeId} module={ctx.module} />}
+      {ctx.storeId && <RefundRequests storeId={ctx.storeId} onRefund={(orderId, prefill) => setRefundFor({ orderId, prefill })} onChanged={load} />}
+      {refundFor && <RefundDialog orderId={refundFor.orderId} prefill={refundFor.prefill} open onClose={() => setRefundFor(null)} onDone={load} />}
 
       {/* Tabs */}
       <div className="mt-6 flex gap-1 rounded-xl border border-border bg-muted/40 p-1">
@@ -691,6 +703,9 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                     )}
                     {held[o.id] > 0 && (
                       <span title="Only part arrived: waiting for the buyer to take these now or wait for all" className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800 dark:bg-sky-500/15 dark:text-sky-300">Partial offer · {held[o.id]} held</span>
+                    )}
+                    {refunded[o.id] > 0 && o.status !== "refunded" && (
+                      <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold text-orange-800 dark:bg-orange-500/15 dark:text-orange-300">Refunded {peso(refunded[o.id])}</span>
                     )}
                     {/* Pre-order I.D. check, visible without opening the details */}
                     {o.is_preorder && o.id_status === "approved" && (
@@ -911,9 +926,9 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                         <CalendarClock className="size-3.5" />Give new pick-up day
                       </MenuItem>
                     )}
-                    {o.is_preorder && preorderPaid(o) && (
+                    {canRefund(o) && (
                       <MenuItem disabled={updating === o.id} onClick={() => refund(o)}>
-                        <RotateCcw className="size-3.5" />Return / refund
+                        <RotateCcw className="size-3.5" />Refund
                       </MenuItem>
                     )}
                     <MenuItem danger disabled={updating === o.id} onClick={async () => { if (await confirmAction({ title: `Cancel order #${o.id.slice(0, 8)}?`, message: "The buyer is notified and the items go back to stock. This can't be undone.", confirmLabel: "Cancel order", cancelLabel: "Keep order" })) setStatus(o.id, "cancelled") }}>
@@ -922,11 +937,11 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                   </MoreActions>
                 </div>
               )}
-              {tab === "history" && o.is_preorder && o.status === "completed" && (
+              {tab === "history" && o.status === "completed" && canRefund(o) && (
                 <div className="flex justify-end border-t border-border px-4 py-2.5">
                   <Button size="sm" variant="outline" disabled={updating === o.id} onClick={() => refund(o)}
                     className="gap-1 border-orange-300 text-orange-700 hover:bg-orange-50 dark:text-orange-300">
-                    <RotateCcw className="size-3" />Return / Refund
+                    <RotateCcw className="size-3" />Refund
                   </Button>
                 </div>
               )}

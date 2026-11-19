@@ -9,6 +9,7 @@ import { MessageSellerButton } from "@/components/messages/message-seller-button
 import { BackLink } from "@/components/navigation/history-nav"
 import { priceRangeLabel } from "@/lib/variants"
 import { untilLabel } from "@/lib/manila-time"
+import { PriceEstimateTag } from "@/components/marketplace/price-estimate"
 
 export const metadata = { title: "Interest Checks" }
 
@@ -70,7 +71,8 @@ function CheckCard({ check: c, signedIn }: { check: InterestCheck; signedIn: boo
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 text-sm font-semibold text-foreground hover:text-primary">{c.name}</span>
           <span className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground"><Store className="size-3 shrink-0" /><span className="truncate">{c.seller}</span></span>
-          {c.price > 0 && <span className="mt-0.5 block text-xs text-muted-foreground">Expected price <span className="font-semibold text-foreground">{priceRangeLabel(c.price, undefined, c.priceMax)}</span></span>}
+          {c.estimate ? <span className="mt-0.5 block"><PriceEstimateTag estimate={c.estimate} compact /></span>
+            : c.price > 0 && <span className="mt-0.5 block text-xs text-muted-foreground">Expected price <span className="font-semibold text-foreground">{priceRangeLabel(c.price, undefined, c.priceMax)}</span></span>}
           {c.sellUntil && <span className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground"><CalendarClock className="size-3" />Open until {untilLabel(c.sellUntil)}</span>}
         </span>
       </Link>

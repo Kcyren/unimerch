@@ -13,7 +13,9 @@ import { getStorefront, storefrontHref } from "@/lib/storefront"
 import { loadVariants } from "@/lib/variants"
 import { BackLink } from "@/components/navigation/history-nav"
 import { InterestButton } from "@/components/marketplace/interest-button"
-import { getInterestCount } from "@/lib/interest-checks"
+import { StorePickupRules } from "@/components/orders/pickup-rules"
+import { PriceEstimateTag } from "@/components/marketplace/price-estimate"
+import { getEstimates, getInterestCount } from "@/lib/interest-checks"
 import { ProductDescription } from "@/components/marketplace/product-description"
 import { Clock } from "lucide-react"
 import { untilLabel } from "@/lib/manila-time"
@@ -69,6 +71,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
     : null
   if (interestResult?.error) throw new Error(`Could not load your interest: ${interestResult.error.message}`)
   const interestCount = product.badge === "Interest Check" ? await getInterestCount(supabase, product.id) : null
+  const estimate = product.badge === "Interest Check" ? (await getEstimates(supabase, [product.id])).get(product.id) ?? null : null
   // Pre-order limit (scripts/48): how many slots are left. Ignored before the script.
   let slotsLeft: number | null = null
   if (product.badge === "Pre-Order") {
@@ -116,7 +119,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
         }}
         options={{ variants, legacySizes: variants.length ? [] : variations, stock: product.stock }}
         maxQty={perBuyer ? perBuyer.left ?? perBuyer.max : undefined}
-        interest={product.badge === "Interest Check" ? <InterestButton productId={product.id} signedIn={!!user} initialInterest={!!interestResult?.data} count={interestCount} /> : undefined}
+        interest={product.badge === "Interest Check" ? <>{estimate && <p className="mb-2"><PriceEstimateTag estimate={estimate} /></p>}<InterestButton productId={product.id} signedIn={!!user} initialInterest={!!interestResult?.data} count={interestCount} /></> : undefined}
         header={
           <div>
             <span className={cn("inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", BADGE_STYLES[product.badge] ?? BADGE_STYLES["Available"])}>
@@ -146,6 +149,8 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
                 <span className="text-muted-foreground">({rating.rating_count} review{rating.rating_count === 1 ? "" : "s"})</span>
               </a>
             )}
+            {/* Buyers know the pick-up window and the penalty before they buy */}
+            {product.badge !== "Interest Check" && <div className="mt-3"><StorePickupRules storeId={product.seller_id} /></div>}
             <Link href={sellerHref} className="mt-1 block text-sm text-muted-foreground hover:text-primary hover:underline">
               Sold by {sellerName}
             </Link>

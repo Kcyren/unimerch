@@ -34,6 +34,7 @@ import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
 import { unwrap } from "@/lib/action-result"
 import { collegeLabel, describeAllowed, programLabel } from "@/lib/campus-catalog"
 import { uploadPaymentReceipt } from "@/lib/payment-receipt"
+import { StorePickupRules } from "@/components/orders/pickup-rules"
 import { copySavedIdForStore, idPhotoError, idPhotoUrl, saveIdToProfile, uploadIdForStore } from "@/lib/preorder-id"
 
 const BADGE_STYLES: Record<string, string> = {
@@ -528,6 +529,9 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
               </p>
             </section>
           )}
+
+          {/* In-stock orders: the pick-up window and penalty, before paying (pre-orders explain it above) */}
+          {!hasPreOrder && shopCount === 1 && items[0]?.sellerId && <StorePickupRules storeId={items[0].sellerId} open />}
 
           {/* Payment method */}
           <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">

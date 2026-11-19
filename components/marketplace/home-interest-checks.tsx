@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server"
 import { getCurrentUser } from "@/lib/auth"
 import { getInterestChecks } from "@/lib/interest-checks"
 import { InterestButton } from "@/components/marketplace/interest-button"
+import { PriceEstimateTag } from "@/components/marketplace/price-estimate"
 
 /**
  * Interest Checks on the marketplace Home page: sellers asking "would you buy this?". Not for sale
@@ -41,6 +42,7 @@ export async function HomeInterestChecks() {
                 <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{c.seller}</span>
               </span>
             </Link>
+            {c.estimate && <div className="px-3"><PriceEstimateTag estimate={c.estimate} compact /></div>}
             <div className="mt-auto p-3 pt-2">
               <InterestButton productId={c.id} signedIn={!!user} initialInterest={c.mine} count={c.interested} compact />
             </div>

@@ -25,6 +25,8 @@ export type ExportLine = {
   total: number
   royaltyRate: number | null
   royalty: number
+  /** Part of the order was refunded (scripts/81): amounts are what the store kept */
+  partlyRefunded?: boolean
 }
 
 export type SalesExport = { lines: ExportLine[]; storeName: string | null; from: string; to: string; capped: boolean }
@@ -33,10 +35,13 @@ const STORE_MODULES: ModuleKey[] = ["seller", "supply_office", "cashier"]
 const MAX_ROWS = 20_000
 const PAGE = 1000
 
+/** The order a sold line belongs to; total and refunded_amount arrive with scripts/81 */
+type OrderPart = { created_at: string; status: string; payment_method: string | null; total?: number | string; refunded_amount?: number | string | null }
+
 type Row = {
   order_id: string; product_name: string; variant: string | null; quantity: number; unit_price: number; seller_id: string
   royalty_amount?: number | null; royalty_percentage?: number | null; royalty_store_id?: string | null
-  orders: { created_at: string; status: string; payment_method: string | null } | { created_at: string; status: string; payment_method: string | null }[] | null
+  orders: OrderPart | OrderPart[] | null
   product_variants?: { options: Record<string, string> | null; size: string | null } | { options: Record<string, string> | null; size: string | null }[] | null
 }
 
@@ -91,9 +96,11 @@ async function salesExportImpl(input: { module: ModuleKey; from: string; to: str
   if (storeIds.length === 0) return { lines: [], storeName: null, from: input.from, to: input.to, capped: false }
 
   const withRoyalty = isBao || input.module === "seller"
+  // Refunds (scripts/81): fully refunded orders are left out, partly refunded ones scaled down
+  let refunds = true
   const fetchPage = (index: number, royalty: boolean) => {
-    const cols = `order_id, product_name, variant, quantity, unit_price, seller_id${royalty ? ", royalty_amount, royalty_percentage, royalty_store_id" : ""}, orders!inner(created_at, status, payment_method), product_variants(options, size)`
-    let q = supabase.from("order_items").select(cols).neq("orders.status", "cancelled")
+    const cols = `order_id, product_name, variant, quantity, unit_price, seller_id${royalty ? ", royalty_amount, royalty_percentage, royalty_store_id" : ""}, orders!inner(created_at, status, payment_method${refunds ? ", total, refunded_amount" : ""}), product_variants(options, size)`
+    let q = supabase.from("order_items").select(cols).not("orders.status", "in", "(cancelled,refunded)")
       .gte("orders.created_at", start.toISOString()).lte("orders.created_at", end.toISOString())
       .order("id").range(index * PAGE, index * PAGE + PAGE - 1)
     q = storeIds.length === 1 ? q.eq("seller_id", storeIds[0]) : (storeFilter || input.campus) ? q.in("seller_id", storeIds) : q
@@ -105,6 +112,7 @@ async function salesExportImpl(input: { module: ModuleKey; from: string; to: str
   let capped = false
   for (let i = 0; ; i++) {
     let res = await fetchPage(i, royalty)
+    if (res.error && refunds && /refunded_amount/.test(res.error.message)) { refunds = false; res = await fetchPage(i, royalty) }
     if (res.error && royalty && /royalty_/.test(res.error.message)) { royalty = false; res = await fetchPage(i, false) }
     if (res.error) throw new Error(`Could not load sales: ${res.error.message}`)
     const data = (res.data ?? []) as unknown as Row[]
@@ -118,13 +126,16 @@ async function salesExportImpl(input: { module: ModuleKey; from: string; to: str
     const v = one(r.product_variants)
     const parts = splitOptions(v?.options ?? null, v?.size ?? null, r.variant)
     const s = storeById.get(r.seller_id)
-    const unit = Number(r.unit_price)
+    // Part of the order refunded: only the share the store kept counts
+    const kept = o.total != null && Number(o.total) > 0 ? Math.max(0, 1 - Number(o.refunded_amount ?? 0) / Number(o.total)) : 1
+    const unit = Number(r.unit_price) * kept
     // A store's own file shows only royalty that store owes (older collaboration sales may name another store)
     const owes = royalty && (isBao || !r.royalty_store_id || r.royalty_store_id === r.seller_id)
     return {
       date: o.created_at,
       orderNo: `#${r.order_id.slice(0, 8)}`,
       status: o.status,
+      partlyRefunded: kept < 1,
       payment: PAYMENT[o.payment_method ?? ""] ?? (o.payment_method ?? ""),
       storeId: r.seller_id,
       store: (s?.org_name as string | undefined) ?? "Store",
@@ -136,7 +147,7 @@ async function salesExportImpl(input: { module: ModuleKey; from: string; to: str
       unitPrice: unit,
       total: unit * r.quantity,
       royaltyRate: owes && r.royalty_percentage != null ? Number(r.royalty_percentage) : null,
-      royalty: owes ? Number(r.royalty_amount ?? 0) * r.quantity : 0,
+      royalty: owes ? Number(r.royalty_amount ?? 0) * r.quantity * kept : 0,
     }
   }).sort((a, b) => a.date.localeCompare(b.date))
 

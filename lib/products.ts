@@ -31,6 +31,10 @@ export type ProductFilters = {
   limit?: number
   /** Skip this many products (infinite scroll) */
   offset?: number
+  /** Only these products (Hot Deals) */
+  ids?: string[]
+  /** Only products sold at least this many times (Best sellers) */
+  minSold?: number
 }
 
 type Row = { id: string; name: string; price: number; image_url: string | null; badge: string; stock: number; seller_id: string; rating_avg?: number; rating_count?: number; sold_count?: number; price_max?: number | null; sell_until?: string | null }
@@ -73,6 +77,8 @@ export async function findProducts(supabase: Supabase, f: ProductFilters): Promi
     if (f.maxPrice != null) q = q.lte("price", f.maxPrice)
     if (f.inStock) q = q.gt("stock", 0)
     if (f.badge) q = q.eq("badge", f.badge)
+    if (f.ids) q = q.in("id", f.ids.length ? f.ids : ["00000000-0000-0000-0000-000000000000"])
+    if (extended && f.minSold) q = q.gte("sold_count", f.minSold)
     if (sellerScope) q = q.in("seller_id", sellerScope)
     if (extended && f.minRating) q = q.gte("rating_avg", f.minRating)
     const sort = f.sort ?? "newest"
@@ -114,4 +120,32 @@ export async function findProducts(supabase: Supabase, f: ProductFilters): Promi
     sellUntil: p.sell_until ?? null,
   }))
   return extended ? products : withPriceRange(supabase, products)
+}
+
+/**
+ * Hot Deals: products in a store sale running now, biggest discount first, then the sale ending
+ * soonest. Each comes with its sale's percent off and end time. Empty before scripts/53.
+ */
+export async function findDeals(supabase: Supabase, limit = 60): Promise<(Product & { percentOff: number; saleEndsAt: string })[]> {
+  const { loadAllRunningSales } = await import("@/lib/sales-data")
+  const { isRunning } = await import("@/lib/sales")
+  const sales = (await loadAllRunningSales(supabase)).filter((s) => isRunning(s) && !(s.max_units != null && (s.used_total ?? 0) >= s.max_units))
+  const best = new Map<string, { percentOff: number; saleEndsAt: string; storeId: string }>()
+  for (const s of sales) for (const id of s.product_ids) {
+    const cur = best.get(id)
+    if (!cur || s.percent_off > cur.percentOff) best.set(id, { percentOff: s.percent_off, saleEndsAt: s.ends_at, storeId: s.store_id })
+  }
+  if (best.size === 0) return []
+  const products = await findProducts(supabase, { ids: [...best.keys()], limit: 200 })
+  return products
+    .filter((p) => best.get(p.id)?.storeId === p.sellerId)
+    .map((p) => ({ ...p, ...best.get(p.id)! }))
+    .sort((a, b) => b.percentOff - a.percentOff || a.saleEndsAt.localeCompare(b.saleEndsAt))
+    .slice(0, limit)
+}
+
+/** Best sellers: products sold most (completed orders), at least once. */
+export async function findBestSellers(supabase: Supabase, limit = 12): Promise<Product[]> {
+  const products = await findProducts(supabase, { sort: "popular", minSold: 1, limit })
+  return products.filter((p) => (p.sold ?? 0) > 0)
 }

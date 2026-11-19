@@ -66,6 +66,10 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
   const [sellUntil, setSellUntil] = useState("")
   const [preorderLimit, setPreorderLimit] = useState("")
   const [maxPerBuyer, setMaxPerBuyer] = useState("")
+  // Interest Check: an estimated price range (scripts/81), clearly not a price
+  const [estMin, setEstMin] = useState("")
+  const [estMax, setEstMax] = useState("")
+  const [estNote, setEstNote] = useState("Estimate only. The final price depends on the supplier and on how many people are interested (bulk orders cost less).")
   // Sizes: each is its own variant with its own price, stock, SKU and optional image
   const [variantRows, setVariantRows] = useState<VariantDraft[]>([])
   const hasVariants = variantRows.length > 0
@@ -247,6 +251,9 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
     if (sellUntil) formData.set("sell_until", sellUntil)
       if (isPreOrder && preorderLimit.trim()) formData.set("preorder_limit", preorderLimit.trim())
       if (!isInterest && maxPerBuyer.trim()) formData.set("max_per_buyer", maxPerBuyer.trim())
+      if (isInterest && (estMin.trim() || estMax.trim())) {
+        formData.set("est_price_min", estMin.trim()); formData.set("est_price_max", estMax.trim()); formData.set("est_price_note", estNote.trim())
+      }
       if (useVariants) formData.set("variants", JSON.stringify(variantInputs))
       formData.set("payment_modes", JSON.stringify(effectiveModes))
       formData.set("images", imageUrls.join(","))
@@ -475,6 +482,20 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
                   : "Leave empty to sell until you remove it. At this date and time it leaves the marketplace."} Philippine time.
               </p>
             </div>
+
+            {isInterest && (
+              <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
+                <Label>Estimated price <span className="font-normal text-muted-foreground">(optional)</span></Label>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-muted-foreground">₱</span>
+                  <Input id="p-est-min" type="number" min="0" step="0.01" inputMode="decimal" placeholder="120" value={estMin} onChange={(e) => setEstMin(e.target.value)} aria-label="Lowest estimate" className="w-28" />
+                  <span className="text-sm text-muted-foreground">to ₱</span>
+                  <Input id="p-est-max" type="number" min="0" step="0.01" inputMode="decimal" placeholder="180" value={estMax} onChange={(e) => setEstMax(e.target.value)} aria-label="Highest estimate" className="w-28" />
+                </div>
+                <Input value={estNote} onChange={(e) => setEstNote(e.target.value)} maxLength={200} aria-label="Note about the estimate" className="text-xs" />
+                <p className="text-xs text-muted-foreground">Buyers see &ldquo;Est. ₱{estMin || "120"}{estMax && estMax !== estMin ? " – ₱" + estMax : ""}&rdquo; with this note, so they know it isn&apos;t the final price. Bulk orders from your supplier may cost less once you know how many are interested.</p>
+              </div>
+            )}
 
             {!isInterest && (
               <div className="grid gap-4 sm:grid-cols-2">

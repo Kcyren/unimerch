@@ -35,10 +35,14 @@ type Row = {
   order_id: string; product_id: string | null; product_name: string; quantity: number
   unit_price: number; royalty_amount?: number | null; seller_id: string
   royalty_percentage?: number | null; royalty_store_id?: string | null
-  orders: { created_at: string; status: string } | { created_at: string; status: string }[] | null
+  orders: { created_at: string; status: string; total?: number | string; refunded_amount?: number | string | null } | { created_at: string; status: string; total?: number | string; refunded_amount?: number | string | null }[] | null
 }
 
-/** Every sold line (cancelled orders excluded), optionally for one store and/or a date range. */
+/**
+ * Every sold line, optionally for one store and/or a date range. Cancelled and fully refunded orders
+ * are left out; a partly refunded order's lines are scaled down by the share given back (scripts/81),
+ * so sales and royalty count only the money the store kept.
+ */
 export async function loadSales(
   supabase: Supabase,
   opts: { storeId?: string | null; from?: Date | null; to?: Date | null; requireComplete?: boolean } = {},
@@ -48,12 +52,14 @@ export async function loadSales(
   // 2: royalty amount + rate + owner (scripts/32), 1: amount only (scripts/15), 0: neither
   let level = 2
   const royaltyCols = ["", ", royalty_amount", ", royalty_amount, royalty_percentage, royalty_store_id"]
+  // Refunds (scripts/81): the order's total and what was given back; older databases lack them
+  let refunds = true
 
   // A stable order (the row id) keeps pages from skipping or repeating rows
   const fetchPage = (index: number, withCount: boolean) => {
-    const cols = `order_id, product_id, product_name, quantity, unit_price, seller_id${royaltyCols[level]}, orders!inner(created_at, status)`
+    const cols = `order_id, product_id, product_name, quantity, unit_price, seller_id${royaltyCols[level]}, orders!inner(created_at, status${refunds ? ", total, refunded_amount" : ""})`
     let q = supabase.from("order_items").select(cols, withCount ? { count: "exact" } : undefined)
-      .neq("orders.status", "cancelled").order("id").range(index * page, index * page + page - 1)
+      .not("orders.status", "in", "(cancelled,refunded)").order("id").range(index * page, index * page + page - 1)
     if (opts.storeId) q = q.eq("seller_id", opts.storeId)
     if (opts.from) q = q.gte("orders.created_at", opts.from.toISOString())
     if (opts.to) q = q.lt("orders.created_at", new Date(opts.to.getTime() + 1).toISOString())
@@ -62,6 +68,7 @@ export async function loadSales(
 
   // First page (also tells us how many rows there are); older databases lack some royalty columns
   let first = await fetchPage(0, true)
+  if (first.error && /refunded_amount/.test(first.error.message)) { refunds = false; first = await fetchPage(0, true) } // before scripts/81
   while (!opts.requireComplete && first.error && level > 0 && /royalty_(amount|percentage|store_id)/.test(first.error.message)) {
     level-- // database before scripts/32 (or scripts/15)
     first = await fetchPage(0, true)
@@ -96,11 +103,13 @@ export async function loadSales(
         continue
       }
       const collab = !!r.royalty_store_id && r.royalty_store_id !== r.seller_id
+      // Part of the order refunded: keep only the share the store kept
+      const kept = o.total != null && Number(o.total) > 0 ? Math.max(0, 1 - Number(o.refunded_amount ?? 0) / Number(o.total)) : 1
       lines.push({
         orderId: r.order_id, createdAt: o.created_at, status: o.status, storeId: r.seller_id,
         productId: r.product_id, productName: r.product_name, quantity: r.quantity,
-        unitPrice: Number(r.unit_price),
-        royaltyPerUnit: collab && opts.storeId ? 0 : Number(r.royalty_amount ?? 0),
+        unitPrice: Number(r.unit_price) * kept,
+        royaltyPerUnit: (collab && opts.storeId ? 0 : Number(r.royalty_amount ?? 0)) * kept,
         royaltyPercentage: r.royalty_percentage != null ? Number(r.royalty_percentage) : null,
         collab,
       })

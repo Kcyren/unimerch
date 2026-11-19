@@ -173,7 +173,7 @@ function PrintableReport({ data, bao, scope }: { data: SalesExport; bao: boolean
               <td className="py-0.5 pr-2 whitespace-nowrap">{day(l.date)}</td><td className="pr-2">{l.orderNo}</td>{bao && <td className="pr-2">{l.store}</td>}
               <td className="pr-2">{l.product}</td><td className="pr-2">{l.design}</td><td className="pr-2">{l.color}</td><td className="pr-2">{l.size}</td>
               <td className="pr-2 text-right">{l.qty}</td><td className="pr-2 text-right">{peso(l.unitPrice)}</td><td className="pr-2 text-right">{peso(l.total)}</td>
-              <td className="pr-2">{l.payment}</td><td className="pr-2">{statusDef(l.status).label}</td>{royalty && <td className="text-right">{peso(l.royalty)}</td>}
+              <td className="pr-2">{l.payment}</td><td className="pr-2">{statusDef(l.status).label}{l.partlyRefunded ? " · partly refunded" : ""}</td>{royalty && <td className="text-right">{peso(l.royalty)}</td>}
             </tr>
           ))}
           <tr className="border-t-2 border-black font-bold">
@@ -210,7 +210,7 @@ async function downloadExcel(data: SalesExport, { bao, scope }: { bao: boolean; 
   head.eachCell((c) => { c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF7A1F2B" } } })
   cols.forEach((c, i) => { ws.getColumn(i + 1).width = c.width; if (c.money) ws.getColumn(i + 1).numFmt = money })
   for (const l of data.lines) {
-    ws.addRow(cols.map((c) => c.key === "date" ? day(l.date) : c.key === "statusLabel" ? statusDef(l.status).label : (l[c.key as keyof ExportLine] ?? "")))
+    ws.addRow(cols.map((c) => c.key === "date" ? day(l.date) : c.key === "statusLabel" ? statusDef(l.status).label + (l.partlyRefunded ? " · partly refunded" : "") : (l[c.key as keyof ExportLine] ?? "")))
   }
   const t = sums(data.lines)
   const totalRow = ws.addRow(cols.map((c, i) => i === 0 ? "Total" : c.key === "qty" ? t.qty : c.key === "total" ? t.total : c.key === "royalty" ? t.royalty : ""))

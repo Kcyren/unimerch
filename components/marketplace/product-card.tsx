@@ -36,6 +36,13 @@ export type Product = {
 
 /** "Ends today" / "Ends in 2 days" for items whose sale ends within a week. */
 /** "Ends today" / "Ends in 3 days"; interest checks and pre-orders always show when they close */
+/** "ends today" / "ends tomorrow" / "ends in 3 days" for a store sale */
+function saleEndsIn(endsAt: string) {
+  const day = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })
+  const days = Math.round((Date.parse(day(new Date(endsAt))) - Date.parse(day(new Date()))) / 86_400_000)
+  return days <= 0 ? "ends today" : days === 1 ? "ends tomorrow" : `ends in ${days} days`
+}
+
 function saleEndsLabel(until?: string | null, badge?: string) {
   if (!until) return null
   const ms = new Date(until).getTime() - Date.now()
@@ -151,7 +158,7 @@ export function ProductCard({ product, readOnly = false }: { product: Product; r
           ) : (
             <span className="text-sm font-bold text-gold sm:text-base">{product.badge === "Interest Check" && !(product.price > 0) ? "Interest check" : priceRangeLabel(product.price, undefined, product.priceMax)}</span>
           )}
-          {sale && <p className="truncate text-[10px] font-medium text-rose-600 dark:text-rose-400">{sale.sale.name}{!sale.applies && (sale.soldOut ? " · limit reached" : " · not for your account")}</p>}
+          {sale && <p className="truncate text-[10px] font-medium text-rose-600 dark:text-rose-400">{sale.sale.name}{!sale.applies ? (sale.soldOut ? " · limit reached" : " · not for your account") : ` · ${saleEndsIn(sale.sale.ends_at)}`}</p>}
         </div>
 
         <div className="flex items-center justify-between">
