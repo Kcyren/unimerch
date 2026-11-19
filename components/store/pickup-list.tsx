@@ -11,6 +11,8 @@ import { Input } from "@/components/ui/input"
 import { QrScanner } from "@/components/store/qr-scanner"
 import { RescheduleRequests } from "@/components/store/reschedule-requests"
 import { PickupReportPanel } from "@/components/store/pickup-report"
+import { PickupSessions } from "@/components/store/pickup-sessions"
+import { timeLabel } from "@/lib/busy-periods"
 import { beep, unlockBeep } from "@/lib/beep"
 import { PickupCard, dayLabel } from "@/components/store/pickup-card"
 import { downloadPickupListExcel, surnameFirst } from "@/components/store/orders-export"
@@ -139,7 +141,8 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
       }
     }
     const byName = (a: PickupRow, b: PickupRow) => surnameFirst(a.buyerName).localeCompare(surnameFirst(b.buyerName))
-    g.today.sort(byName)
+    // Today: by session time (first session first), then by name; orders without a session last
+    g.today.sort((a, b) => (a.session?.starts ?? "99").localeCompare(b.session?.starts ?? "99") || (a.session?.id ?? "").localeCompare(b.session?.id ?? "") || byName(a, b))
     g.week.sort((a, b) => (a.pickupDate ?? "").localeCompare(b.pickupDate ?? "") || byName(a, b))
     g.noday.sort(byName); g.missed.sort(byName)
     g.claimed.sort((a, b) => (b.pickedUpAt ?? "").localeCompare(a.pickedUpAt ?? ""))
@@ -195,6 +198,7 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
         </p>
       )}
       {showReport && <PickupReportPanel module={ctx.module} />}
+      {ctx.storeId && <PickupSessions storeId={ctx.storeId} onChanged={load} />}
 
       {refused && (
         <div role="alert" className="mt-4 flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
@@ -252,8 +256,15 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
         </p>
       ) : (
         <ul className="mt-2 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
-          {shown.slice(0, limit).map((r) => (
+          {shown.slice(0, limit).map((r, i, list) => (
             <li key={r.orderId}>
+              {/* Today: one header per pick-up session, with its head count */}
+              {!searching && tab === "today" && (i === 0 || list[i - 1].session?.id !== r.session?.id) && (
+                <p className="bg-muted/60 px-4 py-1.5 text-xs font-semibold text-foreground">
+                  {r.session ? `${timeLabel(r.session.starts)} – ${timeLabel(r.session.ends)}${r.session.location ? ` · ${r.session.location}` : ""}` : "No session (any time today)"}
+                  <span className="font-normal text-muted-foreground"> · {list.filter((x) => (x.session?.id ?? null) === (r.session?.id ?? null)).length} coming</span>
+                </p>
+              )}
               <button type="button" onClick={() => setOpen({ row: r })} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/50">
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1 truncate text-sm font-semibold">
@@ -268,7 +279,7 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
                   {r.status === "completed"
                     ? <span className="font-semibold text-emerald-700 dark:text-emerald-400">Claimed</span>
                     : r.pickupDate
-                      ? <span className={cn("inline-flex items-center gap-1", r.pickupDate < today ? "text-destructive" : "text-muted-foreground")}><CalendarDays className="size-3" />{r.pickupDate === today ? "Today" : dayLabel(r.pickupDate)}</span>
+                      ? <span className={cn("inline-flex items-center gap-1", r.pickupDate < today ? "text-destructive" : "text-muted-foreground")}><CalendarDays className="size-3" />{r.pickupDate === today ? "Today" : dayLabel(r.pickupDate)}{r.session && ` · ${timeLabel(r.session.starts)}`}</span>
                       : <span className="text-amber-700 dark:text-amber-300">No day</span>}
                   {r.balance > 0 && r.status !== "completed" && <span className="block font-semibold text-amber-700 dark:text-amber-300">{peso(r.balance)} due</span>}
                 </span>
@@ -306,7 +317,7 @@ function PrintablePickups({ rows, store, view }: { rows: PickupRow[]; store: str
       <table className="w-full border-collapse">
         <thead>
           <tr>
-            {["#", "Name (surname first)", "I.D. no.", "Order #", "Items", "Day", "Balance", "Pasalo (name · I.D.)", "Claimed", "Signature"].map((h) => (
+            {["#", "Name (surname first)", "I.D. no.", "Order #", "Items", "Day", "Balance", "Session", "Pasalo (name · I.D.)", "Claimed", "Signature"].map((h) => (
               <th key={h} className="border border-black px-1 py-0.5 text-left">{h}</th>
             ))}
           </tr>
@@ -321,6 +332,7 @@ function PrintablePickups({ rows, store, view }: { rows: PickupRow[]; store: str
               <td className="border border-black px-1 py-0.5">{r.items.map((l) => `${l.quantity}× ${l.name}${l.variant ? ` (${l.variant})` : ""}`).join("; ")}</td>
               <td className="border border-black px-1 py-0.5">{r.pickupDate ?? "—"}</td>
               <td className="border border-black px-1 py-0.5">{r.balance > 0 && r.status !== "completed" ? peso(r.balance) : ""}</td>
+              <td className="border border-black px-1 py-0.5">{r.session ? `${timeLabel(r.session.starts)}–${timeLabel(r.session.ends)}` : ""}</td>
               <td className="border border-black px-1 py-0.5">{r.proxy && r.proxy.status === "active" ? `${r.proxy.fullName} · ${r.proxy.idNumber}` : ""}</td>
               <td className="border border-black px-1 py-0.5 text-center">{r.status === "completed" ? "✓" : "☐"}</td>
               <td className="w-28 border border-black px-1 py-0.5" />

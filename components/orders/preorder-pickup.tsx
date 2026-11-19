@@ -2,12 +2,14 @@
 
 import { useEffect, useState, useTransition, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
-import { AlertTriangle, CalendarCheck, CalendarDays, Loader2 } from "lucide-react"
+import { AlertTriangle, CalendarCheck, CalendarDays, Clock, Loader2, MapPin, Users } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { createClient } from "@/lib/supabase/client"
 import { fullyBusy, periodLabel, type BusyPeriod } from "@/lib/busy-periods"
 import { peso } from "@/lib/order-status"
+import { loadSessions, sessionWhen, type PickupSession } from "@/lib/pickup-sessions"
+import { cn } from "@/lib/utils"
 
 /** Today / a deadline's day as YYYY-MM-DD in Philippine time */
 const manilaDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })
@@ -36,6 +38,27 @@ export function PreorderPickup({ order, storeId, children }: {
     createClient().from("seller_busy_dates").select("*").eq("store_id", storeId)
       .gte("end_date", manilaDay(new Date())).then(({ data }) => setBusyDays((data ?? []) as BusyPeriod[]))
   }, [storeId])
+
+  // Pick-up sessions (scripts/80): when the shop uses them, the buyer books a seat instead of a day
+  const [sessions, setSessions] = useState<PickupSession[] | null>(null)
+  const [mine, setMine] = useState<Pick<PickupSession, "id" | "day" | "starts" | "ends" | "location"> | null>(null)
+  const [changing, setChanging] = useState(false)
+  useEffect(() => {
+    if (!storeId || order.status !== "ready_for_pickup") return
+    loadSessions(storeId).then(setSessions, () => {})
+    createClient().from("orders").select("pickup_session_id, pickup_sessions(id, day, starts, ends, location)").eq("id", order.id).maybeSingle()
+      .then(({ data }) => setMine(((data as { pickup_sessions?: unknown } | null)?.pickup_sessions as typeof mine) ?? null), () => {})
+  }, [storeId, order.id, order.status, order.pickupDate])
+
+  function book(sessionId: string) {
+    setError(null)
+    startTransition(async () => {
+      const { error: err } = await createClient().rpc("book_pickup_session", { p_order: order.id, p_session: sessionId })
+      if (err) { setError(err.message); if (storeId) loadSessions(storeId).then(setSessions, () => {}); return }
+      setChanging(false)
+      router.refresh()
+    })
+  }
 
   const paid = order.amountPaid ?? 0
   const balance = Math.max(0, order.total - paid)
@@ -94,6 +117,52 @@ export function PreorderPickup({ order, storeId, children }: {
         <p className="flex items-center gap-2 font-semibold text-destructive"><AlertTriangle className="size-4" />Pick-up day missed</p>
         <p className="mt-1 text-xs text-muted-foreground">Use <b>Request reschedule</b> above for a new day, or chat with the shop about a refund.</p>
         {balanceNote}
+      </div>
+    )
+  }
+
+  // ── The shop uses pick-up sessions ──
+  if ((sessions && sessions.length > 0) || mine) {
+    const open = (sessions ?? []).filter((x) => x.id !== mine?.id)
+    return (
+      <div className="rounded-xl border border-emerald-300 bg-emerald-50/70 p-4 text-sm dark:border-emerald-500/30 dark:bg-emerald-500/5">
+        {mine && !changing ? (
+          <>
+            <p className="flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-300"><CalendarCheck className="size-4" />Pick-up: {sessionWhen(mine)}</p>
+            {mine.location && <p className="mt-0.5 flex items-center gap-1.5 text-xs text-foreground"><MapPin className="size-3.5" />{mine.location}</p>}
+            <p className="mt-1 text-xs text-muted-foreground">First in line, first served: come early within the time. If you can&apos;t make it, change the session or use Request reschedule.</p>
+            {open.some((x) => x.seats_left > 0) && <Button size="sm" variant="outline" className="mt-2" onClick={() => setChanging(true)}>Change session</Button>}
+            {children}
+          </>
+        ) : (
+          <>
+            <p className="flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-300"><CalendarDays className="size-4" />{changing ? "Choose another pick-up session" : `Your ${preorder ? "pre-order" : "order"} is ready. Choose a pick-up session`}</p>
+            <p className="mt-1 text-xs text-muted-foreground">Each session has a limited number of seats. Whoever lines up first in the session is served first.</p>
+            {open.length === 0 || open.every((x) => x.seats_left === 0)
+              ? <p role="status" className="mt-2 text-xs font-medium text-amber-800 dark:text-amber-300">No seats left in any session right now. Use Request reschedule above or chat with the shop.</p>
+              : (
+                <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {open.map((x) => (
+                    <li key={x.id}>
+                      <button type="button" disabled={pending || x.seats_left === 0} onClick={() => book(x.id)}
+                        className={cn("w-full rounded-lg border p-3 text-left transition",
+                          x.seats_left === 0 ? "cursor-not-allowed border-border bg-muted/50 opacity-60" : "border-emerald-300 bg-card hover:bg-emerald-50 dark:border-emerald-500/30 dark:hover:bg-emerald-500/10")}>
+                        <span className="flex items-center gap-1.5 text-sm font-semibold"><Clock className="size-3.5 text-emerald-700 dark:text-emerald-400" />{sessionWhen(x)}</span>
+                        {x.location && <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground"><MapPin className="size-3" />{x.location}</span>}
+                        <span className={cn("mt-1 flex items-center gap-1.5 text-xs font-semibold", x.seats_left === 0 ? "text-destructive" : x.seats_left <= 10 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-400")}>
+                          <Users className="size-3" />{x.seats_left === 0 ? "Full — choose another" : `${x.seats_left} seat${x.seats_left === 1 ? "" : "s"} left`}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            {changing && <Button size="sm" variant="ghost" className="mt-2" onClick={() => setChanging(false)}>Keep my session</Button>}
+            {pending && <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground"><Loader2 className="size-3 animate-spin" />Booking…</p>}
+          </>
+        )}
+        {balanceNote}
+        {error && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}
       </div>
     )
   }

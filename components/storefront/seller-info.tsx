@@ -77,7 +77,7 @@ export function SellerInfo({
                 // relative: keeps the screen-reader-only count inside the pill, or it escapes the
                 // sideways-scrolling row and makes the whole page wider on phones
                 className={cn("relative flex max-w-[14rem] shrink-0 items-center justify-between gap-2 rounded-full border px-3 py-1 text-xs font-medium lg:max-w-none lg:rounded-lg",
-                  c.active ? accent.chip : c.count === 0 ? "border-dashed border-border text-muted-foreground/70 hover:text-foreground" : "border-border text-muted-foreground hover:text-foreground")}>
+                  c.active ? accent.chip : c.count === 0 ? "border-dashed border-border text-muted-foreground hover:text-foreground" : "border-border text-muted-foreground hover:text-foreground")}>
                 <span className="min-w-0 truncate">{c.name}</span>{" "}
                 <span className={cn("shrink-0 rounded-full px-1.5 text-[10px] font-semibold tabular-nums", c.count === 0 ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary")}>{c.count}<span className="sr-only"> product{c.count === 1 ? "" : "s"}</span></span>
               </Link>

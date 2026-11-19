@@ -7,9 +7,10 @@ import { Input } from "@/components/ui/input"
 import { createClient } from "@/lib/supabase/client"
 import { confirmAction } from "@/components/ui/confirm"
 import { toast } from "@/components/ui/toaster"
+import { loadSessions, sessionText, type PickupSession } from "@/lib/pickup-sessions"
 
 type QueueRow = { product_id: string; product_name: string; variant_id: string | null; variant_name: string | null; in_stock: number; waiting_qty: number; waiting_orders: number; ready_qty: number; held_qty: number }
-type Result = { ready: number; offers: number; waiting: number; arrived?: string }
+type Result = { ready: number; offers: number; waiting: number; arrived?: string; batch_id?: string }
 type Batch = { id: string; product_name: string | null; arrived_label: string | null; released_count: number; offered_count: number; waiting_count: number; created_at: string }
 
 /**
@@ -26,9 +27,13 @@ export function BatchRelease({ storeId, onDone }: { storeId: string; onDone: () 
   const [preview, setPreview] = useState<Result | null>(null)
   const [busy, setBusy] = useState(false)
   const [batches, setBatches] = useState<Batch[]>([])
+  // Optional (scripts/80): book the orders that become ready into a pick-up session, oldest first
+  const [sessions, setSessions] = useState<PickupSession[] | null>(null)
+  const [sessionId, setSessionId] = useState("")
 
   const load = useCallback(async () => {
     const supabase = createClient()
+    loadSessions(storeId, 30).then(setSessions, () => {})
     const { data, error: err } = await supabase.rpc("preorder_queue", { p_store: storeId })
     if (err) { setError(/preorder_queue/.test(err.message) ? "Run scripts/77_preorder_batches.sql in Supabase to turn this on." : err.message); setQueue([]); return }
     setQueue((data ?? []) as QueueRow[])
@@ -67,7 +72,12 @@ export function BatchRelease({ storeId, onDone }: { storeId: string; onDone: () 
     if (!(await confirmAction({ title: "Release and notify buyers?", message: `${preview.arrived || "The stock"} goes into stock. ${preview.ready} order(s) become ready, ${preview.offers} buyer(s) get a "take now or wait" offer, and ${preview.waiting} keep waiting. Everyone is notified.`, confirmLabel: "Release & notify", tone: "default" }))) return
     const r = await run(false)
     if (!r) return
-    toast({ title: `${r.ready} ready · ${r.offers} offered · ${r.waiting} still waiting`, description: "Buyers were notified.", variant: "success" })
+    let booked = ""
+    if (sessionId && r.batch_id && r.ready > 0) {
+      const { data, error: err } = await createClient().rpc("book_batch_into_session", { p_batch: r.batch_id, p_session: sessionId })
+      booked = err ? ` (not booked into the session: ${err.message})` : ` · ${data} booked into ${sessions?.find((x) => x.id === sessionId)?.label ?? "the session"}`
+    }
+    toast({ title: `${r.ready} ready · ${r.offers} offered · ${r.waiting} still waiting`, description: `Buyers were notified.${booked}`, variant: "success" })
     setCounts({}); setPreview(null)
     await load()
     onDone()
@@ -129,6 +139,14 @@ export function BatchRelease({ storeId, onDone }: { storeId: string; onDone: () 
                       })}
                     </tbody>
                   </table>
+                )}
+                {rows.length > 0 && sessions && sessions.length > 0 && (
+                  <label className="mt-3 block text-xs font-medium">Pick-up session for the ready orders (optional)
+                    <select value={sessionId} onChange={(e) => setSessionId(e.target.value)} className="mt-1 block h-9 w-full rounded-md border border-input bg-background px-2 text-xs">
+                      <option value="">None: buyers choose their own</option>
+                      {sessions.map((x) => <option key={x.id} value={x.id} disabled={x.seats_left === 0}>{sessionText(x)} · {x.seats_left ? `${x.seats_left} seats left` : "Full"}</option>)}
+                    </select>
+                  </label>
                 )}
                 {preview && (
                   <p role="status" className="mt-3 rounded-lg bg-muted p-3 text-sm">

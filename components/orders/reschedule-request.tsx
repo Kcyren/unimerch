@@ -9,6 +9,7 @@ import { Dialog } from "@/components/ui/dialog"
 import { InfoTip } from "@/components/ui/info-tip"
 import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
+import { loadSessions, sessionText, type PickupSession } from "@/lib/pickup-sessions"
 
 type Req = { id: string; requested_date: string; status: "pending" | "approved" | "declined"; seller_note: string | null; created_at: string }
 const REASONS = ["Sick", "Class / exam", "Travelling / out of town", "Family emergency"]
@@ -32,6 +33,11 @@ export function RescheduleRequest({ orderId, storeId, userId, canAsk }: { orderI
   const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
+  // Shops with pick-up sessions (scripts/80): ask for a session, not a day
+  const [sessions, setSessions] = useState<PickupSession[] | null>(null)
+  const [sessionId, setSessionId] = useState("")
+  useEffect(() => { loadSessions(storeId).then(setSessions, () => {}) }, [storeId])
+  const useSessions = !!sessions && sessions.length > 0
 
   useEffect(() => {
     createClient().from("pickup_reschedules").select("id, requested_date, status, seller_note, created_at")
@@ -49,7 +55,7 @@ export function RescheduleRequest({ orderId, storeId, userId, canAsk }: { orderI
 
   function submit() {
     setError(null)
-    if (!date) { setError("Choose the new day."); return }
+    if (useSessions ? !sessionId : !date) { setError(useSessions ? "Choose the new session." : "Choose the new day."); return }
     if (reason.trim().length < 3) { setError("Say briefly why you can't come."); return }
     startTransition(async () => {
       const supabase = createClient()
@@ -63,9 +69,11 @@ export function RescheduleRequest({ orderId, storeId, userId, canAsk }: { orderI
         if (upErr) { setError(`Photo not uploaded: ${upErr.message}`); return }
         proof = path
       }
-      const { error: err } = await supabase.rpc("request_reschedule", { p_order: orderId, p_date: date, p_reason: reason.trim(), p_proof: proof })
+      const { error: err } = useSessions
+        ? await supabase.rpc("request_reschedule_session", { p_order: orderId, p_session: sessionId, p_reason: reason.trim(), p_proof: proof })
+        : await supabase.rpc("request_reschedule", { p_order: orderId, p_date: date, p_reason: reason.trim(), p_proof: proof })
       if (err) { setError(err.message); return }
-      setReqs([{ id: "new", requested_date: date, status: "pending", seller_note: null, created_at: new Date().toISOString() }, ...reqs!])
+      setReqs([{ id: "new", requested_date: useSessions ? sessions!.find((x) => x.id === sessionId)!.day : date, status: "pending", seller_note: null, created_at: new Date().toISOString() }, ...reqs!])
       setDate(""); setReason(""); setFile(null)
       setOpen(false)
       router.refresh()
@@ -116,9 +124,18 @@ export function RescheduleRequest({ orderId, storeId, userId, canAsk }: { orderI
                 </div>
                 <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Or type your reason" aria-label="Reason" maxLength={500} className="mt-2 h-9 text-sm" />
               </div>
-              <label className="block text-xs font-medium">New pick-up day
-                <Input type="date" min={today} max={addDays(today, 14)} value={date} onChange={(e) => setDate(e.target.value)} className="mt-1 h-9 w-44 text-sm" />
-              </label>
+              {useSessions ? (
+                <label className="block text-xs font-medium">New pick-up session
+                  <select value={sessionId} onChange={(e) => setSessionId(e.target.value)} className="mt-1 block h-9 w-full rounded-md border border-input bg-background px-2 text-sm">
+                    <option value="">Choose…</option>
+                    {sessions!.map((x) => <option key={x.id} value={x.id} disabled={x.seats_left === 0}>{sessionText(x)} · {x.seats_left ? `${x.seats_left} seats left` : "Full"}</option>)}
+                  </select>
+                </label>
+              ) : (
+                <label className="block text-xs font-medium">New pick-up day
+                  <Input type="date" min={today} max={addDays(today, 14)} value={date} onChange={(e) => setDate(e.target.value)} className="mt-1 h-9 w-44 text-sm" />
+                </label>
+              )}
               <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
                 <Paperclip className="size-3.5" />
                 <span className="underline underline-offset-2">{file ? file.name : "Add a photo (optional, e.g. medical note)"}</span>

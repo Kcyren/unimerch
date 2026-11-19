@@ -49,7 +49,7 @@ export function RescheduleRequests({ module, onChanged }: { module: ModuleKey; o
             <p className="font-semibold">{r.buyerName ?? "Buyer"} <span className="font-mono text-xs font-normal text-muted-foreground">{r.idNumber ?? ""} · #{r.code}</span></p>
             <p className="mt-0.5 text-xs">
               {r.previousDate ? <>From <span className="line-through">{dayLabel(r.previousDate)}</span> to </> : "New day: "}
-              <span className="font-semibold text-sky-800 dark:text-sky-300">{dayLabel(r.requestedDate)}</span>
+              <span className="font-semibold text-sky-800 dark:text-sky-300">{dayLabel(r.requestedDate)}{r.requestedSession && `, ${r.requestedSession}`}</span>
               {r.orderStatus === "cancelled" && <span className="ml-1 font-medium text-destructive">· was cancelled for a missed day (approving reopens it)</span>}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">&ldquo;{r.reason}&rdquo;</p>

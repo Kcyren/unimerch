@@ -43,6 +43,8 @@ export type PickupRow = {
   proxy: PickupProxy | null
   /** The pre-order delivery this order came in (scripts/77), e.g. "Polo shirt · S ×40, M ×40 · Nov 18" */
   batch: { id: string; label: string } | null
+  /** The pick-up session booked (scripts/80): when and where this buyer comes */
+  session: { id: string; day: string; starts: string; ends: string; location: string | null } | null
 }
 export type PickupProxy = { kind: "student" | "guest"; fullName: string; idNumber: string; relation: string | null; status: string }
 
@@ -107,6 +109,13 @@ async function toRows(service: ReturnType<typeof serviceClient>, orders: OrderRo
     service.from("preorder_batches").select("id, product_name, arrived_label, created_at").in("id", b)) : []
   const batchLabel = new Map(batches.map((b) => [b.id, [b.product_name, b.arrived_label, new Date(b.created_at).toLocaleDateString("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric" })].filter(Boolean).join(" · ")]))
   const batchOf = new Map(batchRows.map((r) => [r.id, r.batch_id]))
+  // Pick-up sessions (empty before scripts/80)
+  type SessionRow = { id: string; day: string; starts: string; ends: string; location: string | null }
+  const sessionRows = await inBatches<{ id: string; pickup_session_id: string | null }>(ids, (b) => service.from("orders").select("id, pickup_session_id").in("id", b))
+  const sessionIds = [...new Set(sessionRows.map((r) => r.pickup_session_id).filter((x): x is string => !!x))]
+  const sessionList = sessionIds.length ? await inBatches<SessionRow>(sessionIds, (b) => service.from("pickup_sessions").select("id, day, starts, ends, location").in("id", b)) : []
+  const sessionById = new Map(sessionList.map((x) => [x.id, x]))
+  const sessionOf = new Map(sessionRows.map((r) => [r.id, r.pickup_session_id ? sessionById.get(r.pickup_session_id) ?? null : null]))
   const proxyByOrder = new Map(proxies.map((p) => [p.order_id, { kind: p.kind, fullName: p.full_name, idNumber: p.id_number, relation: p.relation, status: p.status }]))
 
   return orders.map((o) => {
@@ -135,6 +144,7 @@ async function toRows(service: ReturnType<typeof serviceClient>, orders: OrderRo
       items: lines.filter((l) => l.order_id === o.id && (!storeId || l.seller_id === storeId))
         .map((l) => ({ name: l.product_name, variant: l.variant, quantity: l.quantity, imageUrl: l.product_image_url })),
       proxy: proxyByOrder.get(o.id) ?? null,
+      session: sessionOf.get(o.id) ?? null,
       batch: batchOf.get(o.id) && batchLabel.has(batchOf.get(o.id)!) ? { id: batchOf.get(o.id)!, label: batchLabel.get(batchOf.get(o.id)!)! } : null,
     }
   })
@@ -271,6 +281,8 @@ export type RescheduleRequest = {
   buyerName: string | null
   idNumber: string | null
   requestedDate: string
+  /** The session asked for (scripts/80), e.g. "1:00 PM – 4:00 PM · Supply Office lobby" */
+  requestedSession: string | null
   previousDate: string | null
   reason: string
   proofUrl: string | null
@@ -292,13 +304,20 @@ async function getRescheduleRequestsImpl(module: ModuleKey): Promise<RescheduleR
     [...new Set(reqs.map((r) => r.orders?.buyer_id).filter((x): x is string => !!x))],
     (b) => service.from("profiles").select("id, full_name, student_employee_id").in("id", b))
   const byId = new Map(people.map((p) => [p.id, p]))
+  // Sessions asked for (empty before scripts/80)
+  const asked = await inBatches<{ id: string; requested_session: string | null }>(reqs.map((r) => r.id), (b) => service.from("pickup_reschedules").select("id, requested_session").in("id", b))
+  const askedIds = [...new Set(asked.map((a) => a.requested_session).filter((x): x is string => !!x))]
+  const askedSessions = askedIds.length ? await inBatches<{ id: string; starts: string; ends: string; location: string | null }>(askedIds, (b) => service.from("pickup_sessions").select("id, starts, ends, location").in("id", b)) : []
+  const hm = (t: string) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}` }
+  const sessionText = new Map(askedSessions.map((x) => [x.id, `${hm(x.starts)} – ${hm(x.ends)}${x.location ? ` · ${x.location}` : ""}`]))
+  const askedFor = new Map(asked.map((a) => [a.id, a.requested_session ? sessionText.get(a.requested_session) ?? null : null]))
   return Promise.all(reqs.map(async (r) => {
     const p = byId.get(r.orders?.buyer_id ?? "")
     const proofUrl = r.proof_path ? (await service.storage.from("preorder-ids").createSignedUrl(r.proof_path, 60 * 10)).data?.signedUrl ?? null : null
     return {
       id: r.id, orderId: r.order_id, code: r.order_id.slice(0, 8).toUpperCase(),
       buyerName: p?.full_name ?? null, idNumber: p?.student_employee_id ?? null,
-      requestedDate: r.requested_date, previousDate: r.previous_date, reason: r.reason, proofUrl,
+      requestedDate: r.requested_date, requestedSession: askedFor.get(r.id) ?? null, previousDate: r.previous_date, reason: r.reason, proofUrl,
       orderStatus: r.orders?.status ?? "", createdAt: r.created_at,
     }
   }))

@@ -1,0 +1,142 @@
+"use client"
+
+import { startTransition, useCallback, useEffect, useState } from "react"
+import { CalendarPlus, Clock, Loader2, MapPin, Users, X } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { InfoTip } from "@/components/ui/info-tip"
+import { confirmAction } from "@/components/ui/confirm"
+import { toast } from "@/components/ui/toaster"
+import { createClient } from "@/lib/supabase/client"
+import { loadSessions, sessionWhen, type PickupSession } from "@/lib/pickup-sessions"
+import { cn } from "@/lib/utils"
+
+const manilaDay = (offset = 0) => new Date(Date.now() + 8 * 3_600_000 + offset * 86_400_000).toISOString().slice(0, 10)
+export const SESSIONS_HELP = "A session is a time and place you can serve buyers, and how many people fit, e.g. Thu 1:00–4:00 PM at the Supply Office lobby, 100 people. Buyers book a seat; whoever lines up first in the session is served first. Busy or closed times can't have sessions."
+
+/**
+ * The form for one session (or the same on the next days). Used on Pick-ups and inside
+ * "Orders by product" so a session can be made right where it is needed.
+ */
+export function NewSessionForm({ storeId, defaultPlace, defaultCapacity = 50, onSaved, onCancel }: {
+  storeId: string; defaultPlace?: string | null; defaultCapacity?: number; onSaved: () => void; onCancel?: () => void
+}) {
+  const [day, setDay] = useState(manilaDay())
+  const [starts, setStarts] = useState("13:00")
+  const [ends, setEnds] = useState("16:00")
+  const [place, setPlace] = useState(defaultPlace ?? "")
+  const [capacity, setCapacity] = useState(String(defaultCapacity))
+  const [repeat, setRepeat] = useState("0")
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function save() {
+    setBusy(true); setError(null)
+    const { data, error: err } = await createClient().rpc("save_pickup_session", {
+      p_store: storeId, p_day: day, p_starts: starts, p_ends: ends, p_location: place, p_capacity: Number(capacity) || 0,
+      p_repeat: Number(repeat) || 0, p_note: null,
+    })
+    setBusy(false)
+    if (err) { setError(err.message); return }
+    toast({ title: data === 1 ? "Session added" : `${data} sessions added`, description: "Buyers can book a seat now.", variant: "success" })
+    onSaved()
+  }
+
+  return (
+    <div className="space-y-2 rounded-xl border border-border bg-muted/30 p-3 text-sm">
+      <div className="grid gap-2 sm:grid-cols-4">
+        <label className="text-xs font-medium sm:col-span-2">Day
+          <Input type="date" min={manilaDay()} value={day} onChange={(e) => setDay(e.target.value)} className="mt-1 h-9" />
+        </label>
+        <label className="text-xs font-medium">From
+          <Input type="time" value={starts} onChange={(e) => setStarts(e.target.value)} className="mt-1 h-9" />
+        </label>
+        <label className="text-xs font-medium">Until
+          <Input type="time" value={ends} onChange={(e) => setEnds(e.target.value)} className="mt-1 h-9" />
+        </label>
+        <label className="text-xs font-medium sm:col-span-2">Place
+          <Input value={place} onChange={(e) => setPlace(e.target.value)} maxLength={160} placeholder="e.g. Supply Office lobby" className="mt-1 h-9" />
+        </label>
+        <label className="text-xs font-medium">How many people
+          <Input type="number" min={1} max={5000} inputMode="numeric" value={capacity} onChange={(e) => setCapacity(e.target.value)} className="mt-1 h-9" />
+        </label>
+        <label className="text-xs font-medium">Also on the next
+          <span className="mt-1 flex items-center gap-1.5">
+            <Input type="number" min={0} max={30} inputMode="numeric" value={repeat} onChange={(e) => setRepeat(e.target.value)} className="h-9 w-16" aria-label="Also on the next days" />
+            <span className="text-xs text-muted-foreground">days</span>
+          </span>
+        </label>
+      </div>
+      <p className="text-[11px] text-muted-foreground">Days when the shop is busy at that time are skipped.</p>
+      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+      <div className="flex gap-2">
+        <Button type="button" size="sm" onClick={save} disabled={busy || !day || !starts || !ends || !(Number(capacity) > 0)} className="gap-1">
+          {busy ? <Loader2 className="size-3.5 animate-spin" /> : <CalendarPlus className="size-3.5" />}Save session
+        </Button>
+        {onCancel && <Button type="button" size="sm" variant="ghost" onClick={onCancel}>Cancel</Button>}
+      </div>
+    </div>
+  )
+}
+
+/** Pick-ups → "Pick-up sessions": upcoming sessions with their head count; add or cancel one. */
+export function PickupSessions({ storeId, onChanged }: { storeId: string; onChanged?: () => void }) {
+  const [sessions, setSessions] = useState<PickupSession[] | null | undefined>(undefined)
+  const [adding, setAdding] = useState(false)
+  const [place, setPlace] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    setSessions(await loadSessions(storeId, 60))
+  }, [storeId])
+  useEffect(() => {
+    startTransition(() => { load() })
+    createClient().from("seller_profiles").select("pickup_location").eq("id", storeId).maybeSingle()
+      .then(({ data }) => setPlace((data?.pickup_location as string | null) ?? null), () => {})
+  }, [load, storeId])
+
+  async function cancel(s: PickupSession) {
+    if (!(await confirmAction({ title: "Cancel this session?", message: `${sessionWhen(s)}. ${s.booked ? `${s.booked} booked buyer${s.booked === 1 ? " is" : "s are"} asked to choose another session (no penalty).` : "Nobody has booked it yet."}`, confirmLabel: "Cancel session", cancelLabel: "Keep" }))) return
+    const { data, error } = await createClient().rpc("cancel_pickup_session", { p_id: s.id })
+    if (error) { toast({ title: "Not cancelled", description: error.message, variant: "error" }); return }
+    toast({ title: "Session cancelled", description: data ? `${data} buyer${data === 1 ? " was" : "s were"} asked to choose again.` : undefined, variant: "success" })
+    await load(); onChanged?.()
+  }
+
+  if (sessions === null) return null // scripts/80 not run yet
+  return (
+    <section aria-label="Pick-up sessions" className="mt-4 rounded-2xl border border-border bg-card p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-1 font-serif text-base font-semibold">Pick-up sessions <InfoTip text={SESSIONS_HELP} label="What is a pick-up session?" /></h2>
+        {!adding && <Button type="button" size="sm" variant="outline" onClick={() => setAdding(true)} className="gap-1"><CalendarPlus className="size-3.5" />Add session</Button>}
+      </div>
+      {adding && <div className="mt-3"><NewSessionForm storeId={storeId} defaultPlace={place} onSaved={() => { setAdding(false); load(); onChanged?.() }} onCancel={() => setAdding(false)} /></div>}
+      {sessions === undefined ? <div className="flex justify-center py-4"><Loader2 className="size-5 animate-spin text-primary" /></div>
+        : sessions.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">No sessions yet. Without sessions, buyers choose any free day.</p>
+        : (
+          <ul className="mt-3 space-y-2">
+            {sessions.map((s) => {
+              const pct = Math.min(100, Math.round((s.booked / s.capacity) * 100))
+              return (
+                <li key={s.id} className="rounded-xl border border-border p-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 text-sm">
+                      <p className="flex items-center gap-1.5 font-semibold"><Clock className="size-3.5 text-primary" />{sessionWhen(s)}</p>
+                      {s.location && <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><MapPin className="size-3" />{s.location}</p>}
+                    </div>
+                    <button type="button" onClick={() => cancel(s)} aria-label={`Cancel session ${sessionWhen(s)}`} className="rounded-full p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><X className="size-4" /></button>
+                  </div>
+                  <div className="mt-2 flex items-center gap-2 text-xs">
+                    <Users className="size-3.5 text-muted-foreground" aria-hidden />
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={s.booked} aria-valuemin={0} aria-valuemax={s.capacity} aria-label="Booked seats">
+                      <div className={cn("h-full rounded-full", pct >= 100 ? "bg-destructive" : pct >= 80 ? "bg-amber-500" : "bg-emerald-600")} style={{ width: `${pct}%` }} />
+                    </div>
+                    <span className="shrink-0 font-semibold">{s.booked} / {s.capacity} booked</span>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+    </section>
+  )
+}

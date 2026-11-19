@@ -77,6 +77,7 @@ type PickupExportRow = {
   code: string; buyerName: string | null; idNumber: string | null; course: string | null; department: string | null
   pickupDate: string | null; balance: number; status: string; items: { name: string; variant: string | null; quantity: number }[]
   proxy?: { fullName: string; idNumber: string; status: string } | null
+  session?: { starts: string; ends: string; location: string | null } | null
 }
 
 /** "Surname, First names" so a printed list can be searched by surname */
@@ -97,11 +98,11 @@ export async function downloadPickupListExcel(rows: PickupExportRow[], { store, 
   ws.addRow([`${store} · Pick-up list · ${view}`]).font = { bold: true, size: 14 }
   ws.addRow([`${rows.length} order${rows.length === 1 ? "" : "s"} · downloaded ${when(new Date().toISOString())} · check each person's school I.D. against the name and I.D. no.`])
   ws.addRow([])
-  const head = ws.addRow(["#", "Name (surname first)", "I.D. no.", "Course / department", "Order #", "Items", "Pick-up day", "Balance", "Pasalo (name · I.D.)", "Claimed ✓", "Signature"])
+  const head = ws.addRow(["#", "Name (surname first)", "I.D. no.", "Course / department", "Order #", "Items", "Pick-up day", "Session", "Balance", "Pasalo (name · I.D.)", "Claimed ✓", "Signature"])
   head.font = { bold: true, color: { argb: "FFFFFFFF" } }
   head.eachCell((c) => { c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF7A1F2B" } } })
-  ;[5, 28, 16, 22, 11, 40, 14, 11, 28, 10, 22].forEach((w, i) => { ws.getColumn(i + 1).width = w })
-  ws.getColumn(8).numFmt = '"₱"#,##0.00'
+  ;[5, 28, 16, 22, 11, 40, 14, 20, 11, 28, 10, 22].forEach((w, i) => { ws.getColumn(i + 1).width = w })
+  ws.getColumn(9).numFmt = '"₱"#,##0.00'
   ws.getColumn(6).alignment = { wrapText: true, vertical: "top" }
 
   const sorted = [...rows].sort((a, b) => surnameFirst(a.buyerName).localeCompare(surnameFirst(b.buyerName)))
@@ -109,11 +110,11 @@ export async function downloadPickupListExcel(rows: PickupExportRow[], { store, 
     ws.addRow([
       i + 1, surnameFirst(r.buyerName), r.idNumber ?? "", [r.course, r.department].filter(Boolean).join(" · "), `#${r.code}`,
       r.items.map((l) => `${l.quantity}× ${l.name}${l.variant ? ` (${l.variant})` : ""}`).join("\n"),
-      r.pickupDate ?? "Not chosen", r.balance > 0 ? r.balance : null,
+      r.pickupDate ?? "Not chosen", r.session ? `${r.session.starts.slice(0, 5)}–${r.session.ends.slice(0, 5)}${r.session.location ? ` · ${r.session.location}` : ""}` : "", r.balance > 0 ? r.balance : null,
       r.proxy && r.proxy.status === "active" ? `${r.proxy.fullName} · ${r.proxy.idNumber}` : "", r.status === "completed" ? "✓" : "", "",
     ])
   })
-  ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4, column: 11 } }
+  ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4, column: 12 } }
 
   const buf = await wb.xlsx.writeBuffer()
   const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }))

@@ -145,7 +145,9 @@ with checks(script, what, applied) as (values
   ('78_pasalo_pin_view.sql',      'the buyer can see their pasalo PIN again',
      to_regprocedure('public.my_pickup_proxy_pin(uuid)') is not null),
   ('79_pickup_tools.sql',         'day-before pick-up reminders, orders by product, messages to buyers, pick-up report, I.D. photo clean-up',
-     to_regprocedure('public.pickup_report(uuid,date,date)') is not null and to_regclass('public.product_announcements') is not null)
+     to_regprocedure('public.pickup_report(uuid,date,date)') is not null and to_regclass('public.product_announcements') is not null),
+  ('80_pickup_sessions.sql',      'pick-up sessions: time, place and seats; mark ready for the first N into sessions',
+     to_regclass('public.pickup_sessions') is not null and to_regprocedure('public.mark_orders_ready(uuid,jsonb)') is not null)
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,

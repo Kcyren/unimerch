@@ -248,7 +248,8 @@ export default function CartPage({ searchParams }: { searchParams: Promise<{ reo
         <div className="mx-auto flex max-w-lg items-center justify-between">
           <div>
             <p className="text-xs text-primary-foreground/70">Total ({selectedQty} items)</p>
-            <p className="text-lg font-bold text-gold">₱{subtotal.toLocaleString()}</p>
+            {/* White on the maroon bar: bright gold here was below readable contrast */}
+            <p className="text-lg font-bold text-primary-foreground">₱{subtotal.toLocaleString()}</p>
           </div>
           {checkoutDisabled ? (
             <Button className="rounded-full px-6 font-semibold" disabled>{selectedShops > 1 ? "One shop only" : "Checkout (0)"}</Button>
