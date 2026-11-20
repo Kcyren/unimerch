@@ -1,6 +1,6 @@
 -- ============================================================
 -- UniMerch — Which setup scripts has this database run?  (READ-ONLY: changes nothing)
--- Paste into the Supabase SQL Editor and click Run. Every row marked "MISSING" names the
+-- Paste in the Supabase SQL Editor and click Run. Every row marked "MISSING" names the
 -- script to run next (in number order). Scripts 6, 14, 16 and 20 are one-off data fixes and
 -- aren't listed.
 -- ============================================================
@@ -146,7 +146,7 @@ with checks(script, what, applied) as (values
      to_regprocedure('public.my_pickup_proxy_pin(uuid)') is not null),
   ('79_pickup_tools.sql',         'day-before pick-up reminders, orders by product, messages to buyers, pick-up report, I.D. photo clean-up',
      to_regprocedure('public.pickup_report(uuid,date,date)') is not null and to_regclass('public.product_announcements') is not null),
-  ('80_pickup_sessions.sql',      'pick-up sessions: time, place and seats – mark ready for the first N into sessions',
+  ('80_pickup_sessions.sql',      'pick-up sessions with a time, place and seats (the first N in line are marked ready)',
      to_regclass('public.pickup_sessions') is not null and to_regprocedure('public.mark_orders_ready(uuid,jsonb)') is not null),
   ('81_refunds_deals.sql',        'full or partial refunds out of sales, buyer refund requests, royalty credits, Interest Check estimates',
      to_regclass('public.order_refunds') is not null and to_regclass('public.royalty_credits') is not null
