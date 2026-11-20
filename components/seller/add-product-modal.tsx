@@ -172,8 +172,8 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
   const isPreOrder = badge === "Pre-Order"
   // Interest checks only collect "I'm interested": no price, stock, sizes or payment
   const isInterest = badge === "Interest Check"
-  // BAO reviews only a campus organization's product with the university logo (royalty applies, scripts/88)
-  const needsReview = !isInterest && royaltyEligible && hasLogo && !(canCollab && supplyOfficeCollab)
+  // BAO reviews every campus organization product (scripts/91); the Supply Office posts directly
+  const needsReview = !isInterest && royaltyEligible
   const paymentModes: PaymentMode[] = PAYMENT_CHOICES.find((c) => c.value === payment)!.modes
   const effectiveModes: PaymentMode[] = paymentModes
 
@@ -277,7 +277,7 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
       const saved = unwrap(await addProduct(formData))
       toast({
         title: saved.draft ? "Saved as a draft" : saved.live ? "Posted: it's on the marketplace now" : "Sent to BAO for review",
-        description: saved.draft ? "Only your store can see it until you publish." : saved.live ? undefined : "It goes live once BAO approves it (logo products carry royalty).",
+        description: saved.draft ? "Only your store can see it until you publish." : saved.live ? undefined : "It goes live once BAO approves it.",
         variant: "success",
       })
       reset()
@@ -665,8 +665,8 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
                 <p className="mt-3 text-xs text-muted-foreground">{isInterest
                   ? "An interest check doesn't need BAO review: it goes live as soon as you publish. When you're ready to sell it, change it to Available or Pre-Order and BAO reviews it then."
                   : needsReview
-                    ? "It carries the university logo and its royalty, so publishing sends it to BAO for review first. A draft stays private and can be changed freely; once live, edits and deletions need BAO's OK."
-                    : "No BAO review is needed (no university logo royalty): publishing puts it on the marketplace right away, and you can edit it any time."}</p>
+                    ? "Campus organization products are reviewed by BAO, so publishing sends it to BAO first. A draft stays private and can be changed freely; once live, edits and deletions need BAO's OK."
+                    : "No BAO review is needed for Supply Office products: publishing puts it on the marketplace right away, and you can edit it any time."}</p>
               </div>
             </section>
           </>}

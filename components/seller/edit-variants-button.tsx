@@ -43,7 +43,7 @@ export function EditVariantsButton({
   preOrder?: boolean
   /** Live products: stock is locked and structural changes become an edit request */
   status?: string
-  /** Royalty product (BAO reviews it, scripts/88). Without royalty, live changes save directly */
+  /** BAO reviews it (campus organization product, scripts/91). Otherwise live changes save directly */
   reviewed?: boolean
 }) {
   const live = status === "approved"
@@ -121,7 +121,7 @@ export function EditVariantsButton({
             <div className="flex flex-col gap-3 p-5">
               <p className="text-xs text-muted-foreground">Each combination has its own stock. Choose optional photos by design and color, and how prices are shared below.</p>
               {liveReviewed && <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">This product is live. Prices and photos save right away and BAO is notified. Stock changes go through Inventory. Adding, removing or renaming variants (or changing SKUs) is sent to BAO as an edit request with your reason.</p>}
-              {live && !reviewed && <p className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">This product is live and doesn&apos;t carry the university logo royalty, so changes save right away. Stock changes go through Inventory.</p>}
+              {live && !reviewed && <p className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">This product is live. Supply Office products aren&apos;t reviewed by BAO, so changes save right away. Stock changes go through Inventory.</p>}
               {rows === null ? <Loader2 className="mx-auto my-6 size-6 animate-spin text-primary" /> : <VariantOptionsEditor rows={rows} onChange={(next) => { setRows(next); if (validationError) { setError(null); setValidationError(false) } }} lockStock={lockStock || live || module === "cashier"} preOrder={preOrder} savedPhotos={[...new Set([productImage, ...productImages].filter((url): url is string => !!url))]} />}
               {liveReviewed && (
                 <label className="block text-xs font-medium">Reason <span className="font-normal text-muted-foreground">(needed when adding, removing or renaming variants)</span>

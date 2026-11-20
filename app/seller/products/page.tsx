@@ -2,7 +2,8 @@ import { requireDashboard } from "@/lib/dashboards"
 import { createClient } from "@/lib/supabase/server"
 import { ManagementShell } from "@/components/management/management-shell"
 import { PageHeading, TabLinks } from "@/components/management/dashboard-ui"
-import { PRODUCT_TAB_LABELS, parseProductTab, productTab, productTabLinks } from "@/lib/product-status"
+import { PRODUCT_TAB_LABELS, canSellAgain, parseProductTab, parseProductType, productTab, productTabLinks, productType, productTypeLinks } from "@/lib/product-status"
+import { SellAgainButton } from "@/components/seller/sell-again-button"
 import { AddProductModal } from "@/components/seller/add-product-modal"
 import Image from "@/components/ui/smart-image"
 import { cn } from "@/lib/utils"
@@ -26,11 +27,13 @@ const STATUS_STYLES = {
   pulled:   { label: "Pulled out by BAO",   icon: XCircle,      color: "bg-destructive/90 text-destructive-foreground" },
 }
 
-export default async function SellerProductsPage({ searchParams }: { searchParams: Promise<{ q?: string; tab?: string }> }) {
+export default async function SellerProductsPage({ searchParams }: { searchParams: Promise<{ q?: string; tab?: string; type?: string }> }) {
   // Dashboard header search (?q=) filters products by name; ?tab= picks the status tab
   const params = await searchParams
   const term = (params.q ?? "").trim().replace(/[%,()]/g, "")
   const tab = parseProductTab(params.tab)
+  // ?type= Available / Pre-Order / Interest Check, on top of the status tabs
+  const type = parseProductType(params.type)
   const ctx = await requireDashboard("seller", "products")
   const sellerId = ctx.storeId ?? ""
   const supabase = await createClient()
@@ -47,26 +50,30 @@ export default async function SellerProductsPage({ searchParams }: { searchParam
   const draftVariants = await loadVariants(supabase, items.filter((product) => product.status === "draft").map((product) => product.id))
   const { demand, error: demandError } = await loadProductDemand(supabase, sellerId, items.map((p) => p.id))
   const pendingEdits = await loadPendingEdits(supabase, sellerId)
-  const tabHref = (t: string) => {
+  const linkTo = (t: string, ty: string) => {
     const p = new URLSearchParams()
     if (term) p.set("q", term)
+    if (ty !== "all") p.set("type", ty)
     if (t !== "all") p.set("tab", t)
     const qs = p.toString()
     return qs ? `/seller/products?${qs}` : "/seller/products"
   }
+  const tabHref = (t: string) => linkTo(t, type)
   const now = new Date()
-  const shown = tab === "all" ? items : items.filter((p) => productTab(p, now) === tab)
+  const ofType = type === "all" ? items : items.filter((p) => productType(p) === type)
+  const shown = tab === "all" ? ofType : ofType.filter((p) => productTab(p, now) === tab)
 
   return (
     <ManagementShell ctx={ctx}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <PageHeading title="My Products" description="Products with the university logo (royalty) are reviewed by BAO before they go live. Other products go live as soon as you publish them." />
+        <PageHeading title="My Products" description="BAO reviews your products before they go live on the marketplace. Interest Checks go live right away." />
         <AddProductModal sellerId={sellerId} royaltyEligible={ctx.royaltyOrganization !== false} />
       </div>
 
       {/* Stats */}
       {/* One tab per state: live, waiting for BAO, draft, ended, refused */}
-      <TabLinks className="mt-5" tabs={productTabLinks(items, tab, tabHref)} />
+      <TabLinks className="mt-5" tabs={productTypeLinks(items, type, (ty) => linkTo("all", ty))} />
+      <TabLinks className="mt-2" tabs={productTabLinks(ofType, tab, tabHref)} />
 
       {error && (
         <div className="mt-4 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
@@ -136,9 +143,10 @@ export default async function SellerProductsPage({ searchParams }: { searchParam
                     {/* Buttons stay together at the bottom so they line up across cards */}
                     <div className="mt-auto flex flex-col pt-1">
                       <EditProductButton product={product} pendingEdit={pendingEdits.get(product.id) ?? null} storeId={sellerId} module="seller" royaltyEligible={ctx.royaltyOrganization !== false} />
-                      <EditVariantsButton productId={product.id} status={product.status} reviewed={!!product.is_royalty_product} productName={product.name} productImage={product.image_url} productImages={Array.isArray(product.images) ? product.images.filter((url: unknown): url is string => typeof url === "string" && !!url) : []} storeId={sellerId} module="seller" lockStock={!!product.supply_office_collab} preOrder={product.badge === "Pre-Order"}
+                      <EditVariantsButton productId={product.id} status={product.status} reviewed={ctx.royaltyOrganization !== false} productName={product.name} productImage={product.image_url} productImages={Array.isArray(product.images) ? product.images.filter((url: unknown): url is string => typeof url === "string" && !!url) : []} storeId={sellerId} module="seller" lockStock={!!product.supply_office_collab} preOrder={product.badge === "Pre-Order"}
                         basePrice={Number(product.price)} legacySizes={Array.isArray(product.variations) ? product.variations : []} />
                       {"size_guide" in product && product.badge !== "Interest Check" && <SizeGuideButton productId={product.id} productName={product.name} guide={product.size_guide ?? null} />}
+                      {canSellAgain(product) && <SellAgainButton productId={product.id} productName={product.name} module="seller" inventoryHref="/seller/inventory" royalty={ctx.royaltyOrganization !== false} />}
                       {product.status === "draft" && (
                         <div className="mt-1.5 flex gap-1.5">
                           <ActionForm action={publishDraft.bind(null, product.id, "seller")} className="flex-1">

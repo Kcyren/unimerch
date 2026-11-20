@@ -2,7 +2,7 @@ import {
   BadgePercent,
   LayoutDashboard, ShieldCheck, Users, AlertOctagon, Store, ClipboardList, Building2,
   CheckSquare, BarChart2, FileText, Settings, Boxes, ShoppingCart, Package,
-  Tag, CreditCard, MessageCircle, MessagesSquare, Megaphone, Wallet, Globe, UserCog, Flag, Coins, ReceiptText, HandCoins, ClipboardCheck, Warehouse, Truck, QrCode, RotateCcw, Star, type LucideIcon,
+  Tag, CreditCard, MessageCircle, MessagesSquare, Megaphone, Wallet, Globe, UserCog, Flag, Coins, ReceiptText, HandCoins, ClipboardCheck, Warehouse, Truck, QrCode, RotateCcw, Star, Trash2, type LucideIcon,
 } from "lucide-react"
 
 /**
@@ -74,6 +74,7 @@ export const MODULES: Record<ModuleKey, ModuleDef> = {
       { group: "Products & stock", perm: "products",   label: "Products",         href: "/supply-office/products",   icon: Package },
       { group: "Products & stock", perm: "inventory",  label: "Inventory",        href: "/supply-office/inventory",  icon: Boxes },
       { group: "Products & stock", perm: "inventory",  label: "Branch & Collab Inventory", short: "Branches", href: "/supply-office/branch-inventory", icon: Warehouse },
+      { group: "Products & stock", perm: "inventory",  label: "Disposal Monitoring", short: "Disposal", href: "/supply-office/disposal", icon: Trash2 },
       { group: "Products & stock", perm: "supply",     label: "Special Orders", short: "Special",   href: "/supply-office/special-orders", icon: Truck },
       { group: "Products & stock", perm: "restricted", label: "Restricted Items", short: "Restricted", href: "/supply-office/restricted", icon: ShieldCheck },
       { group: "Shop", perm: "products",   label: "Sales & Discounts", short: "Sales", href: "/supply-office/sales", icon: BadgePercent },

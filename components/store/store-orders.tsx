@@ -310,6 +310,8 @@ const DATE_FILTERS = [
   { label: "This Month", days: 30 },
   { label: "All time", days: 3650 },
 ]
+/** The steps of an active order, in the order it moves through them */
+const STEPS = [["all", "All Active"], ["pending", "Check Payment"], ["partially_paid", "Partial Paid"], ["paid", "To Prepare"], ["ready_for_pickup", "For Pick-up"]] as const
 const HISTORY_STATUSES = [["all", "All"], ["completed", "Completed"], ["refunded", "Refunded"], ["cancelled", "Cancelled"]] as const
 
 export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
@@ -319,6 +321,9 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState<"active" | "history">("active")
   const [statusFilter, setStatusFilter] = useState("all")
+  // Available stock and pre-orders are kept apart; one product can be picked
+  const [kind, setKind] = useState<"all" | "available" | "preorder">("all")
+  const [productFilter, setProductFilter] = useState("")
   const [historyDays, setHistoryDays] = useState(7)
   const [historyStatus, setHistoryStatus] = useState<(typeof HISTORY_STATUSES)[number][0]>("all")
   // Counter search: the buyer reads out their order number (or name)
@@ -500,12 +505,14 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
   )
 
   const query = search.trim().toLowerCase().replace(/^#/, "")
+  const ofKind = (o: Order) => kind === "all" || (kind === "preorder" ? !!o.is_preorder : !o.is_preorder)
+  const ofProduct = (o: Order) => !productFilter || o.items.some((l) => l.name === productFilter)
   const filteredOrders = orders.filter((o) => {
+    if (!ofKind(o) || !ofProduct(o)) return false
     if (query && !o.id.toLowerCase().startsWith(query) && !(buyers[o.id]?.name ?? "").toLowerCase().includes(query)
       && !o.items.some((l) => l.name.toLowerCase().includes(query))) return false
     if (tab === "active") {
       if (!activeStatuses.includes(o.status)) return false
-      if (statusFilter === "preorders") return !!o.is_preorder
       if (statusFilter !== "all" && o.status !== statusFilter) return false
       return true
     } else {
@@ -518,11 +525,14 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
     }
   })
 
-  if (tab === "active" && statusFilter === "preorders") filteredOrders.sort((a, b) => (queue.get(a.id) ?? 0) - (queue.get(b.id) ?? 0))
+  // Pre-orders: first come, first served
+  if (tab === "active" && kind === "preorder") filteredOrders.sort((a, b) => (queue.get(a.id) ?? 0) - (queue.get(b.id) ?? 0))
 
-  const readyOrders = orders.filter((o) => o.status === "ready_for_pickup")
-
-  function countActive(s: string) { return orders.filter((o) => o.status === s).length }
+  // Counts on the tabs (within the chosen type and product)
+  const scoped = orders.filter((o) => ofKind(o) && ofProduct(o))
+  const stepCount = (step: string) => scoped.filter((o) => step === "all" ? activeStatuses.includes(o.status) : o.status === step).length
+  const kindCount = (k: typeof kind) => orders.filter((o) => activeStatuses.includes(o.status) && (k === "all" || (k === "preorder" ? !!o.is_preorder : !o.is_preorder))).length
+  const productNames = [...new Set(orders.filter(ofKind).flatMap((o) => o.items.map((l) => l.name)))].sort((a, b) => a.localeCompare(b))
 
   return (
     <ManagementShell ctx={ctx}>
@@ -550,105 +560,66 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
         </div>
       )}
 
-      {/* Stats */}
-      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[
-          { label: "Pending",          value: countActive("pending"),          color: "text-amber-600 dark:text-amber-400" },
-          { label: "Paid",             value: countActive("paid") + countActive("partially_paid"), color: "text-emerald-700 dark:text-emerald-400" },
-          { label: "For Pick Up", value: countActive("ready_for_pickup"), color: "text-primary" },
-          { label: "Completed",        value: orders.filter((o) => o.status === "completed").length, color: "text-foreground" },
-        ].map((s) => (
-          <div key={s.label} className="rounded-2xl border border-border bg-card p-4">
-            <p className="text-xs text-muted-foreground">{s.label}</p>
-            <p className={cn("mt-1 font-serif text-2xl font-bold", s.color)}>{s.value}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* For Pick Up section */}
-      {readyOrders.length > 0 && (
-        <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 dark:border-emerald-500/20 dark:bg-emerald-500/5 p-4">
-          <div className="flex items-center gap-2 mb-3">
-            <Bell className="size-4 text-emerald-700 dark:text-emerald-400" />
-            <p className="font-semibold text-emerald-800 dark:text-emerald-300 text-sm">{readyOrders.length} order{readyOrders.length > 1 ? "s" : ""} ready for pickup</p>
-          </div>
-          <div className="space-y-2">
-            {readyOrders.map((o) => (
-              <div key={o.id} className="flex flex-wrap items-center gap-3 rounded-xl bg-card border border-border px-4 py-3">
-                <ThumbStack items={o.items} />
-                <div className="min-w-[9rem] flex-1">
-                  <p className="text-sm font-medium">
-                    <span className="font-mono">#{o.id.slice(0, 8)}</span>
-                    {buyers[o.id]?.name && <span className="text-muted-foreground"> · {buyers[o.id].name}</span>}
-                  </p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {o.items.map((l) => `${l.name}${l.variant ? ` (${l.variant})` : ""}, Qty ${l.quantity}`).join(" · ")}
-                  </p>
-                </div>
-                <div className="ml-auto flex items-center gap-2">
-                  <span className="text-sm font-bold text-gold">₱{o.total.toLocaleString()}</span>
-                  {o.is_preorder && balanceOf(o) > 0 ? (
-                    <span className="rounded-full bg-blue-100 px-2 py-1 text-[11px] font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">{peso(balanceOf(o))} due</span>
-                  ) : (
-                    <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "completed")}
-                      className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
-                      {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}
-                      Complete
-                    </Button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
       {ctx.storeId && <StorePenalties storeId={ctx.storeId} module={ctx.module} />}
       {ctx.storeId && <RefundRequestsNotice storeId={ctx.storeId} href={`${MODULES[ctx.module].basePath}/refunds`} refreshKey={orders} />}
       {refundFor && <RefundDialog orderId={refundFor.orderId} prefill={refundFor.prefill} open onClose={() => setRefundFor(null)} onDone={load} />}
 
-      {/* Tabs */}
-      <div className="mt-6 flex gap-1 rounded-xl border border-border bg-muted/40 p-1">
-        {(["active", "history"] as const).map((t) => (
-          <button key={t} onClick={() => setTab(t)}
-            className={cn("flex-1 rounded-lg py-1.5 text-sm font-medium transition-colors", tab === t ? "bg-card shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground")}>
-            {t === "active" ? "Active Orders" : "Transaction History"}
+      {/* Type: available stock and pre-orders are kept apart */}
+      <div role="group" aria-label="Order type" className="mt-6 flex gap-1 rounded-xl border border-border bg-muted/40 p-1">
+        {([["all", "All Orders"], ["available", "Available"], ["preorder", "Pre-Orders"]] as const).map(([k, l]) => (
+          <button key={k} type="button" aria-pressed={kind === k} onClick={() => { setKind(k); setProductFilter("") }}
+            className={cn("flex-1 rounded-lg py-1.5 text-sm font-medium transition-colors", kind === k ? "bg-card shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground")}>
+            {l} <span className="text-xs text-muted-foreground">({kindCount(k)})</span>
           </button>
         ))}
       </div>
 
-      {/* Counter search */}
-      <div className="relative mt-3">
+      {/* Steps: an order moves to the next tab as soon as it's updated */}
+      <div role="group" aria-label="Order step" className="-mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1">
+        {STEPS.map(([st, l]) => {
+          const on = tab === "active" && statusFilter === st
+          const n = stepCount(st)
+          return (
+            <button key={st} type="button" aria-pressed={on} onClick={() => { setTab("active"); setStatusFilter(st) }}
+              className={cn("flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors", on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground")}>
+              {l}<span className={cn("rounded-full px-1.5 text-[10px]", on ? "bg-white/20" : n ? "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300" : "bg-muted")}>{n}</span>
+            </button>
+          )
+        })}
+        <button type="button" aria-pressed={tab === "history"} onClick={() => setTab("history")}
+          className={cn("flex shrink-0 items-center rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors", tab === "history" ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground")}>
+          Transaction History
+        </button>
+      </div>
+
+      {/* Counter search, and one product */}
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+      <div className="relative flex-1">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Find an order — order #, buyer or item"
           aria-label="Find an order by number, buyer name or item" className="h-9 pl-9" />
+      </div>
+      <select value={productFilter} onChange={(e) => setProductFilter(e.target.value)} aria-label="Product"
+        className="h-9 rounded-md border border-input bg-background px-2 text-sm sm:w-56">
+        <option value="">All Products</option>
+        {productNames.map((n) => <option key={n} value={n}>{n}</option>)}
+      </select>
       </div>
       <div className="mt-2 flex justify-end">
         <Button type="button" size="sm" variant="outline" className="gap-1.5" disabled={filteredOrders.length === 0 || exporting}
           onClick={async () => {
             setExporting(true)
             try {
-              const view = tab === "active"
-                ? `Active orders${statusFilter === "all" ? "" : ` (${statusFilter === "preorders" ? "pre-orders" : statusFilter.replace(/_/g, " ")})`}`
-                : `Transaction history (${historyStatus === "all" ? "" : `${historyStatus}, `}${historyDays === 0 ? "today" : historyDays >= 3650 ? "all time" : `last ${historyDays} days`})`
+              const label = STEPS.find(([st]) => st === statusFilter)?.[1] ?? "All Active"
+              const view = (kind === "all" ? "" : kind === "preorder" ? "Pre-Orders, " : "Available, ") + (productFilter ? `${productFilter}, ` : "") + (tab === "active"
+                ? label
+                : `Transaction History (${historyStatus === "all" ? "" : `${historyStatus}, `}${historyDays === 0 ? "today" : historyDays >= 3650 ? "all time" : `last ${historyDays} days`})`)
               await downloadOrdersExcel(filteredOrders, buyers, { store: ctx.dashboardName, view: query ? `${view} matching "${search.trim()}"` : view })
             } finally { setExporting(false) }
           }}>
           {exporting ? <Loader2 className="size-3.5 animate-spin" /> : <FileSpreadsheet className="size-3.5" />}Download this list ({filteredOrders.length})
         </Button>
       </div>
-
-      {/* Active filter pills */}
-      {tab === "active" && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {[["all", "All"], ["preorders", `Pre-orders${queue.size ? ` (${queue.size})` : ""}`], ["pending", "Pending"], ["paid", "Payment Received"], ["partially_paid", "Partially Paid"], ["ready_for_pickup", "For Pick Up"]].map(([s, l]) => (
-            <button key={s} onClick={() => setStatusFilter(s)}
-              className={cn("rounded-full border px-3 py-1 text-xs font-medium transition-colors", statusFilter === s ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground")}>
-              {l}
-            </button>
-          ))}
-        </div>
-      )}
 
       {/* History: what happened, and when */}
       {tab === "history" && (
@@ -680,8 +651,8 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
           <div className="rounded-2xl border border-dashed border-border bg-card p-10 text-center">
             <ShoppingCart className="mx-auto size-8 text-muted-foreground/40" />
             <p className="mt-3 text-sm text-muted-foreground">No orders to show.</p>
-            {(query || (tab === "active" ? statusFilter !== "all" : historyDays !== 7 || historyStatus !== "all")) && (
-              <Button size="sm" variant="outline" className="mt-3" onClick={() => { setSearch(""); setStatusFilter("all"); setHistoryDays(7); setHistoryStatus("all") }}>Clear filters</Button>
+            {(query || kind !== "all" || productFilter || (tab === "active" ? statusFilter !== "all" : historyDays !== 7 || historyStatus !== "all")) && (
+              <Button size="sm" variant="outline" className="mt-3" onClick={() => { setSearch(""); setKind("all"); setProductFilter(""); setStatusFilter("all"); setHistoryDays(7); setHistoryStatus("all") }}>Clear filters</Button>
             )}
           </div>
         ) : (

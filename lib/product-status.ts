@@ -26,6 +26,32 @@ export function parseProductTab(raw: string | undefined): ProductTab {
   return ORDER.includes(raw as ProductTab) ? (raw as ProductTab) : "all"
 }
 
+/** A product that sold before and stopped (ended, closed or sold out): it can be sold again */
+export function canSellAgain(p: Lite & { stock?: number | null }, now = new Date()) {
+  if (p.status !== "approved" || p.badge === "Interest Check") return false
+  return productTab(p, now) === "ended" || p.badge === "Sold Out" || (p.badge === "Available" && Number(p.stock ?? 0) <= 0)
+}
+
+/** What kind of product it is: sold from stock, taken as a pre-order, or only asking who's interested */
+export type ProductType = "all" | "available" | "preorder" | "interest"
+export const PRODUCT_TYPE_LABELS: Record<ProductType, string> = { all: "All Types", available: "Available", preorder: "Pre-Order", interest: "Interest Check" }
+const TYPES: ProductType[] = ["all", "available", "preorder", "interest"]
+
+export function productType(p: { badge?: string | null }): Exclude<ProductType, "all"> {
+  return p.badge === "Pre-Order" ? "preorder" : p.badge === "Interest Check" ? "interest" : "available"
+}
+export function parseProductType(raw: string | undefined): ProductType {
+  return TYPES.includes(raw as ProductType) ? (raw as ProductType) : "all"
+}
+/** The type switch above the status tabs, with counts; empty types are left out */
+export function productTypeLinks(items: { badge?: string | null }[], active: ProductType, hrefFor: (type: ProductType) => string) {
+  const counts = Object.fromEntries(TYPES.map((t) => [t, 0])) as Record<ProductType, number>
+  for (const p of items) { counts.all++; counts[productType(p)]++ }
+  return TYPES
+    .filter((t) => t === "all" || t === active || counts[t] > 0)
+    .map((t) => ({ href: hrefFor(t), label: `${PRODUCT_TYPE_LABELS[t]} (${counts[t]})`, active: t === active }))
+}
+
 /**
  * Tabs for TabLinks with their counts. Empty tabs are left out (All, Live and the open tab always
  * show) so the row stays short.

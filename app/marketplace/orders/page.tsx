@@ -11,15 +11,23 @@ import { formatOrderTime, peso } from "@/lib/order-status"
 import { cn } from "@/lib/utils"
 import { PagedRows } from "@/components/ui/paged-rows"
 
-const TABS = [
-  { id: "active", label: "Active", statuses: ["pending", "partially_paid", "paid", "ready_for_pickup"], empty: "No orders in progress." },
-  { id: "completed", label: "Completed", statuses: ["completed"], empty: "No completed purchases yet." },
-  { id: "refunded", label: "Refunded", statuses: ["refunded"], empty: "No refunded orders." },
-  { id: "cancelled", label: "Cancelled", statuses: ["cancelled"], empty: "No cancelled orders." },
-] as const
+type Row = { status: string; pickupDate: string | null; isPreorder: boolean }
+/** One tab per step, in the order an order moves through them; an order moves on as soon as it's updated */
+const TABS: { id: string; label: string; match: (o: Row) => boolean; empty: string; past?: boolean }[] = [
+  { id: "active", label: "All Active", match: (o) => ["pending", "partially_paid", "paid", "ready_for_pickup"].includes(o.status), empty: "No orders in progress." },
+  { id: "to-pay", label: "To Pay", match: (o) => o.status === "pending", empty: "Nothing waiting for payment or a payment check." },
+  { id: "partial", label: "Partial Paid", match: (o) => o.status === "partially_paid", empty: "No part-paid orders." },
+  { id: "paid", label: "Paid", match: (o) => o.status === "paid", empty: "No paid orders being prepared." },
+  { id: "choose-day", label: "Choose Pick-up Day", match: (o) => o.status === "ready_for_pickup" && !o.pickupDate, empty: "No ready orders without a pick-up day." },
+  { id: "pickup", label: "For Pick-up", match: (o) => o.status === "ready_for_pickup" && !!o.pickupDate, empty: "No orders waiting for pick-up." },
+  { id: "completed", label: "Completed", match: (o) => o.status === "completed", empty: "No completed purchases yet.", past: true },
+  { id: "refunded", label: "Return & Refund", match: (o) => o.status === "refunded", empty: "No returned or refunded orders.", past: true },
+  { id: "cancelled", label: "Cancelled", match: (o) => o.status === "cancelled", empty: "No cancelled orders.", past: true },
+]
+const TYPES = [["all", "All"], ["available", "Available"], ["preorder", "Pre-Orders"]] as const
 
-export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const { tab: tabParam } = await searchParams
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ tab?: string; type?: string }> }) {
+  const { tab: tabParam, type: typeParam } = await searchParams
   const supabase = await createClient()
   const user = await getCurrentUser()
   if (!user) redirect("/auth/login")
@@ -31,9 +39,18 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const allOrders = await getBuyerOrders(supabase, { limit: 500 })
 
   const tab = TABS.find((t) => t.id === tabParam) ?? TABS[0]
-  const countFor = (t: (typeof TABS)[number]) => allOrders.filter((o) => (t.statuses as readonly string[]).includes(o.status)).length
-  const orders = allOrders.filter((o) => (tab.statuses as readonly string[]).includes(o.status))
-  const isPast = tab.id !== "active"
+  // Available stock or pre-orders, kept apart
+  const type = TYPES.find(([k]) => k === typeParam)?.[0] ?? "all"
+  const ofType = (o: Row) => type === "all" || (type === "preorder" ? o.isPreorder : !o.isPreorder)
+  const countFor = (t: (typeof TABS)[number]) => allOrders.filter((o) => ofType(o) && t.match(o)).length
+  const orders = allOrders.filter((o) => ofType(o) && tab.match(o))
+  const isPast = !!tab.past
+  const href = (tabId: string, typeId: string) => {
+    const q = new URLSearchParams()
+    if (tabId !== "active") q.set("tab", tabId)
+    if (typeId !== "all") q.set("type", typeId)
+    return `/marketplace/orders${q.size ? `?${q}` : ""}`
+  }
   // Pre-orders whose I.D. the shop couldn't accept (scripts/50): flagged so the buyer notices
   const { data: idFixRows } = await supabase.from("orders").select("id").eq("buyer_id", user.id).eq("status", "pending").eq("id_status", "rejected")
   const needsIdFix = new Set((idFixRows ?? []).map((r) => r.id as string))
@@ -52,16 +69,26 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       </div>
       <div className="mt-1.5 h-px bg-linear-to-r from-gold/60 via-gold/20 to-transparent" />
 
-      <nav className="mt-4 flex gap-1 rounded-xl border border-border bg-muted/40 p-1" aria-label="Order status">
-        {TABS.map((t) => (
-          <Link key={t.id} href={t.id === "active" ? "/marketplace/orders" : `/marketplace/orders?tab=${t.id}`}
-            aria-current={t.id === tab.id ? "page" : undefined}
-            className={cn("flex min-w-0 flex-1 items-center justify-center gap-1 rounded-lg px-1 py-1.5 text-xs font-medium transition-colors sm:gap-1.5 sm:text-sm",
-              t.id === tab.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
-            {t.label}
-            <span className={cn("rounded-full px-1.5 text-[10px] font-bold", t.id === tab.id ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground")}>{countFor(t)}</span>
-          </Link>
+      <nav className="mt-4 flex gap-1 rounded-xl border border-border bg-muted/40 p-1" aria-label="Order type">
+        {TYPES.map(([k, l]) => (
+          <Link key={k} href={href(tab.id, k)} aria-current={k === type ? "page" : undefined}
+            className={cn("flex-1 rounded-lg py-1.5 text-center text-xs font-medium transition-colors sm:text-sm",
+              k === type ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{l}</Link>
         ))}
+      </nav>
+      <nav className="-mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1" aria-label="Order status">
+        {TABS.map((t) => {
+          const n = countFor(t)
+          const on = t.id === tab.id
+          return (
+            <Link key={t.id} href={href(t.id, type)} aria-current={on ? "page" : undefined}
+              className={cn("flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
+                on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground")}>
+              {t.label}
+              <span className={cn("rounded-full px-1.5 text-[10px] font-bold", on ? "bg-white/20" : n && !t.past ? "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300" : "bg-muted text-muted-foreground")}>{n}</span>
+            </Link>
+          )
+        })}
       </nav>
 
       {orders.length === 0 ? (

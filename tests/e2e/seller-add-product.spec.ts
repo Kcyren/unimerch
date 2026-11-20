@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test"
 import { runId, signIn, testPhoto } from "./helpers"
 
-// A seller walks the 4 Add Product steps and publishes a simple product. Without the university logo
-// there's no royalty, so BAO doesn't review it: it goes live at once (scripts/88).
-test("seller adds a product with the guided steps; without the logo it goes live at once", async ({ page, browser }) => {
+// An organization walks the 4 Add Product steps and publishes a simple product (no logo). Campus
+// organization products always wait for BAO (scripts/91), so it isn't on the marketplace yet.
+test("seller adds a product with the guided steps; an organization's product waits for BAO", async ({ page, browser }) => {
   await signIn(page, "SELLER")
   await page.goto("/seller/products")
   await page.getByRole("button", { name: /add product/i }).click()
@@ -29,18 +29,19 @@ test("seller adds a product with the guided steps; without the logo it goes live
 
   // 4. Review and publish
   await expect(dialog.getByText(/before you publish/i)).toBeVisible()
-  await expect(dialog.getByText(/no BAO review is needed/i)).toBeVisible()
+  await expect(dialog.getByText(/sends it to BAO first/i)).toBeVisible()
   await dialog.getByRole("button", { name: /^publish/i }).click()
   await expect(dialog).toBeHidden({ timeout: 30_000 })
-  await expect(page.getByText(/on the marketplace now/i).first()).toBeVisible()
+  await expect(page.getByText(/sent to BAO for review/i).first()).toBeVisible()
   await expect(page.getByText(name)).toBeVisible()
-  // Live straight away: visitors find it (a store login is sent to its dashboard, so ask as a visitor)
+  // Not on the marketplace until BAO approves (a store login is sent to its dashboard, so ask as a visitor)
   const visitor = await browser.newPage()
   await visitor.goto(`/marketplace/search?q=${encodeURIComponent(name)}`)
-  await expect(visitor.getByText(name).first()).toBeVisible({ timeout: 15_000 })
+  await expect(visitor.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 15_000 })
+  await expect(visitor.getByText(name)).toHaveCount(0)
 })
 
-// With the official logo the product carries royalty, so it waits for BAO
+// With the official logo too, it waits for BAO
 test("a product with the official logo is sent to BAO for review", async ({ page }) => {
   await signIn(page, "SELLER")
   await page.goto("/seller/products")
@@ -58,7 +59,7 @@ test("a product with the official logo is sent to BAO for review", async ({ page
   await dialog.locator("#p-stock").fill("20")
   await dialog.getByRole("button", { name: /^next/i }).click()
   await dialog.getByRole("checkbox", { name: /uses the official university logo/i }).check()
-  await expect(dialog.getByText(/sends it to BAO for review first/i)).toBeVisible()
+  await expect(dialog.getByText(/sends it to BAO first/i)).toBeVisible()
   await dialog.getByRole("button", { name: /^publish/i }).click()
   await expect(dialog).toBeHidden({ timeout: 30_000 })
   await expect(page.getByText(/sent to BAO for review/i).first()).toBeVisible()

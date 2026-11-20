@@ -518,7 +518,35 @@ async function publishDraftImpl(productId: string, module: ModuleKey = "seller")
   revalidatePath("/marketplace", "layout")
 }
 
+/**
+ * Sell again: an ended, closed or sold-out product reopens on the same listing (its reviews and sales
+ * history stay). The store chooses Available or Pre-Order and, when needed, a new closing date; stock
+ * is added on Inventory as usual. A royalty product (logo) goes back to BAO for review first (scripts/88).
+ */
+async function sellAgainImpl(productId: string, module: ModuleKey, badge: string, sellUntilRaw: string) {
+  const { supabase, storeId, path } = await storeContext(module)
+  if (badge !== "Available" && badge !== "Pre-Order") throw new Error("Choose Available or Pre-Order.")
+  const { data: p } = await supabase.from("products").select("*").eq("id", productId).eq("seller_id", storeId).maybeSingle()
+  if (!p) throw new Error("Product not found in your store.")
+  if (p.status !== "approved" || p.badge === "Interest Check") throw new Error("Only a product that was on sale can be sold again.")
+  const sellUntil = parseSellUntil(sellUntilRaw || null, { required: needsUntil(badge), badge })
+  const { data: review, error: reviewError } = await supabase.rpc("product_needs_bao_review", { p_has_logo: !!p.has_logo, p_collab: !!p.supply_office_collab, p_store: storeId })
+  const toBao = reviewError ? true : review !== false
+  const { error } = await supabase.from("products").update({
+    badge, sell_until: sellUntil, updated_at: new Date().toISOString(),
+    ...(toBao ? { status: "pending", bao_comment: null } : {}),
+  }).eq("id", productId).eq("seller_id", storeId)
+  if (error) throw new Error(error.message)
+  revalidatePath(path)
+  revalidatePath(`/marketplace/product/${productId}`)
+  revalidatePath("/marketplace", "layout")
+  return { toBao, needsStock: badge === "Available" && Number(p.stock ?? 0) <= 0 }
+}
+
 // ── Exported actions: return ActionResult (lib/action-result.ts) instead of throwing ──
+export async function sellAgain(...args: Parameters<typeof sellAgainImpl>) {
+  return attempt(() => sellAgainImpl(...args))
+}
 export async function addProduct(...args: Parameters<typeof addProductImpl>) {
   return attempt(() => addProductImpl(...args))
 }

@@ -169,7 +169,11 @@ with checks(script, what, applied) as (values
   ('88_review_only_royalty.sql', 'BAO reviews only campus organization products with the logo (royalty) – the rest go live directly',
      to_regprocedure('public.product_needs_bao_review(boolean,boolean,uuid)') is not null),
   ('89_refund_after_pickup.sql', 'refunds only after pick-up: buyer requests and store refunds need a completed order',
-     to_regprocedure('public.refund_only_after_pickup()') is not null)
+     to_regprocedure('public.refund_only_after_pickup()') is not null),
+  ('90_disposal_monitoring.sql', 'Supply Office Disposal Monitoring: damaged items kept track of until disposed',
+     to_regclass('public.disposal_records') is not null),
+  ('91_org_products_reviewed.sql', 'every campus organization product waits for BAO (Supply Office posts directly)',
+     coalesce(pg_get_functiondef(to_regprocedure('public.product_needs_bao_review(boolean,boolean,uuid)')) not like '%p_has_logo, false)%', false))
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,

@@ -2,7 +2,8 @@ import { requireDashboard } from "@/lib/dashboards"
 import { createClient } from "@/lib/supabase/server"
 import { ManagementShell } from "@/components/management/management-shell"
 import { PageHeading, TabLinks } from "@/components/management/dashboard-ui"
-import { PRODUCT_TAB_LABELS, parseProductTab, productTab, productTabLinks } from "@/lib/product-status"
+import { PRODUCT_TAB_LABELS, canSellAgain, parseProductTab, parseProductType, productTab, productTabLinks, productType, productTypeLinks } from "@/lib/product-status"
+import { SellAgainButton } from "@/components/seller/sell-again-button"
 import { AddProductModal } from "@/components/seller/add-product-modal"
 import { cn } from "@/lib/utils"
 import { Package, Clock, CheckCircle2, XCircle, AlertTriangle, FilePenLine } from "lucide-react"
@@ -28,11 +29,12 @@ const STATUS_STYLES = {
   pulled:   { label: "Pulled out by BAO", icon: XCircle, color: "bg-destructive/90 text-destructive-foreground" },
 }
 
-export default async function SupplyOfficeProductsPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string; tab?: string }> }) {
+export default async function SupplyOfficeProductsPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string; tab?: string; type?: string }> }) {
   // Dashboard header search (?q=) filters products by name; ?tab= picks the status tab
-  const { q, page: pageRaw, tab: tabRaw } = await searchParams
+  const { q, page: pageRaw, tab: tabRaw, type: typeRaw } = await searchParams
   const term = (q ?? "").trim().replace(/[%,()]/g, "")
   const tab = parseProductTab(tabRaw)
+  const type = parseProductType(typeRaw)
   const ctx = await requireDashboard("supply_office", "products")
   const sellerId = ctx.storeId ?? ""
   const supabase = await createClient()
@@ -44,7 +46,8 @@ export default async function SupplyOfficeProductsPage({ searchParams }: { searc
     .order("created_at", { ascending: false }).order("id", { ascending: false })
   const all = (lite ?? []) as { id: string; status: string; badge: string | null; sell_until: string | null }[]
   const now = new Date()
-  const inTab = tab === "all" ? all : all.filter((p) => productTab(p, now) === tab)
+  const ofType = type === "all" ? all : all.filter((p) => productType(p) === type)
+  const inTab = tab === "all" ? ofType : ofType.filter((p) => productTab(p, now) === tab)
   const requestedPage = Number(pageRaw)
   const pages = Math.max(1, Math.ceil(inTab.length / PAGE_SIZE))
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, pages) : 1
@@ -59,9 +62,10 @@ export default async function SupplyOfficeProductsPage({ searchParams }: { searc
   const { demand, error: demandError } = await loadProductDemand(supabase, sellerId, items.map((p) => p.id))
   const pendingEdits = await loadPendingEdits(supabase, sellerId)
   const error = liteError ?? productsError
-  const hrefFor = (t: string, nextPage?: number) => {
+  const hrefFor = (t: string, nextPage?: number, ty: string = type) => {
     const params = new URLSearchParams()
     if (term) params.set("q", term)
+    if (ty !== "all") params.set("type", ty)
     if (t !== "all") params.set("tab", t)
     if (nextPage && nextPage > 1) params.set("page", String(nextPage))
     const qs = params.toString()
@@ -72,7 +76,7 @@ export default async function SupplyOfficeProductsPage({ searchParams }: { searc
   return (
     <ManagementShell ctx={ctx}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <PageHeading title="My Products" description="Supply Office products go live as soon as you publish them; BAO reviews only organizations' logo products." />
+        <PageHeading title="My Products" description="Supply Office products go live as soon as you publish them. BAO reviews campus organizations' products." />
         <AddProductModal sellerId={sellerId} module="supply_office" />
       </div>
       <form className="mt-5 flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-3" aria-label="Search and filter products">
@@ -82,11 +86,13 @@ export default async function SupplyOfficeProductsPage({ searchParams }: { searc
             className="mt-1 block h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground" />
         </label>
         {tab !== "all" && <input type="hidden" name="tab" value={tab} />}
+        {type !== "all" && <input type="hidden" name="type" value={type} />}
         <button type="submit" className="h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90">Search</button>
         {term && <Link href={hrefFor(tab)} className="flex h-10 items-center rounded-lg border border-border px-4 text-sm hover:bg-muted">Clear</Link>}
       </form>
       {/* One tab per state: live, waiting for BAO, draft, ended, refused */}
-      <TabLinks className="mt-3" tabs={productTabLinks(all, tab, (t) => hrefFor(t))} />
+      <TabLinks className="mt-3" tabs={productTypeLinks(all, type, (ty) => hrefFor("all", undefined, ty))} />
+      <TabLinks className="mt-2" tabs={productTabLinks(ofType, tab, (t) => hrefFor(t))} />
       {error && <div role="alert" className="mt-4 flex items-center gap-2 rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/15 p-3 text-sm text-amber-700 dark:text-amber-300"><AlertTriangle className="size-4 shrink-0" />Could not load products: {error.message}</div>}
       <div className="mt-6">
         {!error && items.length === 0 ? (
@@ -119,9 +125,10 @@ export default async function SupplyOfficeProductsPage({ searchParams }: { searc
                     {/* Buttons stay together at the bottom so they line up across cards */}
                     <div className="mt-auto flex flex-col pt-1">
                       <EditProductButton product={product} pendingEdit={pendingEdits.get(product.id) ?? null} storeId={sellerId} module="supply_office" />
-                      <EditVariantsButton productId={product.id} status={product.status} reviewed={!!product.is_royalty_product} productName={product.name} productImage={product.image_url} productImages={images} storeId={sellerId} module="supply_office" preOrder={product.badge === "Pre-Order"}
+                      <EditVariantsButton productId={product.id} status={product.status} reviewed={false} productName={product.name} productImage={product.image_url} productImages={images} storeId={sellerId} module="supply_office" preOrder={product.badge === "Pre-Order"}
                         basePrice={Number(product.price)} legacySizes={Array.isArray(product.variations) ? product.variations : []} />
                       {"size_guide" in product && product.badge !== "Interest Check" && <SizeGuideButton productId={product.id} productName={product.name} guide={product.size_guide ?? null} />}
+                      {canSellAgain(product) && <SellAgainButton productId={product.id} productName={product.name} module="supply_office" inventoryHref="/supply-office/inventory" royalty={false} />}
                       {product.status === "draft" && (
                         <ActionForm action={publishDraft.bind(null, product.id, "supply_office")}>
                           <button type="submit" className="mt-1.5 w-full rounded-lg border border-primary/20 bg-primary/8 py-1 text-[10px] font-semibold text-primary hover:bg-primary/15">Publish</button>

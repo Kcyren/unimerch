@@ -115,10 +115,9 @@ export function EditProductButton({ product, storeId, module, royaltyEligible = 
     || sellUntil !== initialUntil || payment !== initialPayment()
     || hasLogo !== !!product.has_logo || (canCollab && hasLogo && collab) !== !!product.supply_office_collab
     || isRestricted !== !!product.is_restricted || !sameList(isRestricted ? parseAllowed(allowedRoles) : [], product.is_restricted ? product.allowed_roles ?? [] : [])
-  // BAO reviews only royalty products (campus organization + university logo, not a collaboration; scripts/88)
-  const reviewedBefore = royaltyEligible && !!product.has_logo && !(canCollab && !!product.supply_office_collab)
-  const reviewedAfter = royaltyEligible && hasLogo && !(canCollab && collab)
-  const bao = reviewedBefore || reviewedAfter
+  // BAO reviews every campus organization product (scripts/91); the Supply Office edits directly
+  const reviewedAfter = royaltyEligible
+  const bao = royaltyEligible
   const needsRequest = live && bao && reviewedChange
 
   function openForm() {
@@ -254,7 +253,7 @@ export function EditProductButton({ product, storeId, module, royaltyEligible = 
                   <p className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
                     {bao
                       ? "This product is live. Photos and price save right away and BAO is notified. Any other change is sent to BAO as an edit request with your reason."
-                      : "This product is live and doesn't carry the university logo royalty, so BAO doesn't review it: every change saves right away."}
+                      : "This product is live. Supply Office products aren't reviewed by BAO, so every change saves right away."}
                   </p>
                 )}
                 {needsRequest && (
@@ -269,7 +268,7 @@ export function EditProductButton({ product, storeId, module, royaltyEligible = 
                 {resubmits && (
                   <p className="rounded-lg bg-primary/5 p-3 text-xs text-foreground">
                     {!reviewedAfter
-                      ? "No BAO review is needed for this product (no university logo royalty): saving puts it on the marketplace right away."
+                      ? "No BAO review is needed for Supply Office products: saving puts it on the marketplace right away."
                       : liveInterest
                         ? "It will be sold now, so saving sends it to BAO for review. It leaves the marketplace until BAO approves it."
                         : "Saving resubmits this product to BAO for review."}

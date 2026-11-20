@@ -81,8 +81,9 @@ test("a guest can't verify themselves or change their own role or standing", asy
 
 test("a seller can't approve their own product for sale, or change another store's product", async () => {
   const [mine] = await (await api("service", `/rest/v1/products?id=eq.${process.env.TEST_PRODUCT_ID}&select=seller_id`)).body as { seller_id: string }[]
-  // Straight to "approved" when adding: refused (scripts/68)
-  const add = await api("SELLER", "/rest/v1/products", { method: "POST", body: JSON.stringify({ seller_id: mine.seller_id, name: `Self-approved ${runId()}`, price: 50, stock: 0, badge: "Available", status: "approved", category: "General" }) })
+  // A logo (royalty) product straight to "approved" when adding: refused (scripts/68, 88). Products without
+  // the logo may go live directly, so the logo is what makes BAO's review required.
+  const add = await api("SELLER", "/rest/v1/products", { method: "POST", body: JSON.stringify({ seller_id: mine.seller_id, name: `Self-approved ${runId()}`, price: 50, stock: 0, badge: "Available", status: "approved", category: "General", has_logo: true }) })
   if (add.status < 400) {
     const made = (add.body as { id: string }[])[0]
     await api("service", `/rest/v1/products?id=eq.${made.id}`, { method: "DELETE" })
