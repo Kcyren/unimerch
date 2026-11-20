@@ -175,7 +175,9 @@ with checks(script, what, applied) as (values
   ('91_org_products_reviewed.sql', 'every campus organization product waits for BAO (Supply Office posts directly)',
      coalesce(pg_get_functiondef(to_regprocedure('public.product_needs_bao_review(boolean,boolean,uuid)')) not like '%p_has_logo, false)%', false)),
   ('92_special_sizes.sql', 'buyers ask for a special size on pre-orders (private sizes) and supply requests are Stock or Special Size',
-     to_regclass('public.special_size_requests') is not null and to_regprocedure('public.decide_special_size(uuid,boolean,numeric,text)') is not null)
+     to_regclass('public.special_size_requests') is not null and to_regprocedure('public.decide_special_size(uuid,boolean,numeric,text)') is not null),
+  ('93_fast_stock_updates.sql', 'checkout stays fast in a rush (stock changes skip the BAO review look-ups)',
+     coalesce(pg_get_functiondef(to_regprocedure('public.guard_live_product_edit()')) like '%Nothing BAO reviews changed%', false))
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,

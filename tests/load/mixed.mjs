@@ -71,10 +71,14 @@ const SHOPPER = {
   "Read reviews": () => rpc("product_review_list", { p_product: pick(productIds) }),
   "Browse stores": () => rest("seller_profiles?select=id,org_name,logo_url&limit=24"),
   "Search": () => rest(`products?status=eq.approved&name=ilike.*${pick(words)}*&select=id,name,price,image_url&limit=24`),
+  "Product sizes": () => rest(`product_variants?product_id=eq.${pick(productIds)}&select=id,name,price,stock,options&order=position`),
+  "Pre-orders list": () => rest("products?status=eq.approved&badge=eq.Pre-Order&select=id,name,price,image_url,sell_until&limit=24"),
 }
 const BUYER = {
   "My orders": () => { const u = pick([buyer, guest]); return rest(`orders?buyer_id=eq.${u.id}&select=id,status,total,created_at,order_items(product_name,quantity,unit_price)&order=created_at.desc&limit=20`, { token: u.token }) },
   "Notifications": () => { const u = pick([buyer, guest]); return rest(`notifications?user_id=eq.${u.id}&select=id,title,body,href,read_at,created_at&order=created_at.desc&limit=20`, { token: u.token }) },
+  "My orders by step": () => { const u = pick([buyer, guest]); return rest(`orders?buyer_id=eq.${u.id}&status=eq.${pick(["pending", "partially_paid", "paid", "ready_for_pickup", "completed"])}&select=id,status,total,pickup_date,is_preorder&order=created_at.desc&limit=20`, { token: u.token }) },
+  "My size requests": () => rest("special_size_requests?select=id,size,status,price&order=created_at.desc&limit=10", { token: buyer.token }),
   "Save / unsave an item": async () => {
     const p = pick(productIds)
     const r = await rest("saved_products", { token: buyer.token, method: "POST", headers: { Prefer: "resolution=ignore-duplicates" }, body: JSON.stringify({ product_id: p }) })
@@ -103,12 +107,17 @@ const STAFF = {
   "Inventory": () => rest(`products?seller_id=eq.${store}&select=id,name,stock,badge,status,product_variants(id,name,stock)&order=name&limit=50`, { token: seller.token }),
   "Stock history": () => rest(`inventory_movements?store_id=eq.${store}&select=*&order=created_at.desc&limit=30`, { token: seller.token }),
   "Order history": () => rest(`orders?seller_id=eq.${store}&status=in.(completed,refunded,cancelled)&select=id,status,total,created_at&order=created_at.desc&limit=20`, { token: seller.token }),
+  "Orders: Check Payment tab": () => rest(`orders?seller_id=eq.${store}&status=eq.pending&is_preorder=eq.${pick(["true", "false"])}&select=id,status,total,created_at,order_items(product_name,quantity)&order=created_at.desc&limit=20`, { token: seller.token }),
+  "Size requests": () => rest(`special_size_requests?store_id=eq.${store}&select=id,size,status,quantity,products(name)&order=created_at.desc&limit=30`, { token: seller.token }),
+  "Supply requests": () => rest(`supply_requests?requester_store_id=eq.${store}&select=id,title,status,kind,created_at&order=created_at.desc&limit=30`, { token: seller.token }),
+  "Refund requests": () => rest("refund_requests?select=id,status,reason,created_at&order=created_at.desc&limit=30", { token: seller.token }),
 }
 const today = new Date(), monthAgo = new Date(Date.now() - 30 * 864e5)
 const BAO = {
   "Store scorecard": () => rpc("bao_store_scorecard", { p_days: 30 }, bao.token),
   "Refund report": () => rpc("bao_refund_summary", { p_from: iso(monthAgo), p_to: iso(today) }, bao.token),
-  "Product approvals": () => rest("products?status=eq.pending&select=id,name,price,seller_id,created_at&order=created_at&limit=8", { token: bao.token }),
+  "Product approvals (with sizes)": () => rest("products?status=eq.pending&select=id,name,price,seller_id,created_at,badge,has_logo,product_variants(id,name,price,stock)&order=created_at&limit=8", { token: bao.token }),
+  "Product Monitor": () => rest("products?status=eq.approved&select=id,name,price,stock,badge,has_logo,seller_id,product_variants(id,name,stock)&order=created_at.desc&limit=25", { token: bao.token }),
 }
 const ADMIN = {
   "Verification queue": () => rest("verification_requests?status=eq.pending&select=id,full_name,student_employee_id,created_at&order=created_at&limit=20", { token: adm.token }),
