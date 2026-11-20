@@ -128,6 +128,8 @@ test("a product with 20 sizes and long text: add, review and buy page stay tidy"
   await seller.screenshot({ path: `test-results/stress/${test.info().project.name}-add-20-sizes.png` })
   await dialog.locator("button[type=submit]").filter({ hasText: /^next/i }).click()
   await expect(dialog.getByText(/before you publish/i)).toBeVisible()
+  // Official logo = royalty: BAO reviews it first (scripts/88); other products go live at once
+  await dialog.getByRole("checkbox", { name: /uses the official university logo/i }).check()
   await dialog.getByRole("button", { name: /^publish/i }).click()
   await expect(dialog).toBeHidden({ timeout: 30_000 })
   await noSideScroll(seller, "Products list with a long name")

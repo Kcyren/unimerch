@@ -36,6 +36,10 @@ const nextConfig = {
   // Old "Cashier" links (bookmarks, saved notifications) now live under the Supply Office branch
   async redirects() {
     return [
+      // Pre-order Forms were removed: pre-orders are handled on Orders (Orders by product, Notify)
+      { source: "/seller/preorders/:path*", destination: "/seller/orders", permanent: false },
+      { source: "/supply-office/preorders/:path*", destination: "/supply-office/orders", permanent: false },
+      { source: "/supply-branch/preorders/:path*", destination: "/supply-branch/orders", permanent: false },
       { source: "/cashier", destination: "/supply-branch", permanent: true },
       { source: "/cashier/:path*", destination: "/supply-branch/:path*", permanent: true },
       { source: "/admin/cashiers", destination: "/admin/branches", permanent: true },

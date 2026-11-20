@@ -483,7 +483,8 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
 
   // Refund window (scripts/81): full or partial, any paid order; before scripts/81 the old status-only refund
   function refund(o: Order) { setRefundFor({ orderId: o.id }) }
-  const canRefund = (o: Order) => (o.amount_paid ?? 0) - (refunded[o.id] ?? 0) > 0 && ["paid", "partially_paid", "ready_for_pickup", "completed"].includes(o.status)
+  // Refunds only after pick-up, when store and buyer both check the items (scripts/89)
+  const canRefund = (o: Order) => (o.amount_paid ?? 0) - (refunded[o.id] ?? 0) > 0 && o.status === "completed"
 
   if (!profile) return <div className="flex min-h-screen items-center justify-center"><Loader2 className="size-6 animate-spin text-primary" /></div>
 
@@ -951,7 +952,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                     </ToolButton>
                   )}
                   <ToolButton tone="cancel" hint="Cancel: the buyer is notified and the items go back to stock" disabled={updating === o.id}
-                    onClick={async () => { if (await confirmAction({ title: `Cancel order #${o.id.slice(0, 8)}?`, message: "The buyer is notified and the items go back to stock. This can't be undone.", confirmLabel: "Cancel order", cancelLabel: "Keep order" })) setStatus(o.id, "cancelled") }}>
+                    onClick={async () => { if (await confirmAction({ title: `Cancel order #${o.id.slice(0, 8)}?`, message: (o.amount_paid ?? 0) > 0 ? `The buyer is notified and the items go back to stock. They paid ₱${Number(o.amount_paid).toLocaleString()}: hand it back to them. This can't be undone.` : "The buyer is notified and the items go back to stock. This can't be undone.", confirmLabel: "Cancel order", cancelLabel: "Keep order" })) setStatus(o.id, "cancelled") }}>
                     <X className="size-3.5" />Cancel order
                   </ToolButton>
                 </div>

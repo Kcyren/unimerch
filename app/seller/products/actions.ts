@@ -144,8 +144,12 @@ async function addProductImpl(formData: FormData) {
       throw new Error(/product_variants/.test(variantError.message) ? NEEDS_SCRIPT_28 : variantError.message)
     }
   }
+  // Only a campus organization's logo product (royalty) waits for BAO; the rest is live now (scripts/88)
+  const { data: saved } = await supabase.from("products").select("status").eq("id", created.id).maybeSingle()
+  const live = !draft && saved?.status === "approved"
   revalidatePath(path)
-  if (interest && !draft) revalidatePath("/marketplace", "layout")
+  if (live) revalidatePath("/marketplace", "layout")
+  return { live, draft }
 }
 
 /**
@@ -172,7 +176,11 @@ async function saveVariantsImpl(productId: string, module: ModuleKey, variantsJs
   const current = existing.get(productId) ?? []
   const keepIds = new Set(variants.map((v) => v.id).filter(Boolean))
 
-  if (live) {
+  // BAO reviews only royalty products (scripts/88); before that script, every live product is reviewed
+  const reviewed = live && await supabase.rpc("product_needs_bao_review", { p_has_logo: !!product.has_logo, p_collab: !!product.supply_office_collab, p_store: storeId })
+    .then(({ data, error }) => error ? true : data !== false, () => true)
+
+  if (reviewed) {
     // Price and photo save directly (BAO is told); adding, removing or renaming variants is an edit request
     const byId = new Map(current.map((c) => [c.id, c]))
     const structural = variants.length !== current.length || variants.some((v) => {
@@ -327,6 +335,34 @@ async function updateProductImpl(formData: FormData) {
   // can actually buy (Available / Pre-Order) sends it to BAO for review.
   const liveInterest = current.status === "approved" && current.badge === INTEREST
 
+  // BAO reviews only royalty products (scripts/88): a live product that doesn't carry royalty, before or
+  // after this edit, saves every change directly. Before scripts/88 everything needs review, as before.
+  const needsReview = async (logo: boolean, collab: boolean) => {
+    const { data, error } = await supabase.rpc("product_needs_bao_review", { p_has_logo: logo, p_collab: collab, p_store: storeId })
+    return error ? true : data !== false
+  }
+  if (current.status === "approved" && !liveInterest
+      && !(await needsReview(!!current.has_logo, !!current.supply_office_collab)) && !(await needsReview(hasLogo, supplyOfficeCollab))) {
+    if (!interest && !hasSizes && !(price >= 0.01)) throw new Error("Enter a price of at least ₱0.01.")
+    const direct: Record<string, unknown> = {
+      images, image_url: images[0], price, ...next,
+      ...(limitChanged ? { preorder_limit: preorderLimit } : {}), ...(maxChanged ? { max_per_buyer: maxPerBuyer } : {}),
+      updated_at: new Date().toISOString(),
+    }
+    if (current.supply_office_collab === undefined) delete direct.supply_office_collab // database before scripts/32
+    for (const f of REQUEST_FIELDS) if (!(f in current) && f !== "payment_modes") delete direct[f]
+    let { error } = await supabase.from("products").update(direct).eq("id", productId).eq("seller_id", storeId)
+    if (error && /payment_modes/.test(error.message)) {
+      delete direct.payment_modes
+      ;({ error } = await supabase.from("products").update(direct).eq("id", productId).eq("seller_id", storeId))
+    }
+    if (error) throw new Error(error.message)
+    revalidatePath(path)
+    revalidatePath(`/marketplace/product/${productId}`)
+    revalidatePath("/marketplace", "layout")
+    return { status: "approved", sentForReview: false, requested: false }
+  }
+
   // ── Live: photos / price directly, the rest as an edit request ──
   if (current.status === "approved" && !liveInterest) {
     const changes: Record<string, unknown> = {}
@@ -402,7 +438,10 @@ async function updateProductImpl(formData: FormData) {
   revalidatePath(path)
   revalidatePath(`/marketplace/product/${productId}`)
   revalidatePath("/marketplace", "layout")
-  return { status, sentForReview: resubmit, requested: false }
+  // A product without royalty goes live instead of waiting for BAO (scripts/88)
+  const { data: after } = resubmit ? await supabase.from("products").select("status").eq("id", productId).maybeSingle() : { data: null }
+  const nowStatus = (after?.status as string | undefined) ?? status
+  return { status: nowStatus, sentForReview: resubmit && nowStatus === "pending", requested: false }
 }
 
 /** Takes back a live product's pending edit request */
@@ -475,7 +514,8 @@ async function publishDraftImpl(productId: string, module: ModuleKey = "seller")
   if (error) throw new Error(error.message)
   if (!submitted) throw new Error("The draft could not be submitted. Its status may have changed.")
   revalidatePath(path)
-  if (draft.badge === INTEREST) revalidatePath("/marketplace", "layout")
+  // Interest checks, and products without logo royalty (scripts/88), are live right away
+  revalidatePath("/marketplace", "layout")
 }
 
 // ── Exported actions: return ActionResult (lib/action-result.ts) instead of throwing ──

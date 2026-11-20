@@ -49,7 +49,8 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   // Refunds the shop recorded (scripts/81; none before it is run)
   const { data: refundRows } = await supabase.from("order_refunds").select("id, amount, method, reason, created_at").eq("order_id", order.id).order("created_at")
   const refunds = (refundRows ?? []) as { id: string; amount: number; method: string; reason: string; created_at: string }[]
-  const refundable = ["paid", "partially_paid", "ready_for_pickup", "completed"].includes(order.status) && (order.amountPaid ?? 0) > 0
+  // A refund is asked for after pick-up, once the buyer has checked the items (scripts/89)
+  const refundable = order.status === "completed" && (order.amountPaid ?? 0) > 0
 
   // Rating a picked-up order makes it final: refunds close (scripts/82). A waiting refund request puts rating on hold.
   const completed = order.status === "completed" && !!order.store

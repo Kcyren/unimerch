@@ -84,6 +84,10 @@ async function addProduct(page: Page, name: string, kind: "available" | "interes
   await dialog.getByRole("button", { name: /^next/i }).click()
   await expect(dialog.getByText(/before you publish/i)).toBeVisible()
   if (kind === "interest") await expect(dialog.getByText(/doesn't need BAO review/i)).toBeVisible()
+  if (kind !== "interest") {
+    // Official logo = royalty: BAO reviews it first (scripts/88); other products go live at once
+    await dialog.getByRole("checkbox", { name: /uses the official university logo/i }).check()
+  }
   await dialog.getByRole("button", { name: /^publish/i }).click()
   await expect(dialog).toBeHidden({ timeout: 30_000 })
   await expect(page.getByText(name).first()).toBeVisible()

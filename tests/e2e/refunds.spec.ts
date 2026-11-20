@@ -75,7 +75,8 @@ test("a partial refund keeps the order; more than was paid is refused; the rest 
   await signIn(buyer, "BUYER")
   const id = await placeWalkInOrder(buyer)
   const code = id.slice(0, 8).toUpperCase()
-  await paid(id)
+  // Refunds are given after pick-up (scripts/89): the order is completed first
+  await paid(id, true)
   const total = Number((await order(id)).total)
   const half = Math.round(total * 50) / 100
 
@@ -83,6 +84,7 @@ test("a partial refund keeps the order; more than was paid is refused; the rest 
   await signIn(seller, "SELLER")
   const openRefund = async () => {
     await seller.goto("/seller/orders")
+    await seller.getByRole("button", { name: /transaction history/i }).click()
     await seller.getByPlaceholder(/find an order/i).fill(code.toLowerCase())
     const card = seller.locator("div.rounded-2xl").filter({ hasText: `#${code.toLowerCase()}` }).filter({ has: seller.getByRole("button", { name: /^refund$/i }) }).last()
     await card.getByRole("button", { name: /^refund$/i }).click()
@@ -95,7 +97,7 @@ test("a partial refund keeps the order; more than was paid is refused; the rest 
   await dialog.getByRole("button", { name: "Wrong size" }).click()
   await dialog.getByRole("button", { name: /record refund/i }).click()
   await expect.poll(async () => Number((await order(id)).refunded_amount), { timeout: 20_000 }).toBeCloseTo(half, 2)
-  expect((await order(id)).status).toBe("paid")
+  expect((await order(id)).status).toBe("completed")
   await expect(seller.getByText(`Refunded ₱${half.toLocaleString(undefined, { maximumFractionDigits: 2 })}`).first()).toBeVisible({ timeout: 15_000 })
 
   // More than what's left: refused

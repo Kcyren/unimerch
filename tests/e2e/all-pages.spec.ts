@@ -11,7 +11,7 @@ const PAGES = {
   BUYER: ["/marketplace", "/marketplace/cart", "/marketplace/orders", "/marketplace/messages", "/marketplace/notifications", "/marketplace/support",
     "/marketplace/account", "/marketplace/settings", "/marketplace/interest-checks", "/marketplace/stores"],
   SELLER: ["/seller", "/seller/products", "/seller/orders", "/seller/inventory", "/seller/sales", "/seller/reports", "/seller/royalty", "/seller/shop",
-    "/seller/preorders", "/seller/messages", "/seller/members", "/seller/analytics", "/seller/supply-requests"],
+    "/seller/messages", "/seller/members", "/seller/analytics", "/seller/supply-requests"],
   BAO: ["/bao", "/bao/approvals", "/bao/marketplace", "/bao/sellers", "/bao/remittances", "/bao/royalty", "/bao/reports", "/bao/analytics", "/bao/logs", "/bao/settings"],
   ADMIN: ["/admin", "/admin/queue", "/admin/users", "/admin/reports", "/admin/duplicates", "/admin/sellers", "/admin/branches", "/admin/dashboards",
     "/admin/support", "/admin/logs", "/admin/members"],

@@ -72,7 +72,7 @@ export default async function SupplyOfficeProductsPage({ searchParams }: { searc
   return (
     <ManagementShell ctx={ctx}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <PageHeading title="My Products" description="Submit products for BAO approval. Approved products appear on the marketplace." />
+        <PageHeading title="My Products" description="Supply Office products go live as soon as you publish them; BAO reviews only organizations' logo products." />
         <AddProductModal sellerId={sellerId} module="supply_office" />
       </div>
       <form className="mt-5 flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-3" aria-label="Search and filter products">
@@ -119,12 +119,12 @@ export default async function SupplyOfficeProductsPage({ searchParams }: { searc
                     {/* Buttons stay together at the bottom so they line up across cards */}
                     <div className="mt-auto flex flex-col pt-1">
                       <EditProductButton product={product} pendingEdit={pendingEdits.get(product.id) ?? null} storeId={sellerId} module="supply_office" />
-                      <EditVariantsButton productId={product.id} status={product.status} productName={product.name} productImage={product.image_url} productImages={images} storeId={sellerId} module="supply_office" preOrder={product.badge === "Pre-Order"}
+                      <EditVariantsButton productId={product.id} status={product.status} reviewed={!!product.is_royalty_product} productName={product.name} productImage={product.image_url} productImages={images} storeId={sellerId} module="supply_office" preOrder={product.badge === "Pre-Order"}
                         basePrice={Number(product.price)} legacySizes={Array.isArray(product.variations) ? product.variations : []} />
                       {"size_guide" in product && product.badge !== "Interest Check" && <SizeGuideButton productId={product.id} productName={product.name} guide={product.size_guide ?? null} />}
                       {product.status === "draft" && (
                         <ActionForm action={publishDraft.bind(null, product.id, "supply_office")}>
-                          <button type="submit" className="mt-1.5 w-full rounded-lg border border-primary/20 bg-primary/8 py-1 text-[10px] font-semibold text-primary hover:bg-primary/15">Submit for review</button>
+                          <button type="submit" className="mt-1.5 w-full rounded-lg border border-primary/20 bg-primary/8 py-1 text-[10px] font-semibold text-primary hover:bg-primary/15">Publish</button>
                         </ActionForm>
                       )}
                       {["approved", "rejected", "pulled"].includes(product.status) && (

@@ -60,7 +60,7 @@ export default async function SellerProductsPage({ searchParams }: { searchParam
   return (
     <ManagementShell ctx={ctx}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <PageHeading title="My Products" description="Submit products for BAO approval. Approved products appear on the marketplace." />
+        <PageHeading title="My Products" description="Products with the university logo (royalty) are reviewed by BAO before they go live. Other products go live as soon as you publish them." />
         <AddProductModal sellerId={sellerId} royaltyEligible={ctx.royaltyOrganization !== false} />
       </div>
 
@@ -136,7 +136,7 @@ export default async function SellerProductsPage({ searchParams }: { searchParam
                     {/* Buttons stay together at the bottom so they line up across cards */}
                     <div className="mt-auto flex flex-col pt-1">
                       <EditProductButton product={product} pendingEdit={pendingEdits.get(product.id) ?? null} storeId={sellerId} module="seller" royaltyEligible={ctx.royaltyOrganization !== false} />
-                      <EditVariantsButton productId={product.id} status={product.status} productName={product.name} productImage={product.image_url} productImages={Array.isArray(product.images) ? product.images.filter((url: unknown): url is string => typeof url === "string" && !!url) : []} storeId={sellerId} module="seller" lockStock={!!product.supply_office_collab} preOrder={product.badge === "Pre-Order"}
+                      <EditVariantsButton productId={product.id} status={product.status} reviewed={!!product.is_royalty_product} productName={product.name} productImage={product.image_url} productImages={Array.isArray(product.images) ? product.images.filter((url: unknown): url is string => typeof url === "string" && !!url) : []} storeId={sellerId} module="seller" lockStock={!!product.supply_office_collab} preOrder={product.badge === "Pre-Order"}
                         basePrice={Number(product.price)} legacySizes={Array.isArray(product.variations) ? product.variations : []} />
                       {"size_guide" in product && product.badge !== "Interest Check" && <SizeGuideButton productId={product.id} productName={product.name} guide={product.size_guide ?? null} />}
                       {product.status === "draft" && (

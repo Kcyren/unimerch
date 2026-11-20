@@ -118,7 +118,7 @@ test("while a refund request waits, rating waits; a declined request keeps the s
   await expect(buyer.locator("form").filter({ hasText: /^rate /i }).first()).toBeVisible({ timeout: 15_000 })
 })
 
-test("store order cards show Refund buyer and Cancel order without a menu; history filters by result", async ({ browser }) => {
+test("store order cards: Cancel order without a menu, Refund only after pick-up; history filters by result", async ({ browser }) => {
   const buyer = await browser.newPage()
   await signIn(buyer, "BUYER")
   const id = await placeWalkInOrder(buyer)
@@ -130,8 +130,15 @@ test("store order cards show Refund buyer and Cancel order without a menu; histo
   await seller.goto("/seller/orders")
   await seller.getByPlaceholder(/find an order/i).fill(number)
   const card = seller.locator("div.rounded-2xl").filter({ hasText: `#${number}` }).filter({ has: seller.getByRole("button", { name: /^cancel order$/i }) }).last()
-  await expect(card.getByRole("button", { name: /^refund$/i })).toBeVisible({ timeout: 15_000 })
+  await expect(card).toBeVisible({ timeout: 15_000 })
   await expect(card.getByRole("button", { name: /^more$/i })).toHaveCount(0)
+  // Not picked up yet: no refund (scripts/89); the database refuses one too
+  await expect(card.getByRole("button", { name: /^refund$/i })).toHaveCount(0)
+  const refused = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/order_refunds`, { method: "POST",
+    headers: { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY!, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ order_id: id, store_id: (await db(`orders?id=eq.${id}&select=seller_id`))[0].seller_id, amount: 1, reason: "test", method: "cash" }) })
+  expect(refused.ok).toBe(false)
+  expect(await refused.text()).toMatch(/after pick-up/i)
 
   // Cancelled orders are under History → Cancelled, not Refunded
   await db(`orders?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ status: "cancelled" }) })

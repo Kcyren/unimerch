@@ -21,6 +21,7 @@ import { RestrictionPicker } from "@/components/seller/restriction-picker"
 import { parseAllowed } from "@/lib/campus-catalog"
 import { optionLengthError } from "@/lib/variants"
 import { confirmAction } from "@/components/ui/confirm"
+import { toast } from "@/components/ui/toaster"
 
 export const CATEGORIES = ["Shirts & Uniforms", "Accessories", "Merch & Souvenirs", "Events & Tickets", "Office Supplies", "Food & Beverages", "Lace & ID Accessories", "Other"]
 export const BADGES = ["Available", "Pre-Order", "Interest Check"]
@@ -167,10 +168,12 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
     return { file: next, preview }
   }
 
-  // Pre-orders (scripts/29): the buyer uploads an I.D. and pays half or in full, then waits on the Pre-order Form
+  // Pre-orders (scripts/29): the buyer uploads an I.D. and pays half or in full, then waits in line on Orders
   const isPreOrder = badge === "Pre-Order"
   // Interest checks only collect "I'm interested": no price, stock, sizes or payment
   const isInterest = badge === "Interest Check"
+  // BAO reviews only a campus organization's product with the university logo (royalty applies, scripts/88)
+  const needsReview = !isInterest && royaltyEligible && hasLogo && !(canCollab && supplyOfficeCollab)
   const paymentModes: PaymentMode[] = PAYMENT_CHOICES.find((c) => c.value === payment)!.modes
   const effectiveModes: PaymentMode[] = paymentModes
 
@@ -222,7 +225,15 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
           .from("product-images")
           .upload(path, file, { cacheControl: "3600", upsert: false })
         if (uploadError) {
-          setError("Image upload failed. Make sure the product-images bucket exists in Supabase.")
+          // Say why, so the fix is clear (a missing upload rule, a sign-in that ran out, a weak signal…)
+          const why = uploadError.message || ""
+          setError(/row-level security|unauthorized|not allowed|403/i.test(why)
+            ? "Photo upload was refused by the database. Ask the admin to run scripts/87_upload_policies.sql in Supabase, then try again."
+            : /jwt|expired|token/i.test(why)
+              ? "Your sign-in expired. Sign in again, then add the product."
+              : /fetch|network|timeout/i.test(why)
+                ? "The photo couldn't be sent. Check the internet connection and try again."
+                : `Photo upload failed: ${why || "unknown error"}.`)
           setLoading(false)
           return
         }
@@ -263,7 +274,12 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
       formData.set("has_logo", String(hasLogo))
       formData.set("supply_office_collab", String(canCollab && hasLogo && supplyOfficeCollab))
 
-      unwrap(await addProduct(formData))
+      const saved = unwrap(await addProduct(formData))
+      toast({
+        title: saved.draft ? "Saved as a draft" : saved.live ? "Posted: it's on the marketplace now" : "Sent to BAO for review",
+        description: saved.draft ? "Only your store can see it until you publish." : saved.live ? undefined : "It goes live once BAO approves it (logo products carry royalty).",
+        variant: "success",
+      })
       reset()
       setOpen(false)
     } catch (err: unknown) {
@@ -648,7 +664,9 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
                 </ul>
                 <p className="mt-3 text-xs text-muted-foreground">{isInterest
                   ? "An interest check doesn't need BAO review: it goes live as soon as you publish. When you're ready to sell it, change it to Available or Pre-Order and BAO reviews it then."
-                  : "Publishing sends it to BAO for review. A draft stays private and can be changed freely; once live, edits and deletions need BAO's OK."}</p>
+                  : needsReview
+                    ? "It carries the university logo and its royalty, so publishing sends it to BAO for review first. A draft stays private and can be changed freely; once live, edits and deletions need BAO's OK."
+                    : "No BAO review is needed (no university logo royalty): publishing puts it on the marketplace right away, and you can edit it any time."}</p>
               </div>
             </section>
           </>}

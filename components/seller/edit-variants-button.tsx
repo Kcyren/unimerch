@@ -27,6 +27,7 @@ export function EditVariantsButton({
   lockStock = false,
   preOrder = false,
   status = "draft",
+  reviewed = true,
 }: {
   productId: string
   productName: string
@@ -42,8 +43,11 @@ export function EditVariantsButton({
   preOrder?: boolean
   /** Live products: stock is locked and structural changes become an edit request */
   status?: string
+  /** Royalty product (BAO reviews it, scripts/88). Without royalty, live changes save directly */
+  reviewed?: boolean
 }) {
   const live = status === "approved"
+  const liveReviewed = live && reviewed
   const awaitingReview = status === "pending"
   const [reason, setReason] = useState("")
   const [requested, setRequested] = useState(false)
@@ -100,7 +104,7 @@ export function EditVariantsButton({
         className="mt-1.5 flex w-full items-center justify-center gap-1 rounded-lg border border-primary/20 py-1 text-[10px] font-semibold text-primary transition-colors hover:bg-primary/8 disabled:cursor-not-allowed disabled:opacity-50">
         <Ruler className="size-3" />Sizes &amp; Prices
       </button>
-      {saved && <p role="status" className="text-[10px] text-emerald-700 dark:text-emerald-400">{requested ? "Edit request sent to BAO." : live ? "Saved. BAO was notified." : "Sizes, stock and photos saved."}</p>}
+      {saved && <p role="status" className="text-[10px] text-emerald-700 dark:text-emerald-400">{requested ? "Edit request sent to BAO." : liveReviewed ? "Saved. BAO was notified." : "Sizes, stock and photos saved."}</p>}
       {open && createPortal(
         <div className="fixed inset-0 z-70 flex items-start justify-center overflow-y-auto bg-black/50 px-4 py-8 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={`Sizes for ${productName}`}>
           <div className="w-full max-w-lg rounded-2xl border border-border bg-card shadow-2xl">
@@ -116,9 +120,10 @@ export function EditVariantsButton({
             </div>
             <div className="flex flex-col gap-3 p-5">
               <p className="text-xs text-muted-foreground">Each combination has its own stock. Choose optional photos by design and color, and how prices are shared below.</p>
-              {live && <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">This product is live. Prices and photos save right away and BAO is notified. Stock changes go through Inventory. Adding, removing or renaming variants (or changing SKUs) is sent to BAO as an edit request with your reason.</p>}
+              {liveReviewed && <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">This product is live. Prices and photos save right away and BAO is notified. Stock changes go through Inventory. Adding, removing or renaming variants (or changing SKUs) is sent to BAO as an edit request with your reason.</p>}
+              {live && !reviewed && <p className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">This product is live and doesn&apos;t carry the university logo royalty, so changes save right away. Stock changes go through Inventory.</p>}
               {rows === null ? <Loader2 className="mx-auto my-6 size-6 animate-spin text-primary" /> : <VariantOptionsEditor rows={rows} onChange={(next) => { setRows(next); if (validationError) { setError(null); setValidationError(false) } }} lockStock={lockStock || live || module === "cashier"} preOrder={preOrder} savedPhotos={[...new Set([productImage, ...productImages].filter((url): url is string => !!url))]} />}
-              {live && (
+              {liveReviewed && (
                 <label className="block text-xs font-medium">Reason <span className="font-normal text-muted-foreground">(needed when adding, removing or renaming variants)</span>
                   <textarea rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)}
                     className="mt-1 w-full resize-none rounded-lg border border-input bg-background px-3 py-2 text-sm" placeholder="e.g. Added size XXL for the new batch" />

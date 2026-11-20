@@ -108,10 +108,10 @@ with checks(script, what, applied) as (values
      coalesce(pg_get_functiondef(to_regprocedure('public.notify_product_deletion()')) like '%v_store%', false)),
   ('61_interest_counts.sql',        'buyers see how many are interested in an Interest Check',
      to_regprocedure('public.interest_counts(uuid[])') is not null),
-  ('62_support_order_interest_alerts.sql', 'support chats can name an order; interested buyers hear when it goes on sale',
+  ('62_support_order_interest_alerts.sql', 'support chats can name an order – interested buyers hear when it goes on sale',
      exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'support_threads' and column_name = 'order_id')
      and to_regprocedure('public.notify_interest_now_open()') is not null),
-  ('63_low_stock_alerts.sql',       'stores are told when stock runs low; Inventory number counts low stock',
+  ('63_low_stock_alerts.sql',       'stores are told when stock runs low – Inventory number counts low stock',
      to_regprocedure('public.notify_low_stock()') is not null),
   ('64_office_names.sql',           'Business Affairs Office / Sorsogon State University – campus names',
      not exists (select 1 from public.dashboards where (module = 'bao' and lower(btrim(name)) = 'bao') or (module = 'supply_office' and lower(btrim(name)) = 'supply office'))),
@@ -136,7 +136,7 @@ with checks(script, what, applied) as (values
   ('74_pickup_qr.sql',            'buyers choose the pick-up day for every order and get a pick-up QR',
      exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'orders' and column_name = 'pickup_token')
      and to_regprocedure('public.set_pickup_day(uuid,date)') is not null),
-  ('75_pickup_reschedule.sql',    'buyers who can''t come ask for a new pick-up day; the shop approves',
+  ('75_pickup_reschedule.sql',    'buyers who can''t come ask for a new pick-up day – the shop approves',
      to_regclass('public.pickup_reschedules') is not null and to_regprocedure('public.decide_reschedule(uuid,boolean,text)') is not null),
   ('76_pickup_proxy.sql',         'pasalo: a verified student or a guest picks up for the buyer with a PIN',
      to_regclass('public.pickup_proxy_pins') is not null and to_regprocedure('public.claim_by_proxy(uuid,text,boolean)') is not null),
@@ -146,12 +146,12 @@ with checks(script, what, applied) as (values
      to_regprocedure('public.my_pickup_proxy_pin(uuid)') is not null),
   ('79_pickup_tools.sql',         'day-before pick-up reminders, orders by product, messages to buyers, pick-up report, I.D. photo clean-up',
      to_regprocedure('public.pickup_report(uuid,date,date)') is not null and to_regclass('public.product_announcements') is not null),
-  ('80_pickup_sessions.sql',      'pick-up sessions: time, place and seats; mark ready for the first N into sessions',
+  ('80_pickup_sessions.sql',      'pick-up sessions: time, place and seats – mark ready for the first N into sessions',
      to_regclass('public.pickup_sessions') is not null and to_regprocedure('public.mark_orders_ready(uuid,jsonb)') is not null),
   ('81_refunds_deals.sql',        'full or partial refunds out of sales, buyer refund requests, royalty credits, Interest Check estimates',
      to_regclass('public.order_refunds') is not null and to_regclass('public.royalty_credits') is not null
      and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'products' and column_name = 'est_price_min')),
-  ('82_reviews_refund_rules.sql', 'review photos and store replies; rating an order closes refund requests',
+  ('82_reviews_refund_rules.sql', 'review photos and store replies – rating an order closes refund requests',
      to_regprocedure('public.reply_to_review(uuid,text)') is not null and exists (select 1 from storage.buckets where id = 'review-images')),
   ('83_moderation_reminders_report.sql', 'review reports (admin hides), rating reminders, BAO refund report, return condition',
      to_regclass('public.review_reports') is not null and to_regprocedure('public.notify_rating_reminders()') is not null
@@ -162,7 +162,14 @@ with checks(script, what, applied) as (values
   ('85_checkout_rush.sql', 'many buyers checking out the same item at once: no jams, never sells more than is in stock',
      to_regprocedure('public.lock_product_for_checkout()') is not null),
   ('86_one_step_checkout.sql', 'checkout saves every order and item together, or nothing',
-     to_regprocedure('public.place_orders(jsonb)') is not null)
+     to_regprocedure('public.place_orders(jsonb)') is not null),
+  ('87_upload_policies.sql', 'signed-in users may upload product photos and payment receipts',
+     exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'authenticated can upload product images')
+     and exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'authenticated can upload receipts')),
+  ('88_review_only_royalty.sql', 'BAO reviews only campus organization products with the logo (royalty) – the rest go live directly',
+     to_regprocedure('public.product_needs_bao_review(boolean,boolean,uuid)') is not null),
+  ('89_refund_after_pickup.sql', 'refunds only after pick-up: buyer requests and store refunds need a completed order',
+     to_regprocedure('public.refund_only_after_pickup()') is not null)
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,

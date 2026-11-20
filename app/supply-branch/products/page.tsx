@@ -60,7 +60,7 @@ export default async function CashierProductsPage({ searchParams }: { searchPara
   return (
     <ManagementShell ctx={ctx}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <PageHeading title="Add Walk-in Product" description="Quickly list a product for BAO approval from the Supply Office counter." />
+        <PageHeading title="Add Walk-in Product" description="Quickly list a product from the Supply Office counter. It goes live as soon as you publish it." />
         <AddProductModal sellerId={sellerId} module="cashier" />
       </div>
 
@@ -117,12 +117,12 @@ export default async function CashierProductsPage({ searchParams }: { searchPara
                     {/* Buttons stay together at the bottom so they line up across cards */}
                     <div className="mt-auto flex flex-col pt-1">
                       <EditProductButton product={product} pendingEdit={pendingEdits.get(product.id) ?? null} storeId={sellerId} module="cashier" />
-                      <EditVariantsButton productId={product.id} status={product.status} productName={product.name} productImage={product.image_url} productImages={Array.isArray(product.images) ? product.images.filter((url: unknown): url is string => typeof url === "string" && !!url) : []} storeId={sellerId} module="cashier" preOrder={product.badge === "Pre-Order"}
+                      <EditVariantsButton productId={product.id} status={product.status} reviewed={!!product.is_royalty_product} productName={product.name} productImage={product.image_url} productImages={Array.isArray(product.images) ? product.images.filter((url: unknown): url is string => typeof url === "string" && !!url) : []} storeId={sellerId} module="cashier" preOrder={product.badge === "Pre-Order"}
                         basePrice={Number(product.price)} legacySizes={Array.isArray(product.variations) ? product.variations : []} />
                       {"size_guide" in product && product.badge !== "Interest Check" && <SizeGuideButton productId={product.id} productName={product.name} guide={product.size_guide ?? null} />}
                       {product.status === "draft" && (
                         <ActionForm action={publishDraft.bind(null, product.id, "cashier")}>
-                          <button type="submit" className="mt-1.5 w-full rounded-lg border border-primary/20 bg-primary/8 py-1 text-[10px] font-semibold text-primary hover:bg-primary/15">Submit for review</button>
+                          <button type="submit" className="mt-1.5 w-full rounded-lg border border-primary/20 bg-primary/8 py-1 text-[10px] font-semibold text-primary hover:bg-primary/15">Publish</button>
                         </ActionForm>
                       )}
                       {["approved", "rejected", "pulled"].includes(product.status) && (

@@ -36,6 +36,10 @@ async function publish(page: Page, name: string, kind: "available" | "preorder" 
     if (kind === "available") await dialog.locator("#p-stock").fill(stock)
   }
   await dialog.getByRole("button", { name: /^next/i }).click()
+  if (kind !== "interest") {
+    // Official logo = royalty: BAO reviews it first (scripts/88); other products go live at once
+    await dialog.getByRole("checkbox", { name: /uses the official university logo/i }).check()
+  }
   await dialog.getByRole("button", { name: /^publish/i }).click()
   await expect(dialog).toBeHidden({ timeout: 30_000 })
 }
