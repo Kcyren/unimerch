@@ -1,7 +1,8 @@
 import Link from "next/link"
 import { ChevronRight, Flame, RotateCcw, TrendingUp } from "lucide-react"
 import { createClient } from "@/lib/supabase/server"
-import { findBestSellers, findDeals, findProducts } from "@/lib/products"
+import { findProducts } from "@/lib/products"
+import { findShopBestSellers, findShopDeals } from "@/lib/public-data"
 import { ProductCard, type Product } from "@/components/marketplace/product-card"
 
 /** A titled row of product cards that scrolls sideways, with "See all". Hidden when empty. */
@@ -29,7 +30,7 @@ function Strip({ id, title, icon, note, href, products, accent }: {
 
 /** Hot Deals: products on a store sale right now, biggest discount first. */
 export async function HomeHotDeals() {
-  const deals = await findDeals(await createClient(), 12).catch(() => [])
+  const deals = await findShopDeals(12).catch(() => [])
   const top = deals.reduce((n, d) => Math.max(n, d.percentOff), 0)
   return (
     <Strip id="home-hot-deals" title="Hot Deals" accent="text-rose-700 dark:text-rose-400" href="/marketplace/deals"
@@ -39,7 +40,7 @@ export async function HomeHotDeals() {
 
 /** Best sellers: the products bought most. */
 export async function HomeBestSellers() {
-  const best = await findBestSellers(await createClient(), 12).catch(() => [])
+  const best = await findShopBestSellers(12).catch(() => [])
   return (
     <Strip id="home-best-sellers" title="Best sellers" href="/marketplace/search?sort=popular"
       icon={<TrendingUp className="size-5 text-primary" aria-hidden />} note="What other buyers picked up most" products={best} />

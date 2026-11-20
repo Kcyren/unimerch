@@ -43,11 +43,17 @@ test("receipt upload returns a URL on success and stops checkout on storage fail
   assert.equal(logged.length, 1)
 })
 
-function checkout(variants, { preorder = false, downpayment = 100 } = {}) {
+function checkout(variants, { preorder = false, downpayment = 100, oneStep = true } = {}) {
   const writes = []
   const product = { id: "p", seller_id: "s", name: "Shirt", price: 10, stock: 5, badge: preorder ? "Pre-Order" : "Available", variations: [], is_royalty_product: false, sell_until: null }
   const db = {
     auth: { getUser: async () => ({ data: { user: { id: "buyer" } } }) },
+    // One-step checkout (scripts/86): records the same rows the step-by-step inserts wrote
+    rpc: async (name, args) => {
+      if (name !== "place_orders" || !oneStep) return { data: null, error: { code: "PGRST202", message: "Could not find the function public.place_orders" } }
+      for (const o of args.p_orders) { writes.push({ table: "orders", row: o.order }); writes.push({ table: "order_items", row: o.items }) }
+      return { data: args.p_orders.map(() => "order"), error: null }
+    },
     from(table) {
       const data = {
         profiles: { full_name: "Buyer Name", contact: "123", account_status: "active" },
@@ -103,6 +109,26 @@ test("a cash order with a successful empty variant lookup still succeeds", async
   const result = await submitOrder({ ...args, paymentMethod: "cash" })
   assert.equal(result.ok, true)
   assert.deepEqual(writes.map((write) => write.table), ["orders", "order_items"])
+})
+
+test("before scripts/86 checkout saves the order, then its items, step by step", async () => {
+  const { submitOrder, args, writes } = checkout(new Map(), { oneStep: false })
+  const result = await submitOrder({ ...args, paymentMethod: "cash" })
+  assert.equal(result.ok, true)
+  assert.deepEqual([...result.data.orderIds], ["order"])
+  assert.deepEqual(writes.map((write) => write.table), ["orders", "order_items"])
+  assert.equal(writes[1].row[0].order_id, "order")
+})
+
+test("one-step checkout sends each store's order with its items and returns the new order ids", async () => {
+  const { submitOrder, args, writes } = checkout(new Map())
+  const result = await submitOrder({ ...args, paymentMethod: "cash" })
+  assert.equal(result.ok, true)
+  assert.deepEqual([...result.data.orderIds], ["order"])
+  assert.equal(writes[0].row.seller_id, "s")
+  assert.equal(writes[0].row.status, "pending")
+  assert.equal(writes[1].row[0].product_id, "p")
+  assert.equal("pre_order" in writes[1].row[0], false)
 })
 
 test("pre-order honors the buyer's choice when the shop offers half or full payment", async () => {

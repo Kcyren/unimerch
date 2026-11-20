@@ -1,6 +1,5 @@
 import { Flame } from "lucide-react"
-import { createClient } from "@/lib/supabase/server"
-import { findDeals } from "@/lib/products"
+import { findShopDeals } from "@/lib/public-data"
 import { ProductCard } from "@/components/marketplace/product-card"
 import { BackLink } from "@/components/navigation/history-nav"
 
@@ -8,7 +7,7 @@ export const metadata = { title: "Hot Deals" }
 
 /** Every product on a store sale right now, biggest discount first, then the sale ending soonest. */
 export default async function DealsPage() {
-  const deals = await findDeals(await createClient(), 120).catch(() => [])
+  const deals = await findShopDeals(120).catch(() => [])
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
       <BackLink href="/marketplace" className="mb-4" />

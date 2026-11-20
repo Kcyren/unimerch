@@ -8,7 +8,8 @@ import { RatingSummary } from "@/components/reviews/stars"
 import { storefrontHref } from "@/lib/storefront-theme"
 import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
 import { STORE_CAMPUSES, collegeLabel, collegesFor, effectiveCampus, isCollegeCode } from "@/lib/campus-catalog"
-import { SORTS, cleanTerm, findProducts, type SortKey } from "@/lib/products"
+import { SORTS, cleanTerm, type SortKey } from "@/lib/products"
+import { findShopCategories, findShopProducts } from "@/lib/public-data"
 
 type Params = { q?: string; category?: string; min?: string; max?: string; campus?: string; college?: string; rating?: string; sort?: string; stock?: string }
 
@@ -47,16 +48,15 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     sort,
   }
 
-  const [products, { data: catRows }, storeRes, myCampusLate] = await Promise.all([
-    findProducts(supabase, filters),
-    supabase.from("products").select("category").eq("status", "approved").limit(1000),
+  const [products, categories, storeRes, myCampusLate] = await Promise.all([
+    findShopProducts(filters),
+    findShopCategories(),
     term
       ? supabase.from("seller_profiles").select("id, org_name, category, logo_url, rating, rating_count").ilike("org_name", `%${term}%`).eq("status", "active").limit(12)
       : Promise.resolve({ data: [] as { id: string; org_name: string; category: string | null; logo_url: string | null; rating: number | null; rating_count: number | null }[] }),
     nearMe ? Promise.resolve(myCampusEarly) : loadMyCampus(),
   ])
   const myCampus = nearMe ? myCampusEarly : myCampusLate
-  const categories = [...new Set((catRows ?? []).map((c) => c.category as string).filter(Boolean))].sort()
   const stores = (storeRes.data ?? []) as { id: string; org_name: string; category: string | null; logo_url: string | null; rating: number | null; rating_count: number | null }[]
 
   const activeFilters = [

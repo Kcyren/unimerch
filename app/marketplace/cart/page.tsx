@@ -11,6 +11,8 @@ import { shopKey } from "@/lib/buy-now"
 import { useSaleQuote } from "@/lib/use-sale-quote"
 import { LinePrice, SavingsRow } from "@/components/marketplace/sale-price"
 import { toast } from "@/components/ui/toaster"
+import { useCartStock } from "@/lib/use-cart-stock"
+import { BackInStockButton } from "@/components/marketplace/product-extras"
 
 const BADGE_STYLES: Record<string, string> = {
   "Available": "bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300",
@@ -98,6 +100,9 @@ export default function CartPage({ searchParams }: { searchParams: Promise<{ reo
   const { quotes, total: subtotal, saved } = useSaleQuote(saleLines)
   const quoteFor = (item: (typeof items)[number]) => { const i = selectedItems.indexOf(item); return i >= 0 ? quotes[i] : null }
   const selectedQty = selectedItems.reduce((s, i) => s + i.quantity, 0)
+  // Live stock: sold-out or short lines are shown before checkout, not at "Place order"
+  const { problems, signedIn } = useCartStock(items)
+  const blocked = selectedItems.filter((i) => problems.has(lineKey(i))).length
 
   // Set by the Reorder button when some past items are no longer sold
   const reorderSkipped = Number(use(searchParams).reorder_skipped) || 0
@@ -118,7 +123,7 @@ export default function CartPage({ searchParams }: { searchParams: Promise<{ reo
 
   // One shop per checkout, so the buyer pays one seller one amount
   const selectedShops = new Set(selectedItems.map(shopKey)).size
-  const checkoutDisabled = selectedCount === 0 || selectedShops > 1
+  const checkoutDisabled = selectedCount === 0 || selectedShops > 1 || blocked > 0
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-24 pt-6 sm:px-6 lg:pb-6">
@@ -155,6 +160,12 @@ export default function CartPage({ searchParams }: { searchParams: Promise<{ reo
               <span>You selected items from {selectedShops} shops. Each shop is paid separately — select items from <span className="font-semibold">one shop</span> to check out.</span>
             </p>
           )}
+          {blocked > 0 && (
+            <p role="alert" className="flex items-start gap-2 rounded-xl bg-amber-50 px-4 py-2.5 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+              <span>{blocked === 1 ? "1 selected item has" : `${blocked} selected items have`} sold out or {blocked === 1 ? "has" : "have"} fewer left. Fix {blocked === 1 ? "it" : "them"} below (or untick {blocked === 1 ? "it" : "them"}) to check out.</span>
+            </p>
+          )}
           {items.length > 0 && <p className="px-1 text-[11px] text-muted-foreground sm:hidden">Swipe an item left to remove it.</p>}
 
           {!loaded ? (
@@ -189,6 +200,22 @@ export default function CartPage({ searchParams }: { searchParams: Promise<{ reo
                     <span className={cn("mt-0.5 w-fit rounded-full px-2 py-0.5 text-[10px] font-semibold", BADGE_STYLES[item.badge] ?? BADGE_STYLES["Available"])}>
                       {item.badge}
                     </span>
+                    {(() => {
+                      const p = problems.get(lineKey(item))
+                      if (!p) return null
+                      if (p.kind === "short") return (
+                        <p className="mt-1 flex flex-wrap items-center gap-2 text-xs font-medium text-amber-800 dark:text-amber-300">
+                          Only {p.left} left.
+                          <button type="button" onClick={() => updateQty(lineKey(item), p.left - item.quantity)} className="rounded-full border border-amber-300 px-2 py-0.5 font-semibold hover:bg-amber-50 dark:hover:bg-amber-500/10">Change to {p.left}</button>
+                        </p>
+                      )
+                      return (
+                        <div className="mt-1 space-y-1.5">
+                          <p className="text-xs font-semibold text-destructive">{p.kind === "gone" ? "No longer sold. Remove it from your cart." : "Sold out"}</p>
+                          {p.kind === "sold_out" && <div className="max-w-xs"><BackInStockButton productId={item.id} signedIn={signedIn} /></div>}
+                        </div>
+                      )
+                    })()}
                     <div className="mt-auto flex items-center justify-between pt-2">
                       {quoteFor(item) ? <LinePrice quote={quoteFor(item)!} quantity={item.quantity} className="text-base" /> : <span className="text-base font-bold text-gold">₱{(item.price * item.quantity).toLocaleString()}</span>}
                       <div className="flex items-center gap-1 rounded-full border border-border bg-background px-1">
@@ -252,7 +279,7 @@ export default function CartPage({ searchParams }: { searchParams: Promise<{ reo
             <p className="text-lg font-bold text-primary-foreground">₱{subtotal.toLocaleString()}</p>
           </div>
           {checkoutDisabled ? (
-            <Button className="rounded-full px-6 font-semibold" disabled>{selectedShops > 1 ? "One shop only" : "Checkout (0)"}</Button>
+            <Button className="rounded-full px-6 font-semibold" disabled>{blocked > 0 ? "Fix cart first" : selectedShops > 1 ? "One shop only" : "Checkout (0)"}</Button>
           ) : (
             <Button asChild className="rounded-full bg-gold px-6 font-semibold text-primary hover:bg-gold/80">
               <Link href="/marketplace/checkout">Checkout ({selectedCount})</Link>

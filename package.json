@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "test": "node --test tests/*.test.cjs",
     "test:e2e": "playwright test",
-    "test:e2e:server": "dotenv -e .env.test -- next build && dotenv -e .env.test -- next start -p 3100",
+    "test:e2e:server": "dotenv -e .env.test -- next build && dotenv -e .env.test -v SHOP_CACHE_SECONDS=0 -- next start -p 3100",
     "test:load": "node tests/load/loadtest.mjs",
     "test:load:mixed": "node tests/load/mixed.mjs"
   },

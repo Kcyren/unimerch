@@ -203,6 +203,29 @@ async function submitOrderImpl(args: {
   if (storesError) ({ data: stores } = await loadStores("id, pickup_location, pickup_notes"))
   const storeById = new Map((stores ?? []).map((st) => [st.id, st]))
 
+  // One step (scripts/86): every store's order and all its items are saved together, or nothing is
+  const orderRow = (storeId: string, storeItems: typeof orderItems) => {
+    const store = storeById.get(storeId)
+    const row = {
+      buyer_id: user.id, status: "pending", seller_id: storeId,
+      total: storeItems.reduce((sum, item) => sum + item.unit_price * item.quantity, 0),
+      payment_method: args.paymentMethod, receipt_url: args.receiptUrl ?? null,
+      pickup_location: store?.pickup_location ?? null, pickup_notes: store?.pickup_notes ?? null,
+    }
+    return preOrder
+      ? { ...row, is_preorder: true, payment_plan: preOrder.plan, buyer_id_path: preOrder.idPath, id_status: preOrder.idPath ? "pending" : "approved" }
+      : row
+  }
+  const { data: placed, error: placeError } = await supabase.rpc("place_orders", {
+    p_orders: [...byStore].map(([storeId, storeItems]) => ({
+      order: orderRow(storeId, storeItems),
+      items: storeItems.map(({ pre_order: _p, ...item }) => item),
+    })),
+  })
+  if (!placeError) return { orderIds: (placed ?? []) as string[] }
+  // Before scripts/86 the function doesn't exist yet: save step by step as before
+  if (placeError.code !== "PGRST202" && !/place_orders/.test(placeError.message)) throw new Error(placeError.message)
+
   const orderIds: string[] = []
   for (const [storeId, storeItems] of byStore) {
     const total = storeItems.reduce((sum, item) => sum + item.unit_price * item.quantity, 0)

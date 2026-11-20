@@ -160,7 +160,9 @@ with checks(script, what, applied) as (values
      to_regclass('public.saved_products') is not null and to_regclass('public.activity_log') is not null
      and to_regprocedure('public.bao_store_scorecard(integer)') is not null),
   ('85_checkout_rush.sql', 'many buyers checking out the same item at once: no jams, never sells more than is in stock',
-     to_regprocedure('public.lock_product_for_checkout()') is not null)
+     to_regprocedure('public.lock_product_for_checkout()') is not null),
+  ('86_one_step_checkout.sql', 'checkout saves every order and item together, or nothing',
+     to_regprocedure('public.place_orders(jsonb)') is not null)
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,

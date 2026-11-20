@@ -1,6 +1,5 @@
-import { createClient } from "@/lib/supabase/server"
 import { ProductCard } from "@/components/marketplace/product-card"
-import { findProducts } from "@/lib/products"
+import { findShopProducts } from "@/lib/public-data"
 import { BackLink } from "@/components/navigation/history-nav"
 
 const CATEGORY_LABELS: Record<string, string | null> = {
@@ -19,13 +18,12 @@ const CATEGORY_LABELS: Record<string, string | null> = {
 
 export default async function CategoryPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  const supabase = await createClient()
 
   const dbCategory = CATEGORY_LABELS[slug]
   const label = slug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
 
   // Capped like search, so a big catalogue doesn't load every product at once
-  const products = await findProducts(supabase, {
+  const products = await findShopProducts({
     category: dbCategory ?? undefined,
     inStock: true,
     limit: 120,

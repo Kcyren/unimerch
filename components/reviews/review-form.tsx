@@ -6,6 +6,7 @@ import { BadgeCheck, Camera, Clock, EyeOff, Loader2, Pencil, Star, Store, X } fr
 import { Button } from "@/components/ui/button"
 import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
+import { compressImage } from "@/lib/image-compress"
 import { Stars } from "./stars"
 import { ReviewPhotos } from "./review-photos"
 
@@ -69,7 +70,8 @@ export function ReviewForm({ orderId, productId, sellerId, productName, refundPe
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) { setBusy(false); return }
     const uploaded: string[] = []
-    for (const { file: f } of files) {
+    for (const { file: original } of files) {
+      const f = await compressImage(original, { maxSide: 1280 })
       const path = `${user.id}/${orderId}-${crypto.randomUUID()}.${f.type.split("/")[1].replace("jpeg", "jpg")}`
       const { error: up } = await supabase.storage.from("review-images").upload(path, f, { contentType: f.type })
       if (up) { setBusy(false); setError(`Photo not uploaded: ${up.message}`); return }

@@ -32,6 +32,8 @@ test("home, category and subsequent pages filter stock and use a server-readable
     "react/jsx-runtime": jsx,
     "@/lib/supabase/server": { createClient: async () => db },
     "@/lib/products": { findProducts },
+    // The shop's shared lists (lib/public-data.ts) call findProducts as a visitor
+    "@/lib/public-data": { findShopProducts: (filters) => findProducts(db, filters) },
     "@/lib/marketplace-pagination": pagination,
   }
   const home = load("components/marketplace/product-grid.tsx", {
@@ -60,6 +62,7 @@ test("loading more products propagates failures rather than pretending the list 
   const actions = load("app/marketplace/product-actions.ts", {
     "@/lib/supabase/server": { createClient: async () => ({}) },
     "@/lib/products": { findProducts: async () => { throw new Error("database unavailable") } },
+    "@/lib/public-data": { findShopProducts: async () => { throw new Error("database unavailable") } },
     "@/lib/marketplace-pagination": pagination,
   })
   await assert.rejects(actions.loadMoreProducts(20), /database unavailable/)
@@ -74,6 +77,7 @@ test("the infinite grid resets when the server returns updated initial products"
     "@/lib/marketplace-pagination": pagination,
     "@/lib/supabase/server": { createClient: async () => ({}) },
     "@/lib/products": { findProducts: async () => products },
+    "@/lib/public-data": { findShopProducts: async () => products },
   })
   const empty = await ProductGrid({})
   products = [{ id: "shirt", name: "Shirt", stock: 5 }]

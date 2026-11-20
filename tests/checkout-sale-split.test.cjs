@@ -38,6 +38,12 @@ async function buy({ quantity = 3, sale = SALE, used = { total: 0, mine: 0 }, bu
   const product = { id: "p", seller_id: "s", name: "Shirt", price: 250, stock: 50, badge: "Available", variations: [], is_royalty_product: false, sell_until: null }
   const db = {
     auth: { getUser: async () => ({ data: { user: { id: "buyer" } } }) },
+    // One-step checkout (scripts/86): records the same rows the step-by-step inserts wrote
+    rpc: async (name, args) => {
+      if (name !== "place_orders") return { data: null, error: { code: "PGRST202", message: "Could not find the function public.place_orders" } }
+      for (const o of args.p_orders) { writes.push({ table: "orders", row: o.order }); writes.push({ table: "order_items", row: o.items }) }
+      return { data: args.p_orders.map(() => "order"), error: null }
+    },
     from(table) {
       const data = { profiles: buyer, dashboard_members: [], products: [product], buyer_penalties: [], seller_profiles: [{ id: "s" }] }
       const query = {

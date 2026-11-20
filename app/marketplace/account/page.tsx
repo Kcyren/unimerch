@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
+import { compressImage } from "@/lib/image-compress"
 import { signOutToLogin } from "@/lib/saved-accounts"
 import { PHONE_OTP_ENABLED } from "@/lib/features"
 import { VerifiedBadge } from "@/components/verified-badge"
@@ -100,10 +101,12 @@ export default function AccountPage() {
     setEditing(false)
   }
 
-  async function changePhoto(file: File | null) {
-    if (!file) return
+  async function changePhoto(picked: File | null) {
+    if (!picked) return
     setPhotoError(null)
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { setPhotoError("Use a JPG, PNG or WebP image."); return }
+    if (!/^image\/(jpeg|png|webp)$/.test(picked.type)) { setPhotoError("Use a JPG, PNG or WebP image."); return }
+    // A profile photo shows small: shrink phone pictures first, so a big camera photo still fits
+    const file = await compressImage(picked, { maxSide: 512 })
     if (file.size > 3 * 1024 * 1024) { setPhotoError("Photo must be 3 MB or smaller."); return }
     setPhotoBusy(true)
     const supabase = createClient()
