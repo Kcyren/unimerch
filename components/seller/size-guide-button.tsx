@@ -72,7 +72,7 @@ export function SizeGuideButton({ productId, productName, guide }: { productId: 
           </div>
           {rows.map((r, i) => (
             <div key={i} className="grid grid-cols-[1fr_1fr_1fr_auto] items-center gap-2">
-              <Input value={r.size} onChange={(e) => set(i, "size", e.target.value)} maxLength={10} aria-label={`Size ${i + 1}`} className="h-9" />
+              <Input value={r.size} onChange={(e) => set(i, "size", e.target.value)} maxLength={10} aria-label={`Size name, row ${i + 1}`} className="h-9" />
               <Input value={r.chest} onChange={(e) => set(i, "chest", e.target.value)} maxLength={10} inputMode="decimal" aria-label={`Chest for ${r.size || `size ${i + 1}`}`} className="h-9" />
               <Input value={r.length} onChange={(e) => set(i, "length", e.target.value)} maxLength={10} inputMode="decimal" aria-label={`Length for ${r.size || `size ${i + 1}`}`} className="h-9" />
               <button type="button" onClick={() => setRows((cur) => cur.filter((_, j) => j !== i))} aria-label={`Remove ${r.size || "row"}`}

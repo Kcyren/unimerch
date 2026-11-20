@@ -67,18 +67,21 @@ test("the store adds a size guide and buyers see it on the product page", async 
   await signIn(seller, "SELLER")
   const name = (await db(`products?id=eq.${P()}&select=name`))[0].name as string
   try {
-    await seller.goto("/seller/products?tab=live")
-    const card = seller.locator("div.rounded-xl").filter({ hasText: name }).filter({ has: seller.getByRole("button", { name: /size guide/i }) }).last()
-    await card.getByRole("button", { name: /size guide/i }).click()
+    // The store search narrows the page to this one product
+    await seller.goto(`/seller/products?q=${encodeURIComponent(name)}`)
+    await expect(seller.getByText(name).first()).toBeVisible({ timeout: 15_000 })
+    await seller.getByRole("button", { name: /size guide/i }).first().click()
     const dialog = seller.getByRole("dialog", { name: "Size guide" })
-    await dialog.getByRole("textbox", { name: "Chest for M" }).fill("40")
-    await dialog.getByRole("textbox", { name: "Length for M" }).fill("28")
+    await dialog.getByRole("textbox", { name: "Chest for M", exact: true }).fill("40")
+    await dialog.getByRole("textbox", { name: "Length for M", exact: true }).fill("28")
     await dialog.getByRole("button", { name: /^save$/i }).click()
     await expect.poll(async () => (await db(`products?id=eq.${P()}&select=size_guide`))[0].size_guide?.rows?.length, { timeout: 15_000 }).toBe(1)
+    const saved = (await db(`products?id=eq.${P()}&select=size_guide`))[0].size_guide
+    expect(saved.rows[0]).toMatchObject({ size: "M", chest: "40", length: "28" })
 
     const buyer = await browser.newPage()
     await buyer.goto(`/marketplace/product/${P()}`)
-    await buyer.getByText("Size guide", { exact: true }).click()
+    await buyer.locator("summary", { hasText: "Size guide" }).click()
     await expect(buyer.getByRole("cell", { name: "40" })).toBeVisible()
   } finally {
     await db(`products?id=eq.${P()}`, { method: "PATCH", body: JSON.stringify({ size_guide: null }) }).catch(() => {})
@@ -122,8 +125,9 @@ test("BAO: store scorecard, refunds in the logs, and the Excel backup", async ({
   await expect(page.getByRole("link", { name: shop }).first()).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText(/doing well|needs help/i).first()).toBeVisible()
 
-  const refunds = await db("order_refunds?select=id&limit=1")
-  if (refunds.length) {
+  // Refunds recorded since scripts/84 are in the log
+  const logged = await db("activity_log?kind=eq.refund&select=id&limit=1")
+  if (logged.length) {
     await page.goto("/bao/logs?source=refunds")
     await expect(page.getByText(/refunded ₱/i).first()).toBeVisible({ timeout: 15_000 })
   }

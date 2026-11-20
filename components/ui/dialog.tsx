@@ -36,6 +36,8 @@ export function Dialog({ open, onClose, title, description, header, children, fo
     document.body.style.overflow = "hidden"
     // Focus the first field (or the panel) for keyboard and screen-reader users
     const t = setTimeout(() => {
+      // Already typing in one of its fields (a quick tap): leave the focus where it is
+      if (panel.current?.contains(document.activeElement)) return
       const first = panel.current?.querySelector<HTMLElement>("input:not([type=hidden]):not([disabled]), textarea, select")
       ;(first ?? panel.current)?.focus()
     }, 30)
