@@ -66,7 +66,9 @@ test("Orders by product: mark every paid in-stock order ready, then message all 
     await seller.getByRole("button", { name: /orders by product/i }).click()
     const dialog = seller.getByRole("dialog", { name: "Orders by product" })
     await dialog.getByRole("combobox").selectOption(product.id)
-    await dialog.getByRole("button", { name: /^mark \d+ ready/i }).click()
+    // Since pick-up sessions (scripts/80): choose "All waiting", then "Notify all N"
+    await dialog.getByRole("radio", { name: /^all waiting/i }).click()
+    await dialog.getByRole("button", { name: /^notify all \d+/i }).click()
     await confirmPopup(seller)
     await expect.poll(async () => (await order(id)).status, { timeout: 20_000 }).toBe("ready_for_pickup")
 

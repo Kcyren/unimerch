@@ -45,7 +45,7 @@ test("the cart says when an item is short or sold out, before checkout", async (
     await db(`products?id=eq.${item.id}`, { method: "PATCH", body: JSON.stringify({ stock: 2 }) })
     await page.reload()
     await expect(page.getByText("Only 2 left.")).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByRole("alert").filter({ hasText: /sold out or has fewer left/ })).toBeVisible()
+    await expect(page.getByRole("alert").filter({ hasText: /sold out or ha(s|ve) fewer left/ })).toBeVisible()
     await page.getByRole("button", { name: "Change to 2" }).click()
     await expect(page.getByText("Only 2 left.")).toHaveCount(0, { timeout: 15_000 })
 
