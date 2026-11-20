@@ -40,7 +40,6 @@ export function BaoApprovalCard({ product, variants = [], photos }: { product: P
     startTransition(async () => {
       try {
         unwrap(await approveProduct(product.id))
-        router.push("/bao/approvals")
         router.refresh()
       } catch (err) {
         setError(err instanceof Error ? err.message : "Could not approve this product.")
@@ -56,7 +55,6 @@ export function BaoApprovalCard({ product, variants = [], photos }: { product: P
     startTransition(async () => {
       try {
         unwrap(await rejectProduct(fd))
-        router.push("/bao/approvals")
         router.refresh()
       } catch (err) {
         setError(err instanceof Error ? err.message : "Could not reject this product.")

@@ -14,7 +14,11 @@ type Color = Group["colors"][number]
 /** A color with just one variant and no size: one line is enough */
 const isPlain = (c: Color) => c.variants.length === 1 && approvalVariantLabel(c.variants[0]) === NO_OPTIONS
 
-export function ApprovalVariantGroups({ variants }: { variants: Variant[] }) {
+/**
+ * A product's designs, sizes and stock. `productName` (Product Monitor): one compact "Sizes & stock"
+ * line inside that product's card, naming the product so it's clear whose sizes they are.
+ */
+export function ApprovalVariantGroups({ variants, productName }: { variants: Variant[]; productName?: string }) {
   const groups = approvalVariantGroups(variants)
   const totalStock = groups.reduce((sum, group) => sum + group.stock, 0)
   const [viewer, setViewer] = useState<ViewerPhoto[] | null>(null)
@@ -41,9 +45,13 @@ export function ApprovalVariantGroups({ variants }: { variants: Variant[] }) {
   }
 
   return <>
-    <p className="mt-2 text-sm font-semibold">Total stock for this product: {totalStock.toLocaleString()}</p>
-    <details className="mt-2 rounded-lg border border-border p-3">
-      <summary className="cursor-pointer text-sm font-medium">{variants.length} {variants.length === 1 ? "variant" : "variants"} · View designs, sizes and stock</summary>
+    {!productName && <p className="mt-2 text-sm font-semibold">Total stock for this product: {totalStock.toLocaleString()}</p>}
+    <details className={productName ? "rounded-lg bg-muted/30 px-3 py-2" : "mt-2 rounded-lg border border-border p-3"}>
+      <summary className="cursor-pointer text-sm font-medium">
+        {productName
+          ? <>Sizes &amp; stock <span className="text-muted-foreground">({variants.length} {variants.length === 1 ? "option" : "options"} · {totalStock.toLocaleString()} in stock)</span></>
+          : <>{variants.length} {variants.length === 1 ? "variant" : "variants"} · View designs, sizes and stock</>}
+      </summary>
       <div className="mt-3 space-y-2">
         {groups.map((group, index) => {
           const plain = group.colors.every(isPlain)

@@ -53,13 +53,13 @@ export async function SupplyRequestFormPage({ ctx, requestId }: { ctx: Dashboard
   )
 }
 
-/** Main Supply Office: every special order from organizations and branches. */
+/** Main Supply Office: every supply request from organizations and branches (Stock or Special Size). */
 export async function SpecialOrdersPage({ ctx }: { ctx: DashboardCtx }) {
   const { requests, error } = await listSupplyRequests()
   return (
     <ManagementShell ctx={ctx}>
-      <PageHeading title="Special Orders"
-        description="Review supply requests, send a quote, confirm payment, then deliver or have the order picked up. New quotes do not include royalty." />
+      <PageHeading title="Supply Requests"
+        description="Stock and special-size requests from organizations and branches: send a quote, confirm payment, then deliver or have it picked up. New quotes do not include royalty." />
       {error ? <Notice message={error} /> : <SupplyRequestList requests={requests} mode="main" hrefBase="/supply-office/special-orders" />}
     </ManagementShell>
   )

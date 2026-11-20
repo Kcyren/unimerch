@@ -1,7 +1,7 @@
 "use client"
 
 import { useRef, useState, useTransition } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { FileText, ImagePlus, Link2, Loader2, Pencil, Plus, Send, Trash2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -62,8 +62,11 @@ export function SupplyRequestForm({ module, storeId, basePath, catalog, collab, 
   module: ModuleKey; storeId: string; basePath: string; catalog: PickProduct[]; collab: PickProduct[]; initial?: SupplyRequest
 }) {
   const router = useRouter()
-  const [title, setTitle] = useState(initial?.title ?? "")
-  const [description, setDescription] = useState(initial?.description ?? "")
+  // A special size request (Size Requests page) opens this form filled in: ?kind=special&title=…&description=…
+  const prefill = useSearchParams()
+  const [title, setTitle] = useState(initial?.title ?? prefill.get("title")?.slice(0, 150) ?? "")
+  const [description, setDescription] = useState(initial?.description ?? prefill.get("description")?.slice(0, 3000) ?? "")
+  const [requestKind, setRequestKind] = useState<"stock" | "special">(initial?.kind === "special" || (!initial && prefill.get("kind") === "special") ? "special" : "stock")
   const [neededBy, setNeededBy] = useState(initial?.needed_by ?? "")
   const [fulfilment, setFulfilment] = useState<"pickup" | "delivery">(initial?.fulfilment ?? "pickup")
   const [address, setAddress] = useState(initial?.delivery_address ?? "")
@@ -135,6 +138,7 @@ export function SupplyRequestForm({ module, storeId, basePath, catalog, collab, 
     start(async () => {
       try {
         const payload: SupplyPayload = {
+          request_kind: requestKind,
           title, description, link_url: link, needed_by: neededBy, fulfilment, delivery_address: address,
           attachments: await uploads(),
           items: items.flatMap((d): SupplyPayload["items"] => {
@@ -215,6 +219,15 @@ export function SupplyRequestForm({ module, storeId, basePath, catalog, collab, 
 
           <Section n={2} title="Details">
             <div className="space-y-4">
+              <div role="radiogroup" aria-label="Type of request" className="grid grid-cols-2 gap-2">
+                {([["stock", "Stock", "Restock of the usual sizes"], ["special", "Special Size", "Unique sizes (3XL, 8XL…) or measurements"]] as const).map(([k, l, help]) => (
+                  <button key={k} type="button" role="radio" aria-checked={requestKind === k} onClick={() => setRequestKind(k)}
+                    className={cn("rounded-xl border p-3 text-left", requestKind === k ? "border-primary bg-primary/5" : "border-border hover:bg-muted/40")}>
+                    <span className="block text-sm font-semibold">{l}</span>
+                    <span className="block text-xs text-muted-foreground">{help}</span>
+                  </button>
+                ))}
+              </div>
               <label className="block"><span className="text-sm font-medium">Title *</span>
                 <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={150} placeholder="e.g. Foundation Day shirts, new CICT uniform" className="mt-1.5" /></label>
               <label className="block"><span className="text-sm font-medium">What it&apos;s for <span className="font-normal text-muted-foreground">(optional)</span></span>

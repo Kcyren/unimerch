@@ -66,7 +66,8 @@ export default async function SellerDetailPage({ params }: { params: Promise<{ i
           </div>
           <PageHeading title={s.org_name ?? "Store"} description={`${s.category ?? "Store"} · ${CAMPUS_LABELS[s.campus as Campus] ?? "No campus"} · status: ${s.status ?? "active"}`} />
         </div>
-        <Link href="/bao/browse" className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted">
+        {/* Solid button so it stands out; opens the marketplace showing this store's products */}
+        <Link href={`/bao/browse?store=${id}`} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
           <ExternalLink className="size-4" /> Marketplace view
         </Link>
       </div>

@@ -27,6 +27,8 @@ export type SupplyRequest = {
   main_note: string | null; payment_method: string | null; receipt_url: string | null; reference_number: string | null
   quoted_at: string | null; paid_at: string | null; scheduled_date: string | null; completed_at: string | null
   created_at: string; updated_at: string
+  /** Stock (a normal restock) or Special Size (unique sizes, measurements); scripts/92 */
+  kind?: "stock" | "special" | null
   items: SupplyItem[]
 }
 

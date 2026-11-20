@@ -1,6 +1,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { createClient as createServiceClient } from "@supabase/supabase-js"
 import { attempt } from "@/lib/action-result"
 import { assertDashboard } from "@/lib/dashboards"
 import { MODULES, type ModuleKey } from "@/lib/modules"
@@ -25,6 +26,8 @@ function refresh(id?: string) {
 }
 
 export type SupplyPayload = {
+  /** Stock or Special Size (scripts/92) */
+  request_kind?: "stock" | "special"
   title: string; description?: string; link_url?: string; needed_by?: string; fulfilment: "pickup" | "delivery"; delivery_address?: string
   attachments: { url?: string; path?: string; name: string; kind: "image" | "document" }[]
   items: {
@@ -39,6 +42,16 @@ async function submitImpl(args: { module: ModuleKey; payload: SupplyPayload; req
   if (!storeId) throw new Error("This dashboard has no store.")
   const { data, error } = await supabase.rpc("submit_supply_request", { p_store: storeId, p_payload: args.payload, p_request: args.requestId ?? null })
   if (error) throw new Error(clean(error.message))
+  // Stock or Special Size: set on this store's own request (the request function doesn't take it)
+  if (args.payload.request_kind) {
+    const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+    if (url && key) {
+      const service = createServiceClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } })
+      await service.from("supply_requests").update({ kind: args.payload.request_kind }).eq("id", data as string).eq("requester_store_id", storeId)
+        .then(() => {}, () => {}) // before scripts/92 there's no kind: the request is still sent
+    }
+  }
   refresh(data as string)
   return { id: data as string }
 }

@@ -89,3 +89,60 @@ test("Products: the type switch narrows the list; an ended product can be sold a
     await db(`products?id=eq.${p.id}`, { method: "DELETE" }).catch(() => {})
   }
 })
+
+test("a buyer asks for a special size; the store accepts and only that buyer gets the size", async ({ browser }) => {
+  needs("TEST_BUYER_EMAIL")
+  const ok = await db("special_size_requests?select=id&limit=1").then(() => true, () => false)
+  test.skip(!ok, "Run scripts/92_special_sizes.sql on the test database")
+  const seller = (await db(`products?id=eq.${process.env.TEST_PRODUCT_ID}&select=seller_id`))[0].seller_id as string
+  const name = `E2E pre-order jacket ${runId()}`
+  const [p] = await db("products", { method: "POST", body: JSON.stringify({
+    seller_id: seller, name, category: "Merch & Souvenirs", price: 400, stock: 0, badge: "Pre-Order", status: "draft",
+    sell_until: new Date(Date.now() + 14 * 86_400_000).toISOString(), image_url: "/placeholder.jpg", images: ["/placeholder.jpg"],
+  }) })
+  await db("product_variants", { method: "POST", body: JSON.stringify([
+    { product_id: p.id, name: "M", size: "M", price: 400, stock: 0, position: 0, options: { Size: "M" } },
+    { product_id: p.id, name: "L", size: "L", price: 400, stock: 0, position: 1, options: { Size: "L" } },
+  ]) })
+  // Sizes are added while it's a draft (a live organization product only changes them through BAO)
+  await db(`products?id=eq.${p.id}`, { method: "PATCH", body: JSON.stringify({ status: "approved" }) })
+  try {
+    const buyer = await browser.newPage()
+    await signIn(buyer, "BUYER")
+    await buyer.goto(`/marketplace/product/${p.id}`)
+    await buyer.getByRole("button", { name: /^request a size$/i }).click()
+    const ask = buyer.getByRole("dialog", { name: "Request a Size" })
+    await ask.getByLabel("Size you need").fill("8XL")
+    await ask.getByLabel(/measurements/i).fill("Chest 60 in")
+    await ask.getByRole("button", { name: /^send request$/i }).click()
+    await expect(buyer.getByText(/waiting for the store/i)).toBeVisible({ timeout: 15_000 })
+
+    const store = await browser.newPage()
+    await signIn(store, "SELLER")
+    await store.goto("/seller/size-requests")
+    const card = store.locator("div.rounded-2xl").filter({ hasText: name }).first()
+    await expect(card).toBeVisible({ timeout: 15_000 })
+    await expect(card.getByRole("link", { name: /ask the supply office/i })).toHaveAttribute("href", /kind=special/)
+    await card.getByRole("button", { name: /^accept$/i }).click()
+    const accept = store.getByRole("dialog", { name: "Accept Size Request" })
+    await accept.getByLabel(/price per piece/i).fill("450")
+    await accept.getByRole("button", { name: /^accept$/i }).click()
+
+    // A private size: the buyer's, at the store's price; not in the product's own price range or sizes
+    await expect.poll(async () => (await db(`product_variants?product_id=eq.${p.id}&for_buyer=not.is.null&select=price,size`)).length, { timeout: 15_000 }).toBe(1)
+    const [own] = await db(`product_variants?product_id=eq.${p.id}&for_buyer=not.is.null&select=price,size`)
+    expect(own).toMatchObject({ size: "8XL" })
+    expect(Number(own.price)).toBe(450)
+    const [prod] = await db(`products?id=eq.${p.id}&select=price_max,variations`)
+    expect(Number(prod.price_max)).toBe(400)
+    // Visitors don't see it
+    const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    const seen = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/product_variants?product_id=eq.${p.id}&select=id`, { headers: { apikey: anon, Authorization: `Bearer ${anon}` } }).then((r) => r.json())
+    expect(seen.length).toBe(2)
+    await buyer.reload()
+    await expect(buyer.getByText(/₱450 each/)).toBeVisible({ timeout: 15_000 })
+  } finally {
+    await db(`special_size_requests?product_id=eq.${p.id}`, { method: "DELETE" }).catch(() => {})
+    await db(`products?id=eq.${p.id}`, { method: "DELETE" }).catch(() => {})
+  }
+})

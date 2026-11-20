@@ -46,13 +46,14 @@ async function publish(page: Page, name: string, kind: "available" | "preorder" 
 
 /** BAO opens a product waiting for review */
 async function openForReview(bao: Page, name: string) {
-  const link = bao.getByRole("link", { name }).first()
+  // Each product is a compact row that opens in place (Show / Hide)
+  const row = bao.locator("details[data-approval]").filter({ hasText: name }).first()
   for (let p = 1; p <= 20; p++) {
     await bao.goto(`/bao/approvals?page=${p}`)
-    if (await link.count()) break
+    if (await row.count()) break
     if (!(await bao.getByRole("link", { name: /^next$/i }).count())) break
   }
-  await link.click()
+  await row.locator("summary").click()
 }
 
 /** Seller's Orders page: one order's card */

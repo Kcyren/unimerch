@@ -32,13 +32,14 @@ async function publishProduct(page: Page, { preOrder = false } = {}) {
 /** BAO approves a pending product by name */
 async function approve(page: Page, name: string) {
   // The queue shows 8 per page, oldest first; products left by earlier runs can push this one further back
-  const link = page.getByRole("link", { name }).first()
+  // Each product is a compact row that opens in place (Show / Hide)
+  const row = page.locator("details[data-approval]").filter({ hasText: name }).first()
   for (let p = 1; p <= 20; p++) {
     await page.goto(`/bao/approvals?page=${p}`)
-    if (await link.count()) break
+    if (await row.count()) break
     if (!(await page.getByRole("link", { name: /^next$/i }).count())) break
   }
-  await link.click()
+  await row.locator("summary").click()
   await page.getByRole("button", { name: /^approve$/i }).click()
   await expect(page.getByRole("button", { name: /^approve$/i })).toHaveCount(0, { timeout: 15_000 })
 }

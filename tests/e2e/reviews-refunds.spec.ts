@@ -194,12 +194,12 @@ test("BAO narrows Approvals and Browse to one store", async ({ page }) => {
     // The queue (8 a page, oldest first) holds only this store's products, and counts all of them
     const waiting = (await db(`products?seller_id=eq.${seller_id}&status=eq.pending&select=id`)).length
     await expect(page.getByRole("heading", { name: `Pending Review (${waiting})` })).toBeVisible({ timeout: 15_000 })
-    const rows = await page.locator('a[href^="/bao/approvals/"]').allInnerTexts()
+    const rows = await page.locator("details[data-approval] summary").allInnerTexts()
     expect(rows.length).toBeGreaterThan(0)
     expect(rows.every((t) => t.includes(`${shop.org_name} ·`))).toBe(true)
     if (other) {
       await page.goto(`/bao/approvals?store=${other.id}`)
-      const otherRows = await page.locator('a[href^="/bao/approvals/"]').allInnerTexts()
+      const otherRows = await page.locator("details[data-approval] summary").allInnerTexts()
       expect(otherRows.some((t) => t.includes(`E2E pending ${tag}`))).toBe(false)
     }
     await page.goto(`/bao/browse?store=${seller_id}`)

@@ -20,6 +20,7 @@ import { ProductDescription } from "@/components/marketplace/product-description
 import { Clock } from "lucide-react"
 import { untilLabel } from "@/lib/manila-time"
 import { BackInStockButton, SaveProductButton, SizeGuideBox, type SizeGuide } from "@/components/marketplace/product-extras"
+import { SpecialSizeRequest } from "@/components/marketplace/special-size-request"
 
 const BADGE_STYLES: Record<string, string> = {
   "Available":      "bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30",
@@ -164,6 +165,8 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
               <SaveProductButton productId={product.id} signedIn={!!user} />
             </div>
             {soldOut && <div className="mt-3"><BackInStockButton productId={product.id} signedIn={!!user} /></div>}
+            {/* Pre-orders: ask the store for a size it doesn't list (scripts/92) */}
+            {product.badge === "Pre-Order" && <SpecialSizeRequest productId={product.id} productName={product.name} signedIn={!!user} sizes={variants.filter((v) => !/\(special\)/.test(v.name)).map((v) => v.name)} />}
           </div>
         }
         details={

@@ -8,7 +8,10 @@ import { DeletionRequestRow } from "@/components/bao/deletion-request-row"
 import { EditRequestRow } from "@/components/bao/edit-request-row"
 import { loadEditRequestsForBao } from "@/lib/product-edits"
 import { Card, CardContent } from "@/components/ui/card"
-import { AlertTriangle, CheckCircle2, XCircle, Clock } from "lucide-react"
+import { AlertTriangle, CheckCircle2, XCircle, Clock, ChevronDown } from "lucide-react"
+import { BaoApprovalCard } from "@/components/bao/approval-card"
+import { loadVariants } from "@/lib/variants"
+import { describeAllowed } from "@/lib/campus-catalog"
 import { storeNames } from "@/lib/analytics"
 import { StoreScopeSelects, loadStoreScope } from "@/components/bao/store-scope"
 
@@ -38,13 +41,15 @@ export default async function BaoApprovalsPage({ searchParams }: { searchParams:
   const pages = Math.max(1, Math.ceil((pendingCount.count ?? 0) / PAGE_SIZE))
   const page = Math.min(requestedPage, pages)
   let pendingList = supabase.from("products")
-    .select("id, name, category, image_url, stock, seller_id")
+    .select("id, name, description, category, price, image_url, images, stock, status, badge, created_at, seller_id, is_restricted, allowed_roles, has_logo")
     .eq("status", "pending")
   if (scopeIds) pendingList = pendingList.in("seller_id", scopeIds)
   const { data: pendingData, error: pendingError } = await pendingList
     .order("created_at", { ascending: true }).order("id")
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
   const pending = pendingData ?? []
+  // Sizes and photos of the products on this page, so each one opens right here
+  const pendingVariants = pending.length ? await loadVariants(supabase, pending.map((p) => p.id)) : new Map()
   const pendingStores = new Map(stores.map((s) => [s.id, s.org_name]))
   const reviewed = recent.data ?? []
   const error = pendingError ?? pendingCount.error ?? approvedCount.error ?? rejectedCount.error ?? recent.error
@@ -122,18 +127,33 @@ export default async function BaoApprovalsPage({ searchParams }: { searchParams:
             </CardContent>
           </Card>
         ) : (
-          pending.map((p) => (
-            <Link key={p.id} href={`/bao/approvals/${p.id}`} className="flex items-center gap-4 rounded-xl border border-border bg-card p-3 shadow-sm transition hover:border-primary/40">
-              <div className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-muted">
-                {p.image_url ? <Image src={p.image_url} alt="" fill sizes="64px" className="object-cover" /> : <Clock className="m-5 size-6 text-muted-foreground" />}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{p.name}</p>
-                <p className="text-xs text-muted-foreground">{pendingStores.get(p.seller_id) ?? "Store"} · {p.category} · Stock: {p.stock}</p>
-              </div>
-              <span className="shrink-0 text-sm font-medium text-primary">Review →</span>
-            </Link>
-          ))
+          pending.map((p) => {
+            const rows = pendingVariants?.get(p.id) ?? []
+            const photos = [...new Set([p.image_url, ...(Array.isArray(p.images) ? p.images : []), ...rows.map((v: { imageUrl: string | null }) => v.imageUrl)]
+              .filter((url): url is string => typeof url === "string" && !!url))]
+            return (
+              // Compact row; tap to show the details and decide right here, tap again to hide
+              <details key={p.id} data-approval className="group rounded-xl border border-border bg-card shadow-sm open:border-primary/40">
+                <summary className="flex cursor-pointer list-none items-center gap-4 p-3 [&::-webkit-details-marker]:hidden">
+                  <div className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-muted">
+                    {p.image_url ? <Image src={p.image_url} alt="" fill sizes="56px" className="object-cover" /> : <Clock className="m-4 size-6 text-muted-foreground" />}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">{p.name}</p>
+                    <p className="text-xs text-muted-foreground">{pendingStores.get(p.seller_id) ?? "Store"} · {p.category} · ₱{Number(p.price).toLocaleString()} · {p.badge}{p.has_logo ? " · Official logo" : ""}</p>
+                  </div>
+                  <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-primary">
+                    <span className="group-open:hidden">Show</span><span className="hidden group-open:inline">Hide</span>
+                    <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
+                  </span>
+                </summary>
+                <div className="border-t border-border p-3">
+                  <p className="mb-3 text-xs text-muted-foreground">{p.is_restricted ? `Restricted: ${describeAllowed(p.allowed_roles ?? [])}` : "Available to all buyers"} · Submitted {new Date(p.created_at).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" })}</p>
+                  <BaoApprovalCard product={p} variants={rows} photos={photos} />
+                </div>
+              </details>
+            )
+          })
         )}
         {pages > 1 && <nav aria-label="Approval pages" className="flex items-center justify-between gap-3 text-sm">
           <span>Page {page} of {pages}</span>

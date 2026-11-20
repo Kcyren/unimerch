@@ -9,7 +9,6 @@ import { CheckSquare, Clock, Search, ShieldAlert, Store } from "lucide-react"
 import { peso, storeNames } from "@/lib/analytics"
 import { cn } from "@/lib/utils"
 import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
-import { Fragment } from "react"
 import { loadVariants, priceRangeLabel } from "@/lib/variants"
 import { ApprovalVariantGroups } from "@/components/bao/approval-variant-groups"
 import { RunningSales } from "@/components/bao/running-sales"
@@ -133,43 +132,41 @@ export default async function ProductMonitorPage({ searchParams }: { searchParam
 
       {error && <p className="mt-4 text-sm text-destructive">Could not load products: {error.message}</p>}
 
-      <div className="mt-4 overflow-x-auto rounded-2xl border border-border bg-card">
-        <table className="w-full min-w-200 text-sm">
-          <thead><tr className="border-b border-border bg-muted/40 text-left text-xs uppercase text-muted-foreground">
-            <th className="px-4 py-2.5 font-medium">Product</th><th className="px-4 py-2.5 font-medium">Store</th>
-            <th className="px-4 py-2.5 text-right font-medium">Price</th><th className="px-4 py-2.5 text-right font-medium">Stock</th>
-            <th className="px-4 py-2.5 font-medium">Flags</th><th className="px-4 py-2.5 font-medium">BAO control</th></tr></thead>
-          <tbody>
-            {rows.length === 0 && <tr><td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">No products in this view.</td></tr>}
-            {rows.map((p) => (
-              <Fragment key={p.id}>
-              <tr key={p.id} className="border-b border-border/60 align-top last:border-0">
-                <td className="px-4 py-2.5">
-                  <div className="flex items-center gap-2">
-                    <div className="relative size-9 shrink-0 overflow-hidden rounded-lg bg-muted">{p.image_url && <Image src={p.image_url} alt="" fill className="object-cover" sizes="36px" />}</div>
-                    <div className="min-w-0">
-                      <Link href={`/bao/browse/${p.id}`} className="font-medium hover:text-primary hover:underline">{p.name}</Link>
-                      <p className="text-xs text-muted-foreground">{p.category} · {p.badge}</p>
-                    </div>
+      {/* One card per product: everything about it, its sizes included, stays inside its card */}
+      <div className="mt-4 space-y-3">
+        {rows.length === 0 && <p className="rounded-2xl border border-dashed border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">No products in this view.</p>}
+        {rows.map((p) => {
+          const sizes = variantsByProduct.get(p.id) ?? []
+          return (
+            <article key={p.id} aria-label={p.name} className="rounded-2xl border border-border bg-card p-3 shadow-sm sm:p-4">
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <div className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-muted">{p.image_url && <Image src={p.image_url} alt="" fill className="object-cover" sizes="56px" />}</div>
+                  <div className="min-w-0">
+                    <Link href={`/bao/browse/${p.id}`} className="font-semibold hover:text-primary hover:underline">{p.name}</Link>
+                    <p className="text-xs text-muted-foreground">{p.category} · {p.badge}</p>
+                    <p className="mt-0.5 text-xs">
+                      <Link href={`/bao/sellers/${p.seller_id}`} className="text-foreground/80 hover:text-primary hover:underline">{names.get(p.seller_id) ?? "Unknown store"}</Link>
+                      <span className="text-muted-foreground"> · {CAMPUS_LABELS[campusOf.get(p.seller_id) as Campus] ?? "No campus set"}</span>
+                    </p>
+                    {(p.has_logo || p.is_restricted) && (
+                      <p className="mt-1 flex gap-1 text-[11px]">
+                        {p.has_logo && <span className="rounded bg-gold/20 px-1.5 py-0.5 font-medium">Official logo</span>}
+                        {p.is_restricted && <span className="rounded bg-muted px-1.5 py-0.5 font-medium">Restricted</span>}
+                      </p>
+                    )}
                   </div>
-                </td>
-                <td className="px-4 py-2.5">
-                  <Link href={`/bao/sellers/${p.seller_id}`} className="hover:text-primary hover:underline">{names.get(p.seller_id) ?? "Unknown store"}</Link>
-                  <p className="text-xs text-muted-foreground">{CAMPUS_LABELS[campusOf.get(p.seller_id) as Campus] ?? "No campus set"}</p>
-                </td>
-                <td className="px-4 py-2.5 text-right tabular-nums">{variantsByProduct.get(p.id)?.length ? priceRangeLabel(Number(p.price), variantsByProduct.get(p.id)) : peso(Number(p.price))}</td>
-                <td className="px-4 py-2.5 text-right tabular-nums">{p.stock}</td>
-                <td className="px-4 py-2.5 text-xs">
-                  {p.has_logo && <span className="mr-1 rounded bg-gold/20 px-1.5 py-0.5">Logo</span>}
-                  {p.is_restricted && <span className="rounded bg-muted px-1.5 py-0.5">Restricted</span>}
-                </td>
-                <td className="px-4 py-2.5"><ProductControl id={p.id} status={p.status} pulledReason={p.pulled_reason} /></td>
-              </tr>
-              {(variantsByProduct.get(p.id)?.length ?? 0) > 0 && <tr className="border-b border-border/60"><td colSpan={6} className="px-4 pb-3"><ApprovalVariantGroups variants={variantsByProduct.get(p.id)!} /></td></tr>}
-              </Fragment>
-            ))}
-          </tbody>
-        </table>
+                </div>
+                <dl className="flex shrink-0 gap-6 text-sm">
+                  <div><dt className="text-[11px] text-muted-foreground">Price</dt><dd className="font-semibold tabular-nums">{sizes.length ? priceRangeLabel(Number(p.price), sizes) : peso(Number(p.price))}</dd></div>
+                  <div><dt className="text-[11px] text-muted-foreground">Stock</dt><dd className="font-semibold tabular-nums">{p.stock}</dd></div>
+                </dl>
+                <div className="shrink-0"><ProductControl id={p.id} status={p.status} pulledReason={p.pulled_reason} /></div>
+              </div>
+              {sizes.length > 0 && <div className="mt-3"><ApprovalVariantGroups variants={sizes} productName={p.name} /></div>}
+            </article>
+          )
+        })}
       </div>
     </ManagementShell>
   )

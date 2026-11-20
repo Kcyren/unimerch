@@ -182,13 +182,13 @@ test("a new account becomes an organization's Main Admin and sells its first pro
     // ── 5. BAO approves the product ─────────────────────────────────────────
     const bao = await browser.newPage()
     await signIn(bao, "BAO")
-    const link = bao.getByRole("link", { name: productName }).first()
+    const row = bao.locator("details[data-approval]").filter({ hasText: productName }).first()
     for (let p = 1; p <= 20; p++) {
       await bao.goto(`/bao/approvals?page=${p}`)
-      if (await link.count()) break
+      if (await row.count()) break
       if (!(await bao.getByRole("link", { name: /^next$/i }).count())) break
     }
-    await link.click()
+    await row.locator("summary").click()
     await bao.getByRole("button", { name: /^approve$/i }).click()
     await expect(bao.getByRole("button", { name: /^approve$/i })).toHaveCount(0, { timeout: 15_000 })
     await visitor.goto(`/marketplace/search?q=${encodeURIComponent(productName)}`)

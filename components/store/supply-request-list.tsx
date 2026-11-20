@@ -17,6 +17,8 @@ export function SupplyRequestList({ requests, mode, hrefBase, newHref }: {
   const [tab, setTab] = useState<"todo" | "open" | "closed" | "all">(mode === "main" ? "todo" : "open")
   const [query, setQuery] = useState("")
   const [who, setWho] = useState<"" | "seller" | "cashier">("")
+  // Stock (a normal restock) or Special Size (3XL, 8XL, measurements)
+  const [type, setType] = useState<"" | "stock" | "special">("")
   // What needs the viewer's action
   const todo: SupplyStatus[] = mode === "main" ? ["submitted", "payment_review", "paid", "preparing", "ready", "out_for_delivery"] : ["changes_requested", "approved", "ready"]
   const q = query.trim().toLowerCase()
@@ -25,9 +27,10 @@ export function SupplyRequestList({ requests, mode, hrefBase, newHref }: {
     if (tab === "open" && !OPEN_STATUSES.includes(r.status)) return false
     if (tab === "closed" && OPEN_STATUSES.includes(r.status)) return false
     if (who && r.requester_module !== who) return false
+    if (type && (r.kind ?? "stock") !== type) return false
     return !q || [r.title, r.requester_name, requestCode(r.id), ...r.items.map((i) => i.name)].some((v) => v?.toLowerCase().includes(q))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [requests, tab, q, who, mode])
+  }), [requests, tab, q, who, type, mode])
   const count = (t: typeof tab) => requests.filter((r) => t === "todo" ? todo.includes(r.status) : t === "open" ? OPEN_STATUSES.includes(r.status) : t === "closed" ? !OPEN_STATUSES.includes(r.status) : true).length
 
   return (
@@ -40,6 +43,9 @@ export function SupplyRequestList({ requests, mode, hrefBase, newHref }: {
             placeholder={mode === "main" ? "Search title, organization / branch, item or #code" : "Search title, item or #code"}
             className="h-10 w-full rounded-xl border border-input bg-background pl-9 pr-3 text-sm" />
         </div>
+        <select value={type} onChange={(e) => setType(e.target.value as typeof type)} aria-label="Type" className="h-10 rounded-xl border border-input bg-background px-2 text-sm">
+          <option value="">All Types</option><option value="stock">Stock</option><option value="special">Special Size</option>
+        </select>
         {mode === "main" && (
           <select value={who} onChange={(e) => setWho(e.target.value as typeof who)} aria-label="From" className="h-10 rounded-xl border border-input bg-background px-2 text-sm">
             <option value="">Organizations &amp; branches</option><option value="seller">Organizations</option><option value="cashier">Supply Office branches</option>
@@ -88,6 +94,7 @@ export function SupplyRequestList({ requests, mode, hrefBase, newHref }: {
                     </p>
                     <div className="mt-1.5 flex flex-wrap items-center gap-2">
                       <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", s.tone)}>{s.label}</span>
+                      {r.kind === "special" && <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-semibold text-violet-800 dark:bg-violet-500/15 dark:text-violet-300">Special Size</span>}
                       {r.total != null && <span className="text-xs font-semibold tabular-nums">{pesoFmt(r.total)}</span>}
                       <span className="font-mono text-[11px] text-muted-foreground">{requestCode(r.id)}</span>
                     </div>
