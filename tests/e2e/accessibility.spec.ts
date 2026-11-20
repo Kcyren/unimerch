@@ -10,6 +10,9 @@ import { needs, signIn } from "./helpers"
  */
 type Finding = { page: string; rule: string; impact: string; help: string; count: number; example: string }
 
+// Each test scans several pages (one full axe scan each): give them time on slower phone runs
+test.setTimeout(3 * 60_000)
+
 async function scan(page: Page, path: string, out: Finding[]) {
   await page.goto(path)
   await page.waitForLoadState("networkidle").catch(() => {})

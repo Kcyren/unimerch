@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test"
 import { confirmPopup, needs, placeWalkInOrder, sellerOrderCard, signIn } from "./helpers"
 
+// Several pages and accounts per test; the shared test database is slower after many runs
+test.setTimeout(3 * 60_000)
+
 // The whole life of a walk-in order: buyer orders → seller takes the cash → prepares → hands over.
 test("seller receives payment, prepares and completes an order", async ({ browser }) => {
   needs("TEST_PRODUCT_ID")

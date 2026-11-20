@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test"
 import { runId, signIn, testPhoto } from "./helpers"
 
+// Several pages and accounts per test; the shared test database is slower after many runs
+test.setTimeout(3 * 60_000)
+
 /** Seller publishes a product with the 4 steps; returns its name */
 async function publishProduct(page: Page, { preOrder = false } = {}) {
   await page.goto("/seller/products")
