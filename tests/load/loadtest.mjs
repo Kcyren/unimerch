@@ -105,7 +105,19 @@ async function rush() {
     // Everyone presses Place order at the same moment: an order, then its line (what checkout does)
     const took = { order: [], item: [] }
     const timed = async (k, f) => { const t = performance.now(); const r = await f(); took[k].push(performance.now() - t); return r }
+    // RUSH_ONESTEP=1: the order and its item in one call, as checkout does since scripts/86
+    const oneStep = process.env.RUSH_ONESTEP === "1"
     const results = await Promise.all(Array.from({ length: buyers }, async () => {
+      if (oneStep) {
+        const r = await timed("order", () => rest("rpc/place_orders", { token, method: "POST", body: JSON.stringify({ p_orders: [{
+          order: { buyer_id: buyerId, seller_id: seller, status: "pending", total: 50, payment_method: "cash" },
+          items: [{ product_id: p.id, seller_id: seller, quantity: 1, unit_price: 50, original_price: 50, product_name: name }],
+        }] }) }))
+        const body = await r.json()
+        if (!r.ok) return `checkout: ${body.message}`
+        orderIds.push(...body)
+        return "ok"
+      }
       const o = await timed("order", () => rest("orders", { token, method: "POST", body: JSON.stringify({ buyer_id: buyerId, seller_id: seller, status: "pending", total: 50, payment_method: "cash" }) }))
       return checkoutRest(o)
     }))
@@ -120,7 +132,7 @@ async function rush() {
       return "ok"
     }
     const ms = (a) => { a.sort((x, y) => x - y); return `typical ${Math.round(a[Math.floor(a.length / 2)])} ms, worst ${Math.round(a.at(-1))} ms` }
-    console.log(`  saving the order: ${ms(took.order)}; saving its item: ${took.item.length ? ms(took.item) : "-"}`)
+    console.log(oneStep ? `  one-step checkout (order + item together): ${ms(took.order)}` : `  saving the order: ${ms(took.order)}; saving its item: ${took.item.length ? ms(took.item) : "-"}`)
     const sold = results.filter((r) => r === "ok").length
     const left = (await admin(`products?id=eq.${p.id}&select=stock`))[0].stock
     const reasons = {}

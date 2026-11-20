@@ -85,16 +85,17 @@ const BUYER = {
 }
 const CHECKOUT = {
   "Place an order": async () => {
+    // One step, as checkout does since scripts/86: the order and its item together, or nothing
     const u = pick([buyer, guest])
-    const o = await rest("orders", { token: u.token, method: "POST", body: JSON.stringify({ buyer_id: u.id, seller_id: store, status: "pending", total: 50, payment_method: "cash" }) })
-    if (!o.ok) return o
-    const [ord] = await o.json()
-    orderIds.push(ord.id)
-    const it = await rest("order_items", { token: u.token, method: "POST", body: JSON.stringify({
-      order_id: ord.id, product_id: item.id, seller_id: store, quantity: 1, unit_price: 50, original_price: 50, product_name: itemName,
-    }) })
-    if (it.ok) sold++
-    return it
+    const res = await rpc("place_orders", { p_orders: [{
+      order: { buyer_id: u.id, seller_id: store, status: "pending", total: 50, payment_method: "cash" },
+      items: [{ product_id: item.id, seller_id: store, quantity: 1, unit_price: 50, original_price: 50, product_name: itemName }],
+    }] }, u.token)
+    if (!res.ok) return res
+    const ids = await res.json()
+    orderIds.push(...ids)
+    sold++
+    return new Response(JSON.stringify(ids))
   },
 }
 const STAFF = {

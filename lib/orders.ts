@@ -84,16 +84,22 @@ export async function getBuyerOrders(supabase: Supabase, opts: { ids?: string[];
   const { data: hourRows } = storeIds.length ? await supabase.from("seller_profiles").select("id, store_hours").in("id", storeIds) : { data: null }
   const hoursByStore = new Map(((hourRows ?? []) as { id: string; store_hours: string | null }[]).map((r) => [r.id, r.store_hours]))
   type Extra = { id: string; pickup_deadline: string | null; pickup_date?: string | null; is_preorder?: boolean; amount_paid?: number | null; payment_plan?: string | null }
-  const extraFor = (columns: string) => supabase.from("orders").select(columns).in("id", rows.map((o) => o.id)) as unknown as Promise<{ data: Extra[] | null; error: unknown }>
+  // Up to 500 orders: ask about them 100 at a time, so the request address never gets too long
+  const idChunks = Array.from({ length: Math.ceil(rows.length / 100) }, (_, i) => rows.slice(i * 100, i * 100 + 100).map((o) => o.id))
+  const extraFor = async (columns: string) => {
+    const parts = await Promise.all(idChunks.map((ids) => supabase.from("orders").select(columns).in("id", ids) as unknown as Promise<{ data: Extra[] | null; error: unknown }>))
+    const failed = parts.find((p) => p.error)
+    return failed ? { data: null, error: failed.error } : { data: parts.flatMap((p) => p.data ?? []), error: null }
+  }
   let { data: extraRows, error: extraError } = await extraFor("id, pickup_deadline, pickup_date, is_preorder, amount_paid, payment_plan")
   if (extraError) ({ data: extraRows } = await extraFor("id, pickup_deadline")) // before scripts/29
   const extraByOrder = new Map((extraRows ?? []).map((r) => [r.id, r]))
 
-  const { data: historyRows } = await supabase
+  const historyRows = (await Promise.all(idChunks.map((ids) => supabase
     .from("order_status_history")
     .select("order_id, status, created_at")
-    .in("order_id", rows.map((o) => o.id))
-    .order("created_at")
+    .in("order_id", ids)
+    .order("created_at")))).flatMap((r) => r.data ?? [])
   const historyByOrder = new Map<string, { status: string; created_at: string }[]>()
   for (const h of (historyRows ?? []) as { order_id: string; status: string; created_at: string }[]) {
     historyByOrder.set(h.order_id, [...(historyByOrder.get(h.order_id) ?? []), h])
