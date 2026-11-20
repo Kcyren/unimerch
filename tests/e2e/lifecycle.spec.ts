@@ -147,7 +147,7 @@ test("buyer pays by GCash with a receipt; the shop confirms, prepares and hands 
   const orderId = new URL(buyer.url()).searchParams.get("orders")!.split(",")[0]
 
   let card = await orderCard(seller, orderId)
-  await expect(card.getByRole("button", { name: /view receipt/i })).toBeVisible()
+  await expect(card.getByRole("button", { name: /^receipt$/i })).toBeVisible()
   await card.getByRole("button", { name: /^payment received$/i }).click()
   await saved(orderId, "paid")
   card = await orderCard(seller, orderId)

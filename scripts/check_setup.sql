@@ -158,7 +158,9 @@ with checks(script, what, applied) as (values
      and to_regprocedure('public.bao_refund_summary(date,date)') is not null),
   ('84_buyer_store_tools.sql', 'size guides, back-in-stock alerts, saved items, low-stock level, activity log, scorecard, demo reset',
      to_regclass('public.saved_products') is not null and to_regclass('public.activity_log') is not null
-     and to_regprocedure('public.bao_store_scorecard(integer)') is not null)
+     and to_regprocedure('public.bao_store_scorecard(integer)') is not null),
+  ('85_checkout_rush.sql', 'many buyers checking out the same item at once: no jams, never sells more than is in stock',
+     to_regprocedure('public.lock_product_for_checkout()') is not null)
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,

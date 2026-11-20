@@ -111,7 +111,7 @@ test("the store adds a session on the Pick-ups page and sees its head count", as
   await page.goto("/seller/pickups")
   const panel = page.getByRole("region", { name: "Pick-up sessions" })
   await panel.getByRole("button", { name: /add session/i }).click()
-  await panel.getByLabel("Day").fill(manilaDay(3))
+  await panel.getByLabel("Day", { exact: true }).fill(manilaDay(3))
   await panel.getByLabel("From").fill("09:00")
   await panel.getByLabel("Until").fill("10:00")
   await panel.getByLabel("Place").fill("E2E room 101")
