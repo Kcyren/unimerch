@@ -122,7 +122,7 @@ test("a buyer asks for a special size; the store accepts and only that buyer get
     await store.goto("/seller/size-requests")
     const card = store.locator("div.rounded-2xl").filter({ hasText: name }).first()
     await expect(card).toBeVisible({ timeout: 15_000 })
-    await expect(card.getByRole("link", { name: /ask the supply office/i })).toHaveAttribute("href", /kind=special/)
+    await expect(card.locator("a", { hasText: /ask the supply office/i })).toHaveAttribute("href", /kind=special/)
     await card.getByRole("button", { name: /^accept$/i }).click()
     const accept = store.getByRole("dialog", { name: "Accept Size Request" })
     await accept.getByLabel(/price per piece/i).fill("450")

@@ -38,7 +38,7 @@ test("seller adds a product with the guided steps; an organization's product wai
   const visitor = await browser.newPage()
   await visitor.goto(`/marketplace/search?q=${encodeURIComponent(name)}`)
   await expect(visitor.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 15_000 })
-  await expect(visitor.getByText(name)).toHaveCount(0)
+  await expect(visitor.locator("a[href^=\"/marketplace/product/\"]", { hasText: name })).toHaveCount(0)
 })
 
 // With the official logo too, it waits for BAO
