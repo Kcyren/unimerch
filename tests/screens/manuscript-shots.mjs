@@ -48,12 +48,16 @@ const manilaDay = (plus) => new Date(Date.now() + 8 * 3600_000 + plus * 86_400_0
 
 // ── Sample data ──
 const made = { products: [], orders: [], sessions: [], reviews: [], reports: [] }
-let storeId, oldStoreName, buyer
+let storeId, oldStoreName, buyer, dashboards = [], oldProductName
 async function setup() {
   buyer = await token("BUYER")
   storeId = (await db(`products?id=eq.${process.env.TEST_PRODUCT_ID}&select=seller_id`))[0].seller_id
   oldStoreName = (await db(`seller_profiles?id=eq.${storeId}&select=org_name`))[0].org_name
   await db(`seller_profiles?id=eq.${storeId}`, { method: "PATCH", body: JSON.stringify({ org_name: oldStoreName.replace(/\s*\(Test\)\s*$/, "") }) })
+  dashboards = await db(`dashboards?store_id=eq.${storeId}&select=id,name`)
+  for (const dsh of dashboards) await db(`dashboards?id=eq.${dsh.id}`, { method: "PATCH", body: JSON.stringify({ name: dsh.name.replace(/\s*\(Test\)\s*$/, "") }) })
+  oldProductName = (await db(`products?id=eq.${process.env.TEST_PRODUCT_ID}&select=name`))[0].name
+  await db(`products?id=eq.${process.env.TEST_PRODUCT_ID}`, { method: "PATCH", body: JSON.stringify({ name: "SorSU ID Lanyard" }) }).catch(() => {})
 
   const product = async (row, sizes) => {
     const [p] = await db("products", { method: "POST", body: JSON.stringify({ seller_id: storeId, category: "Shirts & Uniforms", status: "draft", images: [row.image_url], ...row }) })
@@ -97,9 +101,14 @@ async function setup() {
   await step(done.id, { status: "ready_for_pickup" })
   await step(done.id, { status: "completed" })
 
+  const paidShirt = await order([[shirt, "SorSU Department Shirt", 2, 350, v(shirt, "S")]])
+  await step(paidShirt.id, { status: "paid", amount_paid: paidShirt.total })
+  return { shirt, jacket, cap, ready, waiting, part, pre, done, paidShirt }
+}
+
+async function addSession() {
   const [session] = await db("pickup_sessions", { method: "POST", body: JSON.stringify({ store_id: storeId, day: manilaDay(2), starts: "09:00", ends: "11:00", location: "CICT Building, Room 101", capacity: 50, note: "Bring your school I.D." }) })
   made.sessions.push(session.id)
-  return { shirt, jacket, cap, ready, waiting, part, pre, done }
 }
 
 async function addReview(d) {
@@ -131,6 +140,8 @@ async function cleanup() {
     await db(`products?id=eq.${id}`, { method: "DELETE" }).catch((e) => console.log("cleanup product:", e.message.slice(0, 120)))
   }
   if (oldStoreName) await db(`seller_profiles?id=eq.${storeId}`, { method: "PATCH", body: JSON.stringify({ org_name: oldStoreName }) }).catch(() => {})
+  for (const dsh of dashboards) await db(`dashboards?id=eq.${dsh.id}`, { method: "PATCH", body: JSON.stringify({ name: dsh.name }) }).catch(() => {})
+  if (oldProductName) await db(`products?id=eq.${process.env.TEST_PRODUCT_ID}`, { method: "PATCH", body: JSON.stringify({ name: oldProductName }) }).catch(() => {})
 }
 
 // ── Browser ──
@@ -149,6 +160,15 @@ async function signIn(browser, who, phone = false) {
 }
 const settle = async (page) => { await page.waitForLoadState("networkidle").catch(() => {}); await page.waitForTimeout(800) }
 const shot = async (target, opts = {}) => (await target.screenshot({ type: "png", ...opts })).toString("base64")
+async function tall(page, max = 1900) {
+  const h = await page.evaluate(() => document.documentElement.scrollHeight)
+  await page.setViewportSize({ width: 390, height: Math.min(Math.max(h, 844), max) })
+  await page.waitForTimeout(600)
+  const s = await shot(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  return s
+}
+const fresh = async (page, url) => { await page.goto("about:blank"); await page.goto(url); await settle(page) }
 
 /** One figure: its parts side by side (or stacked), each with a short label */
 async function compose(browser, file, parts, { columns = parts.length } = {}) {
@@ -172,21 +192,24 @@ try {
   const tryShot = async (key, fn) => { try { parts[key] = await fn() } catch (e) { console.log(`skipped ${key}:`, e.message.split("\n")[0]) } }
 
   // 5.25 buyer order page with pick-up day, QR and buttons
-  await tryShot("orderReady", async () => { await buyerPage.goto(`${BASE}/marketplace/orders/${d.ready.id}`); await settle(buyerPage); return shot(buyerPage, { fullPage: true }) })
+  await tryShot("orderReady", async () => { await fresh(buyerPage, `${BASE}/marketplace/orders/${d.ready.id}`); return tall(buyerPage, 1500) })
+  await addSession()
   // 5.26 pasalo box
   await tryShot("pasalo", async () => {
     await buyerPage.goto(`${BASE}/marketplace/orders/${d.ready.id}`); await settle(buyerPage)
     const btn = buyerPage.getByRole("button", { name: /pasalo/i }).first()
     await btn.click(); await buyerPage.waitForTimeout(800)
-    const dlg = buyerPage.getByRole("dialog").first()
-    return (await dlg.count()) ? shot(dlg) : shot(buyerPage)
+    return shot(buyerPage)
   })
   // 5.27 / 5.28 / 5.31 / 5.32 pick-ups page, card, report, sessions
   await tryShot("pickups", async () => { await seller.goto(`${BASE}/seller/pickups`); await settle(seller); return shot(seller, { fullPage: false }) })
   await tryShot("pickupCard", async () => {
     await seller.goto(`${BASE}/seller/pickups`); await settle(seller)
-    await seller.getByPlaceholder(/search name/i).fill("Maria"); await seller.waitForTimeout(1200)
-    return shot(seller)
+    await seller.getByPlaceholder(/search name/i).fill(d.ready.id.slice(0, 8)); await seller.waitForTimeout(1500)
+    const row = seller.getByText(new RegExp(d.ready.id.slice(0, 8), "i")).first()
+    await row.click().catch(() => {}); await seller.waitForTimeout(1500)
+    const card = seller.getByRole("dialog").first()
+    return (await card.count()) ? shot(card) : shot(seller)
   })
   await tryShot("sessions", async () => { await seller.goto(`${BASE}/seller/pickups`); await settle(seller); return shot(seller.getByRole("region", { name: "Pick-up sessions" })) })
   await tryShot("report", async () => {
@@ -201,8 +224,14 @@ try {
     const dlg = seller.getByRole("dialog", { name: "Pre-order stock arrived" })
     const select = dlg.getByRole("combobox").first()
     if (await select.count()) await select.selectOption({ label: /Wind Breaker/ }).catch(async () => { const opts = await select.locator("option").allTextContents(); const o = opts.find((t) => /Wind Breaker/.test(t)); if (o) await select.selectOption({ label: o }) })
-    await seller.waitForTimeout(1000)
-    return shot(dlg)
+    await seller.waitForTimeout(800)
+    const arrived = dlg.locator("input[type=number], input[inputmode=numeric]").first()
+    if (await arrived.count()) { await arrived.fill("1"); await dlg.getByRole("button", { name: /^preview$/i }).click().catch(() => {}); await seller.waitForTimeout(1500) }
+    // Leave out the list of earlier batches (test runs)
+    const box = await dlg.boundingBox()
+    const recent = dlg.getByText("Recent batches").first()
+    const rb = (await recent.count()) ? await recent.boundingBox() : null
+    return rb && box ? shot(seller, { clip: { x: box.x, y: box.y, width: box.width, height: rb.y - box.y - 4 } }) : shot(dlg)
   })
   await tryShot("byProduct", async () => {
     await seller.goto(`${BASE}/seller/orders`); await settle(seller)
@@ -229,16 +258,20 @@ try {
     await seller.getByRole("button", { name: /^refund$/i }).first().click(); await seller.waitForTimeout(1000)
     return shot(seller.getByRole("dialog", { name: "Refund" }))
   })
-  await tryShot("refundsPage", async () => { await seller.goto(`${BASE}/seller/refunds`); await settle(seller); return shot(seller) })
+  await tryShot("refundsPage", async () => {
+    await seller.goto(`${BASE}/seller/refunds`); await settle(seller)
+    await seller.getByText(/^Refunds given/).first().click().catch(() => {}); await seller.waitForTimeout(1500)
+    return shot(seller)
+  })
   await tryShot("requestRefund", async () => {
-    await buyerPage.goto(`${BASE}/marketplace/orders/${d.done.id}`); await settle(buyerPage)
+    await fresh(buyerPage, `${BASE}/marketplace/orders/${d.done.id}`)
     await buyerPage.getByRole("button", { name: /request refund/i }).first().click(); await buyerPage.waitForTimeout(1000)
-    const dlg = buyerPage.getByRole("dialog").first()
-    return (await dlg.count()) ? shot(dlg) : shot(buyerPage)
+    return shot(buyerPage)
   })
   // 5.34 rating, store reviews, admin reported reviews
   await tryShot("rate", async () => {
-    await buyerPage.goto(`${BASE}/marketplace/orders/${d.done.id}#rate`); await settle(buyerPage)
+    await fresh(buyerPage, `${BASE}/marketplace/orders/${d.done.id}`)
+    await buyerPage.locator("#rate").scrollIntoViewIfNeeded()
     return shot(buyerPage.locator("#rate"))
   })
   await addReview(d).catch((e) => console.log("review:", e.message.slice(0, 160)))
@@ -254,11 +287,11 @@ try {
     await buyerPage.goto(`${BASE}/marketplace/product/${d.shirt}`); await settle(buyerPage)
     const guide = buyerPage.locator("summary", { hasText: "Size guide" }).first()
     if (await guide.count()) { await guide.click(); await buyerPage.waitForTimeout(500) }
-    return shot(buyerPage, { fullPage: true })
+    return tall(buyerPage, 1700)
   })
   await tryShot("saved", async () => {
     await asUser(buyer, "saved_products", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates" }, body: JSON.stringify({ product_id: d.jacket }) }).catch(() => {})
-    await buyerPage.goto(`${BASE}/marketplace/saved`); await settle(buyerPage); return shot(buyerPage)
+    await fresh(buyerPage, `${BASE}/marketplace/saved`); return shot(buyerPage)
   })
   // 5.36 store dashboard, BAO scorecard, BAO reports
   await tryShot("dashboard", async () => { await seller.goto(`${BASE}/seller`); await settle(seller); return shot(seller, { fullPage: true }) })

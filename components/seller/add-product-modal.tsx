@@ -22,8 +22,10 @@ import { parseAllowed } from "@/lib/campus-catalog"
 import { optionLengthError } from "@/lib/variants"
 import { confirmAction } from "@/components/ui/confirm"
 import { toast } from "@/components/ui/toaster"
+import { AlsoShowIn, cleanExtraCategories } from "@/components/seller/also-show-in"
 
-export const CATEGORIES = ["Shirts & Uniforms", "Accessories", "Merch & Souvenirs", "Events & Tickets", "Office Supplies", "Food & Beverages", "Lace & ID Accessories", "Other"]
+export { CATEGORIES } from "@/lib/categories"
+import { CATEGORIES } from "@/lib/categories"
 export const BADGES = ["Available", "Pre-Order", "Interest Check"]
 /** What each listing type means, shown under the Listing Type picker */
 export const BADGE_HINTS: Record<string, string> = {
@@ -59,6 +61,7 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
   const [description, setDescription] = useState("")
   const [category, setCategory] = useState("")
   const [customCategory, setCustomCategory] = useState("")
+  const [extraCategories, setExtraCategories] = useState<string[]>([])
   const [price, setPrice] = useState("")
   const [stock, setStock] = useState("")
   const [badge, setBadge] = useState("Available")
@@ -114,7 +117,7 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
   }, [open])
 
   function reset() {
-    setName(""); setDescription(""); setCategory(""); setCustomCategory("");setPrice(""); setStock(""); setBadge("Available")
+    setName(""); setDescription(""); setCategory(""); setCustomCategory(""); setExtraCategories([]);setPrice(""); setStock(""); setBadge("Available")
     setSku(""); setTags(""); setSellUntil(""); setPreorderLimit(""); setMaxPerBuyer(""); setVariantRows([]); setPayment(defaultPayment)
     setStep(0); setWantsOptions(null)
     setImageFiles([]); setImagePreviews([]); setError(null)
@@ -259,6 +262,7 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
       formData.set("badge", badge)
       if (sku.trim()) formData.set("sku", sku.trim())
       if (tags.trim()) formData.set("tags", tags.trim())
+      for (const c of cleanExtraCategories(extraCategories, resolveCategory(category, customCategory))) formData.append("extra_categories", c)
     if (sellUntil) formData.set("sell_until", sellUntil)
       if (isPreOrder && preorderLimit.trim()) formData.set("preorder_limit", preorderLimit.trim())
       if (!isInterest && maxPerBuyer.trim()) formData.set("max_per_buyer", maxPerBuyer.trim())
@@ -458,6 +462,7 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
                 <Input id="p-tags" placeholder="e.g. shirt, uniform, CICT" value={tags} onChange={(e) => setTags(e.target.value)} />
               </div>
             </div>
+            {category && <AlsoShowIn categories={CATEGORIES} main={resolveCategory(category, customCategory)} value={extraCategories} onChange={setExtraCategories} />}
 
             <div className="flex flex-col gap-2">
               <Label htmlFor="p-desc">Description <span className="font-normal text-muted-foreground">(optional)</span></Label>

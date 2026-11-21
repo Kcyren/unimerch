@@ -179,7 +179,9 @@ with checks(script, what, applied) as (values
   ('93_fast_stock_updates.sql', 'checkout stays fast in a rush (stock changes skip the BAO review look-ups)',
      coalesce(pg_get_functiondef(to_regprocedure('public.guard_live_product_edit()')) like '%Nothing BAO reviews changed%', false)),
   ('94_faster_checkout.sql', 'one-step checkout reads its column lists once (faster under load)',
-     coalesce(pg_get_functiondef(to_regprocedure('public.place_orders(jsonb)')) like '%pg_attribute%', false))
+     coalesce(pg_get_functiondef(to_regprocedure('public.place_orders(jsonb)')) like '%pg_attribute%', false)),
+  ('95_extra_categories.sql', 'a product can also show in up to 3 other categories (Also show in)',
+     exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'products' and column_name = 'extra_categories'))
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,

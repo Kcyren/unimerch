@@ -34,7 +34,7 @@ export default async function SavedPage() {
           <Link href="/marketplace" className="mt-2 block font-semibold text-primary hover:underline">Browse the marketplace</Link>
         </div>
       ) : (
-        <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
           {products.map((p) => <li key={p.id}><ProductCard product={p} /></li>)}
         </ul>
       )}

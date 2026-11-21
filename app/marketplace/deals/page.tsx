@@ -19,7 +19,7 @@ export default async function DealsPage() {
       {deals.length === 0 ? (
         <p className="mt-6 rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">No sales right now. Check back soon.</p>
       ) : (
-        <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
           {deals.map((p) => <li key={p.id}><ProductCard product={p} /></li>)}
         </ul>
       )}

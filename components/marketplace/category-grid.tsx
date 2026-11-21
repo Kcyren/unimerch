@@ -41,7 +41,7 @@ export function CategoryGrid() {
       </div>
       <div className="mb-4 mt-1.5 h-px bg-gold/70" />
 
-      <div className="grid grid-cols-4 gap-3 sm:grid-cols-6 lg:grid-cols-6">
+      <div className="grid grid-cols-4 gap-3 sm:grid-cols-6 lg:grid-cols-12">
         {CATEGORIES.map(({ label, icon: Icon, slug }) => (
           <Link
             key={label}

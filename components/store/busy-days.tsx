@@ -84,7 +84,7 @@ export function BusyDays({ storeId, card = false }: { storeId: string; card?: bo
         <p className="mt-2 text-xs text-muted-foreground">Run <code>scripts/33_busy_days_downpayment.sql</code> in Supabase to enable busy days.</p>
       ) : (
         <>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.5fr)_auto] lg:items-end">
+          <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.5fr)_auto] xl:items-end">
             <div><Label htmlFor="busy_start" className="text-xs">From date</Label>
               <Input id="busy_start" type="date" min={manilaToday()} value={start} className={field}
                 onChange={(e) => { setStart(e.target.value); if (end && e.target.value > end) setEnd("") }} /></div>
@@ -94,9 +94,9 @@ export function BusyDays({ storeId, card = false }: { storeId: string; card?: bo
               <Input id="busy_end" type="date" min={start || manilaToday()} value={end} onChange={(e) => setEnd(e.target.value)} className={field} /></div>
             <div><Label htmlFor="busy_end_time" className="text-xs">Until time <span className="text-muted-foreground">(optional)</span></Label>
               <Input id="busy_end_time" type="time" value={endTime} disabled={!withTimes} onChange={(e) => setEndTime(e.target.value)} className={field} /></div>
-            <div className="sm:col-span-2 lg:col-span-1"><Label htmlFor="busy_note" className="text-xs">Reason <span className="text-muted-foreground">(optional)</span></Label>
+            <div className="sm:col-span-2 xl:col-span-1"><Label htmlFor="busy_note" className="text-xs">Reason <span className="text-muted-foreground">(optional)</span></Label>
               <Input id="busy_note" value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Inventory, holiday, office closed" className={field} /></div>
-            <Button type="button" size="sm" className="h-9" disabled={busy || !start} onClick={add}>
+            <Button type="button" size="sm" className="h-9 sm:col-span-2 sm:justify-self-end sm:px-8 xl:col-span-1 xl:px-3" disabled={busy || !start} onClick={add}>
               {busy && <Loader2 className="mr-1 size-3 animate-spin" />}Add
             </Button>
           </div>

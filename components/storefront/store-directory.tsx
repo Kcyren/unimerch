@@ -50,7 +50,7 @@ export async function StoreDirectory({ title = "Browse Stores", campus }: { titl
           {campus ? `No stores on ${CAMPUS_LABELS[campus]} yet.` : "No stores yet."}
         </p>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
           {stores.map((s) => {
             const products = counts.get(s.id) ?? 0
             const rating = Number(s.rating ?? 0)

@@ -22,6 +22,9 @@ export default async function BaoBrowsePage({ searchParams }: { searchParams: Pr
   const supabase = await createClient()
   const { stores, storesInCampus, selectedStore, scopeIds } = await loadStoreScope(supabase, campus, store)
 
+  const cat = category.replace(/["\{}]/g, "")
+  // The main category or an "Also show in" one (scripts/95); just the main one before that
+  const build = (multiCategory: boolean) => {
   let query = supabase
     .from("products")
     .select("id, name, category, price, stock, badge, image_url, seller_id, has_logo, is_restricted")
@@ -30,9 +33,12 @@ export default async function BaoBrowsePage({ searchParams }: { searchParams: Pr
     .limit(120)
   const term = q.trim().replace(/[,()%]/g, "")
   if (term) query = query.or(`name.ilike.%${term}%,description.ilike.%${term}%`)
-  if (category) query = query.eq("category", category)
+  if (cat) query = multiCategory ? query.or(`category.eq."${cat}",extra_categories.cs.{"${cat}"}`) : query.eq("category", cat)
   if (scopeIds) query = query.in("seller_id", scopeIds)
-  const { data, error } = await query
+  return query
+  }
+  let { data, error } = await build(true)
+  if (error && cat && /extra_categories/.test(error.message)) ({ data, error } = await build(false))
   if (error) throw new Error(`Could not load products: ${error.message}`)
   const products = (data ?? []) as Row[]
   const [names, variants] = await Promise.all([

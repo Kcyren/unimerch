@@ -36,7 +36,7 @@ export async function TodoToday({ storeId, basePath }: { storeId: string | null;
         To do today
         <span className="font-sans text-xs font-normal text-muted-foreground">{waiting === 0 ? "Nothing waiting. Nice!" : `${waiting} thing${waiting === 1 ? "" : "s"} waiting`}</span>
       </h2>
-      <ul className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+      <ul className="mt-3 grid grid-cols-2 gap-2 xl:grid-cols-4">
         {tiles.map((t) => {
           const done = t.n === 0
           return (

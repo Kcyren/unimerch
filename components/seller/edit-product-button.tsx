@@ -16,6 +16,7 @@ import { compressImage } from "@/lib/image-compress"
 import type { ModuleKey } from "@/lib/modules"
 import type { PaymentMode } from "@/lib/product-pricing"
 import { cn } from "@/lib/utils"
+import { AlsoShowIn, cleanExtraCategories } from "@/components/seller/also-show-in"
 import { BADGES, BADGE_HINTS, CATEGORIES, MAX_CATEGORY_LENGTH, MAX_IMAGES, PAYMENT_CHOICES, resolveCategory } from "@/components/seller/add-product-modal"
 import { RestrictionPicker } from "@/components/seller/restriction-picker"
 import { parseAllowed } from "@/lib/campus-catalog"
@@ -34,6 +35,8 @@ export type EditableProduct = {
   images?: string[] | null
   sku?: string | null
   tags?: string[] | null
+  /** "Also show in" categories (scripts/95) */
+  extra_categories?: string[] | null
   sell_until?: string | null
   payment_modes?: string[] | null
   is_restricted?: boolean | null
@@ -80,6 +83,7 @@ export function EditProductButton({ product, storeId, module, royaltyEligible = 
   const knownCategory = (c: string) => CATEGORIES.includes(c) && c !== "Other"
   const [category, setCategory] = useState(knownCategory(product.category) ? product.category : "Other")
   const [customCategory, setCustomCategory] = useState(knownCategory(product.category) || product.category === "Other" ? "" : product.category)
+  const [extraCategories, setExtraCategories] = useState<string[]>(product.extra_categories ?? [])
   const [reason, setReason] = useState("")
   const [preorderLimit, setPreorderLimit] = useState(product.preorder_limit ? String(product.preorder_limit) : "")
   const [maxPerBuyer, setMaxPerBuyer] = useState(product.max_per_buyer ? String(product.max_per_buyer) : "")
@@ -123,7 +127,7 @@ export function EditProductButton({ product, storeId, module, royaltyEligible = 
   function openForm() {
     // Start from the saved product every time
     setName(product.name); setDescription(product.description ?? "")
-    setCategory(knownCategory(product.category) ? product.category : "Other"); setCustomCategory(knownCategory(product.category) || product.category === "Other" ? "" : product.category); setReason(""); setPreorderLimit(product.preorder_limit ? String(product.preorder_limit) : ""); setMaxPerBuyer(product.max_per_buyer ? String(product.max_per_buyer) : "")
+    setCategory(knownCategory(product.category) ? product.category : "Other"); setCustomCategory(knownCategory(product.category) || product.category === "Other" ? "" : product.category); setExtraCategories(product.extra_categories ?? []); setReason(""); setPreorderLimit(product.preorder_limit ? String(product.preorder_limit) : ""); setMaxPerBuyer(product.max_per_buyer ? String(product.max_per_buyer) : "")
     setPrice(String(product.price)); setBadge(product.badge); setSku(product.sku ?? ""); setTags((product.tags ?? []).join(", "))
     setPayment(initialPayment()); setPhotos(initialPhotos()); setIsRestricted(!!product.is_restricted)
     setAllowedRoles(product.allowed_roles ?? []); setHasLogo(!!product.has_logo); setCollab(!!product.supply_office_collab)
@@ -175,6 +179,8 @@ export function EditProductButton({ product, storeId, module, royaltyEligible = 
       fd.set("name", name.trim())
       fd.set("description", description.trim())
       fd.set("category", finalCategory)
+      // Only once the database has the column (scripts/95)
+      if ("extra_categories" in product) { fd.set("extra_categories_sent", "1"); for (const c of cleanExtraCategories(extraCategories, finalCategory)) fd.append("extra_categories", c) }
       if (needsRequest) fd.set("reason", reason.trim())
       fd.set("preorder_limit", badge === "Pre-Order" ? preorderLimit.trim() : "")
       // Only sent once the database has the column (scripts/55), so older setups keep working
@@ -296,6 +302,9 @@ export function EditProductButton({ product, storeId, module, royaltyEligible = 
                     {category === "Other" && (
                       <Input className="mt-1.5" aria-label="Type the category" placeholder="Type the category (optional)" maxLength={MAX_CATEGORY_LENGTH}
                         value={customCategory} onChange={(e) => setCustomCategory(e.target.value)} />
+                    )}
+                    {"extra_categories" in product && (
+                      <div className="mt-3"><AlsoShowIn categories={CATEGORIES} main={finalCategory} value={extraCategories} onChange={setExtraCategories} /></div>
                     )}
                   </div>
                   <div>

@@ -9,6 +9,7 @@ import { revalidatePath } from "next/cache"
 import { parsePaymentModes } from "@/lib/product-pricing"
 import { loadVariants, parseVariantInputs, variantName, variantRow } from "@/lib/variants"
 import { parseAllowed } from "@/lib/campus-catalog"
+import { CATEGORIES, MAX_EXTRA_CATEGORIES } from "@/lib/categories"
 
 const NEEDS_SCRIPT_28 = "Sizes with their own price and stock need scripts/28_product_variants.sql. Ask the admin to run it in Supabase."
 
@@ -71,6 +72,7 @@ async function addProductImpl(formData: FormData) {
   const images = (formData.get("images") as string | null)?.split(",").map((u) => u.trim()).filter(Boolean) ?? []
   const sku = formData.get("sku") as string | null
   const tags = (formData.get("tags") as string | null)?.split(",").map((t) => t.trim()).filter(Boolean) ?? []
+  const extraCategories = parseExtraCategories(formData, [category || "General"])
   const variations = variants.map((v) => variantName(v.size, v.color))
   const paymentModes = parsePaymentModes(JSON.parse((formData.get("payment_modes") as string | null) ?? "[]"))
   const draft = formData.get("draft") === "true"
@@ -122,8 +124,14 @@ async function addProductImpl(formData: FormData) {
     ...(badge === "Pre-Order" && preorderLimit ? { preorder_limit: preorderLimit } : {}),
     ...(!interest && maxPerBuyer ? { max_per_buyer: maxPerBuyer } : {}),
     ...estimate,
+    ...(extraCategories.length ? { extra_categories: extraCategories } : {}),
   }
   let { data: created, error } = await supabase.from("products").insert({ ...row, payment_modes: paymentModes }).select("id").single()
+  if (error && /extra_categories/.test(error.message)) {
+    // Database before scripts/95: listed under its main category only
+    delete (row as Record<string, unknown>).extra_categories
+    ;({ data: created, error } = await supabase.from("products").insert({ ...row, payment_modes: paymentModes }).select("id").single())
+  }
   if (error && /supply_office_collab/.test(error.message)) {
     throw new Error("Supply Office collaborations are unavailable. Ask the database administrator to check the setup; do not rerun old setup scripts on a live database.")
   }
@@ -156,6 +164,13 @@ async function addProductImpl(formData: FormData) {
  * Replaces a product's sizes with the seller's edited list: changed sizes are updated, new ones added,
  * removed ones deleted. The database keeps the product's price range, total stock and size list in sync.
  */
+/** "Also show in" categories from the form (scripts/95): known names only, without the main one, at most 3 */
+function parseExtraCategories(formData: FormData, exclude: string[]) {
+  const known = new Set(CATEGORIES.filter((c) => c !== "Other"))
+  return [...new Set(formData.getAll("extra_categories").map((c) => String(c).trim()))]
+    .filter((c) => known.has(c) && !exclude.includes(c)).slice(0, MAX_EXTRA_CATEGORIES)
+}
+
 async function saveVariantsImpl(productId: string, module: ModuleKey, variantsJson: string, reason?: string) {
   const { supabase, storeId, path, mod } = await storeContext(module)
   const variants = parseVariantInputs(JSON.parse(variantsJson || "[]"))
@@ -309,6 +324,13 @@ async function updateProductImpl(formData: FormData) {
 
   if (!name) throw new Error("Product name is required.")
   if (!category) throw new Error("Please select a category.")
+  if (formData.get("extra_categories_sent") && "extra_categories" in current) {
+    const extras = parseExtraCategories(formData, [category, String(current.category ?? "")])
+    if (!same(extras, current.extra_categories ?? [])) {
+      const { error } = await supabase.from("products").update({ extra_categories: extras }).eq("id", productId).eq("seller_id", storeId)
+      if (error) throw new Error(error.message)
+    }
+  }
   if (!["Available", "Pre-Order", "Interest Check", "Sold Out"].includes(badge)) throw new Error("Choose a valid availability.")
   if (images.length === 0) throw new Error("At least one product image is required.")
   if (isRestricted && !allowedRoles.some((t) => !t.includes(":"))) throw new Error("Select who can buy this restricted product.")

@@ -51,6 +51,9 @@ export default async function BaoApprovalsPage({ searchParams }: { searchParams:
   // Sizes and photos of the products on this page, so each one opens right here
   const pendingVariants = pending.length ? await loadVariants(supabase, pending.map((p) => p.id)) : new Map()
   const pendingStores = new Map(stores.map((s) => [s.id, s.org_name]))
+  // "Also show in" categories (scripts/95), so BAO sees everywhere the product will be listed
+  const { data: extraRows } = pending.length ? await supabase.from("products").select("id, extra_categories").in("id", pending.map((p) => p.id)) : { data: [] }
+  const extrasOf = new Map(((extraRows ?? []) as { id: string; extra_categories: string[] | null }[]).map((r) => [r.id, r.extra_categories ?? []]))
   const reviewed = recent.data ?? []
   const error = pendingError ?? pendingCount.error ?? approvedCount.error ?? rejectedCount.error ?? recent.error
   // Separate query so this page still loads before scripts/42 is run
@@ -140,7 +143,7 @@ export default async function BaoApprovalsPage({ searchParams }: { searchParams:
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{p.name}</p>
-                    <p className="text-xs text-muted-foreground">{pendingStores.get(p.seller_id) ?? "Store"} · {p.category} · ₱{Number(p.price).toLocaleString()} · {p.badge}{p.has_logo ? " · Official logo" : ""}</p>
+                    <p className="text-xs text-muted-foreground">{pendingStores.get(p.seller_id) ?? "Store"} · {[p.category, ...(extrasOf.get(p.id) ?? [])].join(", ")} · ₱{Number(p.price).toLocaleString()} · {p.badge}{p.has_logo ? " · Official logo" : ""}</p>
                   </div>
                   <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-primary">
                     <span className="group-open:hidden">Show</span><span className="hidden group-open:inline">Hide</span>

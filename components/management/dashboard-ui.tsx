@@ -72,7 +72,7 @@ const ACCENT_STYLES = {
 
 export function StatGrid({ stats }: { stats: Stat[] }) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
       {stats.map((s) => {
         const Icon = s.icon
         const a = ACCENT_STYLES[s.accent ?? "primary"]

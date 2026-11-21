@@ -63,6 +63,9 @@ export async function findProducts(supabase: Supabase, f: ProductFilters): Promi
     if (sellerScope.length === 0) return []
   }
 
+  // The main category or one of the "Also show in" ones (scripts/95); just the main one before that
+  const cat = f.category?.replace(/["\\{}]/g, "")
+  let multiCategory = true
   const run = (extended: boolean) => {
     let q = supabase
       .from("products")
@@ -72,7 +75,7 @@ export async function findProducts(supabase: Supabase, f: ProductFilters): Promi
     q = q.or(`sell_until.is.null,sell_until.gt.${new Date().toISOString()}`)
     const term = f.q ? cleanTerm(f.q) : ""
     if (term) q = q.or(`name.ilike.%${term}%,description.ilike.%${term}%,category.ilike.%${term}%`)
-    if (f.category) q = q.eq("category", f.category)
+    if (cat) q = multiCategory ? q.or(`category.eq."${cat}",extra_categories.cs.{"${cat}"}`) : q.eq("category", cat)
     if (f.minPrice != null) q = q.gte("price", f.minPrice)
     if (f.maxPrice != null) q = q.lte("price", f.maxPrice)
     if (f.inStock) q = q.gt("stock", 0)
@@ -91,6 +94,7 @@ export async function findProducts(supabase: Supabase, f: ProductFilters): Promi
   }
 
   let { data, error } = await run(true)
+  if (error && cat && /extra_categories/.test(error.message)) { multiCategory = false; ({ data, error } = await run(true)) }
   const extended = !error
   if (error && !/sell_until/.test(error.message)) ({ data, error } = await run(false))
   if (error) throw new Error(`Could not load products: ${error.message}`)

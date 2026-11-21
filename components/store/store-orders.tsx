@@ -575,7 +575,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
       </div>
 
       {/* Steps: an order moves to the next tab as soon as it's updated */}
-      <div role="group" aria-label="Order step" className="-mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1">
+      <div role="group" aria-label="Order step" className="-mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1 md:flex-wrap md:overflow-visible">
         {STEPS.map(([st, l]) => {
           const on = tab === "active" && statusFilter === st
           const n = stepCount(st)

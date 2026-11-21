@@ -45,7 +45,7 @@ export function InfiniteProductGrid({ initial }: { initial: Product[] }) {
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
         {products.map((p) => <ProductCard key={p.id} product={p} />)}
         {products.length === 0 && (
           <p className="col-span-full rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No approved products are available yet.</p>

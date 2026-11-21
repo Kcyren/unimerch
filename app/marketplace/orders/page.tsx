@@ -76,7 +76,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
               k === type ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{l}</Link>
         ))}
       </nav>
-      <nav className="-mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1" aria-label="Order status">
+      <nav className="-mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1 md:flex-wrap md:overflow-visible" aria-label="Order status">
         {TABS.map((t) => {
           const n = countFor(t)
           const on = t.id === tab.id

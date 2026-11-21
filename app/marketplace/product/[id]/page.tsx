@@ -52,7 +52,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   //    script, sizes are names only and share the product's price and stock.
   //  • price_max / rating_avg / rating_count arrive with scripts/28 and 26 — separate queries so older
   //    databases still load the page.
-  const [storefront, variantMap, { data: range }, { data: rating }, { data: relatedRows, error: relatedError }, { data: { user } }] = await Promise.all([
+  const [storefront, variantMap, { data: range }, { data: rating }, { data: relatedRows, error: relatedError }, { data: { user } }, { data: extraRow }] = await Promise.all([
     getStorefront(supabase, product.seller_id),
     loadVariants(supabase, [product.id]),
     supabase.from("products").select("price_max").eq("id", product.id).maybeSingle(),
@@ -66,6 +66,8 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
       .neq("id", product.id)
       .limit(10),
     supabase.auth.getUser(),
+    // "Also show in" categories (scripts/95); none before that
+    supabase.from("products").select("extra_categories").eq("id", product.id).maybeSingle(),
   ])
   if (relatedError) throw new Error(`Could not load related products: ${relatedError.message}`)
   const interestResult = product.badge === "Interest Check" && user
@@ -180,7 +182,9 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
             <SizeGuideBox guide={sizeGuide} />
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <span>Category:</span>
-              <Badge variant="secondary">{product.category}</Badge>
+              {[product.category, ...((extraRow?.extra_categories as string[] | null | undefined) ?? [])].map((c) => (
+                <Link key={c} href={`/marketplace/search?category=${encodeURIComponent(c)}`}><Badge variant="secondary">{c}</Badge></Link>
+              ))}
             </div>
           </>
         }
