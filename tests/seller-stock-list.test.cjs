@@ -17,8 +17,16 @@ function load(file, dependencies = {}) {
 }
 
 const grouping = load("lib\\approval-variants.ts")
+const cn = (...parts) => parts.filter(Boolean).join(" ")
+const stockList = load("components\\store\\stock-list.tsx", {
+  "@/components/ui/product-thumb": { ProductThumb: () => null },
+  "@/components/ui/paged-rows": { PagedRows: () => null },
+  "@/lib/utils": { cn },
+})
 const { SellerStockList } = load("components\\store\\seller-stock-list.tsx", {
   "@/lib/approval-variants": grouping,
+  "@/components/store/stock-list": stockList,
+  "@/lib/utils": { cn },
   "@/components/ui/paged-rows": { PagedRows: ({ items }) => React.createElement(React.Fragment, null, items) },
   "@/components/ui/product-thumb": { ProductThumb: () => null },
   "@/components/ui/photo-viewer": { PhotoPreviewGallery: () => null },
@@ -54,4 +62,20 @@ test("a product without variants gets its own stock action", () => {
   assert.deepEqual(targets, [["p", null]])
   assert.match(html, /Total stock for this product: 4/)
   assert.match(html, /Update stock/)
+  assert.match(html, /Almost out: 4 left/) // at or below the default low level of 5
+})
+
+test("the photo warns when a product or some of its sizes are out or low; pre-orders never warn", () => {
+  const { stockAlert } = stockList
+  assert.equal(stockAlert({ stock: 0, sizes: [] }, 5).detail, "Out of stock: buyers can't order it")
+  assert.equal(stockAlert({ stock: 3, sizes: [] }, 5).level, "low")
+  assert.equal(stockAlert({ stock: 40, sizes: [{ stock: 40 }, { stock: 0 }] }, 5).label, "1 out")
+  assert.equal(stockAlert({ stock: 40, sizes: [{ stock: 37 }, { stock: 3 }] }, 5).label, "1 low")
+  assert.equal(stockAlert({ stock: 40, sizes: [{ stock: 20 }, { stock: 20 }] }, 5), null)
+  assert.equal(stockAlert({ stock: 0, sizes: [], noStockLabel: "Pre-order · no stock yet" }, 5), null)
+  const html = renderToStaticMarkup(React.createElement(SellerStockList, {
+    items: [{ id: "p", name: "Pre", image: null, stock: 0, variants: [], noStockLabel: "Pre-order · no stock yet" }], empty: "Empty", action: () => null,
+  }))
+  assert.match(html, /Pre-order · no stock yet/)
+  assert.doesNotMatch(html, /Out of stock/)
 })

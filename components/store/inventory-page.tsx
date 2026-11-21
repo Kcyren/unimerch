@@ -6,7 +6,7 @@ import { Callout, PageHeading, StatGrid, TabLinks, type Stat } from "@/component
 import { AlertTriangle, Boxes, Handshake, PackageX, Search, Truck, TrendingDown } from "lucide-react"
 import { StockControl } from "@/components/store/stock-control"
 import { BranchRequestsList, BranchStockActions, type BranchRequest } from "@/components/store/branch-requests"
-import { LOW_STOCK, StockList, type StockItem } from "@/components/store/stock-list"
+import { LOW_STOCK, StockList, stockAlert, type StockItem } from "@/components/store/stock-list"
 import { LowStockLevel } from "@/components/store/low-stock-level"
 import { ProductThumb } from "@/components/ui/product-thumb"
 import { formatDateTime } from "@/lib/admin"
@@ -56,24 +56,32 @@ export async function InventoryPage({ ctx, view, filter, q }: { ctx: DashboardCt
   // The store's own low-stock level (scripts/84); the old fixed level before it is run
   const { data: levelRow, error: levelError } = await supabase.from("seller_profiles").select("low_stock_at").eq("id", ctx.storeId ?? "").maybeSingle()
   const lowAt = levelError ? LOW_STOCK : Number((levelRow as { low_stock_at?: number } | null)?.low_stock_at ?? LOW_STOCK)
-  const low = products.filter((p) => p.stock > 0 && p.stock <= lowAt).length
-  const out = products.filter((p) => p.stock === 0 && p.badge !== "Pre-Order").length
+  // Pre-orders and interest checks have no stock by design: never counted as out
+  const noStockLabel = (p: ProductRow) => p.stock > 0 ? null
+    : p.badge === "Pre-Order" ? "Pre-order · no stock yet" : p.badge === "Interest Check" ? "Interest check · no stock" : null
+  // One rule for the cards, the filters and the sign on each photo: the product, or some of its sizes, out or low
+  const alertOf = new Map(products.map((p) => [p.id, stockAlert({ stock: p.stock, sizes: variantsByProduct.get(p.id) ?? [], noStockLabel: noStockLabel(p) }, lowAt)]))
+  const out = products.filter((p) => alertOf.get(p.id)?.level === "out").length
+  const low = products.filter((p) => alertOf.get(p.id)?.level === "low").length
   const soldRecently = movements.filter((m) => m.reason === "sale").reduce((n, m) => n - m.change, 0)
 
   const stats: Stat[] = [
     { label: "Units in stock", value: totalUnits, icon: Boxes, hint: `${products.length} products`, accent: "primary" },
-    { label: "Low stock", value: low, icon: AlertTriangle, hint: `${lowAt} or fewer left`, accent: "gold" },
-    { label: "Out of stock", value: out, icon: PackageX, hint: "Buyers can't order", accent: "red" },
+    { label: "Low stock", value: low, icon: AlertTriangle, hint: `${lowAt} or fewer left (product or a size)`, accent: "gold" },
+    { label: "Out of stock", value: out, icon: PackageX, hint: "Product or a size buyers can't order", accent: "red" },
     { label: "Recently sold", value: soldRecently, icon: TrendingDown, hint: "Units in latest changes", accent: "green" },
   ]
 
   // Stock view: filter (all / low / out) and search
   const query = (q ?? "").trim().toLowerCase()
+  // Out first, then low, then the rest (each by name), so nothing needing stock is below the fold
+  const rank = (id: string) => { const level = alertOf.get(id)?.level; return level === "out" ? 0 : level === "low" ? 1 : 2 }
   const items: StockItem[] = products
-    .filter((p) => (filter === "low" ? p.stock > 0 && p.stock <= lowAt : filter === "out" ? p.stock === 0 : true))
+    .filter((p) => (filter === "low" || filter === "out" ? alertOf.get(p.id)?.level === filter : true))
     .filter((p) => !query || p.name.toLowerCase().includes(query))
+    .sort((a, b) => rank(a.id) - rank(b.id))
     .map((p) => ({
-      id: p.id, name: p.name, image: p.image_url, stock: p.stock, royalty: (p as { royalty_percentage?: number | null }).royalty_percentage ?? null,
+      id: p.id, name: p.name, image: p.image_url, stock: p.stock, noStockLabel: noStockLabel(p), royalty: (p as { royalty_percentage?: number | null }).royalty_percentage ?? null,
       subtitle: <><span>{p.category}</span>{p.status !== "approved" && <span className="capitalize">· {p.status}</span>}
         {p.supply_office_collab && <span className="inline-flex items-center gap-1 text-amber-800 dark:text-gold"><Handshake className="size-3" />Collaboration</span>}</>,
       sizes: (variantsByProduct.get(p.id) ?? []).map((v: { id: string; name: string; stock: number; sku: string | null; options?: Record<string, string> | null; imageUrl?: string | null }) => ({ id: v.id, name: v.name, stock: v.stock, sku: v.sku, options: v.options ?? null, image: v.imageUrl ?? null })),
@@ -117,14 +125,29 @@ export async function InventoryPage({ ctx, view, filter, q }: { ctx: DashboardCt
                   className="h-9 w-full rounded-lg border border-input bg-background pl-9 pr-3 text-sm" />
               </form>
               <nav aria-label="Show" className="flex gap-1.5">
-                {([[undefined, `All (${products.length})`], ["low", `Low (${low})`], ["out", `Out (${products.filter((p) => p.stock === 0).length})`]] as const).map(([f, l]) => (
+                {([[undefined, `All (${products.length})`], ["low", `Low (${low})`], ["out", `Out (${out})`]] as const).map(([f, l]) => (
                   <Link key={l} href={filterHref(f)} aria-current={filter === f ? "page" : undefined}
                     className={cn("rounded-full border px-3 py-1 text-xs font-medium", (filter ?? undefined) === f ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground")}>{l}</Link>
                 ))}
               </nav>
             </div>
-            {ctx.module === "seller" ? <SellerStockList
-              items={items.map((p) => ({ id: p.id, name: p.name, image: p.image, stock: p.stock, subtitle: p.subtitle, variants: variantsByProduct.get(p.id) ?? [] }))}
+            {!filter && (out > 0 || low > 0) && (
+              <div role="status" className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-3 py-2 text-sm",
+                out > 0 ? "border-destructive/40 bg-destructive/5" : "border-amber-400/50 bg-amber-50 dark:bg-amber-500/10")}>
+                <AlertTriangle className={cn("size-4 shrink-0", out > 0 ? "text-destructive" : "text-amber-600")} aria-hidden />
+                <span className="font-medium">
+                  {out > 0 && <span className="text-destructive">{out} out of stock</span>}{out > 0 && low > 0 && " · "}
+                  {low > 0 && <span className="text-amber-700 dark:text-amber-400">{low} almost out</span>}
+                  <span className="font-normal text-muted-foreground"> — shown first, marked on the photo</span>
+                </span>
+                <span className="ml-auto flex gap-3 text-xs font-semibold">
+                  {out > 0 && <Link href={filterHref("out")} className="text-primary hover:underline">Show out</Link>}
+                  {low > 0 && <Link href={filterHref("low")} className="text-primary hover:underline">Show low</Link>}
+                </span>
+              </div>
+            )}
+            {ctx.module === "seller" ? <SellerStockList lowAt={lowAt}
+              items={items.map((p) => ({ id: p.id, name: p.name, image: p.image, stock: p.stock, subtitle: p.subtitle, noStockLabel: p.noStockLabel, variants: variantsByProduct.get(p.id) ?? [] }))}
               empty={products.length === 0 ? "No products yet. Add one in Products." : "No products match."}
               action={(p, v) => collabById.get(p.id)
                 ? <Link href={supplyHref} className="text-xs font-semibold text-primary hover:underline">Order stock from Main →</Link>

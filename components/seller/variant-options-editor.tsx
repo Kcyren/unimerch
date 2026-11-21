@@ -57,7 +57,7 @@ export function variantSummary(rows: VariantDraft[]) {
  * Option attributes (Design, Color, Size...) with values; every combination becomes a variant row with its own
  * price, stock, SKU and image. Older size-only variants keep the simple editor.
  */
-export function VariantOptionsEditor({ rows, onChange, lockStock = false, preOrder = false, confirmRemovals = true, presets = PRESETS, gallery, savedPhotos = [], onUploadPhoto, onReplacePhoto }: {
+export function VariantOptionsEditor({ rows, onChange, lockStock: lockFromMain = false, preOrder = false, confirmRemovals = true, presets = PRESETS, gallery, savedPhotos = [], onUploadPhoto, onReplacePhoto }: {
   rows: VariantDraft[]; onChange: (rows: VariantDraft[]) => void; lockStock?: boolean; preOrder?: boolean; confirmRemovals?: boolean; presets?: string[]
   /** The product's photos: when given, each variant picks one of them instead of uploading its own */
   gallery?: { file: File; preview: string }[]
@@ -67,6 +67,9 @@ export function VariantOptionsEditor({ rows, onChange, lockStock = false, preOrd
   /** Cropping swaps a new photo in place (see VariantGroupPhoto) */
   onReplacePhoto?: (old: File, next: File) => { file: File; preview: string } | null
 }) {
+  // No stock to type: branches (it comes from the Main Supply Office) and pre-orders (it is added
+  // when the batch arrives)
+  const lockStock = lockFromMain || preOrder
   const legacy = rows.some((r) => !r.options || Object.keys(r.options).length === 0)
   const [initial] = useState(() => deriveOptions(rows))
   const [options, setOptions] = useState<ProductOption[]>(initial.options)
@@ -102,7 +105,7 @@ export function VariantOptionsEditor({ rows, onChange, lockStock = false, preOrd
   const [foldedItems, setFoldedItems] = useState<Set<string>>(() => new Set())
   const toggleIn = (set: Set<string>, id: string, fold: (s: Set<string>) => void) => { const n = new Set(set); if (!n.delete(id)) n.add(id); fold(n) }
 
-  if (legacy) return <><VariantEditor rows={rows} onChange={onChange} lockStock={lockStock} confirmRemovals={confirmRemovals} savedPhotos={savedPhotos} /><VariantIncompleteSummary rows={rows} lockStock={lockStock} preOrder={preOrder} confirmRemovals={confirmRemovals} /></>
+  if (legacy) return <><VariantEditor rows={rows} onChange={onChange} lockStock={lockFromMain} confirmRemovals={confirmRemovals} savedPhotos={savedPhotos} /><VariantIncompleteSummary rows={rows} lockStock={lockStock} preOrder={preOrder} confirmRemovals={confirmRemovals} /></>
 
   const make = (label: string, combo: Record<string, string>) => ({ ...emptyDraft(label), options: combo })
 
@@ -591,7 +594,7 @@ export function VariantOptionsEditor({ rows, onChange, lockStock = false, preOrd
                 <summary className="cursor-pointer font-semibold text-foreground">How to enter sizes, stock and photos</summary>
                 <ol className="mt-1 list-decimal space-y-1 pl-4">
                   <li>Choose a design and color. Tap a size to select it; tap it again to remove it from this combination. A design or color is saved only when it has at least one selected size.</li>
-                  <li>{lockStock ? "Stock comes from the Main Supply Office." : "Enter stock for each size, or select sizes in the bulk stock section and apply one quantity to them. Bulk selection does not change which sizes are available. Use 0 for sold out; pre-orders may be left blank."}</li>
+                  <li>{lockStock ? lockFromMain ? "Stock comes from the Main Supply Office." : "Pre-orders have no stock yet: it is added when the batch arrives (Orders → Pre-order stock arrived)." : "Enter stock for each size, or select sizes in the bulk stock section and apply one quantity to them. Bulk selection does not change which sizes are available. Use 0 for sold out."}</li>
                   <li>Enter the selling price using the pricing choice above. SKU is an optional item code shared by this design and color.</li>
                   <li>Choose or upload a photo for the selected design and color. It applies to all its sizes; repeat for other designs and colors. Photos are optional.</li>
                 </ol>
@@ -693,7 +696,7 @@ export function VariantOptionsEditor({ rows, onChange, lockStock = false, preOrd
               {focusedRows.length > 0 && <>
                 {groupPhoto(`${design.value} / ${color.value}`, focusedRows)}
                 <p className="text-xs text-muted-foreground">
-                  {lockStock ? "Stock comes from the Main Supply Office." : "Enter stock for each size; 0 means sold out. Pre-orders may be left blank."}
+                  {lockStock ? lockFromMain ? "Stock comes from the Main Supply Office." : "Pre-orders have no stock yet: it is added when the batch arrives (Orders → Pre-order stock arrived)." : "Enter stock for each size; 0 means sold out."}
                 </p>
                 <label className="block text-xs text-muted-foreground">SKU for this design and color (optional)
                   <Input value={focusedRows[0].sku} onChange={(e) => update(focusedRows[0].key, { sku: e.target.value })} placeholder={suggestSku(withoutSize(focusedRows[0]))} aria-label={`SKU for ${design.value} / ${color.value}`} className="mt-1 h-8 max-w-48 text-xs" />
@@ -705,7 +708,7 @@ export function VariantOptionsEditor({ rows, onChange, lockStock = false, preOrd
                     return <div key={r.key} className="flex flex-wrap items-end gap-x-3 gap-y-2 p-2">
                       <span className="w-10 self-center text-sm font-semibold">{size}</span>
                       <label className="text-xs text-muted-foreground">Stock
-                        {lockStock ? <span className="mt-1 flex h-8 items-center text-xs">From Main: {r.id ? r.stock || 0 : "pending"}</span>
+                        {lockStock ? <span className="mt-1 flex h-8 items-center text-xs">{lockFromMain ? `From Main: ${r.id ? r.stock || 0 : "pending"}` : "None yet"}</span>
                           : <Input type="number" min="0" step="1" value={r.stock} onChange={(e) => update(r.key, { stock: e.target.value })} aria-label={`Stock for ${r.size}`} className="mt-1 h-8 w-20 text-xs" />}
                       </label>
                       <label className="text-xs text-muted-foreground">Price (₱)
@@ -762,7 +765,7 @@ export function VariantOptionsEditor({ rows, onChange, lockStock = false, preOrd
                 <tr>
                   {tableColumns.map((c) => <th key={c} className="p-2 font-medium">{c}</th>)}
                   <th className="p-2 font-medium">Price (₱) *</th>
-                  <th className="p-2 font-medium">Stock *</th>
+                  <th className="p-2 font-medium">Stock{lockStock ? "" : " *"}</th>
                   <th className="p-2 font-medium">SKU</th>
                   {(designOnly || !selectedGroup || hasUngroupedPhotos) && <th className="p-2 font-medium">Photo</th>}
                 </tr>
@@ -774,7 +777,7 @@ export function VariantOptionsEditor({ rows, onChange, lockStock = false, preOrd
                     <td className="p-2"><Input type="number" min="0" step="0.01" value={r.price} onChange={(e) => update(r.key, { price: e.target.value })} aria-label={`Price for ${r.size}`} disabled={mode !== "each"} className="h-8 w-24 text-xs" /></td>
                     <td className="p-2">
                       {lockStock
-                        ? <span className="text-muted-foreground" title="Stock comes from the Main Supply Office">{r.id ? r.stock || 0 : "from Main"}</span>
+                        ? <span className="text-muted-foreground" title={lockFromMain ? "Stock comes from the Main Supply Office" : "Pre-order: stock is added when the batch arrives"}>{lockFromMain ? (r.id ? r.stock || 0 : "from Main") : "none yet"}</span>
                         : <Input type="number" min="0" step="1" value={r.stock} onChange={(e) => update(r.key, { stock: e.target.value })} aria-label={`Stock for ${r.size}`} className="h-8 w-20 text-xs" />}
                     </td>
                     <td className="p-2"><Input value={r.sku} onChange={(e) => update(r.key, { sku: e.target.value })} placeholder={suggestSku(withoutSize(r))} aria-label={`SKU for ${r.size}`} className={cn("h-8 w-32 text-xs", firstSku.get(groupKey(r, sizeName)) !== r.key && "opacity-60")} readOnly={firstSku.get(groupKey(r, sizeName)) !== r.key} /></td>

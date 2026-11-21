@@ -35,7 +35,7 @@ export async function signIn(page: Page, who: "BUYER" | "SELLER" | "ADMIN" | "BA
   // Guests are invited to verify about a second after a page opens: answer "Remind me tomorrow" once
   if (who === "GUEST") {
     await page.goto("/marketplace")
-    const later = page.getByRole("button", { name: /remind me tomorrow/i })
+    const later = page.getByRole("button", { name: "Remind me tomorrow", exact: true })
     await later.waitFor({ state: "visible", timeout: 5_000 }).then(() => later.click()).catch(() => {})
   }
 }

@@ -145,7 +145,9 @@ export default async function SellerProductsPage({ searchParams }: { searchParam
                       <EditProductButton product={product} pendingEdit={pendingEdits.get(product.id) ?? null} storeId={sellerId} module="seller" royaltyEligible={ctx.royaltyOrganization !== false} />
                       <EditVariantsButton productId={product.id} status={product.status} reviewed={ctx.royaltyOrganization !== false} productName={product.name} productImage={product.image_url} productImages={Array.isArray(product.images) ? product.images.filter((url: unknown): url is string => typeof url === "string" && !!url) : []} storeId={sellerId} module="seller" lockStock={!!product.supply_office_collab} preOrder={product.badge === "Pre-Order"}
                         basePrice={Number(product.price)} legacySizes={Array.isArray(product.variations) ? product.variations : []} />
-                      {"size_guide" in product && product.badge !== "Interest Check" && <SizeGuideButton productId={product.id} productName={product.name} guide={product.size_guide ?? null} />}
+                      {"size_guide" in product && (product.badge !== "Interest Check" ? <SizeGuideButton productId={product.id} productName={product.name} guide={product.size_guide ?? null} />
+                        // Interest checks have no size guide: keep the space so the buttons line up across the row
+                        : <span aria-hidden className="invisible mt-1.5 block rounded-lg border py-1 text-[10px]">&nbsp;</span>)}
                       {canSellAgain(product) && <SellAgainButton productId={product.id} productName={product.name} module="seller" inventoryHref="/seller/inventory" royalty={ctx.royaltyOrganization !== false} />}
                       {product.status === "draft" && (
                         <div className="mt-1.5 flex gap-1.5">

@@ -63,6 +63,9 @@ export function CampusCollegeProgramFields({
             <option value="">{!value.college ? "Choose a college first" : programRequired ? "Select course / program" : "None"}</option>
             {programs.map((p) => <option key={p.code} value={p.code}>{p.abbr} — {p.name}</option>)}
           </select>
+          {!disabled && !value.college && (
+            <p className="mt-1 text-[11px] text-muted-foreground">{value.campus ? "Pick your college first, then your program." : "Pick your campus and college first."}</p>
+          )}
         </div>
       )}
     </div>

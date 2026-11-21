@@ -2,8 +2,9 @@ import type { ReactNode } from "react"
 import { approvalAdditionalName, approvalVariantGroups, approvalVariantLabel } from "@/lib/approval-variants"
 import type { Variant } from "@/lib/variants"
 import { PagedRows } from "@/components/ui/paged-rows"
-import { ProductThumb } from "@/components/ui/product-thumb"
 import { PhotoPreviewGallery } from "@/components/ui/photo-viewer"
+import { AlertThumb, LOW_STOCK, stockAlert } from "@/components/store/stock-list"
+import { cn } from "@/lib/utils"
 
 export type SellerStockItem = {
   id: string
@@ -12,9 +13,12 @@ export type SellerStockItem = {
   stock: number
   subtitle?: ReactNode
   variants: Variant[]
+  /** Pre-orders and interest checks: no stock by design, so no warning */
+  noStockLabel?: string | null
 }
 
-export function SellerStockList({ items, action, empty }: {
+export function SellerStockList({ items, action, empty, lowAt = LOW_STOCK }: {
+  lowAt?: number
   items: SellerStockItem[]
   action: (product: SellerStockItem, variant: Variant | null) => ReactNode
   empty: string
@@ -23,13 +27,15 @@ export function SellerStockList({ items, action, empty }: {
   return <PagedRows variant="plain" sizes pageSize={10} items={items.map((product) => {
     const groups = approvalVariantGroups(product.variants)
     const total = product.variants.length ? groups.reduce((sum, group) => sum + group.stock, 0) : product.stock
-    return <article key={product.id} className="overflow-hidden rounded-xl border border-border bg-card">
+    const alert = stockAlert({ stock: total, sizes: product.variants, noStockLabel: product.noStockLabel }, lowAt)
+    return <article key={product.id} className={cn("overflow-hidden rounded-xl border border-border bg-card", alert && (alert.level === "out" ? "border-l-4 border-l-destructive" : "border-l-4 border-l-amber-500"))}>
       <div className="flex items-start gap-3 p-3">
-        <ProductThumb src={product.image} alt={product.name} size="md" />
+        <AlertThumb src={product.image} alt={product.name} alert={alert} />
         <div className="min-w-0 flex-1">
           <h2 className="font-medium">{product.name}</h2>
           <div className="text-xs text-muted-foreground">{product.subtitle}</div>
-          <p className="mt-1 text-sm font-semibold">Total stock for this product: {total.toLocaleString()}</p>
+          <p className="mt-1 text-sm font-semibold">{product.noStockLabel ?? <>Total stock for this product: {total.toLocaleString()}</>}</p>
+          {alert && <p className={cn("text-xs font-semibold", alert.level === "out" ? "text-destructive" : "text-amber-700 dark:text-amber-400")}>{alert.detail}</p>}
         </div>
         {!product.variants.length && action(product, null)}
       </div>

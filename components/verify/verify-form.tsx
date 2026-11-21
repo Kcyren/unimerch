@@ -180,6 +180,10 @@ export function VerifyForm({
       claimed_affiliation: affiliation,
       status: "pending",
     }
+    // The request belongs to the person's profile. An account whose profile row is missing (its sign-up
+    // trigger didn't run) gets one now; users may create their own (scripts/00) and nothing else changes.
+    const { data: hasProfile } = await supabase.from("profiles").select("id").eq("id", userId).maybeSingle()
+    if (!hasProfile) await supabase.from("profiles").upsert({ id: userId }, { onConflict: "id", ignoreDuplicates: true })
     let { error: insertError } = await supabase.from("verification_requests").insert(previous ? { ...row, previous_request: previous.id } : row)
     if (insertError && /previous_request/.test(insertError.message)) {
       ;({ error: insertError } = await supabase.from("verification_requests").insert(row)) // before scripts/49
@@ -236,6 +240,29 @@ export function VerifyForm({
         </div>
       )}
 
+      {/* First, because it decides what comes next: students need a program and a COR */}
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="affiliation">Applying as</Label>
+        <Select value={affiliation} onValueChange={(v) => setAffiliation(v as Affiliation)}>
+          <SelectTrigger id="affiliation" className="w-full max-md:h-10">
+            <SelectValue>
+              {(v: string) => MEMBER_AFFILIATIONS.find(([value]) => value === v)?.[1] ?? "Select"}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {MEMBER_AFFILIATIONS.map(([value, label]) => (
+              <SelectItem key={value} value={value}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <p className="text-xs text-muted-foreground">
+          This determines which restricted items you can buy (e.g. faculty can buy faculty uniforms).
+          Students submit their I.D. and COR; faculty and staff submit their I.D. only.
+        </p>
+      </div>
+
       <div className="flex flex-col gap-2">
         <Label htmlFor="fullName">Full name</Label>
         <input
@@ -274,25 +301,6 @@ export function VerifyForm({
         />
       </div>
 
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="affiliation">Applying as</Label>
-        <Select value={affiliation} onValueChange={(v) => setAffiliation(v as Affiliation)}>
-          <SelectTrigger id="affiliation">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {MEMBER_AFFILIATIONS.map(([value, label]) => (
-              <SelectItem key={value} value={value}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <p className="text-xs text-muted-foreground">
-          This determines which restricted items you can buy (e.g. faculty can buy faculty uniforms).
-          Students submit their I.D. and COR; faculty and staff submit their I.D. only.
-        </p>
-      </div>
 
       <DocPicker
         label={affiliation === "student" ? "School I.D." : "School / employee I.D."}

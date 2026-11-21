@@ -14,7 +14,8 @@
     "test:load:mixed": "node tests/load/mixed.mjs",
     "test:gcash-db": "node --test tests/db/gcash-scenarios.test.cjs",
     "test:load:gcash": "node tests/load/gcash-rush.mjs",
-    "test:pickup-db": "node --test tests/db/pickup-schedule.test.cjs"
+    "test:pickup-db": "node --test tests/db/pickup-schedule.test.cjs",
+    "test:load:pickup": "node tests/load/pickup-rush.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",

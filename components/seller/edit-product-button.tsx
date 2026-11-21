@@ -194,7 +194,7 @@ export function EditProductButton({ product, storeId, module, royaltyEligible = 
       fd.set("images", urls.join(","))
       fd.set("is_restricted", String(isRestricted))
       if (isRestricted) fd.set("allowed_roles", JSON.stringify(parseAllowed(allowedRoles)))
-      fd.set("has_logo", String(hasLogo))
+      fd.set("has_logo", String(module === "seller" && hasLogo))
       fd.set("supply_office_collab", String(canCollab && hasLogo && collab))
 
       const result = unwrap(await updateProduct(fd))
@@ -219,7 +219,7 @@ export function EditProductButton({ product, storeId, module, royaltyEligible = 
     <>
       <button type="button" onClick={openForm} disabled={awaitingReview} title={awaitingReview ? "Waiting for BAO review" : undefined}
         className="mt-1.5 flex w-full items-center justify-center gap-1 rounded-lg bg-primary py-1.5 text-[11px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50">
-        <Pencil className="size-3" />{awaitingReview ? "Waiting for BAO review" : live ? "Edit / request edit" : "Edit product"}
+        <Pencil className="size-3" />{awaitingReview ? "Waiting for BAO review" : live && bao ? "Edit / request edit" : "Edit product"}
       </button>
       {pendingEdit && (
         <div className="mt-1 rounded-md bg-sky-100/80 p-1.5 text-[10px] text-sky-900 dark:bg-sky-500/15 dark:text-sky-200">
@@ -391,8 +391,8 @@ export function EditProductButton({ product, storeId, module, royaltyEligible = 
                 {/* Restriction: roles + campus / college / program */}
                 <RestrictionPicker restricted={isRestricted} onRestrictedChange={setIsRestricted} tokens={allowedRoles} onChange={setAllowedRoles} />
 
-                {/* Logo royalty */}
-                <div className="space-y-2 rounded-xl border border-gold/30 bg-gold/5 p-3">
+                {/* Logo royalty: only campus organizations pay royalty (not the Supply Office or its branches) */}
+                {module === "seller" && <div className="space-y-2 rounded-xl border border-gold/30 bg-gold/5 p-3">
                   <label className="flex items-center gap-2 text-sm font-medium">
                     <input type="checkbox" className="size-4 accent-primary" checked={hasLogo} onChange={(e) => setHasLogo(e.target.checked)} />
                     Uses official university logo
@@ -404,7 +404,7 @@ export function EditProductButton({ product, storeId, module, royaltyEligible = 
                     </label>
                   )}
                   {hasLogo && <p className="text-xs text-muted-foreground">{royaltyEligible && !(canCollab && collab) ? "A BAO royalty applies to each new sale at the current rate." : "No royalty applies to new sales of this product."}</p>}
-                </div>
+                </div>}
 
                 {needsRequest && (
                   <div>

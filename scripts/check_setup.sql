@@ -188,7 +188,10 @@ with checks(script, what, applied) as (values
      and coalesce(pg_get_functiondef(to_regprocedure('public.import_gcash_statement(uuid,date,date,jsonb)')) like '%One GCash payment can only pay one order%public.orders xo%', false)),
   ('97_pickup_schedule.sql', 'pick-up schedule: a weekly pattern, each date with its own hours and limit, buyers already booked kept',
      to_regclass('public.pickup_weekly_pattern') is not null and to_regprocedure('public.pickup_day_load(uuid,date,date)') is not null
-     and to_regprocedure('public.update_pickup_session(uuid,time without time zone,time without time zone,text,integer)') is not null)
+     and to_regprocedure('public.update_pickup_session(uuid,time without time zone,time without time zone,text,integer)') is not null),
+  ('98_missing_profiles.sql', 'every account has a profile row (else verifying fails with verification_requests_user_id_fkey)',
+     exists (select 1 from pg_trigger where tgname = 'on_auth_user_created' and tgrelid = 'auth.users'::regclass)
+     and not exists (select 1 from auth.users u where not exists (select 1 from public.profiles p where p.id = u.id)))
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,

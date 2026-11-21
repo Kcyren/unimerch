@@ -126,7 +126,9 @@ export default async function CashierProductsPage({ searchParams }: { searchPara
                       <EditProductButton product={product} pendingEdit={pendingEdits.get(product.id) ?? null} storeId={sellerId} module="cashier" />
                       <EditVariantsButton productId={product.id} status={product.status} reviewed={false} productName={product.name} productImage={product.image_url} productImages={Array.isArray(product.images) ? product.images.filter((url: unknown): url is string => typeof url === "string" && !!url) : []} storeId={sellerId} module="cashier" preOrder={product.badge === "Pre-Order"}
                         basePrice={Number(product.price)} legacySizes={Array.isArray(product.variations) ? product.variations : []} />
-                      {"size_guide" in product && product.badge !== "Interest Check" && <SizeGuideButton productId={product.id} productName={product.name} guide={product.size_guide ?? null} />}
+                      {"size_guide" in product && (product.badge !== "Interest Check" ? <SizeGuideButton productId={product.id} productName={product.name} guide={product.size_guide ?? null} />
+                        // Interest checks have no size guide: keep the space so the buttons line up across the row
+                        : <span aria-hidden className="invisible mt-1.5 block rounded-lg border py-1 text-[10px]">&nbsp;</span>)}
                       {canSellAgain(product) && <SellAgainButton productId={product.id} productName={product.name} module="cashier" inventoryHref="/supply-branch/inventory" royalty={false} />}
                       {product.status === "draft" && (
                         <ActionForm action={publishDraft.bind(null, product.id, "cashier")}>

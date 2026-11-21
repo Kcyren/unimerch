@@ -110,7 +110,7 @@ test("a new account becomes an organization's Main Admin and sells its first pro
     // ── 1. Sign up ──────────────────────────────────────────────────────────
     const person = await browser.newPage()
     // Guests are invited to verify after a moment: answer "Remind me tomorrow" whenever it shows
-    await person.addLocatorHandler(person.getByRole("button", { name: /remind me tomorrow/i }), async (b) => { await b.click() })
+    await person.addLocatorHandler(person.getByRole("button", { name: "Remind me tomorrow", exact: true }), async (b) => { await b.click() })
     await person.goto("/auth/sign-up")
     await person.locator("#firstName").fill("Maria Clara")
     await person.locator("#lastName").fill("Santos")

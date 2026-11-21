@@ -75,7 +75,7 @@ test("guest pre-orders with an I.D. and the shop approves the I.D.", async ({ br
   await signIn(guest, "GUEST")
   await guest.goto(`/marketplace/search?q=${encodeURIComponent(name)}`)
   // Guests are invited to verify: answer "later" so the prompt doesn't cover the page
-  const later = guest.getByRole("button", { name: /remind me tomorrow/i })
+  const later = guest.getByRole("button", { name: "Remind me tomorrow", exact: true })
   if (await later.isVisible().catch(() => false)) await later.click()
   await guest.locator('a[href^="/marketplace/product/"]').filter({ hasText: name }).first().click()
   await guest.getByRole("button", { name: /buy now/i }).click()

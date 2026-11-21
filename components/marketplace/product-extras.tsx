@@ -7,8 +7,10 @@ import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toaster"
 import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
+import { kindLabel, readSizeGuide, shownColumns } from "@/lib/size-guide"
 
-export type SizeGuide = { unit?: "in" | "cm"; note?: string | null; rows: { size: string; chest?: string; length?: string }[] }
+/** As stored (new or older shape); read it with readSizeGuide (lib/size-guide.ts) */
+export type SizeGuide = unknown
 
 /** Heart: save a product for later (scripts/84). Visitors are asked to sign in. */
 export function SaveProductButton({ productId, signedIn, className }: { productId: string; signedIn: boolean; className?: string }) {
@@ -76,28 +78,37 @@ export function BackInStockButton({ productId, signedIn }: { productId: string; 
   )
 }
 
-/** The store's size chart, folded under the description. */
-export function SizeGuideBox({ guide }: { guide: SizeGuide | null }) {
-  if (!guide?.rows?.length) return null
-  const unit = guide.unit === "cm" ? "cm" : "in"
+/**
+ * The store's size chart, folded under the description. Tops, bottoms, dresses and other items are
+ * measured at different places (lib/size-guide.ts); only the measurements the store filled in show.
+ */
+export function SizeGuideBox({ guide: raw }: { guide: SizeGuide | null }) {
+  const guide = readSizeGuide(raw)
+  if (!guide) return null
+  const cols = shownColumns(guide)
+  if (!cols.length) return null
   return (
     <details className="group rounded-xl border border-border bg-card p-3 text-sm">
       <summary className="flex cursor-pointer list-none items-center gap-2 font-semibold [&::-webkit-details-marker]:hidden">
-        <Ruler className="size-4 text-primary" aria-hidden />Size guide
+        <Ruler className="size-4 text-primary" aria-hidden />Size guide{guide.kind !== "other" ? ` · ${kindLabel(guide.kind)}` : ""}
         <span className="ml-auto text-xs font-normal text-muted-foreground group-open:hidden">Show</span>
       </summary>
-      <table className="mt-3 w-full text-left text-xs">
-        <thead><tr className="border-b border-border text-muted-foreground">
-          <th className="py-1.5 pr-3 font-medium">Size</th><th className="py-1.5 pr-3 font-medium">Chest ({unit})</th><th className="py-1.5 font-medium">Length ({unit})</th>
-        </tr></thead>
-        <tbody>
-          {guide.rows.map((r) => (
-            <tr key={r.size} className="border-b border-border/50 last:border-0">
-              <td className="py-1.5 pr-3 font-semibold">{r.size}</td><td className="py-1.5 pr-3 tabular-nums">{r.chest || "—"}</td><td className="py-1.5 tabular-nums">{r.length || "—"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-left text-xs">
+          <thead><tr className="border-b border-border text-muted-foreground">
+            <th className="py-1.5 pr-3 font-medium">Size</th>
+            {cols.map((c) => <th key={c.key} className="py-1.5 pr-3 font-medium">{c.label} ({guide.unit})</th>)}
+          </tr></thead>
+          <tbody>
+            {guide.rows.map((r) => (
+              <tr key={r.size} className="border-b border-border/50 last:border-0">
+                <td className="py-1.5 pr-3 font-semibold">{r.size}</td>
+                {cols.map((c) => <td key={c.key} className="py-1.5 pr-3 tabular-nums">{r.values[c.key] || "—"}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {guide.note && <p className="mt-2 text-xs text-muted-foreground">{guide.note}</p>}
     </details>
   )

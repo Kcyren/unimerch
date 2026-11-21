@@ -188,10 +188,12 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
     if (!draft && !category) { setError("Please select a category."); return }
     // A draft keeps whatever is filled in so far: unfinished sizes are dropped and blanks default to 0
     const seen = new Set<string>()
-    const rows = isInterest ? [] : draft
+    const kept = isInterest ? [] : draft
       ? variantRows.filter((r) => r.size.trim()).filter((r) => { const k = `${r.size.trim()}|${r.color.trim()}`.toLowerCase(); return seen.has(k) ? false : (seen.add(k), true) })
           .map((r) => ({ ...r, price: Number.isFinite(parseFloat(r.price)) ? r.price : "0", stock: Number.isFinite(parseInt(r.stock, 10)) ? r.stock : "0" }))
       : variantRows
+    // Pre-order sizes start with no stock (added when the batch arrives)
+    const rows = isPreOrder ? kept.map((r) => ({ ...r, stock: "0" })) : kept
     // With sizes, each size carries its own price and stock (the product shows the range and total)
     if (hasVariants && !draft && !isInterest) {
       const problem = validateDrafts(variantRows, { lockStock: isBranch, preOrder: badge === "Pre-Order" })
@@ -206,7 +208,8 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
     }
     const priceNum = isInterest ? 0 : useVariants ? Math.min(...rows.map((r) => parseFloat(r.price))) : parseFloat(price)
     if (!draft && !isInterest && (!Number.isFinite(priceNum) || priceNum < 0.01)) { setError("Enter a price of at least ₱0.01."); return }
-    const stockNum = isBranch || isInterest ? 0 : useVariants ? rows.reduce((n, r) => n + parseInt(r.stock || (badge === "Pre-Order" ? "0" : ""), 10), 0) : Number(stock || (badge === "Pre-Order" ? "0" : NaN))
+    // Pre-orders start with no stock: it is added when the batch arrives (Pre-order stock arrived)
+    const stockNum = isBranch || isInterest || isPreOrder ? 0 : useVariants ? rows.reduce((n, r) => n + parseInt(r.stock || (badge === "Pre-Order" ? "0" : ""), 10), 0) : Number(stock || (badge === "Pre-Order" ? "0" : NaN))
     if (!draft && !isInterest && (!Number.isSafeInteger(stockNum) || stockNum < 0 || (!useVariants && stock.trim() !== "" && !/^\d+$/.test(stock.trim())))) { setError("Enter a whole-number stock quantity."); return }
     if (!draft && imageFiles.length === 0) { setError("At least one product image is required."); return }
     if (!draft && (isInterest || isPreOrder) && !sellUntil) { setError(`Set until when this ${isInterest ? "interest check" : "pre-order"} is open (date and time).`); document.getElementById("p-until")?.focus(); return }
@@ -275,7 +278,7 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
       formData.set("draft", String(draft))
       formData.set("is_restricted", String(isRestricted))
       if (isRestricted) formData.set("allowed_roles", JSON.stringify(parseAllowed(allowedRoles)))
-      formData.set("has_logo", String(hasLogo))
+      formData.set("has_logo", String(module === "seller" && hasLogo))
       formData.set("supply_office_collab", String(canCollab && hasLogo && supplyOfficeCollab))
 
       const saved = unwrap(await addProduct(formData))
@@ -364,7 +367,7 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
     { ok: !!name.trim() && !!category, text: name.trim() ? `${name.trim()} · ${category ? resolveCategory(category, customCategory) : "no category"}` : "Name and category" },
     { ok: true, text: badge === "Available" ? "Available now" : badge },
     ...(needsUntil || sellUntil ? [{ ok: !!sellUntil, text: sellUntil ? `Open until ${new Date(`${sellUntil}:00+08:00`).toLocaleString("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : "Closing date and time" }] : []),
-    ...(isInterest ? [] : [{ ok: !stepProblem(2), text: hasVariants ? `${variantRows.length} option${variantRows.length === 1 ? "" : "s"} · ${summary.price} · ${isBranch ? "stock from Main Supply Office" : `${summary.stock} in stock`}` : `${shownPrice}${isBranch ? "" : ` · ${stock || 0} in stock`}` }]),
+    ...(isInterest ? [] : [{ ok: !stepProblem(2), text: hasVariants ? `${variantRows.length} option${variantRows.length === 1 ? "" : "s"} · ${summary.price} · ${isBranch ? "stock from Main Supply Office" : isPreOrder ? "no stock yet (pre-order)" : `${summary.stock} in stock`}` : `${shownPrice}${isBranch ? "" : isPreOrder ? " · no stock yet (pre-order)" : ` · ${stock || 0} in stock`}` }]),
     ...(maxPerBuyer.trim() ? [{ ok: true, text: `Max ${maxPerBuyer.trim()} per buyer` }] : []),
     { ok: !stepProblem(3), text: isRestricted ? "Only some buyers can buy it" : "Anyone can buy it" },
   ]
@@ -573,10 +576,12 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
                   <Input id="p-price" type="number" min="0" step="0.01" inputMode="decimal" placeholder="0.00" value={price} onChange={(e) => setPrice(e.target.value)} />
                 </div>
                 <div className="flex flex-col gap-2">
-                  <Label htmlFor="p-stock">In stock {isPreOrder ? <span className="font-normal text-muted-foreground">(optional)</span> : <span className="text-destructive">*</span>}</Label>
+                  <Label htmlFor="p-stock">In stock {isPreOrder ? null : <span className="text-destructive">*</span>}</Label>
                   {isBranch
                     ? <p className="flex h-9 items-center rounded-lg border border-dashed border-border px-3 text-xs text-muted-foreground">From the Main Supply Office</p>
-                    : <Input id="p-stock" type="number" min="0" step="1" inputMode="numeric" placeholder="0" value={stock} onChange={(e) => setStock(e.target.value)} />}
+                    : isPreOrder
+                      ? <p className="flex min-h-9 items-center rounded-lg border border-dashed border-border px-3 py-1.5 text-xs text-muted-foreground">None yet: it&apos;s a pre-order. Add the stock when the batch arrives (Orders → Pre-order stock arrived).</p>
+                      : <Input id="p-stock" type="number" min="0" step="1" inputMode="numeric" placeholder="0" value={stock} onChange={(e) => setStock(e.target.value)} />}
                 </div>
               </div>
             )}
@@ -585,7 +590,7 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
               <div className="flex flex-col gap-3 rounded-xl border border-border p-3">
                 <ol className="space-y-1 text-xs text-muted-foreground">
                   <li><span className="font-semibold text-foreground">1.</span> Tap <span className="font-medium text-foreground">Design</span>, <span className="font-medium text-foreground">Color</span> or <span className="font-medium text-foreground">Size</span>, and type the choices (e.g. S, M, L).</li>
-                  <li><span className="font-semibold text-foreground">2.</span> Tap each design or color to give it a photo{imageFiles.length > 0 ? ` (from your ${imageFiles.length} photo${imageFiles.length === 1 ? "" : "s"})` : ""}, then fill in price and stock.</li>
+                  <li><span className="font-semibold text-foreground">2.</span> Tap each design or color to give it a photo{imageFiles.length > 0 ? ` (from your ${imageFiles.length} photo${imageFiles.length === 1 ? "" : "s"})` : ""}, then fill in the price{isPreOrder ? " (no stock: it's added when the batch arrives)" : " and stock"}.</li>
                   <li><span className="font-semibold text-foreground">3.</span> A green ✓ means that one is complete.</li>
                 </ol>
                 <VariantOptionsEditor rows={variantRows} onChange={setVariantRows} lockStock={isBranch} preOrder={isPreOrder} confirmRemovals={false} gallery={imageFiles.map((file, i) => ({ file, preview: imagePreviews[i] }))} onUploadPhoto={addGalleryFile} onReplacePhoto={replaceGalleryFile} />
@@ -617,8 +622,9 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
             {/* Restricted access: roles + campus / college / program */}
             <RestrictionPicker restricted={isRestricted} onRestrictedChange={setIsRestricted} tokens={allowedRoles} onChange={setAllowedRoles} />
 
-            {/* Logo royalty */}
-            <div className="flex flex-col gap-2 rounded-xl border border-gold/30 bg-gold/5 p-3">
+            {/* Logo royalty: only campus organizations pay royalty, so the Supply Office and its
+                branches don't see this (their products are always saved without it) */}
+            {module === "seller" && <div className="flex flex-col gap-2 rounded-xl border border-gold/30 bg-gold/5 p-3">
               <label className="flex min-h-8 items-center gap-2 text-sm font-medium text-foreground">
                 <input type="checkbox" className="size-4 accent-primary" checked={hasLogo} onChange={(e) => setHasLogo(e.target.checked)} />
                 Uses the official university logo
@@ -641,7 +647,7 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
                       : <>A {royaltyPercentage}% BAO royalty applies. Buyers pay ₱{priceNum.toLocaleString()}; ₱{royaltyPreview.royaltyAmount.toLocaleString()} per sale goes to BAO and you receive ₱{royaltyPreview.finalPrice.toLocaleString()}.</>}
                 </p>
               )}
-            </div>
+            </div>}
 
             {/* Review: what buyers will see + what's still missing */}
             <section aria-labelledby="p-review" className="grid gap-4 rounded-xl border border-primary/15 bg-primary/3 p-4 sm:grid-cols-[10rem_1fr]">
