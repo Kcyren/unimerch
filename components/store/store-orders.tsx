@@ -457,13 +457,14 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
     }
     // Buyer names and restricted-item flags fill in once the orders are showing
     const ids = [...map.keys()]
-    const [restrictedIds, buyerInfo] = await Promise.all([
-      restrictedOrderIds(ctx.module, ids).then(unwrap).catch(() => [] as string[]),
-      getOrderBuyers(ctx.module, ids).then(unwrap).then((b) => { setBuyersState("ready"); return b }).catch(() => { setBuyersState("failed"); return {} as Record<string, OrderBuyer> }),
+    // Each shows as soon as it arrives: the names don't wait for the restricted-item check
+    await Promise.all([
+      restrictedOrderIds(ctx.module, ids).then(unwrap).catch(() => [] as string[])
+        .then((restrictedIds) => setRestricted(new Set(restrictedIds))),
+      getOrderBuyers(ctx.module, ids).then(unwrap).then((b) => { setBuyersState("ready"); return b }).catch(() => { setBuyersState("failed"); return {} as Record<string, OrderBuyer> })
+        // Keep what's already showing if a refresh fails
+        .then((buyerInfo) => setBuyers((prev) => ({ ...prev, ...buyerInfo }))),
     ])
-    setRestricted(new Set(restrictedIds))
-    // Keep what's already showing if a refresh fails
-    setBuyers((prev) => ({ ...prev, ...buyerInfo }))
   }
 
   useEffect(() => {

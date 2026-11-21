@@ -1,4 +1,5 @@
 import { createClient as createServiceClient } from "@supabase/supabase-js"
+import { after } from "next/server"
 import { sendEmail } from "@/lib/email"
 
 /**
@@ -17,8 +18,15 @@ export async function notifyUserFromServer(userId: string, title: string, body: 
     const { error } = await service.from("notifications").insert({ user_id: userId, kind: "account", title, body, href })
     if (error) console.error("notifyUserFromServer:", error.message)
     if (email && process.env.RESEND_API_KEY) {
-      const { data } = await service.auth.admin.getUserById(userId)
-      if (data.user?.email) await sendEmail({ to: data.user.email, subject: title, text: body, href })
+      // The email goes out after the response: looking up the address and calling the mail service
+      // took seconds, and the person who clicked waited for it (the page updated ~9 s later).
+      const send = async () => {
+        try {
+          const { data } = await service.auth.admin.getUserById(userId)
+          if (data.user?.email) await sendEmail({ to: data.user.email, subject: title, text: body, href })
+        } catch (err) { console.error("notifyUserFromServer email:", err) }
+      }
+      try { after(send) } catch { await send() } // outside a request (scripts), send it now
     }
   } catch (err) {
     console.error("notifyUserFromServer:", err)

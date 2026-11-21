@@ -14,9 +14,23 @@ export function needs(...names: string[]) {
 
 export async function signIn(page: Page, who: "BUYER" | "SELLER" | "ADMIN" | "BAO" | "GUEST") {
   needs(`TEST_${who}_EMAIL`, `TEST_${who}_PASSWORD`)
+  await signInAs(page, process.env[`TEST_${who}_EMAIL`]!, process.env[`TEST_${who}_PASSWORD`]!)
+  // Guests are invited to verify about a second after a page opens: answer "Remind me tomorrow" once
+  if (who === "GUEST") await dismissVerifyPrompt(page)
+}
+
+/** The "verify your identity" reminder unverified accounts get: "Remind me tomorrow" */
+export async function dismissVerifyPrompt(page: Page) {
+  await page.goto("/marketplace")
+  const later = page.getByRole("button", { name: "Remind me tomorrow", exact: true })
+  await later.waitFor({ state: "visible", timeout: 5_000 }).then(() => later.click()).catch(() => {})
+}
+
+/** Any account: test-supply@… and test-branch@… (docs/TESTING.md), or one a test made */
+export async function signInAs(page: Page, email: string, password: string) {
   await page.goto("/auth/login")
-  await page.locator("#email").fill(process.env[`TEST_${who}_EMAIL`]!)
-  await page.locator("#password").fill(process.env[`TEST_${who}_PASSWORD`]!)
+  await page.locator("#email").fill(email)
+  await page.locator("#password").fill(password)
   await page.locator("form button[type=submit]").first().click()
   // After signing in, the app offers to remember this login on the device: decline it
   const later = page.getByRole("button", { name: /maybe later/i })
@@ -32,12 +46,18 @@ export async function signIn(page: Page, who: "BUYER" | "SELLER" | "ADMIN" | "BA
     await page.waitForURL((url) => !url.pathname.startsWith("/auth/accept-terms"))
   }
   await expect(page).not.toHaveURL(/\/auth\//)
-  // Guests are invited to verify about a second after a page opens: answer "Remind me tomorrow" once
-  if (who === "GUEST") {
-    await page.goto("/marketplace")
-    const later = page.getByRole("button", { name: "Remind me tomorrow", exact: true })
-    await later.waitFor({ state: "visible", timeout: 5_000 }).then(() => later.click()).catch(() => {})
-  }
+}
+
+/** The test database through the service key (test database only: .env.test) */
+export async function db(path: string, init: RequestInit = {}) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.SUPABASE_SERVICE_ROLE_KEY!
+  const res = await fetch(`${url}/${path.startsWith("auth/") || path.startsWith("storage/") ? "" : "rest/v1/"}${path}`, {
+    ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers },
+  })
+  const text = await res.text()
+  const body = text ? JSON.parse(text) : null
+  if (!res.ok) throw new Error(`${path}: ${text}`)
+  return body
 }
 
 /** A tiny PNG made on the fly, for upload fields */

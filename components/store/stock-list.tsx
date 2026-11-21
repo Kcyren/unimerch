@@ -6,7 +6,7 @@ import { PagedRows } from "@/components/ui/paged-rows"
 
 export const LOW_STOCK = 5
 
-export type StockSize = { id: string; name: string; stock: number; sku?: string | null; options?: Record<string, string> | null; image?: string | null }
+export type StockSize = { id: string; name: string; stock: number; sku?: string | null; options?: Record<string, string> | null; image?: string | null; price?: number | null }
 type DesignGroup = { design: string | null; image: string | null; rows: (StockSize & { color: string; size: string })[] }
 
 /** Sizes of a product with Design/Color/Size options, grouped by design ("Design" option, else the first one). */
@@ -44,6 +44,8 @@ function colorRows(rows: DesignGroup["rows"]) {
 }
 export type StockItem = {
   id: string; name: string; image: string | null; subtitle?: ReactNode; royalty?: number | null; stock: number; sizes: StockSize[]
+  /** Where the name links to (e.g. BAO's product page) */
+  href?: string
   /** Pre-orders and interest checks have no stock by design: no warning, and this label instead */
   noStockLabel?: string | null
   /** false: not for sale right now (draft, in review, ended, marked Sold Out), so stock isn't urgent */
@@ -101,13 +103,14 @@ export function StockPill({ n, className, lowAt = LOW_STOCK }: { n: number; clas
 /**
  * Products and their sizes as cards — photo, name, stock — each with its own action (update,
  * request, correct…). Works the same on phones (no sideways scrolling) and on desktops.
+ * Without `action` it only shows stock (and each size's price, when given): BAO's Product Monitor.
  */
 export function StockList({ items, action, productAction, empty = "No products yet.", lowAt = LOW_STOCK }: {
   items: StockItem[]
   /** The store's low-stock level (scripts/84) */
   lowAt?: number
-  /** The action for a product without sizes (size = null), or for one size */
-  action: (item: StockItem, size: StockSize | null) => ReactNode
+  /** The action for a product without sizes (size = null), or for one size; none = view only */
+  action?: (item: StockItem, size: StockSize | null) => ReactNode
   /** An action for the whole product, shown on its row even when it has sizes */
   productAction?: (item: StockItem) => ReactNode
   empty?: ReactNode
@@ -120,7 +123,9 @@ export function StockList({ items, action, productAction, empty = "No products y
           <div className="flex flex-wrap items-center gap-3 p-3">
             <AlertThumb src={p.image} alt={p.name} alert={alert} />
             <div className="min-w-0 flex-1">
-              <p className="truncate font-medium">{p.name}</p>
+              {p.href
+                ? <a href={p.href} className="block truncate font-medium hover:text-primary hover:underline">{p.name}</a>
+                : <p className="truncate font-medium">{p.name}</p>}
               <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                 {p.noStockLabel
                   ? <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold">{p.noStockLabel}</span>
@@ -130,10 +135,10 @@ export function StockList({ items, action, productAction, empty = "No products y
                 {p.subtitle}
               </div>
             </div>
-            {(productAction || p.sizes.length === 0) && (
+            {(productAction || (action && p.sizes.length === 0)) && (
               <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                 {productAction?.(p)}
-                {p.sizes.length === 0 && action(p, null)}
+                {p.sizes.length === 0 && action?.(p, null)}
               </div>
             )}
           </div>
@@ -164,7 +169,7 @@ export function StockList({ items, action, productAction, empty = "No products y
                   {(() => {
                     const colors = colorRows(g.rows)
                     const sizes = [...new Set(g.rows.map((r) => r.size))]
-                    const cols = { gridTemplateColumns: `10.5rem repeat(${sizes.length}, 13rem)` }
+                    const cols = { gridTemplateColumns: `10.5rem repeat(${sizes.length}, ${action ? "13rem" : "6.5rem"})` }
                     return (
                       <div className="w-max min-w-full divide-y divide-border">
                         <div className="grid items-center gap-2 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground" style={cols}>
@@ -185,7 +190,7 @@ export function StockList({ items, action, productAction, empty = "No products y
                               return (
                                 <div key={z} className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-border px-2 py-1">
                                   <span className={cn("min-w-8 text-sm tabular-nums", s.stock === 0 ? "font-semibold text-destructive" : s.stock <= lowAt ? "font-semibold text-amber-600 dark:text-amber-400" : "font-medium")}>{s.stock === 0 ? "Out" : s.stock}</span>
-                                  {action(p, s)}
+                                  {action ? action(p, s) : s.price != null && <span className="text-[11px] tabular-nums text-muted-foreground">₱{s.price.toLocaleString("en-PH")}</span>}
                                 </div>
                               )
                             })}

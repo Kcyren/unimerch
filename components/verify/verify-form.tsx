@@ -107,7 +107,10 @@ export function VerifyForm({
   const needsCor = affiliation === "student"
   // First-year students often have no school I.D. yet: they may verify with the COR only, and the COR
   // is their proof (stores see it on their orders) until they add their I.D.
-  const [firstYear, setFirstYear] = useState<boolean | null>(() => (previous && !previous.documentUrl && previous.corUrl ? true : null))
+  // Asked on a first verification only. Updates keep what's on file: COR-only stays COR-only (until
+  // they add the I.D.), and someone verified with an I.D. keeps needing one.
+  const askFirstYear = !updating
+  const [firstYear, setFirstYear] = useState<boolean | null>(() => (previous && !previous.documentUrl && previous.corUrl ? true : updating ? false : null))
   // …except when this request is for adding (or replacing) the I.D.
   const idOptional = needsCor && firstYear === true && !fix.has("id")
 
@@ -128,7 +131,7 @@ export function VerifyForm({
       setError(placeError)
       return
     }
-    if (needsCor && !fix.has("id") && firstYear === null) {
+    if (needsCor && askFirstYear && !fix.has("id") && firstYear === null) {
       setError("Please answer: are you a first-year student?")
       return
     }
@@ -313,7 +316,7 @@ export function VerifyForm({
       </div>
 
 
-      {needsCor && !fix.has("id") && (
+      {needsCor && askFirstYear && !fix.has("id") && (
         <fieldset className="flex flex-col gap-2">
           <legend className="text-sm font-medium">Are you a first-year student?</legend>
           <div role="radiogroup" aria-label="First-year student" className="grid grid-cols-2 gap-2">

@@ -36,6 +36,7 @@ import { collegeLabel, describeAllowed, programLabel } from "@/lib/campus-catalo
 import { uploadPaymentReceipt } from "@/lib/payment-receipt"
 import { ReceiptScan, type ScannedReceipt } from "@/components/payments/receipt-scan"
 import { gcashMask } from "@/components/store/gcash-accounts"
+import { GcashPayHelp } from "@/components/payments/gcash-pay-help"
 import { StorePickupRules } from "@/components/orders/pickup-rules"
 import { copySavedIdForStore, idPhotoError, idPhotoUrl, saveIdToProfile, uploadIdForStore } from "@/lib/preorder-id"
 
@@ -674,6 +675,11 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
                   </div>
                 )}
                 <p className="text-sm font-semibold text-foreground">Scan to Pay via GCash</p>
+                {gcashAccount ? (
+                  <GcashPayHelp qrUrl={gcashAccount.qr_url} number={gcashAccount.number} amount={dueNow} label={gcashAccount.number} />
+                ) : sellerQrs.map((s) => (
+                  <GcashPayHelp key={s.sellerId} qrUrl={s.qrUrl} amount={sellerQrs.length === 1 ? dueNow : null} label={s.orgName} />
+                ))}
               </div>
 
               {/* Instructions */}

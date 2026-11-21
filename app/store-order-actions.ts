@@ -144,11 +144,17 @@ async function inBatches<T>(ids: string[], query: (batch: string[]) => PromiseLi
 async function restrictedOrderIdsImpl(module: ModuleKey, orderIds: string[]): Promise<string[]> {
   if (!STORE_MODULES.includes(module) || orderIds.length === 0) return []
   const { supabase, storeId } = await assertDashboard(module, "orders")
+  // The store's restricted products first (usually none, so nothing else to look up). Joining every
+  // order line to products instead took ~14 s for a store with many orders, and held up the buyer names.
+  const { data: restricted, error } = await supabase.from("products").select("id").eq("seller_id", storeId ?? "").eq("is_restricted", true)
+  if (error) throw new Error(error.message)
+  const productIds = (restricted ?? []).map((p) => p.id as string)
+  if (productIds.length === 0) return []
   const rows = await inBatches<{ order_id: string }>(orderIds, (batch) => supabase
     .from("order_items")
-    .select("order_id, products!inner(is_restricted)")
+    .select("order_id")
     .eq("seller_id", storeId ?? "")
-    .eq("products.is_restricted", true)
+    .in("product_id", productIds)
     .in("order_id", batch))
   return [...new Set(rows.map((r) => r.order_id))]
 }
