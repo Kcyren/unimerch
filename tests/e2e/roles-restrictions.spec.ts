@@ -116,7 +116,7 @@ test("each role sees only the products meant for it, with many accounts at once"
         await applicantPage.locator("#verify-campus").selectOption("bulan")
         await applicantPage.locator("#verify-college").selectOption("bulan.cict")
         await expect(applicantPage.getByText("Are you a first-year student?")).toHaveCount(0) // students only
-        await expect(applicantPage.getByText("Certificate of Registration (COR)")).toHaveCount(0) // faculty: I.D. only
+        await expect(applicantPage.locator('input[type="file"]')).toHaveCount(1) // faculty: the I.D. only, no COR
         await applicantPage.locator('input[type="file"]').first().setInputFiles(testPhoto("faculty-id.png"))
         await applicantPage.getByRole("checkbox", { name: /information above is true/i }).check()
         await applicantPage.getByRole("button", { name: /submit for verification/i }).click()
