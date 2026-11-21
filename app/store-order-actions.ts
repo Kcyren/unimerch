@@ -10,6 +10,8 @@ import type { ModuleKey } from "@/lib/modules"
 export type BuyerIdentity = {
   buyerName: string | null
   verified: boolean
+  /** First-year student verified with the COR only (no I.D. yet): the COR is their proof until they add one */
+  corOnly: boolean
   affiliation: string | null
   idNumber: string | null
   department: string | null
@@ -99,6 +101,7 @@ async function getBuyerIdentityImpl(orderId: string, module: ModuleKey): Promise
   return {
     buyerName: profile?.full_name ?? null,
     verified: !!profile?.is_identity_verified,
+    corOnly: !!profile?.is_identity_verified && !request?.document_url && !!request?.cor_url,
     affiliation: profile?.is_identity_verified ? AFFILIATION_LABELS[profile.affiliation as Affiliation] ?? profile.affiliation : null,
     idNumber: profile?.student_employee_id ?? null,
     department: profile?.department ?? null,

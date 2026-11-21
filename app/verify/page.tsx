@@ -66,13 +66,15 @@ export default async function VerifyPage({ searchParams }: { searchParams: Promi
   const asked = (openAsk?.items as string[] | undefined) ?? []
   const askedLabel = asked.includes("id") && asked.includes("cor") ? "I.D. and COR" : asked.includes("cor") ? "COR" : "I.D."
   // While answering it, documents the admin didn't ask for can be kept
-  const { data: approvedRow } = openAsk
+  // First-years verified with the COR only (no I.D. yet) add their I.D. the same way, keeping the COR
+  const corOnly = !!approvedDocs && !approvedDocs.idPath && !!approvedDocs.corPath
+  const { data: approvedRow } = openAsk || corOnly
     ? await supabase.from("verification_requests").select("id, document_url, cor_url")
         .eq("user_id", user.id).eq("status", "approved").order("updated_at", { ascending: false }).limit(1).maybeSingle()
     : { data: null }
-  const keepFrom = openAsk && approvedRow ? {
+  const keepFrom = (openAsk || corOnly) && approvedRow ? {
     id: approvedRow.id as string, documentUrl: (approvedRow.document_url as string | null) ?? null,
-    corUrl: (approvedRow.cor_url as string | null) ?? null, fixItems: asked,
+    corUrl: (approvedRow.cor_url as string | null) ?? null, fixItems: openAsk ? asked : ["id"],
   } : null
   const affiliation = resolvedProfile.affiliation
   const status = resolvedProfile.verification_status
@@ -110,12 +112,25 @@ export default async function VerifyPage({ searchParams }: { searchParams: Promi
               <CardContent className="space-y-3">
                 <p className="text-sm font-semibold">Your documents</p>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <MyDoc label="School I.D." url={approvedDocs?.idUrl ?? null} path={approvedDocs?.idPath ?? null} />
+                  <MyDoc label={corOnly ? "School I.D. (not added yet)" : "School I.D."} url={approvedDocs?.idUrl ?? null} path={approvedDocs?.idPath ?? null} />
                   {(approvedDocs?.corPath || affiliation === "student") && <MyDoc label="Certificate of Registration (COR)" url={approvedDocs?.corUrl ?? null} path={approvedDocs?.corPath ?? null} />}
                 </div>
                 {approvedDocs?.when && <p className="text-xs text-muted-foreground">Approved {new Date(approvedDocs.when).toLocaleDateString("en-PH", { month: "long", day: "numeric", year: "numeric" })}. Only you, the Verification Admin and shops checking an order can see them.</p>}
               </CardContent>
             </Card>
+
+            {corOnly && !openAsk && !isPendingReview && !wantsUpdate && (
+              <div role="status" className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-700 dark:bg-amber-950/30">
+                <Info className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-300" />
+                <div>
+                  <p className="font-semibold text-foreground">Verified with your COR only (no I.D. yet)</p>
+                  <p className="mt-1 text-muted-foreground">Until you add your school I.D., your COR is your proof: stores see it on your orders, and you show it (printed or on your phone) when you pick up.</p>
+                  <a href="/verify?update=1" className="mt-2 inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
+                    <ShieldCheck className="size-4" />Add my I.D.
+                  </a>
+                </div>
+              </div>
+            )}
 
             {openAsk && !isPendingReview && (
               <div id="admin-request" role="status" className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-700 dark:bg-amber-950/30">

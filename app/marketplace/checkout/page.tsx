@@ -95,6 +95,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
   const idRef = useRef<HTMLInputElement>(null)
   // Verified buyers don't upload an I.D.: the shop sees the one the Verification Admin approved
   const [verifiedBuyer, setVerifiedBuyer] = useState(false)
+  const [corOnly, setCorOnly] = useState(false)
   // Guests: an I.D. saved in Settings is attached automatically (scripts/50)
   const [savedIdPath, setSavedIdPath] = useState<string | null>(null)
   const [savedIdUrl, setSavedIdUrl] = useState<string | null>(null)
@@ -106,6 +107,12 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
       if (!user) return
       const { data } = await supabase.from("profiles").select("is_identity_verified").eq("id", user.id).maybeSingle()
       if (active) setVerifiedBuyer(!!data?.is_identity_verified)
+      if (data?.is_identity_verified) {
+        // First-years verified with the COR only (no I.D. yet): the COR is their proof
+        const { data: approved } = await supabase.from("verification_requests").select("document_url, cor_url")
+          .eq("user_id", user.id).eq("status", "approved").order("updated_at", { ascending: false }).limit(1).maybeSingle()
+        if (active) setCorOnly(!!approved && !approved.document_url && !!approved.cor_url)
+      }
       const { data: saved } = await supabase.from("profiles").select("saved_id_path").eq("id", user.id).maybeSingle() // errors before scripts/50
       const path = (saved?.saved_id_path as string | null) ?? null
       if (!active || !path) return
@@ -426,6 +433,13 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
                 <span>{profileProblem} <Link href="/marketplace/account" className="font-semibold underline">Update your profile</Link></span>
               </p>
             )}
+            {corOnly && (
+              <p className="mt-4 flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                <span>You&apos;re verified with your <strong>COR only</strong> (no I.D. yet). The shop sees your COR; bring it, printed or on your phone, when you pick up.
+                  {" "}<Link href="/verify?update=1" className="font-semibold underline">Add your I.D.</Link></span>
+              </p>
+            )}
           </section>
 
           {/* Order summary */}
@@ -491,7 +505,9 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
               {verifiedBuyer && !idFile ? (
                 <div className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-300/60 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
                   <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
-                  <p><span className="font-semibold">Your verified I.D. is shared with the shop.</span> No need to upload one again.</p>
+                  {corOnly
+                    ? <p><span className="font-semibold">Your verified COR is shared with the shop</span> (you have no I.D. on file yet). Bring your COR, printed or on your phone, when you pick up.</p>
+                    : <p><span className="font-semibold">Your verified I.D. is shared with the shop.</span> No need to upload one again.</p>}
                 </div>
               ) : (
               <div className={cn("mt-4", !verifiedBuyer && savedIdPath && !idFile && "hidden")}>

@@ -105,6 +105,12 @@ export default async function VerificationRequestPage({ params }: { params: Prom
         </div>
 
         <div className="space-y-5">
+          {!request.document_url && request.cor_url && (
+            <p className="rounded-2xl border border-amber-300/60 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+              <strong>First-year student · COR only (no I.D. yet).</strong> Check the COR: name, I.D. number, college and program. Once approved,
+              the COR is their proof on orders until they add their I.D.
+            </p>
+          )}
           <DocumentPreview label={`${isStudent ? "School I.D." : "School / employee I.D."}${previous ? (sameId ? " · same as last time" : " · new") : ""}`} url={idUrl} path={request.document_url} />
           {(isStudent || request.cor_url) && (
             <DocumentPreview label={`Certificate of Registration (COR)${previous ? (sameCor ? " · same as last time" : " · new") : ""}`} url={corUrl} path={request.cor_url} />

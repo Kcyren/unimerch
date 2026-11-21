@@ -118,7 +118,7 @@ export default async function VerificationQueuePage({ searchParams }: { searchPa
               </p>
               <p className="flex items-center gap-1 text-xs text-muted-foreground">
                 <FileText className="size-3" />
-                {[r.document_url && "I.D.", r.cor_url && "COR"].filter(Boolean).join(" + ") || "No files"} · Submitted {formatDateTime(r.created_at)}
+                {!r.document_url && r.cor_url ? "COR only (first-year, no I.D. yet)" : [r.document_url && "I.D.", r.cor_url && "COR"].filter(Boolean).join(" + ") || "No files"} · Submitted {formatDateTime(r.created_at)}
               </p>
             </div>
             <ChevronRight className="size-4 shrink-0 text-muted-foreground/50" />

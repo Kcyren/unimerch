@@ -105,6 +105,11 @@ export function VerifyForm({
   }
 
   const needsCor = affiliation === "student"
+  // First-year students often have no school I.D. yet: they may verify with the COR only, and the COR
+  // is their proof (stores see it on their orders) until they add their I.D.
+  const [firstYear, setFirstYear] = useState<boolean | null>(() => (previous && !previous.documentUrl && previous.corUrl ? true : null))
+  // …except when this request is for adding (or replacing) the I.D.
+  const idOptional = needsCor && firstYear === true && !fix.has("id")
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -123,7 +128,11 @@ export function VerifyForm({
       setError(placeError)
       return
     }
-    if (!idFile && !keepId) {
+    if (needsCor && !fix.has("id") && firstYear === null) {
+      setError("Please answer: are you a first-year student?")
+      return
+    }
+    if (!idFile && !keepId && !idOptional) {
       setError("Please attach your school / employee I.D.")
       return
     }
@@ -162,7 +171,8 @@ export function VerifyForm({
     // Kept documents reuse last time's file instead of uploading again
     const idPath = keepId ? previous!.documentUrl : idFile ? await upload("id", idFile) : null
     const corPath = !needsCor ? null : keepCor ? previous!.corUrl : corFile ? await upload("cor", corFile) : null
-    if (!idPath || (needsCor && !corPath)) {
+    // An attached I.D. must upload even when it's optional; none attached is fine only for first-years
+    if ((!idPath && (!idOptional || !!idFile)) || (needsCor && !corPath)) {
       setError(`Could not upload your documents${uploadMessage ? ` (${uploadMessage})` : ""}. Please try again.`)
       setLoading(false)
       return
@@ -174,7 +184,8 @@ export function VerifyForm({
       student_employee_id: studentId.trim(),
       department: department.trim() || null,
       course: course.trim() || null,
-      document_type: "school_id",
+      // "cor": a first-year verified with the COR only (no I.D. yet)
+      document_type: idPath ? "school_id" : "cor",
       document_url: idPath,
       cor_url: corPath,
       claimed_affiliation: affiliation,
@@ -232,7 +243,7 @@ export function VerifyForm({
         <div className="rounded-lg border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
           <p className="font-semibold">Please fix:</p>
           <ul className="mt-1 list-disc pl-5">
-            {fix.has("id") && <li>Your School / employee I.D.: upload a new photo</li>}
+            {fix.has("id") && <li>{previous?.documentUrl ? "Your School / employee I.D.: upload a new photo" : "Add your School I.D. now that you have it"}</li>}
             {fix.has("cor") && <li>Your Certificate of Registration (COR): upload a new one</li>}
             {fix.has("details") && <li>Your details: check your name, I.D. number and course</li>}
           </ul>
@@ -259,7 +270,7 @@ export function VerifyForm({
         </Select>
         <p className="text-xs text-muted-foreground">
           This determines which restricted items you can buy (e.g. faculty can buy faculty uniforms).
-          Students submit their I.D. and COR; faculty and staff submit their I.D. only.
+          Students submit their I.D. and COR (first-years without an I.D. yet: the COR only); faculty and staff submit their I.D. only.
         </p>
       </div>
 
@@ -302,8 +313,28 @@ export function VerifyForm({
       </div>
 
 
+      {needsCor && !fix.has("id") && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="text-sm font-medium">Are you a first-year student?</legend>
+          <div role="radiogroup" aria-label="First-year student" className="grid grid-cols-2 gap-2">
+            {([[true, "Yes, first year"], [false, "No"]] as const).map(([v, l]) => (
+              <button key={l} type="button" role="radio" aria-checked={firstYear === v} onClick={() => setFirstYear(v)}
+                className={`h-10 rounded-lg border text-sm font-medium transition-colors ${firstYear === v ? "border-primary bg-primary/10 text-foreground" : "border-border hover:bg-muted"}`}>
+                {l}
+              </button>
+            ))}
+          </div>
+          {idOptional && (
+            <p className="rounded-lg border border-amber-300/60 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+              No school I.D. yet? You can verify with your <strong>COR only</strong>. Until you add your I.D., your COR is your proof:
+              stores see it on your orders, and you show it (printed or on your phone) when you pick up. Add your I.D. any time from Verify.
+            </p>
+          )}
+        </fieldset>
+      )}
+
       <DocPicker
-        label={affiliation === "student" ? "School I.D." : "School / employee I.D."}
+        label={affiliation === "student" ? (idOptional ? "School I.D. (optional: add it when you get it)" : "School I.D.") : "School / employee I.D."}
         file={idFile}
         onPick={(f) => { const err = validate(f); setError(err); if (!err) setIdFile(f) }}
         onClear={() => setIdFile(null)}

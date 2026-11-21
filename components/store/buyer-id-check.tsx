@@ -128,7 +128,11 @@ export function BuyerIdCheck({
                   {info.restrictedItems.length > 0 && <><dt className="text-muted-foreground">Restricted items</dt><dd>{info.restrictedItems.join(", ")}</dd></>}
                 </dl>
 
-                {(info.verified || !info.orderIdPath) && <DocPreview label="Verified I.D." url={info.idUrl} path={info.idPath} />}
+                {info.corOnly ? (
+                  <p className="rounded-xl border border-amber-300/60 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                    <strong>First-year student, no I.D. yet.</strong> Verified with their COR only. Check the COR they show you (printed or on their phone) against the one below.
+                  </p>
+                ) : (info.verified || !info.orderIdPath) && <DocPreview label="Verified I.D." url={info.idUrl} path={info.idPath} />}
                 {info.corPath && <DocPreview label="Certificate of Registration (COR)" url={info.corUrl} path={info.corPath} />}
                 {info.orderIdPath && info.idStatus !== "rejected" && <DocPreview label="I.D. sent with this order" url={info.orderIdUrl} path={info.orderIdPath} />}
                 {info.orderCorPath && info.idStatus !== "rejected" && <DocPreview label="COR sent with this order" url={info.orderCorUrl} path={info.orderCorPath} />}
@@ -191,7 +195,7 @@ export function BuyerIdCheck({
                   <button type="button" disabled={checked}
                     onClick={() => { onChecked(); setOpen(false) }}
                     className="h-10 w-full rounded-lg bg-primary text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
-                    {checked ? "Already confirmed" : info.verified ? "I've checked the I.D. — identity matches" : "I've checked the I.D. they sent — identity matches"}
+                    {checked ? "Already confirmed" : info.corOnly ? "I've checked the COR — identity matches" : info.verified ? "I've checked the I.D. — identity matches" : "I've checked the I.D. they sent — identity matches"}
                   </button>
                 )}
               </div>

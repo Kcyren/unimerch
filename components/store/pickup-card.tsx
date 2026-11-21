@@ -137,6 +137,11 @@ export function PickupCard({ row, module, warning, onClose, onClaimed }: {
             {loadingDocs ? <Loader2 className="size-3.5 animate-spin" /> : showDocs ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
             {showDocs ? "Hide I.D. & COR" : "Show I.D. & COR"}
           </Button>
+          {showDocs && docs?.corOnly && (
+            <p className="mt-3 rounded-lg border border-amber-300/60 bg-amber-50 p-2.5 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+              <strong>First-year student, no I.D. yet.</strong> Ask for their COR (printed or on their phone) and check it against the one below.
+            </p>
+          )}
           {showDocs && docs && (
             files.length ? (
               <div className="mt-3 space-y-3">

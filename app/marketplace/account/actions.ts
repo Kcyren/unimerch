@@ -116,7 +116,8 @@ export async function saveMyProfile(input: ProfileInput, confirmReverification =
       department: row.department,
       course: row.course,
       claimed_affiliation: current?.affiliation && current.affiliation !== "external" ? current.affiliation : "student",
-      document_type: "school_id",
+      // "cor": a first-year verified with the COR only (no I.D. yet)
+      document_type: !lastApproved?.document_url && lastApproved?.cor_url ? "cor" : "school_id",
       document_url: lastApproved?.document_url ?? null,
       cor_url: lastApproved?.cor_url ?? null,
       status: "pending",
