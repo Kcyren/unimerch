@@ -12,6 +12,7 @@ import { PageHeading } from "@/components/management/dashboard-ui"
 import { BusyDays } from "@/components/store/busy-days"
 import { BatchRelease } from "@/components/store/batch-release"
 import { ProductOrders } from "@/components/store/product-orders"
+import { GcashImport } from "@/components/store/gcash-import"
 import { RefundDialog, type RefundPrefill } from "@/components/store/refund-dialog"
 import { RefundRequestsNotice } from "@/components/store/refund-requests"
 import { Button } from "@/components/ui/button"
@@ -45,6 +46,8 @@ type Order = {
   created_at: string; receipt_url: string | null; reference_number: string | null
   amount_paid: number | null; buyer_id: string
   items: OrderLine[]
+  /** GCash check against the store's GCash history (scripts/96) */
+  match_status?: "unchecked" | "matched" | "mismatch" | "not_found"; match_note?: string | null; receipt_ref?: string | null
   /** Pre-orders (scripts/29): pick-up day the buyer chose and its deadline, I.D. photo and the
    *  shop's I.D. check, and full / half online payment */
   is_preorder?: boolean; pickup_date?: string | null; pickup_deadline?: string | null
@@ -380,8 +383,10 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
         .eq("seller_id", ctx.storeId ?? "")
       return (newestFirst ? q.order("orders(created_at)", { ascending: false }) : q.order("order_id", { ascending: false })).limit(1000)
     }
+    const GCASH = ", match_status, match_note, receipt_ref" // scripts/96
     const fetchLines = async () => {
-      let result = await lines(BASIC + PREORDER, true)
+      let result = await lines(BASIC + PREORDER + GCASH, true)
+      if (result.error) result = await lines(BASIC + PREORDER, true)
       if (result.error) result = await lines(BASIC + PREORDER, false)
       if (result.error) result = await lines(BASIC, false)
       return result
@@ -479,7 +484,12 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
     setUpdating(null)
   }
 
-  function setStatus(orderId: string, status: string, refNum?: string, amountPaid?: number) {
+  async function setStatus(orderId: string, status: string, refNum?: string, amountPaid?: number) {
+    // Money safety: a GCash payment the GCash check flagged is only marked paid after the store confirms
+    const o = orders.find((x) => x.id === orderId)
+    if ((status === "paid" || status === "partially_paid") && o?.payment_method === "gcash"
+        && (o.match_status === "mismatch" || o.match_status === "not_found")
+        && !(await confirmAction(`The GCash check didn't match this payment: ${o.match_note ?? "see the receipt"} Did you check your GCash and receive the right amount?`))) return
     const update: Record<string, unknown> = { status }
     if (refNum !== undefined) update.reference_number = refNum || null
     if (amountPaid !== undefined) update.amount_paid = amountPaid
@@ -539,7 +549,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
       <PageHeading title="Orders" description="Manage incoming orders from your shop." />
       {/* The two daily counter tasks, first on the page */}
       {ctx.storeId && (
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
           <Link href={`${MODULES[ctx.module].basePath}/pickups`}
             className="flex items-center gap-3 rounded-2xl bg-primary p-4 text-primary-foreground shadow-sm transition hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
             <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-white/15"><QrCode className="size-6" aria-hidden /></span>
@@ -550,6 +560,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
           </Link>
           <BatchRelease storeId={ctx.storeId} onDone={load} />
           <ProductOrders storeId={ctx.storeId} onDone={load} />
+          <GcashImport storeId={ctx.storeId} onDone={load} />
         </div>
       )}
       {ctx.storeId && <div className="mt-4"><BusyDays storeId={ctx.storeId} card /></div>}
@@ -819,6 +830,19 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                       )}
                     </div>
                   </div>
+                </div>
+              )}
+
+              {/* GCash check (scripts/96): matched with the store's GCash history, or why it wasn't */}
+              {/* "Check it yourself" only while it is still unpaid; once the store marked it, the store has decided */}
+              {o.payment_method === "gcash" && (o.match_status === "matched" || ((o.match_status === "mismatch" || o.match_status === "not_found") && o.status === "pending")) && (
+                <div className={cn("flex items-start gap-2 border-t px-4 py-2 text-xs",
+                  o.match_status === "matched" ? "border-emerald-200 bg-emerald-50/60 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
+                    : "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200")}>
+                  {o.match_status === "matched" ? <BadgeCheck className="mt-px size-4 shrink-0" /> : <AlertTriangle className="mt-px size-4 shrink-0" />}
+                  <span>{o.match_status === "matched"
+                    ? <><span className="font-semibold">Matched with your GCash history</span>{o.receipt_ref ? ` (Ref ${o.receipt_ref})` : ""}</>
+                    : <><span className="font-semibold">Check this GCash payment yourself: </span>{o.match_note}</>}</span>
                 </div>
               )}
 

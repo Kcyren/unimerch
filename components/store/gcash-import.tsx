@@ -1,0 +1,264 @@
+"use client"
+
+import { useEffect, useState } from "react"
+import { createClient } from "@/lib/supabase/client"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Dialog } from "@/components/ui/dialog"
+import { buyerPayments, type Statement } from "@/lib/gcash-statement"
+import { peso, showDateTime } from "@/lib/gcash-receipt"
+import { AlertTriangle, CheckCircle2, FileText, HelpCircle, Loader2, Lock, Upload, Wallet } from "lucide-react"
+import { cn } from "@/lib/utils"
+
+type Account = { id: string; number: string; account_name: string | null; position: number }
+type Paid = { kind: string; orderId: string; code: string; buyer: string; amount: number; plan: string }
+type Check = { kind: string; orderId: string; code: string; buyer: string; ref: string | null; amount: number | null; reasons: string[] }
+type Unclaimed = { ref: string; at: string; amount: number; from: string | null; description: string | null }
+type Result = { paidCount: number; checkCount: number; unclaimedCount: number; paid: Paid[]; check: Check[]; unclaimed: Unclaimed[] }
+
+const CHUNK = 5000
+
+/**
+ * Orders → "Import GCash history". The seller uploads the Transaction History PDF that GCash e-mails
+ * (password: last name + last 4 digits of the GCash number). It is opened and read on this device;
+ * only the money RECEIVED (credit rows: reference, date and time, amount, sender) is sent to UniMerch.
+ * Payments that match exactly are marked paid; the rest are listed with the reason (scripts/96).
+ */
+export function GcashImport({ storeId, onDone }: { storeId: string; onDone: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [accounts, setAccounts] = useState<Account[] | null>(null)
+  const [accountId, setAccountId] = useState("")
+  const [file, setFile] = useState<File | null>(null)
+  const [password, setPassword] = useState("")
+  const [reading, setReading] = useState(false)
+  const [statement, setStatement] = useState<Statement | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [importing, setImporting] = useState(false)
+  const [result, setResult] = useState<Result | null>(null)
+  const [tab, setTab] = useState<"paid" | "check" | "unclaimed">("check")
+  /** Wrong passwords so far. The file is opened on this device only, so there is no lockout: after a
+   *  few tries the seller just gets more help. */
+  const [wrongTries, setWrongTries] = useState(0)
+
+  useEffect(() => {
+    if (!open || accounts) return
+    createClient().from("store_gcash_accounts").select("id, number, account_name, position").eq("store_id", storeId).order("position")
+      .then(({ data, error: err }) => {
+        if (err) { setAccounts([]); setError("GCash import isn’t set up yet: run scripts/96_gcash_auto_match.sql in Supabase."); return }
+        setAccounts((data ?? []) as Account[])
+        if (data?.length) setAccountId(data[0].id)
+      })
+  }, [open, accounts, storeId])
+
+  const account = accounts?.find((a) => a.id === accountId) ?? null
+  // Only money buyers sent to this GCash number; everything else in the file is ignored
+  const credits = statement && account ? buyerPayments(statement, account.number) : []
+  const ignored = statement ? statement.rows.length - credits.length : 0
+  const creditTotal = credits.reduce((s, r) => s + (r.credit ?? 0), 0)
+
+  function reset() {
+    setFile(null); setPassword(""); setStatement(null); setError(null); setResult(null)
+  }
+
+  async function read() {
+    if (!file || !account) return
+    setReading(true); setError(null); setStatement(null)
+    try {
+      const { readGcashPdf } = await import("@/lib/gcash-pdf")
+      const st = await readGcashPdf(file, password.trim())
+      // Money is only matched from a file that was read completely and correctly
+      if (st.problems.length) { setError("This file couldn’t be read exactly, so nothing was imported: " + st.problems.join(" ")); return }
+      // The file must be this account's own history
+      const transfers = st.rows.filter((r) => r.fromNumber || r.toNumber)
+      if (transfers.length && !transfers.some((r) => r.fromNumber === account.number || r.toNumber === account.number)) {
+        setError(`This history isn’t for GCash ${account.number}. Choose the account it belongs to, or upload that account’s file.`); return
+      }
+      setStatement(st)
+      setWrongTries(0)
+    } catch (e) {
+      if ((e as { kind?: string })?.kind === "wrong_password" || (e as { kind?: string })?.kind === "password") setWrongTries((n) => n + 1)
+      setError(e instanceof Error ? e.message : "This file couldn’t be opened.")
+    } finally {
+      setReading(false)
+      setPassword("") // never kept
+    }
+  }
+
+  async function runImport() {
+    if (!statement || !account) return
+    setImporting(true); setError(null)
+    const rows = credits.map((r) => ({ ref: r.ref, at: r.at, amount: r.credit, from: r.fromNumber, to: r.toNumber, description: r.description }))
+    const total: Result = { paidCount: 0, checkCount: 0, unclaimedCount: 0, paid: [], check: [], unclaimed: [] }
+    try {
+      for (let i = 0; i < Math.max(rows.length, 1); i += CHUNK) {
+        const { data, error: err } = await createClient().rpc("import_gcash_statement", {
+          p_account: account.id, p_from: statement.from, p_to: statement.to, p_rows: rows.slice(i, i + CHUNK),
+        })
+        if (err) throw new Error(err.message)
+        const r = data as Result
+        total.paidCount += r.paidCount; total.checkCount += r.checkCount; total.unclaimedCount += r.unclaimedCount
+        total.paid.push(...r.paid); total.check.push(...r.check); total.unclaimed.push(...r.unclaimed)
+      }
+      setResult(total)
+      setTab(total.checkCount ? "check" : total.paidCount ? "paid" : "unclaimed")
+      onDone()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "The import failed. Nothing was changed; try again.")
+    } finally {
+      setImporting(false)
+    }
+  }
+
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}
+        className="flex w-full items-center gap-3 rounded-2xl border-2 border-blue-300 bg-blue-50 p-4 text-left shadow-sm transition hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-primary dark:border-blue-500/40 dark:bg-blue-500/10 dark:hover:bg-blue-500/20">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white"><Wallet className="size-6" aria-hidden /></span>
+        <span className="min-w-0">
+          <span className="block text-base font-bold text-foreground">Import GCash history</span>
+          <span className="block text-xs text-muted-foreground">Upload your GCash history PDF: payments that match exactly are marked paid</span>
+        </span>
+      </button>
+
+      <Dialog open={open} onClose={() => { setOpen(false); reset() }} title="Import GCash history" size="lg"
+        description="Upload the Transaction History PDF that GCash e-mails you. Payments that match exactly are marked paid; the others are listed with the reason.">
+        <div className="space-y-4 text-sm">
+          {!result && (
+            <details className="rounded-xl border border-border bg-muted/30 p-3">
+              <summary className="flex cursor-pointer items-center gap-2 font-semibold"><HelpCircle className="size-4 text-primary" />How it works, and how to get the file</summary>
+              <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-xs leading-relaxed text-muted-foreground">
+                <li><strong className="text-foreground">Why:</strong> instead of checking hundreds of receipts one by one, UniMerch compares every GCash order with your own GCash history. Only payments that match <em>exactly</em> are marked paid.</li>
+                <li><strong className="text-foreground">Get the file:</strong> in the GCash app, open your transaction history and request a copy for the dates you need (for example, this month). GCash sends it to your e-mail as a PDF.</li>
+                <li><strong className="text-foreground">Password:</strong> the PDF is locked. Its password is your <strong>last name and the last 4 digits of your GCash number</strong>, all small letters, no spaces (e.g. <span className="font-mono">delacruz1234</span>). It is used only on this device to open the file and is never saved or sent.</li>
+                <li><strong className="text-foreground">What is read:</strong> only money a buyer <em>sent to this GCash number</em> (“Transfer from 09… to your number”, in the Credit column): reference no., date and time, amount and sender. Everything else is ignored: money you sent out (Debit), remittances, bank, ShopeePay and GSave transfers.</li>
+                <li><strong className="text-foreground">Exact match means:</strong> the same reference no. as the buyer’s receipt; the amount equals what is due (the full price, or exactly 50% for a down payment, or the balance); the same date and time; sent to this GCash number and name. Anything else is left for you to check, with the reason.</li>
+                <li>Importing the same file again is safe: payments already counted are skipped.</li>
+              </ol>
+            </details>
+          )}
+
+          {accounts === null ? <div className="flex justify-center py-4"><Loader2 className="size-5 animate-spin text-primary" /></div>
+          : accounts.length === 0 && !error ? (
+            <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">Add your GCash account first: Storefront → Edit → Payments.</p>
+          ) : !result && (
+            <div className="space-y-3">
+              <label className="block font-medium">GCash account
+                <select value={accountId} onChange={(e) => { setAccountId(e.target.value); setStatement(null) }}
+                  className="mt-1 block h-10 w-full rounded-md border border-input bg-background px-2 text-sm">
+                  {accounts.map((a) => <option key={a.id} value={a.id}>{a.number}{a.account_name ? ` · ${a.account_name}` : ""}</option>)}
+                </select>
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-border bg-card px-3 py-3 hover:bg-muted">
+                <FileText className="size-4 text-primary" />
+                <span className="min-w-0 truncate">{file ? file.name : "Choose the GCash Transaction History PDF"}</span>
+                <input type="file" accept="application/pdf,.pdf" className="sr-only" aria-label="GCash Transaction History PDF"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0] ?? null
+                    setStatement(null)
+                    if (f && f.type !== "application/pdf" && !/\.pdf$/i.test(f.name)) {
+                      setFile(null); setError("Choose a PDF file: the GCash Transaction History from your e-mail, not a screenshot or photo."); e.target.value = ""; return
+                    }
+                    setFile(f); setError(null)
+                  }} />
+              </label>
+              <label className="block font-medium">PDF password
+                <div className="relative mt-1">
+                  <Lock className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                  <Input type="password" autoComplete="off" className="pl-9" placeholder="last name + last 4 digits, e.g. delacruz1234"
+                    value={password} onChange={(e) => setPassword(e.target.value)} />
+                </div>
+              </label>
+              <Button type="button" variant="outline" className="w-full gap-2" disabled={!file || !password.trim() || !account || reading} onClick={read}>
+                {reading ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}{reading ? "Opening the file…" : "Open and read the file"}
+              </Button>
+            </div>
+          )}
+
+          {error && <p role="alert" className="flex items-start gap-2 rounded-lg bg-destructive/5 p-3 text-xs text-destructive"><AlertTriangle className="mt-px size-4 shrink-0" />{error}</p>}
+
+          {wrongTries >= 3 && !statement && !result && (
+            <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-950 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-100">
+              <p className="flex items-center gap-2 font-semibold"><HelpCircle className="size-4" />Can’t remember the password?</p>
+              <p className="mt-1">GCash sets it, not UniMerch, and you can try as many times as you need: nothing is changed and nothing is locked. It is usually:</p>
+              <ul className="mt-1.5 list-disc space-y-1 pl-5">
+                <li>your <strong>last name as registered in GCash</strong>, in small letters, without spaces, dots or dashes;</li>
+                <li>then the <strong>last 4 digits</strong> of the GCash number the file is for{account ? <> (<span className="font-mono">{account.number.slice(-4)}</span> for {account.number})</> : null}.</li>
+              </ul>
+              <p className="mt-1.5">Examples: Dela Cruz, 0917 123 4567 → <span className="font-mono">delacruz4567</span> · Santos-Reyes → <span className="font-mono">santosreyes4567</span></p>
+              <p className="mt-1.5">Still not opening? Open the GCash e-mail again (the password rule is written there), or request a new copy of the history in the GCash app. Meanwhile you can still mark payments by hand on the Orders page.</p>
+            </div>
+          )}
+
+          {statement && !result && (
+            <div className="rounded-xl border border-emerald-300 bg-emerald-50/60 p-3 dark:border-emerald-500/40 dark:bg-emerald-500/10">
+              <p className="flex items-center gap-2 font-semibold"><CheckCircle2 className="size-4 text-emerald-700" />File read completely; every balance adds up</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {statement.from} to {statement.to} · {statement.rows.length} transactions · <span className="font-medium text-foreground">{credits.length} payment{credits.length === 1 ? "" : "s"} from buyers ({peso(creditTotal)})</span>{ignored > 0 ? ` · ${ignored} other transaction${ignored === 1 ? "" : "s"} ignored (money sent out, remittances…)` : ""}
+              </p>
+              <Button type="button" className="mt-3 w-full gap-2" disabled={importing || credits.length === 0} onClick={runImport}>
+                {importing ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
+                {importing ? "Checking every payment…" : `Check ${credits.length} payment${credits.length === 1 ? "" : "s"} against your orders`}
+              </Button>
+            </div>
+          )}
+
+          {result && (
+            <div className="space-y-3">
+              <div role="tablist" aria-label="Import results" className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-muted/40 p-1">
+                {([["paid", "Paid automatically", result.paidCount], ["check", "Needs checking", result.checkCount], ["unclaimed", "No order", result.unclaimedCount]] as const).map(([k, l, n]) => (
+                  <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+                    className={cn("rounded-lg px-2 py-2 text-xs font-medium", tab === k ? "bg-card shadow-sm" : "text-muted-foreground hover:bg-card/60")}>
+                    {l} <span className={cn("ml-1 rounded-full px-1.5 tabular-nums", k === "check" && n ? "bg-amber-500 text-white" : "bg-muted")}>{n}</span>
+                  </button>
+                ))}
+              </div>
+
+              {tab === "paid" && (
+                <ul className="divide-y divide-border rounded-xl border border-border">
+                  {result.paid.length === 0 && <li className="p-3 text-xs text-muted-foreground">No payment matched exactly.</li>}
+                  {result.paid.map((p) => (
+                    <li key={`${p.kind}-${p.orderId}`} className="flex items-center justify-between gap-2 p-3">
+                      <span className="min-w-0"><span className="font-semibold">#{p.code}</span> · {p.buyer}<span className="block text-xs text-muted-foreground">{p.plan}</span></span>
+                      <span className="flex items-center gap-1 font-semibold tabular-nums text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="size-4" />{peso(p.amount)}</span>
+                    </li>
+                  ))}
+                  {result.paidCount > result.paid.length && <li className="p-3 text-xs text-muted-foreground">…and {result.paidCount - result.paid.length} more.</li>}
+                </ul>
+              )}
+              {tab === "check" && (
+                <ul className="divide-y divide-border rounded-xl border border-amber-300 dark:border-amber-500/40">
+                  {result.check.length === 0 && <li className="p-3 text-xs text-muted-foreground">Nothing to check.</li>}
+                  {result.check.map((c) => (
+                    <li key={`${c.kind}-${c.orderId}`} className="p-3">
+                      <p className="flex flex-wrap items-baseline justify-between gap-2">
+                        <span><span className="font-semibold">#{c.code}</span> · {c.buyer}{c.kind === "payment" ? " · balance payment" : ""}</span>
+                        <span className="text-xs text-muted-foreground">{c.ref ? `Ref ${c.ref}` : "no reference"}{c.amount != null ? ` · ${peso(c.amount)}` : ""}</span>
+                      </p>
+                      <ul className="mt-1 space-y-0.5 text-xs text-amber-900 dark:text-amber-200">
+                        {c.reasons.map((r) => <li key={r} className="flex items-start gap-1.5"><AlertTriangle className="mt-px size-3.5 shrink-0" />{r}</li>)}
+                      </ul>
+                    </li>
+                  ))}
+                  {result.check.length > 0 && <li className="p-3 text-xs text-muted-foreground">These stay unpaid. Open the order (search its number on the Orders page), look at the receipt and your GCash, then mark it yourself.</li>}
+                </ul>
+              )}
+              {tab === "unclaimed" && (
+                <ul className="divide-y divide-border rounded-xl border border-border">
+                  {result.unclaimed.length === 0 && <li className="p-3 text-xs text-muted-foreground">All money received belongs to an order.</li>}
+                  {result.unclaimed.map((u) => (
+                    <li key={u.ref} className="flex items-center justify-between gap-2 p-3">
+                      <span className="min-w-0 text-xs"><span className="font-mono">Ref {u.ref}</span> · {showDateTime(u.at)}<span className="block truncate text-muted-foreground">{u.description}</span></span>
+                      <span className="font-semibold tabular-nums">{peso(Number(u.amount))}</span>
+                    </li>
+                  ))}
+                  {result.unclaimed.length > 0 && <li className="p-3 text-xs text-muted-foreground">Money you received that no order claims (for example a buyer who didn’t upload the receipt, or money not for the shop).</li>}
+                </ul>
+              )}
+              <Button type="button" variant="outline" className="w-full" onClick={reset}>Import another file</Button>
+            </div>
+          )}
+        </div>
+      </Dialog>
+    </>
+  )
+}

@@ -13,10 +13,12 @@ const STORE: Tip[] = [
   { title: "One main button per order", text: "On Orders, the big button on the right is the next step (for example Picked Up · Complete). Refund and Cancel are the small buttons beside it." },
   { title: "Pick-ups at the counter", text: "Open Pick-ups to scan the buyer's QR, check their I.D. and hand over. Download the list to work offline when the signal is weak." },
   { title: "Products, Refunds and Reviews", text: "Products has tabs (Live, Pending review, Draft…). Refunds keeps every request and refund. Reviews shows each product's rating; reply to buyers there." },
+  { title: "GCash payments in one go", text: "On Orders, tap Import GCash history and upload the PDF GCash e-mails you. Payments that match exactly are marked paid; the rest are listed with the reason. Add your GCash accounts (with the registered name) in Storefront → Edit → Payments." },
 ]
 const TIPS: Record<TourRole, Tip[]> = {
   buyer: [
     { title: "Welcome to UniMerch", text: "Buy campus merch and uniforms from SorSU stores. Every order is picked up on campus, so there's no shipping." },
+    { title: "Paying by GCash", text: "Send the exact amount shown, to the number shown, then upload the GCash receipt screenshot. Nothing to type: the amount and Ref No. are read from it, and the store confirms it from its GCash history." },
     { title: "Choose your pick-up day", text: "When your order is ready, open it in My Orders, choose a day, and show the pick-up QR with your school I.D." },
     { title: "Can't come?", text: "Use Request reschedule on the order, or Pasalo to let a friend pick it up for you with a PIN." },
     { title: "Rate, or ask for a refund", text: "After pick-up you can rate items with photos. Not happy? Ask for a refund within 7 days, before you rate." },

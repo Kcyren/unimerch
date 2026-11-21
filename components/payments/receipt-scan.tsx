@@ -1,0 +1,87 @@
+"use client"
+
+import { useEffect, useRef, useState } from "react"
+import { scanReceipt } from "@/lib/receipt-ocr"
+import { receiptProblems, peso, showDateTime, type ReceiptFields } from "@/lib/gcash-receipt"
+import { AlertTriangle, CheckCircle2, Loader2, ScanText } from "lucide-react"
+
+export type ScannedReceipt = ReceiptFields
+
+/**
+ * Reads the uploaded GCash receipt on the buyer's phone (nothing to type) and shows what was read
+ * next to what is due. A receipt that doesn't fit can still be sent: the store checks it by hand,
+ * and it is never marked paid automatically. The store's GCash history always decides.
+ */
+export function ReceiptScan({ file, expected, onScanned }: {
+  file: File | null
+  /** Due now and the account shown to the buyer */
+  expected: { amount: number; number: string | null; name: string | null }
+  onScanned: (fields: ScannedReceipt | null, scanning: boolean) => void
+}) {
+  const [state, setState] = useState<{ status: "idle" | "scanning" | "done" | "failed"; fields?: ScannedReceipt }>({ status: "idle" })
+
+  // The latest callback, so a new receipt is read once (not again whenever the parent re-renders)
+  const report = useRef(onScanned)
+  useEffect(() => { report.current = onScanned })
+
+  useEffect(() => {
+    let cancelled = false
+    void Promise.resolve().then(async () => {
+      if (cancelled) return
+      if (!file) { setState({ status: "idle" }); report.current(null, false); return }
+      setState({ status: "scanning" })
+      report.current(null, true)
+      try {
+        const { text: _t, ...fields } = await scanReceipt(file)
+        if (!cancelled) { setState({ status: "done", fields }); report.current(fields, false) }
+      } catch {
+        if (!cancelled) { setState({ status: "failed" }); report.current({ amount: null, ref: null, paidAt: null, toNumber: null, toName: null }, false) }
+      }
+    })
+    return () => { cancelled = true }
+  }, [file])
+
+  if (state.status === "idle") return null
+  if (state.status === "scanning") {
+    return (
+      <p role="status" className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 p-3 text-sm">
+        <Loader2 className="size-4 animate-spin text-primary" />Reading your receipt…
+      </p>
+    )
+  }
+
+  const f = state.fields
+  const problems = f ? receiptProblems(f, expected) : ["The receipt couldn’t be read."]
+  const ok = problems.length === 0
+  const row = (label: string, value: string | null) => (
+    <div className="flex justify-between gap-3 py-1">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className={value ? "text-right font-medium tabular-nums" : "text-right italic text-muted-foreground"}>{value ?? "couldn’t read"}</dd>
+    </div>
+  )
+
+  return (
+    <div className={ok ? "rounded-lg border border-emerald-300 bg-emerald-50/60 p-3 dark:border-emerald-500/40 dark:bg-emerald-500/10" : "rounded-lg border border-amber-300 bg-amber-50 p-3 dark:border-amber-500/40 dark:bg-amber-500/10"}>
+      <p className="flex items-center gap-2 text-sm font-semibold">
+        <ScanText className="size-4" aria-hidden />What we read from your receipt
+      </p>
+      <dl className="mt-2 divide-y divide-border/60 text-sm">
+        {row("Amount", f?.amount != null ? peso(f.amount) : null)}
+        {row("Reference no.", f?.ref ? f.ref.replace(/^(\d{4})(\d{3})(\d+)$/, "$1 $2 $3") : null)}
+        {row("Date and time", f?.paidAt ? showDateTime(f.paidAt) : null)}
+        {row("Sent to", f?.toNumber ?? null)}
+        {row("Receiver", f?.toName ?? null)}
+      </dl>
+      {ok ? (
+        <p className="mt-2 flex items-start gap-2 text-xs text-emerald-800 dark:text-emerald-300">
+          <CheckCircle2 className="mt-px size-4 shrink-0" />It matches the {peso(expected.amount)} due and the store’s GCash. The store confirms it from its GCash history.
+        </p>
+      ) : (
+        <div className="mt-2 space-y-1 text-xs text-amber-900 dark:text-amber-200" role="alert">
+          {problems.map((p) => <p key={p} className="flex items-start gap-2"><AlertTriangle className="mt-px size-3.5 shrink-0" />{p}</p>)}
+          <p className="pt-1">Upload a clearer screenshot of the GCash receipt, or send it as it is: the store will check it by hand, so it won’t be confirmed automatically.</p>
+        </div>
+      )}
+    </div>
+  )
+}

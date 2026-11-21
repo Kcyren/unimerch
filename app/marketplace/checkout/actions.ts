@@ -32,6 +32,10 @@ async function submitOrderImpl(args: {
   /** Pre-orders: the buyer's uploaded I.D. (preorder-ids bucket) and, paying online, full or half now */
   idPath?: string
   paymentPlan?: "full" | "half"
+  /** GCash (scripts/96): what the receipt screenshot says, read on the buyer's phone, and the account
+   *  the buyer was shown. These are only claims: the store's GCash history decides, and the database
+   *  works out by itself whether they fit what is due. */
+  receipt?: { accountId?: string | null; ref?: string | null; amount?: number | null; paidAt?: string | null; toNumber?: string | null; toName?: string | null }
 }) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -203,6 +207,17 @@ async function submitOrderImpl(args: {
   if (storesError) ({ data: stores } = await loadStores("id, pickup_location, pickup_notes"))
   const storeById = new Map((stores ?? []).map((st) => [st.id, st]))
 
+  // GCash receipt fields (scripts/96), cleaned up; place_orders writes only columns that exist
+  const r = args.paymentMethod === "gcash" ? args.receipt : undefined
+  const receiptFields = r ? {
+    gcash_account_id: typeof r.accountId === "string" && /^[0-9a-f-]{36}$/i.test(r.accountId) ? r.accountId : null,
+    receipt_ref: typeof r.ref === "string" && /^\d{10,16}$/.test(r.ref) ? r.ref : null,
+    receipt_amount: typeof r.amount === "number" && Number.isFinite(r.amount) && r.amount > 0 ? Math.round(r.amount * 100) / 100 : null,
+    receipt_paid_at: typeof r.paidAt === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(r.paidAt) ? `${r.paidAt}:00+08:00` : null,
+    receipt_to_number: typeof r.toNumber === "string" && /^09\d{9}$/.test(r.toNumber) ? r.toNumber : null,
+    receipt_to_name: typeof r.toName === "string" ? r.toName.slice(0, 80) : null,
+  } : {}
+
   // One step (scripts/86): every store's order and all its items are saved together, or nothing is
   const orderRow = (storeId: string, storeItems: typeof orderItems) => {
     const store = storeById.get(storeId)
@@ -211,6 +226,7 @@ async function submitOrderImpl(args: {
       total: storeItems.reduce((sum, item) => sum + item.unit_price * item.quantity, 0),
       payment_method: args.paymentMethod, receipt_url: args.receiptUrl ?? null,
       pickup_location: store?.pickup_location ?? null, pickup_notes: store?.pickup_notes ?? null,
+      ...receiptFields,
     }
     return preOrder
       ? { ...row, is_preorder: true, payment_plan: preOrder.plan, buyer_id_path: preOrder.idPath, id_status: preOrder.idPath ? "pending" : "approved" }

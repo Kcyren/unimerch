@@ -1,0 +1,293 @@
+// GCash Transaction History reader and GCash receipt reader.
+// The fixtures come from a real GCash PDF and real receipts, with numbers, names and references replaced.
+const assert = require("node:assert/strict")
+const fs = require("node:fs")
+const path = require("node:path")
+const test = require("node:test")
+const vm = require("node:vm")
+const ts = require("typescript")
+
+function load(file) {
+  const source = fs.readFileSync(path.join(__dirname, "..", "lib", file), "utf8")
+  const context = { exports: {}, Math, Number, String, Map, Set, Array, Object, RegExp, JSON }
+  vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, context)
+  return context.exports
+}
+const st = load("gcash-statement.ts")
+const rc = load("gcash-receipt.ts")
+const items = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "gcash-statement-items.json"), "utf8"))
+const STORE = "09170000001"
+
+test("the GCash history is read completely and every check passes", () => {
+  const s = st.parseStatementItems(items)
+  assert.equal(s.problems.length, 0, s.problems.join(" | "))
+  assert.equal(s.from, "2026-11-14")
+  assert.equal(s.to, "2026-11-20")
+  assert.equal(s.rows.length, 19)
+  assert.equal(s.startBalance, 0.47)
+  assert.equal(s.endBalance, 80.63)
+  assert.equal(s.totalDebit, 18076.61)
+  assert.equal(s.totalCredit, 18156.77)
+})
+
+test("money a buyer sends the store is a CREDIT row with both numbers", () => {
+  const s = st.parseStatementItems(items)
+  const row = s.rows.find((r) => r.ref === "0047000000019")
+  assert.equal(row.at, "2026-11-20T17:53")
+  assert.equal(row.credit, 80)
+  assert.equal(row.debit, null)
+  assert.equal(row.balance, 80.63)
+  assert.equal(row.toNumber, STORE)
+  assert.match(row.fromNumber, /^09\d{9}$/)
+})
+
+test("money the store sends out is DEBIT and is not counted as received", () => {
+  const s = st.parseStatementItems(items)
+  const out = s.rows.find((r) => r.ref === "7047000000014")
+  assert.equal(out.debit, 1081)
+  assert.equal(out.credit, null)
+  assert.equal(out.fromNumber, STORE)
+  const credits = st.creditRows(s)
+  assert.ok(credits.every((r) => r.credit > 0))
+  assert.ok(!credits.some((r) => r.ref === "7047000000014"))
+})
+
+test("a description on two lines is joined, and its row keeps its own amounts", () => {
+  const s = st.parseStatementItems(items)
+  const row = s.rows.find((r) => r.description.startsWith("Payment to Google, Merchant Transaction Number: G0") && r.debit === 1100)
+  assert.ok(row, "the wrapped Google row")
+  assert.equal(row.balance, 1081.63)
+  const shopee = s.rows.find((r) => r.description.startsWith("Received GCash from ShopeePay"))
+  assert.match(shopee.description, /invno:/)
+  assert.equal(shopee.credit, 2500)
+})
+
+test("a misread amount is caught by the balance and totals check", () => {
+  const broken = items.map((i) => (i.str === "80.00" ? { ...i, str: "800.00" } : i))
+  const s = st.parseStatementItems(broken)
+  assert.ok(s.problems.length > 0)
+})
+
+test("numbers are written the same way however they appear", () => {
+  assert.equal(st.normalizeNumber("+63 917 000 0001"), STORE)
+  assert.equal(st.normalizeNumber("0917-000-0001"), STORE)
+  assert.equal(st.normalizeNumber("9170000001"), STORE)
+  assert.equal(st.normalizeNumber("12345"), null)
+  assert.equal(st.toLocalIso("2026-11-15 12:45 PM"), "2026-11-15T12:45")
+  assert.equal(st.toLocalIso("2026-11-16 12:28 AM"), "2026-11-16T00:28")
+})
+
+// OCR output of real receipts (as tesseract reads them: the masked dots become letters, ₱ becomes £ or 4)
+const RECEIPT_TO_STORE = `MAeooA SAeA T.
++63 917 000 0001
+Sent via GCash
+Amount 80.00
+Total Amount Sent £80.00
+Ref No. 0047 000 000019 Nov 20, 2026 5:53 PM
+La a 000 0000000000000 0 0`
+const RECEIPT_ELSEWHERE = `[ or ]
+RAeel H.
++63 918 000 0004
+Sent via GCash
+Amount 1,081.00
+Total Amount Sent 4 1 ,081 .00
+Ref No. 7047 000 000014
+Nov 17, 2026 5:52 PM
+a2 0 0 0 0 00 40 0040000000040 460060060 46`
+const FULL_SCREENSHOT = `=
+RAeel H.
++63 918 000 0004
+Amount 3,149.00
+Total Amount Sent 3,1 49.00
+Ref No. 7047 000 000010
+Nov 17, 2026 9:49 AM
+(® :]
+4 #2
+oa oR`
+
+test("a receipt is read: amount, reference, date and time, number, masked name", () => {
+  const f = rc.parseReceiptText(RECEIPT_TO_STORE)
+  assert.equal(f.amount, 80)
+  assert.equal(f.ref, "0047000000019")
+  assert.equal(f.paidAt, "2026-11-20T17:53")
+  assert.equal(f.toNumber, STORE)
+  assert.equal(f.toName, "MAeooA SAeA T.")
+  assert.equal(rc.missingFields(f).length, 0)
+})
+
+test("a full phone screenshot with an ad below is read the same way", () => {
+  const f = rc.parseReceiptText(FULL_SCREENSHOT)
+  assert.equal(f.amount, 3149)
+  assert.equal(f.ref, "7047000000010")
+  assert.equal(f.paidAt, "2026-11-17T09:49")
+  assert.equal(f.toName, "RAeel H.")
+})
+
+test("the receipt's reference and time are exactly the ones in the store's GCash history", () => {
+  const s = st.parseStatementItems(items)
+  const f = rc.parseReceiptText(RECEIPT_TO_STORE)
+  const row = st.creditRows(s).find((r) => r.ref === f.ref)
+  assert.ok(row)
+  assert.equal(row.at, f.paidAt)
+  assert.equal(row.credit, f.amount)
+  assert.equal(row.toNumber, f.toNumber)
+})
+
+test("the masked name is checked by its first two letters and last-name initial", () => {
+  assert.equal(rc.maskedNameFits("MAeooA SAeA T.", "Maria Sana Torres"), true)
+  assert.equal(rc.maskedNameFits("CYeooE JASET.", "Cyrene Jane Teodocio"), true)
+  assert.equal(rc.maskedNameFits("RAeel H.", "Maria Sana Torres"), false)
+  assert.equal(rc.maskedNameFits(null, "Maria Sana Torres"), false)
+})
+
+test("a receipt sent elsewhere, for the wrong amount, or unreadable is flagged with the reason", () => {
+  const store = { amount: 80, number: STORE, name: "Maria Sana Torres" }
+  assert.equal(rc.receiptProblems(rc.parseReceiptText(RECEIPT_TO_STORE), store).length, 0)
+
+  const elsewhere = rc.receiptProblems(rc.parseReceiptText(RECEIPT_ELSEWHERE), store)
+  assert.ok(elsewhere.some((p) => p.includes("₱1,081.00") && p.includes("₱80.00")))
+  assert.ok(elsewhere.some((p) => p.includes("09180000004")))
+  assert.ok(elsewhere.some((p) => p.includes("RAeel H.")))
+
+  const half = rc.receiptProblems(rc.parseReceiptText(RECEIPT_TO_STORE), { ...store, amount: 40 })
+  assert.ok(half.some((p) => p.includes("₱40.00 is due")))
+
+  const blank = rc.receiptProblems(rc.parseReceiptText("a blurry photo"), store)
+  assert.match(blank[0], /Couldn’t read the amount, reference no\./)
+})
+
+test("dates are shown the way GCash shows them", () => {
+  assert.equal(rc.showDateTime("2026-11-20T17:53"), "Nov 20, 2026 5:53 PM")
+  assert.equal(rc.showDateTime("2026-11-17T00:05"), "Nov 17, 2026 12:05 AM")
+})
+
+// ── The money rules (scripts/96 applies the same rules in the database) ─────────────────────────
+const mt = load("gcash-match.ts")
+const ACCOUNT = { number: STORE, name: "Maria Sana Torres" }
+const receiptFor = (ref, amount, paidAt = "2026-11-20T17:53") => ({ ref, amount, paidAt, toNumber: STORE, toName: "MAeooA SAeA T." })
+const rowFor = (ref, amount, at = "2026-11-20T17:53") => ({ ref, at, amount })
+
+test("FULL payment of ₱250: a buyer who sent ₱50 is never marked paid", () => {
+  const why = mt.matchProblems(rowFor("0047000000019", 50), receiptFor("0047000000019", 50), ACCOUNT, 250, "full")
+  assert.ok(why.length > 0)
+  assert.match(why[0], /^Short by ₱200\.00: GCash received ₱50\.00, but the full payment is ₱250\.00\./)
+})
+
+test("a screenshot edited to show ₱250 doesn't help: the store's GCash history decides", () => {
+  const why = mt.matchProblems(rowFor("0047000000019", 50), receiptFor("0047000000019", 250), ACCOUNT, 250, "full")
+  assert.ok(why.some((w) => w.startsWith("Short by ₱200.00")))
+  assert.ok(why.some((w) => w.includes("The receipt shows ₱250.00, but GCash shows ₱50.00")))
+})
+
+test("FULL payment sent exactly is marked paid", () => {
+  assert.equal(mt.matchProblems(rowFor("0047000000019", 250), receiptFor("0047000000019", 250), ACCOUNT, 250, "full").length, 0)
+})
+
+test("50% down payment: exactly half is accepted, anything else is not", () => {
+  assert.equal(mt.dueFor(250, "half"), 125)
+  assert.equal(mt.dueFor(255.55, "half"), 127.78)
+  assert.equal(mt.matchProblems(rowFor("1", 125), receiptFor("1", 125), ACCOUNT, 250, "half").length, 0)
+  assert.match(mt.matchProblems(rowFor("1", 100), receiptFor("1", 100), ACCOUNT, 250, "half")[0], /^Short by ₱25\.00: .* the 50% down payment is ₱125\.00/)
+  // Paying the full ₱250 when the buyer chose 50% is more than due: the store decides
+  assert.match(mt.matchProblems(rowFor("1", 250), receiptFor("1", 250), ACCOUNT, 250, "half")[0], /^₱125\.00 more than due/)
+})
+
+test("balance payment: exactly what is still owed", () => {
+  assert.equal(mt.dueFor(250, "balance", 125), 125)
+  assert.equal(mt.matchProblems(rowFor("2", 125), receiptFor("2", 125), ACCOUNT, 250, "balance", 125).length, 0)
+  assert.match(mt.matchProblems(rowFor("2", 120), receiptFor("2", 120), ACCOUNT, 250, "balance", 125)[0], /^Short by ₱5\.00/)
+})
+
+test("one centavo off is still off", () => {
+  assert.match(mt.amountProblems(249.99, 250, "full payment")[0], /^Short by ₱0\.01/)
+  assert.match(mt.amountProblems(250.01, 250, "full payment")[0], /^₱0\.01 more than due/)
+  assert.equal(mt.amountProblems(250.0, 250, "full payment").length, 0)
+})
+
+test("an order whose total is ₱0 or unknown is never marked paid automatically", () => {
+  assert.match(mt.amountProblems(50, 0, "full payment")[0], /₱0\.00 or unknown/)
+  assert.match(mt.amountProblems(50, null, "full payment")[0], /₱0\.00 or unknown/)
+})
+
+test("right amount but wrong time, wrong number, wrong name, or unreadable receipt: not marked paid", () => {
+  const ok = receiptFor("3", 250)
+  assert.ok(mt.matchProblems(rowFor("3", 250, "2026-11-20T17:54"), ok, ACCOUNT, 250, "full").some((w) => w.includes("time")))
+  assert.ok(mt.matchProblems(rowFor("3", 250), { ...ok, toNumber: "09180000004" }, ACCOUNT, 250, "full").some((w) => w.includes("09180000004")))
+  assert.ok(mt.matchProblems(rowFor("3", 250), { ...ok, toName: "RAeel H." }, ACCOUNT, 250, "full").some((w) => w.includes("RAeel H.")))
+  assert.match(mt.matchProblems(rowFor("3", 250), { ...ok, ref: null }, ACCOUNT, 250, "full")[0], /couldn’t be read/)
+  assert.match(mt.matchProblems(null, ok, ACCOUNT, 250, "full")[0], /isn’t in this GCash history/)
+})
+
+test("anything unreadable on the receipt, or an account without its registered name, is never auto-paid", () => {
+  const ok = receiptFor("4", 250)
+  const row = rowFor("4", 250)
+  assert.equal(mt.matchProblems(row, ok, ACCOUNT, 250, "full").length, 0)
+  assert.ok(mt.matchProblems(row, { ...ok, amount: null }, ACCOUNT, 250, "full").some((w) => w.includes("amount on the receipt couldn’t be read")))
+  assert.ok(mt.matchProblems(row, { ...ok, paidAt: null }, ACCOUNT, 250, "full").some((w) => w.includes("date and time")))
+  assert.ok(mt.matchProblems(row, { ...ok, toNumber: null }, ACCOUNT, 250, "full").some((w) => w.includes("number on the receipt")))
+  assert.ok(mt.matchProblems(row, { ...ok, toName: null }, ACCOUNT, 250, "full").some((w) => w.includes("name on the receipt")))
+  assert.ok(mt.matchProblems(row, ok, { ...ACCOUNT, name: null }, 250, "full").some((w) => w.includes("no registered name")))
+})
+
+test("a different day at the same time is not the same payment", () => {
+  const why = mt.matchProblems(rowFor("5", 250, "2026-11-21T17:53"), receiptFor("5", 250, "2026-11-20T17:53"), ACCOUNT, 250, "full")
+  assert.ok(why.some((w) => w.includes("time")))
+})
+
+// ── Debit and credit with the SAME amount (real file: ₱1,500 received, then ₱1,500 sent out) ──
+test("the same amount as Credit and as Debit is told apart by its column", () => {
+  const s = st.parseStatementItems(items)
+  const in1 = s.rows.find((r) => r.at === "2026-11-18T17:05"), out1 = s.rows.find((r) => r.at === "2026-11-18T19:33")
+  const in2 = s.rows.find((r) => r.at === "2026-11-20T14:49"), out2 = s.rows.find((r) => r.at === "2026-11-20T14:51")
+  assert.equal(in1.credit, 1500); assert.equal(in1.debit, null)
+  assert.equal(out1.debit, 1500); assert.equal(out1.credit, null)
+  assert.equal(in2.credit, 1500); assert.equal(in2.debit, null)
+  assert.equal(out2.debit, 1500); assert.equal(out2.credit, null)
+  const refs = st.creditRows(s).map((r) => r.ref)
+  assert.ok(refs.includes(in1.ref) && refs.includes(in2.ref))
+  assert.ok(!refs.includes(out1.ref) && !refs.includes(out2.ref), "money sent out is never counted as received")
+})
+
+test("a Debit amount read in the Credit column is caught: the balances stop adding up and nothing is imported", () => {
+  // Move the ₱1,500 sent out on Nov 18 7:33 PM into the Credit column, as if it were misread
+  const y = items.find((i) => i.str === "2026-11-18 07:33 PM").y
+  const shifted = items.map((i) => (i.str === "1500.00" && Math.abs(i.y - y) < 1 && i.right < 450 ? { ...i, x: i.x + 51.6, right: i.right + 51.6 } : i))
+  const s = st.parseStatementItems(shifted)
+  assert.equal(s.rows.find((r) => r.at === "2026-11-18T19:33").credit, 1500) // the misreading happened…
+  assert.ok(s.problems.length > 0, "…and the check refuses the file")
+  assert.ok(s.problems.some((p) => /doesn’t add up|add up to/.test(p)))
+})
+
+test("a Credit amount read in the Debit column is caught too", () => {
+  const y = items.find((i) => i.str === "2026-11-18 05:05 PM").y
+  const shifted = items.map((i) => (i.str === "1500.00" && Math.abs(i.y - y) < 1 && i.right > 480 && i.right < 500 ? { ...i, x: i.x - 51.6, right: i.right - 51.6 } : i))
+  const s = st.parseStatementItems(shifted)
+  assert.equal(s.rows.find((r) => r.at === "2026-11-18T17:05").debit, 1500)
+  assert.ok(s.problems.length > 0)
+})
+
+test("money the store sent out names the store's number as the SENDER, never as the receiver", () => {
+  const s = st.parseStatementItems(items)
+  for (const r of s.rows) {
+    if (r.debit && r.fromNumber) assert.equal(r.fromNumber, STORE, `${r.ref}: money out is sent from the store`)
+    if (r.credit && r.toNumber) assert.equal(r.toNumber, STORE, `${r.ref}: money in is sent to the store`)
+  }
+})
+
+test("only money a buyer sent TO the store is read: no debits, remittances, ShopeePay or GSave", () => {
+  const s = st.parseStatementItems(items)
+  const pays = st.buyerPayments(s, STORE)
+  assert.ok(pays.length > 0)
+  for (const r of pays) {
+    assert.ok(r.credit > 0 && !r.debit, `${r.ref} is a credit`)
+    assert.equal(r.toNumber, STORE)
+    assert.notEqual(r.fromNumber, STORE)
+    assert.match(r.description, /^Transfer from 0\d{10} to 0\d{10}$/)
+  }
+  const descs = pays.map((r) => r.description).join(" | ")
+  assert.doesNotMatch(descs, /Remittance|ShopeePay|GSave|MariBank|Payment to/)
+  // The ₱1,500 sent out on Nov 18 and Nov 20 (debits with the same amount as credits) are not there
+  assert.ok(!pays.some((r) => r.at === "2026-11-18T19:33" || r.at === "2026-11-20T14:51"))
+  // Another account's number reads nothing from this file
+  assert.equal(st.buyerPayments(s, "09189999999").length, 0)
+})

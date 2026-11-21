@@ -19,6 +19,8 @@ import { compressImage } from "@/lib/image-compress"
 import { BannerPlacer } from "@/components/store/banner-placer"
 import { CENTER } from "@/lib/image-position"
 import { confirmAction } from "@/components/ui/confirm"
+import { GcashAccounts } from "@/components/store/gcash-accounts"
+import { DayLoadHint } from "@/components/store/day-load-hint"
 
 type ShopProfile = {
   org_name: string; description: string; gcash_number: string
@@ -70,6 +72,8 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
   const [penaltyAvailable, setPenaltyAvailable] = useState(true)
   const [downpaymentAvailable, setDownpaymentAvailable] = useState(true)
   const [capAvailable, setCapAvailable] = useState(true)
+  /** scripts/96 run: GCash accounts are saved in their own panel, not with "Save changes" */
+  const [accountsAvailable, setAccountsAvailable] = useState<boolean | null>(null)
 
   useEffect(() => {
     if (!storeId) return
@@ -145,9 +149,13 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
     setError(null)
     // Section 8 — QR upload logic: mark the e-wallet QR active once any QR image is on file.
     const qrStatus = shop.gcash_qr_url ? "active" : "inactive"
-    const { logo_url, banner_url, theme: shopTheme, pickup_location, pickup_notes, store_hours, claim_window_days, preorder_penalty, preorder_downpayment, daily_pickup_cap, ...rest } = shop
+    const { logo_url, banner_url, theme: shopTheme, pickup_location, pickup_notes, store_hours, claim_window_days, preorder_penalty, preorder_downpayment, daily_pickup_cap, gcash_number, gcash_qr_url, ...rest } = shop
+    // With GCash accounts (scripts/96) the number, QR and QR status are kept by the accounts panel:
+    // saving the storefront must not overwrite them with what was loaded before
+    const legacyGcash = accountsAvailable === false
     const payload = {
       ...rest,
+      ...(legacyGcash ? { gcash_number, gcash_qr_url, qr_status: qrStatus, qr_updated_at: new Date().toISOString() } : {}),
       ...(brandingAvailable ? { logo_url, banner_url, theme: shopTheme ?? DEFAULT_THEME } : {}),
       ...(pickupAvailable ? { pickup_location: pickup_location?.trim() || null, pickup_notes: pickup_notes?.trim() || null } : {}),
       ...(hoursAvailable ? { store_hours: store_hours?.trim() || null, claim_window_days: Math.min(7, Math.max(3, Math.round(Number(claim_window_days) || 7))) } : {}),
@@ -155,8 +163,6 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
       ...(downpaymentAvailable ? { preorder_downpayment: preorder_downpayment === 50 ? 50 : preorder_downpayment === 0 ? 0 : 100 } : {}),
       ...(capAvailable ? { daily_pickup_cap: daily_pickup_cap && Number(daily_pickup_cap) > 0 ? Math.min(5000, Math.round(Number(daily_pickup_cap))) : null } : {}),
       org_name: shop.org_name.trim(),
-      qr_status: qrStatus,
-      qr_updated_at: new Date().toISOString(),
     }
     const { error: saveErr } = await createClient().from("seller_profiles").update(payload).eq("id", storeId)
     if (saveErr) { setError(saveErr.message); setSaving(false); return }
@@ -312,7 +318,8 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
                     <Label htmlFor="daily_pickup_cap">Pick-ups per day (limit)</Label>
                     <Input id="daily_pickup_cap" type="number" min={1} max={5000} placeholder="No limit" disabled={!capAvailable} className="mt-1.5 w-28"
                       value={shop.daily_pickup_cap ?? ""} onChange={(e) => set({ daily_pickup_cap: e.target.value === "" ? null : Number(e.target.value) })} />
-                    <Hint>{capAvailable ? "Optional. When a day is full, buyers choose another day, so the counter isn't crowded." : "Run scripts/74_pickup_qr.sql to turn this on."}</Hint>
+                    <Hint>{capAvailable ? "Optional. When a day is full, buyers choose another day, so the counter isn't crowded. Different hours or limits on different dates? Use Pick-ups → Pick-up sessions." : "Run scripts/74_pickup_qr.sql to turn this on."}</Hint>
+                    {capAvailable && storeId && <DayLoadHint storeId={storeId} limit={shop.daily_pickup_cap ? Number(shop.daily_pickup_cap) : null} />}
                   </div>
                   <div>
                     <Label htmlFor="preorder_penalty">Unclaimed pre-order penalty (₱)</Label>
@@ -345,19 +352,23 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
             </Section>
 
             {/* ── Payments ── */}
-            <Section id="payments" icon={Wallet} title="Payments" description="How buyers pay you online. Add your GCash QR code so buyers can pay online; walk-in cash is always available.">
-              <div className="grid gap-5 md:grid-cols-2">
-                <div className="space-y-4 rounded-xl border border-border p-4">
-                  <h3 className="flex items-center gap-2 text-sm font-semibold"><QrCode className="size-4 text-gold" />GCash</h3>
-                  <div>
-                    <Label htmlFor="gcash_number">GCash number</Label>
-                    <Input id="gcash_number" inputMode="numeric" className="mt-1.5" placeholder="09XXXXXXXXX"
-                      value={shop.gcash_number ?? ""} onChange={(e) => set({ gcash_number: e.target.value })} />
+            <Section id="payments" icon={Wallet} title="Payments" description="How buyers pay you online. Add your GCash account so buyers can pay online; walk-in cash is always available.">
+              {/* scripts/96: up to 3 GCash accounts, saved one by one. Before it runs, the old single field is used */}
+              {storeId && <GcashAccounts storeId={storeId} onAvailable={setAccountsAvailable} />}
+              {accountsAvailable === false && (
+                <div className="grid gap-5 md:grid-cols-2">
+                  <div className="space-y-4 rounded-xl border border-border p-4">
+                    <h3 className="flex items-center gap-2 text-sm font-semibold"><QrCode className="size-4 text-gold" />GCash</h3>
+                    <div>
+                      <Label htmlFor="gcash_number">GCash number</Label>
+                      <Input id="gcash_number" inputMode="numeric" className="mt-1.5" placeholder="09XXXXXXXXX"
+                        value={shop.gcash_number ?? ""} onChange={(e) => set({ gcash_number: e.target.value })} />
+                    </div>
+                    <ImageField label="GCash QR code" url={shop.gcash_qr_url ?? null} kind="gcash" shape="qr"
+                      uploading={uploading} onUpload={upload} onRemove={() => set({ gcash_qr_url: null })} />
                   </div>
-                  <ImageField label="GCash QR code" url={shop.gcash_qr_url ?? null} kind="gcash" shape="qr"
-                    uploading={uploading} onUpload={upload} onRemove={() => set({ gcash_qr_url: null })} />
                 </div>
-</div>
+              )}
             </Section>
           </div>
         )}

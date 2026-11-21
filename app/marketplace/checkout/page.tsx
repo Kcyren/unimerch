@@ -34,6 +34,8 @@ import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
 import { unwrap } from "@/lib/action-result"
 import { collegeLabel, describeAllowed, programLabel } from "@/lib/campus-catalog"
 import { uploadPaymentReceipt } from "@/lib/payment-receipt"
+import { ReceiptScan, type ScannedReceipt } from "@/components/payments/receipt-scan"
+import { gcashMask } from "@/components/store/gcash-accounts"
 import { StorePickupRules } from "@/components/orders/pickup-rules"
 import { copySavedIdForStore, idPhotoError, idPhotoUrl, saveIdToProfile, uploadIdForStore } from "@/lib/preorder-id"
 
@@ -127,6 +129,11 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
     : buyer.account_status === "suspended" || buyer.account_status === "banned" ? "Your account is restricted and can't place orders."
     : validateFullName(buyer.full_name) ?? (!buyer.contact ? "Add your contact number so the seller can reach you." : null)
   const [sellerQrs, setSellerQrs] = useState<{ sellerId: string; orgName: string; qrUrl: string }[]>([])
+  /** The store's GCash account to pay into (scripts/96: up to 3, moved on near the monthly limit) */
+  const [gcashAccount, setGcashAccount] = useState<{ id: string; account_name: string | null; number: string; qr_url: string } | null>(null)
+  /** What was read from the receipt screenshot (the buyer types nothing) */
+  const [scanned, setScanned] = useState<ScannedReceipt | null>(null)
+  const [scanning, setScanning] = useState(false)
 
   useEffect(() => {
     const supabase = createClient()
@@ -220,6 +227,20 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
   const halfNow = hasPreOrder && payOnline && paymentPlan === "half"
   const dueNow = halfNow ? Math.round(subtotal * 50) / 100 : subtotal
 
+  // Which GCash account to pay into: the first one still under 90% of its monthly limit (scripts/96).
+  // Before that script runs, the store's single QR (sellerQrs) is used.
+  const gcashStore = items.find((i) => i.sellerId)?.sellerId ?? null
+  useEffect(() => {
+    if (payment !== "gcash" || !gcashStore || dueNow <= 0) return
+    let cancelled = false
+    createClient().rpc("checkout_gcash_account", { p_store: gcashStore, p_amount: dueNow }).then(({ data, error }) => {
+      if (cancelled) return
+      const row = !error && Array.isArray(data) ? (data[0] as { id: string; account_name: string | null; number: string; qr_url: string } | undefined) : undefined
+      setGcashAccount(row ?? null)
+    })
+    return () => { cancelled = true }
+  }, [payment, gcashStore, dueNow])
+
   function handleReceiptChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
@@ -228,7 +249,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
   }
 
   async function handlePlaceOrder() {
-    if (payment === "gcash" && !receipt) return
+    if (payment === "gcash" && (!receipt || scanning)) return
     if (items.length === 0 || shopCount > 1 || !preOrderReady || penaltyShops.length > 0) return
     setSubmitting(true)
     setOrderError(null)
@@ -252,7 +273,8 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
       if (payment === "gcash" && receipt) {
         receiptUrl = await uploadPaymentReceipt(createClient(), receipt)
       }
-      const { orderIds } = unwrap(await submitOrder({ items: items.map((i) => ({ id: i.id, sellerId: i.sellerId, name: i.name, seller: i.seller, price: i.price, image: i.image, quantity: i.quantity, variant: i.variant, variantId: i.variantId })), paymentMethod: payment, receiptUrl, total: subtotal, ...(hasPreOrder ? { idPath, paymentPlan: payOnline ? paymentPlan : undefined } : {}) }))
+      const { orderIds } = unwrap(await submitOrder({ items: items.map((i) => ({ id: i.id, sellerId: i.sellerId, name: i.name, seller: i.seller, price: i.price, image: i.image, quantity: i.quantity, variant: i.variant, variantId: i.variantId })), paymentMethod: payment, receiptUrl, total: subtotal, ...(hasPreOrder ? { idPath, paymentPlan: payOnline ? paymentPlan : undefined } : {}),
+        ...(payment === "gcash" ? { receipt: { accountId: gcashAccount?.id ?? null, ...(scanned ?? {}) } } : {}) }))
       setPlaced(true)
       if (buyMode) clearBuyNowItem()
       else removeItems(items.map(lineKey))
@@ -606,7 +628,17 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
 
               {/* Seller QR — hidden unless the seller's e-wallet QR is active (Section 8) */}
               <div className="mt-4 flex flex-col items-center gap-3">
-                {sellerQrs.length > 0 ? (
+                {gcashAccount ? (
+                  <div className="flex flex-col items-center gap-2">
+                    <div className="relative size-44 overflow-hidden rounded-2xl border border-border bg-muted/40">
+                      <Image src={gcashAccount.qr_url} alt={`GCash QR of ${gcashAccount.number}`} fill className="object-contain" sizes="176px" unoptimized />
+                    </div>
+                    <p className="text-center text-xs text-muted-foreground">
+                      Pay to <span className="font-mono font-semibold text-foreground">{gcashAccount.number}</span>
+                      {gcashAccount.account_name && <> · <span className="font-mono">{gcashMask(gcashAccount.account_name)}</span></>}
+                    </p>
+                  </div>
+                ) : sellerQrs.length > 0 ? (
                   sellerQrs.map((s) => (
                     <div key={s.sellerId} className="flex flex-col items-center gap-2">
                       <div className="relative size-44 overflow-hidden rounded-2xl border border-border bg-muted/40">
@@ -632,10 +664,10 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
               <ol className="mt-5 space-y-2">
                 {[
                   "Open GCash on your phone",
-                  'Tap "Pay QR" and scan the code above',
-                  `Enter exactly ₱${dueNow.toLocaleString()}${halfNow ? " (half of your pre-order)" : ""}`,
-                  "Take a screenshot of the confirmation",
-                  "Upload your receipt below",
+                  gcashAccount ? `Scan the QR code above, or send to ${gcashAccount.number}` : 'Tap "Pay QR" and scan the code above',
+                  `Send exactly ₱${dueNow.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${halfNow ? " (half of your pre-order)" : ""}: not more, not less`,
+                  "Take a screenshot of the GCash receipt (the screen with the Ref No.)",
+                  "Upload it below. Nothing to type: we read the amount, Ref No., date and time from it",
                 ].map((step, i) => (
                   <li key={i} className="flex items-start gap-2.5 text-sm text-muted-foreground">
                     <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold text-primary">{i + 1}</span>
@@ -678,6 +710,14 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
                   </button>
                 )}
               </div>
+
+              {receipt && (
+                <div className="mt-3">
+                  <ReceiptScan file={receipt}
+                    expected={{ amount: dueNow, number: gcashAccount?.number ?? null, name: gcashAccount?.account_name ?? null }}
+                    onScanned={(fields, busy) => { setScanned(fields); setScanning(busy) }} />
+                </div>
+              )}
 
               {!receipt && (
                 <div className="mt-3 flex items-start gap-2 rounded-lg bg-destructive/5 p-3 text-xs text-destructive">
@@ -735,9 +775,9 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
                 onClick={handlePlaceOrder}
                 size="lg"
                 className="mt-5 w-full gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
-                disabled={submitting || !!profileProblem || (payment === "gcash" && !receipt) || !preOrderReady}
+                disabled={submitting || !!profileProblem || (payment === "gcash" && (!receipt || scanning)) || !preOrderReady}
               >
-                {submitting ? <><Loader2 className="size-4 animate-spin" /> Placing Order...</> : <>{hasPreOrder ? "Pre-Order" : payment === "gcash" ? "Mark as Paid & Place Order" : "Place Order"}<ChevronRight className="size-4" /></>}
+                {submitting ? <><Loader2 className="size-4 animate-spin" /> Placing Order...</> : <>{hasPreOrder ? "Pre-Order" : payment === "gcash" ? "Send Receipt & Place Order" : "Place Order"}<ChevronRight className="size-4" /></>}
               </Button>
 
               <p className="mt-3 text-center text-[11px] text-muted-foreground">
@@ -757,7 +797,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
           </div>
           <Button
             onClick={handlePlaceOrder}
-            disabled={submitting || !!profileProblem || (payment === "gcash" && !receipt) || !preOrderReady}
+            disabled={submitting || !!profileProblem || (payment === "gcash" && (!receipt || scanning)) || !preOrderReady}
             className="rounded-full bg-gold px-6 font-semibold text-primary hover:bg-gold/80"
           >
             {submitting ? <Loader2 className="size-4 animate-spin" /> : hasPreOrder ? "Pre-Order" : payment === "gcash" ? "Pay & Order" : "Place Order"}

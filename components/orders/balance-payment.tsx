@@ -6,7 +6,7 @@ import { Banknote, CheckCircle2, Clock, Loader2, QrCode, Upload, XCircle } from 
 import { createClient } from "@/lib/supabase/client"
 import { uploadPaymentReceipt } from "@/lib/payment-receipt"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { ReceiptScan, type ScannedReceipt } from "@/components/payments/receipt-scan"
 import { cn } from "@/lib/utils"
 
 const peso = (n: number) => `₱${n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -28,25 +28,32 @@ export function BalancePayment({ orderId, storeId, total, paid, status, pickupLo
   const balance = Math.max(0, total - paid)
   const [payments, setPayments] = useState<Payment[] | null>(null)
   const [qr, setQr] = useState<string | null>(null)
+  /** The GCash account to pay into (scripts/96); null = the store's single QR from before */
+  const [account, setAccount] = useState<{ id: string; account_name: string | null; number: string } | null>(null)
   const [method, setMethod] = useState<"gcash" | "cash">("gcash")
   const [file, setFile] = useState<File | null>(null)
-  const [reference, setReference] = useState("")
+  const [scanned, setScanned] = useState<ScannedReceipt | null>(null)
+  const [scanning, setScanning] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [unavailable, setUnavailable] = useState(false)
 
   const load = useCallback(async () => {
     const supabase = createClient()
-    const [pays, store] = await Promise.all([
+    const left = Math.max(0, total - paid)
+    const [pays, acc, store] = await Promise.all([
       supabase.from("order_payments").select("id, amount, status, review_note, created_at").eq("order_id", orderId).order("created_at", { ascending: false }),
+      storeId && left > 0 ? supabase.rpc("checkout_gcash_account", { p_store: storeId, p_amount: left }) : Promise.resolve({ data: null, error: null }),
       storeId ? supabase.from("seller_profiles").select("gcash_qr_url, qr_status").eq("id", storeId).maybeSingle() : Promise.resolve({ data: null }),
     ])
     if (pays.error) { setUnavailable(true); setPayments([]) } else setPayments((pays.data ?? []) as Payment[])
+    const a = !acc.error && Array.isArray(acc.data) ? (acc.data[0] as { id: string; account_name: string | null; number: string; qr_url: string } | undefined) : undefined
     const s = store.data as { gcash_qr_url: string | null; qr_status: string | null } | null
-    const url = s?.qr_status === "active" ? s.gcash_qr_url : null
+    const url = a?.qr_url ?? (s?.qr_status === "active" ? s.gcash_qr_url : null)
+    setAccount(a ? { id: a.id, account_name: a.account_name, number: a.number } : null)
     setQr(url)
     if (!url) setMethod("cash")
-  }, [orderId, storeId])
+  }, [orderId, storeId, total, paid])
   useEffect(() => { void Promise.resolve().then(load) }, [load])
 
   if (balance <= 0 || !["partially_paid", "ready_for_pickup", "paid"].includes(status)) return null
@@ -55,13 +62,19 @@ export function BalancePayment({ orderId, storeId, total, paid, status, pickupLo
 
   async function send() {
     if (!file) { setError("Upload a screenshot of your GCash receipt."); return }
+    if (scanning) return
     setBusy(true); setError(null)
     try {
       const supabase = createClient()
       const url = await uploadPaymentReceipt(supabase, file)
-      const { error: err } = await supabase.rpc("submit_balance_payment", { p_order: orderId, p_receipt_url: url, p_reference: reference })
+      // What the receipt says goes with it; the database decides whether it fits the balance (scripts/96)
+      const receipt = { accountId: account?.id ?? null, ...(scanned ?? {}) }
+      let { error: err } = await supabase.rpc("submit_balance_payment", { p_order: orderId, p_receipt_url: url, p_reference: scanned?.ref ?? null, p_receipt: receipt })
+      if (err && (err.code === "PGRST202" || /p_receipt/.test(err.message))) {
+        ;({ error: err } = await supabase.rpc("submit_balance_payment", { p_order: orderId, p_receipt_url: url, p_reference: scanned?.ref ?? null }))
+      }
       if (err) throw new Error(err.message)
-      setFile(null); setReference("")
+      setFile(null); setScanned(null)
       await load()
       router.refresh()
     } catch (e) {
@@ -110,15 +123,19 @@ export function BalancePayment({ orderId, storeId, total, paid, status, pickupLo
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={qr} alt="The shop's GCash QR code" className="mx-auto w-40 rounded-xl border border-border bg-white p-2" />
               <div className="space-y-3 text-sm">
-                <p className="text-xs text-muted-foreground">1. Scan the QR and send exactly <span className="font-semibold text-foreground">{peso(balance)}</span>.<br />2. Upload the receipt screenshot below.</p>
+                <p className="text-xs text-muted-foreground">
+                  1. Scan the QR{account ? <> or send to <span className="font-mono font-semibold text-foreground">{account.number}</span></> : null} and send exactly <span className="font-semibold text-foreground">{peso(balance)}</span>: not more, not less.<br />
+                  2. Upload the GCash receipt screenshot (the screen with the Ref No.). Nothing to type.
+                </p>
                 <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-border bg-card px-3 py-2.5 text-xs hover:bg-muted">
                   <Upload className="size-4 text-primary" />
                   <span className="min-w-0 truncate">{file ? file.name : "Upload receipt screenshot"}</span>
                   <input type="file" accept="image/*" className="sr-only" aria-label="GCash receipt" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
                 </label>
-                <Input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="GCash reference number (optional)" aria-label="GCash reference number" />
+                <ReceiptScan file={file} expected={{ amount: balance, number: account?.number ?? null, name: account?.account_name ?? null }}
+                  onScanned={(fields, isBusy) => { setScanned(fields); setScanning(isBusy) }} />
                 {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-                <Button type="button" onClick={send} disabled={busy || !file} className="w-full gap-1.5">
+                <Button type="button" onClick={send} disabled={busy || !file || scanning} className="w-full gap-1.5">
                   {busy ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}Send {peso(balance)} payment
                 </Button>
               </div>

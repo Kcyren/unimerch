@@ -1,7 +1,8 @@
 "use client"
 
 import { startTransition, useCallback, useEffect, useState } from "react"
-import { CalendarPlus, Clock, Loader2, MapPin, Users, X } from "lucide-react"
+import { CalendarPlus, Clock, Loader2, MapPin, Pencil, Users, X } from "lucide-react"
+import { EditSession, WeeklyPattern, confirmUnusual } from "@/components/store/pickup-schedule"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { InfoTip } from "@/components/ui/info-tip"
@@ -31,6 +32,7 @@ export function NewSessionForm({ storeId, defaultPlace, defaultCapacity = 50, on
   const [error, setError] = useState<string | null>(null)
 
   async function save() {
+    if (!(await confirmUnusual(starts, ends, Number(capacity) || 0))) return
     setBusy(true); setError(null)
     const { data, error: err } = await createClient().rpc("save_pickup_session", {
       p_store: storeId, p_day: day, p_starts: starts, p_ends: ends, p_location: place, p_capacity: Number(capacity) || 0,
@@ -83,6 +85,7 @@ export function NewSessionForm({ storeId, defaultPlace, defaultCapacity = 50, on
 export function PickupSessions({ storeId, onChanged }: { storeId: string; onChanged?: () => void }) {
   const [sessions, setSessions] = useState<PickupSession[] | null | undefined>(undefined)
   const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState<string | null>(null)
   const [place, setPlace] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -109,6 +112,8 @@ export function PickupSessions({ storeId, onChanged }: { storeId: string; onChan
         <h2 className="flex items-center gap-1 font-serif text-base font-semibold">Pick-up sessions <InfoTip text={SESSIONS_HELP} label="What is a pick-up session?" /></h2>
         {!adding && <Button type="button" size="sm" variant="outline" onClick={() => setAdding(true)} className="gap-1"><CalendarPlus className="size-3.5" />Add session</Button>}
       </div>
+      <p className="mt-1 text-xs text-muted-foreground">Each date can have its own hours, place and limit. Use the weekly pattern for your usual days, then change or add any date below.</p>
+      <WeeklyPattern storeId={storeId} defaultPlace={place} onCreated={() => { load(); onChanged?.() }} />
       {adding && <div className="mt-3"><NewSessionForm storeId={storeId} defaultPlace={place} onSaved={() => { setAdding(false); load(); onChanged?.() }} onCancel={() => setAdding(false)} /></div>}
       {sessions === undefined ? <div className="flex justify-center py-4"><Loader2 className="size-5 animate-spin text-primary" /></div>
         : sessions.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">No sessions yet. Without sessions, buyers choose any free day.</p>
@@ -123,15 +128,19 @@ export function PickupSessions({ storeId, onChanged }: { storeId: string; onChan
                       <p className="flex items-center gap-1.5 font-semibold"><Clock className="size-3.5 text-primary" />{sessionWhen(s)}</p>
                       {s.location && <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><MapPin className="size-3" />{s.location}</p>}
                     </div>
-                    <button type="button" onClick={() => cancel(s)} aria-label={`Cancel session ${sessionWhen(s)}`} className="rounded-full p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><X className="size-4" /></button>
+                    <span className="flex gap-1">
+                      <button type="button" onClick={() => setEditing(editing === s.id ? null : s.id)} aria-label={`Change session ${sessionWhen(s)}`} aria-expanded={editing === s.id} className="rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground"><Pencil className="size-4" /></button>
+                      <button type="button" onClick={() => cancel(s)} aria-label={`Cancel session ${sessionWhen(s)}`} className="rounded-full p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><X className="size-4" /></button>
+                    </span>
                   </div>
                   <div className="mt-2 flex items-center gap-2 text-xs">
                     <Users className="size-3.5 text-muted-foreground" aria-hidden />
                     <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={s.booked} aria-valuemin={0} aria-valuemax={s.capacity} aria-label="Booked seats">
                       <div className={cn("h-full rounded-full", pct >= 100 ? "bg-destructive" : pct >= 80 ? "bg-amber-500" : "bg-emerald-600")} style={{ width: `${pct}%` }} />
                     </div>
-                    <span className="shrink-0 font-semibold">{s.booked} / {s.capacity} booked</span>
+                    <span className="shrink-0 font-semibold">{s.booked} / {s.capacity} booked{s.booked > s.capacity ? " (over the limit: they keep their time; nobody new can book)" : ""}</span>
                   </div>
+                  {editing === s.id && <EditSession session={s} others={sessions} onDone={() => { setEditing(null); load(); onChanged?.() }} />}
                 </li>
               )
             })}
