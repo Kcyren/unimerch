@@ -43,12 +43,13 @@ function colorRows(rows: DesignGroup["rows"]) {
   return [...map.values()]
 }
 /**
- * View only (BAO): one row per variant — what it is (color, size / option), then its exact price,
- * then how many are in stock. The color's photo shows on its first row.
+ * One row per variant: what it is (color, size / option), its exact price, how many are in stock,
+ * and (stores) its own action at the end. The color's photo shows on its first row. BAO: view only.
  */
-function VariantTable({ rows, noStock, lowAt }: { rows: DesignGroup["rows"]; noStock: boolean; lowAt: number }) {
+function VariantTable({ rows, noStock, lowAt, action }: { rows: DesignGroup["rows"]; noStock: boolean; lowAt: number; action?: (s: StockSize) => ReactNode }) {
   const money = (n: number) => `₱${n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   const showColor = rows.some((r) => r.color)
+  const showPrice = rows.some((r) => r.price != null)
   const ordered = colorRows(rows).flatMap((c) => c.rows)
   return (
     <table className="w-full min-w-[22rem] text-left text-sm">
@@ -56,15 +57,16 @@ function VariantTable({ rows, noStock, lowAt }: { rows: DesignGroup["rows"]; noS
         <tr className="border-b border-border text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
           {showColor && <th className="py-1.5 pr-3 font-medium">Color</th>}
           <th className="py-1.5 pr-3 font-medium">Size / option</th>
-          <th className="py-1.5 pr-3 text-right font-medium">Price</th>
-          <th className="py-1.5 text-right font-medium">Stock</th>
+          {showPrice && <th className="py-1.5 pr-3 text-right font-medium">Price</th>}
+          <th className={cn("py-1.5 text-right font-medium", action && "pr-3")}>Stock</th>
+          {action && <th className="py-1.5 text-right font-medium"><span className="sr-only">Action</span></th>}
         </tr>
       </thead>
       <tbody>
         {ordered.map((r, i) => {
           const first = i === 0 || ordered[i - 1].color !== r.color
           return (
-            <tr key={r.id} className={cn("border-border/60", first && "border-t")}>
+            <tr key={r.id} className={cn("border-t", first ? "border-border" : "border-border/40")}>
               {showColor && (
                 <td className="py-1.5 pr-3">
                   {first && <span className="flex items-center gap-2">
@@ -74,11 +76,12 @@ function VariantTable({ rows, noStock, lowAt }: { rows: DesignGroup["rows"]; noS
                 </td>
               )}
               <td className="py-1.5 pr-3">{r.size || r.name || "—"}</td>
-              <td className="py-1.5 pr-3 text-right font-semibold tabular-nums">{r.price != null ? money(r.price) : "—"}</td>
-              <td className={cn("py-1.5 text-right tabular-nums",
+              {showPrice && <td className="py-1.5 pr-3 text-right font-semibold tabular-nums">{r.price != null ? money(r.price) : "—"}</td>}
+              <td className={cn("py-1.5 text-right tabular-nums", action && "pr-3",
                 noStock ? "text-muted-foreground" : r.stock === 0 ? "font-semibold text-destructive" : r.stock <= lowAt ? "font-semibold text-amber-600 dark:text-amber-400" : "")}>
                 {noStock ? "No stock yet" : r.stock === 0 ? "Out of stock" : r.stock.toLocaleString()}
               </td>
+              {action && <td className="py-1 text-right"><span className="inline-flex justify-end">{action(r)}</span></td>}
             </tr>
           )
         })}
@@ -213,41 +216,7 @@ export function StockList({ items, action, productAction, empty = "No products y
                   <p className="pt-2 text-[11px] text-muted-foreground">Royalty: {p.royalty}% of every unit sold of this design, at the price it sold for. Stock is counted per color and size; the design total is their sum.</p>
                 )}
                 <div className="mt-2 overflow-x-auto">
-                  {!action ? <VariantTable rows={g.rows} noStock={!!p.noStockLabel} lowAt={lowAt} /> : (() => {
-                    const colors = colorRows(g.rows)
-                    const sizes = [...new Set(g.rows.map((r) => r.size))]
-                    const cols = { gridTemplateColumns: `10.5rem repeat(${sizes.length}, 13rem)` }
-                    return (
-                      <div className="w-max min-w-full divide-y divide-border">
-                        <div className="grid items-center gap-2 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground" style={cols}>
-                          <span>Color</span>{sizes.map((z) => <span key={z} className="px-2">{z || "—"}</span>)}
-                        </div>
-                        {colors.map((c) => (
-                          <div key={c.color} className="grid items-center gap-2 py-2" style={cols}>
-                            <div className="flex items-center gap-2">
-                              <span className="flex size-8 shrink-0 items-center justify-center">{c.image && <ProductThumb src={c.image} alt="" size="xs" />}</span>
-                              <div className="min-w-0">
-                                <p className="truncate text-sm font-semibold">{c.color || "—"}</p>
-                                {!p.noStockLabel && <p className="text-[11px] tabular-nums text-muted-foreground">{c.total} total</p>}
-                              </div>
-                            </div>
-                            {sizes.map((z) => {
-                              const s = c.rows.find((r) => r.size === z)
-                              if (!s) return <span key={z} className="text-center text-muted-foreground/40">—</span>
-                              // Pre-orders and interest checks have no stock by design: not "Out"
-                              const tone = p.noStockLabel ? "text-muted-foreground" : s.stock === 0 ? "font-semibold text-destructive" : s.stock <= lowAt ? "font-semibold text-amber-600 dark:text-amber-400" : "font-medium"
-                              return (
-                                <div key={z} className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-border px-2 py-1">
-                                  <span className={cn("min-w-8 text-sm tabular-nums", tone)}>{p.noStockLabel ? "—" : s.stock === 0 ? "Out" : s.stock}</span>
-                                  {action?.(p, s)}
-                                </div>
-                              )
-                            })}
-                          </div>
-                        ))}
-                      </div>
-                    )
-                  })()}
+                  <VariantTable rows={g.rows} noStock={!!p.noStockLabel} lowAt={lowAt} action={action ? (s) => action(p, s) : undefined} />
                 </div>
               </div>
             </details>

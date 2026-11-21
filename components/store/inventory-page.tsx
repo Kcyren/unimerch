@@ -90,7 +90,7 @@ export async function InventoryPage({ ctx, view, filter, q }: { ctx: DashboardCt
       id: p.id, name: p.name, image: p.image_url, stock: p.stock, noStockLabel: noStockLabel(p), watch: forSale(p), royalty: (p as { royalty_percentage?: number | null }).royalty_percentage ?? null,
       subtitle: <><span>{p.category}</span>{p.status !== "approved" && <span className="capitalize">· {p.status}</span>}
         {p.supply_office_collab && <span className="inline-flex items-center gap-1 text-amber-800 dark:text-gold"><Handshake className="size-3" />Collaboration</span>}</>,
-      sizes: (variantsByProduct.get(p.id) ?? []).map((v: { id: string; name: string; stock: number; sku: string | null; options?: Record<string, string> | null; imageUrl?: string | null }) => ({ id: v.id, name: v.name, stock: v.stock, sku: v.sku, options: v.options ?? null, image: v.imageUrl ?? null })),
+      sizes: (variantsByProduct.get(p.id) ?? []).map((v: { id: string; name: string; stock: number; sku: string | null; options?: Record<string, string> | null; imageUrl?: string | null; price?: number | null }) => ({ id: v.id, name: v.name, stock: v.stock, sku: v.sku, options: v.options ?? null, image: v.imageUrl ?? null, price: v.price ?? null })),
     }))
   const collabById = new Map(products.map((p) => [p.id, !!p.supply_office_collab]))
   const filterHref = (f?: string) => `${base}?${new URLSearchParams({ ...(f ? { filter: f } : {}), ...(q ? { q } : {}) })}`
