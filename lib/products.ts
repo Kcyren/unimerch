@@ -35,6 +35,8 @@ export type ProductFilters = {
   ids?: string[]
   /** Only products sold at least this many times (Best sellers) */
   minSold?: number
+  /** Only restricted products (the ones a signed-in viewer is allowed to see; the database decides) */
+  restricted?: boolean
 }
 
 type Row = { id: string; name: string; price: number; image_url: string | null; badge: string; stock: number; seller_id: string; rating_avg?: number; rating_count?: number; sold_count?: number; price_max?: number | null; sell_until?: string | null }
@@ -80,6 +82,7 @@ export async function findProducts(supabase: Supabase, f: ProductFilters): Promi
     if (f.maxPrice != null) q = q.lte("price", f.maxPrice)
     if (f.inStock) q = q.gt("stock", 0)
     if (f.badge) q = q.eq("badge", f.badge)
+    if (f.restricted) q = q.eq("is_restricted", true)
     if (f.ids) q = q.in("id", f.ids.length ? f.ids : ["00000000-0000-0000-0000-000000000000"])
     if (extended && f.minSold) q = q.gte("sold_count", f.minSold)
     if (sellerScope) q = q.in("seller_id", sellerScope)

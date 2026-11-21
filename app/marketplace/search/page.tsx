@@ -9,7 +9,7 @@ import { storefrontHref } from "@/lib/storefront-theme"
 import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
 import { STORE_CAMPUSES, collegeLabel, collegesFor, effectiveCampus, isCollegeCode } from "@/lib/campus-catalog"
 import { SORTS, cleanTerm, type SortKey } from "@/lib/products"
-import { findShopCategories, findShopProducts } from "@/lib/public-data"
+import { findShopCategories, findShopProductsFor } from "@/lib/public-data"
 
 type Params = { q?: string; category?: string; min?: string; max?: string; campus?: string; college?: string; rating?: string; sort?: string; stock?: string }
 
@@ -49,7 +49,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   }
 
   const [products, categories, storeRes, myCampusLate] = await Promise.all([
-    findShopProducts(filters),
+    findShopProductsFor(filters),
     findShopCategories(),
     term
       ? supabase.from("seller_profiles").select("id, org_name, category, logo_url, rating, rating_count").ilike("org_name", `%${term}%`).eq("status", "active").limit(12)

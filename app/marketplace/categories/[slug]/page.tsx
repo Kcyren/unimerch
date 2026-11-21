@@ -1,5 +1,5 @@
 import { ProductCard } from "@/components/marketplace/product-card"
-import { findShopProducts } from "@/lib/public-data"
+import { findShopProductsFor } from "@/lib/public-data"
 import { BackLink } from "@/components/navigation/history-nav"
 
 const CATEGORY_LABELS: Record<string, string | null> = {
@@ -23,7 +23,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
   const label = slug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
 
   // Capped like search, so a big catalogue doesn't load every product at once
-  const products = await findShopProducts({
+  const products = await findShopProductsFor({
     category: dbCategory ?? undefined,
     inStock: true,
     limit: 120,

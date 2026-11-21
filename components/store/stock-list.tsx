@@ -42,6 +42,51 @@ function colorRows(rows: DesignGroup["rows"]) {
   }
   return [...map.values()]
 }
+/**
+ * View only (BAO): one row per variant — what it is (color, size / option), then its exact price,
+ * then how many are in stock. The color's photo shows on its first row.
+ */
+function VariantTable({ rows, noStock, lowAt }: { rows: DesignGroup["rows"]; noStock: boolean; lowAt: number }) {
+  const money = (n: number) => `₱${n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  const showColor = rows.some((r) => r.color)
+  const ordered = colorRows(rows).flatMap((c) => c.rows)
+  return (
+    <table className="w-full min-w-[22rem] text-left text-sm">
+      <thead>
+        <tr className="border-b border-border text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          {showColor && <th className="py-1.5 pr-3 font-medium">Color</th>}
+          <th className="py-1.5 pr-3 font-medium">Size / option</th>
+          <th className="py-1.5 pr-3 text-right font-medium">Price</th>
+          <th className="py-1.5 text-right font-medium">Stock</th>
+        </tr>
+      </thead>
+      <tbody>
+        {ordered.map((r, i) => {
+          const first = i === 0 || ordered[i - 1].color !== r.color
+          return (
+            <tr key={r.id} className={cn("border-border/60", first && "border-t")}>
+              {showColor && (
+                <td className="py-1.5 pr-3">
+                  {first && <span className="flex items-center gap-2">
+                    {r.image ? <ProductThumb src={r.image} alt="" size="xs" /> : <span className="size-8" />}
+                    <span className="font-semibold">{r.color || "—"}</span>
+                  </span>}
+                </td>
+              )}
+              <td className="py-1.5 pr-3">{r.size || r.name || "—"}</td>
+              <td className="py-1.5 pr-3 text-right font-semibold tabular-nums">{r.price != null ? money(r.price) : "—"}</td>
+              <td className={cn("py-1.5 text-right tabular-nums",
+                noStock ? "text-muted-foreground" : r.stock === 0 ? "font-semibold text-destructive" : r.stock <= lowAt ? "font-semibold text-amber-600 dark:text-amber-400" : "")}>
+                {noStock ? "No stock yet" : r.stock === 0 ? "Out of stock" : r.stock.toLocaleString()}
+              </td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
+}
+
 export type StockItem = {
   id: string; name: string; image: string | null; subtitle?: ReactNode; royalty?: number | null; stock: number; sizes: StockSize[]
   /** Where the name links to (e.g. BAO's product page) */
@@ -168,10 +213,10 @@ export function StockList({ items, action, productAction, empty = "No products y
                   <p className="pt-2 text-[11px] text-muted-foreground">Royalty: {p.royalty}% of every unit sold of this design, at the price it sold for. Stock is counted per color and size; the design total is their sum.</p>
                 )}
                 <div className="mt-2 overflow-x-auto">
-                  {(() => {
+                  {!action ? <VariantTable rows={g.rows} noStock={!!p.noStockLabel} lowAt={lowAt} /> : (() => {
                     const colors = colorRows(g.rows)
                     const sizes = [...new Set(g.rows.map((r) => r.size))]
-                    const cols = { gridTemplateColumns: `10.5rem repeat(${sizes.length}, ${action ? "13rem" : "8rem"})` }
+                    const cols = { gridTemplateColumns: `10.5rem repeat(${sizes.length}, 13rem)` }
                     return (
                       <div className="w-max min-w-full divide-y divide-border">
                         <div className="grid items-center gap-2 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground" style={cols}>
@@ -191,17 +236,10 @@ export function StockList({ items, action, productAction, empty = "No products y
                               if (!s) return <span key={z} className="text-center text-muted-foreground/40">—</span>
                               // Pre-orders and interest checks have no stock by design: not "Out"
                               const tone = p.noStockLabel ? "text-muted-foreground" : s.stock === 0 ? "font-semibold text-destructive" : s.stock <= lowAt ? "font-semibold text-amber-600 dark:text-amber-400" : "font-medium"
-                              if (!action) return (
-                                // View only (BAO): the exact price first, then how many are in stock
-                                <div key={z} className="flex min-w-0 flex-col rounded-lg border border-border px-2.5 py-1.5">
-                                  {s.price != null && <span className="text-sm font-semibold tabular-nums text-foreground">₱{s.price.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>}
-                                  <span className={cn("text-[11px] tabular-nums", tone)}>{p.noStockLabel ? "No stock yet" : s.stock === 0 ? "Out of stock" : `${s.stock} in stock`}</span>
-                                </div>
-                              )
                               return (
                                 <div key={z} className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-border px-2 py-1">
                                   <span className={cn("min-w-8 text-sm tabular-nums", tone)}>{p.noStockLabel ? "—" : s.stock === 0 ? "Out" : s.stock}</span>
-                                  {action(p, s)}
+                                  {action?.(p, s)}
                                 </div>
                               )
                             })}

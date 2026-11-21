@@ -1,10 +1,10 @@
 import Link from "next/link"
 import { InfiniteProductGrid } from "./infinite-product-grid"
-import { findShopProducts } from "@/lib/public-data"
+import { findShopProductsFor } from "@/lib/public-data"
 import { MARKETPLACE_PAGE_SIZE } from "@/lib/marketplace-pagination"
 
 export async function ProductGrid({ title = "All Products" }: { title?: string }) {
-  const products = await findShopProducts({ inStock: true, limit: MARKETPLACE_PAGE_SIZE })
+  const products = await findShopProductsFor({ inStock: true, limit: MARKETPLACE_PAGE_SIZE })
 
   return (
     <section aria-labelledby="product-grid-title">

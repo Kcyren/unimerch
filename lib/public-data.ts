@@ -1,6 +1,9 @@
 import { unstable_cache } from "next/cache"
 import { createClient } from "@supabase/supabase-js"
 import { findBestSellers, findDeals, findProducts, type ProductFilters } from "@/lib/products"
+import type { Product } from "@/components/marketplace/product-card"
+import { createClient as createServerClient } from "@/lib/supabase/server"
+import { getCurrentUser } from "@/lib/auth"
 
 /**
  * The shop's public lists (home grid, categories, search results, Hot Deals, Best sellers) are the
@@ -34,6 +37,22 @@ function shared<A extends unknown[], R>(name: string, fn: (...args: A) => Promis
 }
 
 export const findShopProducts = shared("products", (f: ProductFilters) => findProducts(visitor(), f))
+
+/**
+ * The shared list plus the restricted products this signed-in person may see (Verified Students,
+ * Faculty…, or Guests). The shared list is what a visitor sees, so restricted products were missing
+ * from search, categories and the home grid even for the people they're for. They're read with the
+ * person's own login, so the database's rule (viewer_role_allowed) decides; never cached or shared.
+ * First page only: later pages (infinite scroll) continue the shared list.
+ */
+export async function findShopProductsFor(f: ProductFilters): Promise<Product[]> {
+  const [list, user] = await Promise.all([findShopProducts(f), f.offset ? null : getCurrentUser()])
+  if (!user) return list
+  const mine = await findProducts(await createServerClient(), { ...f, restricted: true }).catch(() => [] as Product[])
+  if (!mine.length) return list
+  const ids = new Set(mine.map((p) => p.id))
+  return [...mine, ...list.filter((p) => !ids.has(p.id))]
+}
 export const findShopDeals = shared("deals", (limit: number) => findDeals(visitor(), limit))
 export const findShopBestSellers = shared("best-sellers", (limit: number) => findBestSellers(visitor(), limit))
 
