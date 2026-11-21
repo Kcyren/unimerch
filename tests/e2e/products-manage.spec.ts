@@ -53,9 +53,11 @@ test("dashboard account name can be changed", async ({ page }) => {
   await signIn(page, "SELLER")
   await page.goto("/account")
   await page.getByRole("button", { name: /edit name/i }).click()
-  await page.locator("#new-name").fill("Juan Miguel Reyes Jr")
+  // A new name every run, so a run cut off halfway doesn't leave "nothing changed" for the next
+  const temp = `Juan Miguel Reyes ${runId().slice(-4)}`
+  await page.locator("#new-name").fill(temp)
   await page.getByRole("button", { name: /save name/i }).click()
-  await expect(page.getByText("Your name is now Juan Miguel Reyes Jr.")).toBeVisible()
+  await expect(page.getByText(`Your name is now ${temp}.`)).toBeVisible()
   await page.getByRole("button", { name: /edit name/i }).click()
   await page.locator("#new-name").fill("Juan Miguel Reyes")
   await page.getByRole("button", { name: /save name/i }).click()
