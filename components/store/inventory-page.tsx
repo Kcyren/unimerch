@@ -19,7 +19,9 @@ const REASON_LABELS: Record<string, string> = {
   sale: "Sale", restock: "Restock", cancellation: "Cancelled order", adjustment: "Adjustment", initial: "Initial",
 }
 
-type ProductRow = { id: string; name: string; category: string; stock: number; status: string; badge: string; image_url: string | null; supply_office_collab?: boolean }
+const clockNow = () => Date.now()
+
+type ProductRow = { id: string; name: string; category: string; stock: number; status: string; badge: string; image_url: string | null; supply_office_collab?: boolean; sell_until?: string | null }
 type Movement = { product_id: string | null; product_name: string | null; change: number; reason: string; note: string | null; created_at: string }
 
 /**
@@ -59,8 +61,12 @@ export async function InventoryPage({ ctx, view, filter, q }: { ctx: DashboardCt
   // Pre-orders and interest checks have no stock by design: never counted as out
   const noStockLabel = (p: ProductRow) => p.stock > 0 ? null
     : p.badge === "Pre-Order" ? "Pre-order · no stock yet" : p.badge === "Interest Check" ? "Interest check · no stock" : null
-  // One rule for the cards, the filters and the sign on each photo: the product, or some of its sizes, out or low
-  const alertOf = new Map(products.map((p) => [p.id, stockAlert({ stock: p.stock, sizes: variantsByProduct.get(p.id) ?? [], noStockLabel: noStockLabel(p) }, lowAt)]))
+  // One rule for the cards, the filters, the sign on each photo and the Inventory menu number (nav_badges,
+  // scripts/63): a product buyers can buy now (approved, Available, still on sale) that is out or low,
+  // overall or in some of its sizes. Drafts, ones in review, ended ones and ones marked Sold Out aren't urgent.
+  const now = clockNow()
+  const forSale = (p: ProductRow) => p.status === "approved" && p.badge === "Available" && (!p.sell_until || new Date(p.sell_until).getTime() > now)
+  const alertOf = new Map(products.map((p) => [p.id, forSale(p) ? stockAlert({ stock: p.stock, sizes: variantsByProduct.get(p.id) ?? [], noStockLabel: noStockLabel(p) }, lowAt) : null]))
   const out = products.filter((p) => alertOf.get(p.id)?.level === "out").length
   const low = products.filter((p) => alertOf.get(p.id)?.level === "low").length
   const soldRecently = movements.filter((m) => m.reason === "sale").reduce((n, m) => n - m.change, 0)
@@ -81,7 +87,7 @@ export async function InventoryPage({ ctx, view, filter, q }: { ctx: DashboardCt
     .filter((p) => !query || p.name.toLowerCase().includes(query))
     .sort((a, b) => rank(a.id) - rank(b.id))
     .map((p) => ({
-      id: p.id, name: p.name, image: p.image_url, stock: p.stock, noStockLabel: noStockLabel(p), royalty: (p as { royalty_percentage?: number | null }).royalty_percentage ?? null,
+      id: p.id, name: p.name, image: p.image_url, stock: p.stock, noStockLabel: noStockLabel(p), watch: forSale(p), royalty: (p as { royalty_percentage?: number | null }).royalty_percentage ?? null,
       subtitle: <><span>{p.category}</span>{p.status !== "approved" && <span className="capitalize">· {p.status}</span>}
         {p.supply_office_collab && <span className="inline-flex items-center gap-1 text-amber-800 dark:text-gold"><Handshake className="size-3" />Collaboration</span>}</>,
       sizes: (variantsByProduct.get(p.id) ?? []).map((v: { id: string; name: string; stock: number; sku: string | null; options?: Record<string, string> | null; imageUrl?: string | null }) => ({ id: v.id, name: v.name, stock: v.stock, sku: v.sku, options: v.options ?? null, image: v.imageUrl ?? null })),
@@ -147,7 +153,7 @@ export async function InventoryPage({ ctx, view, filter, q }: { ctx: DashboardCt
               </div>
             )}
             {ctx.module === "seller" ? <SellerStockList lowAt={lowAt}
-              items={items.map((p) => ({ id: p.id, name: p.name, image: p.image, stock: p.stock, subtitle: p.subtitle, noStockLabel: p.noStockLabel, variants: variantsByProduct.get(p.id) ?? [] }))}
+              items={items.map((p) => ({ id: p.id, name: p.name, image: p.image, stock: p.stock, subtitle: p.subtitle, noStockLabel: p.noStockLabel, watch: p.watch, variants: variantsByProduct.get(p.id) ?? [] }))}
               empty={products.length === 0 ? "No products yet. Add one in Products." : "No products match."}
               action={(p, v) => collabById.get(p.id)
                 ? <Link href={supplyHref} className="text-xs font-semibold text-primary hover:underline">Order stock from Main →</Link>

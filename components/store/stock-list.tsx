@@ -46,6 +46,8 @@ export type StockItem = {
   id: string; name: string; image: string | null; subtitle?: ReactNode; royalty?: number | null; stock: number; sizes: StockSize[]
   /** Pre-orders and interest checks have no stock by design: no warning, and this label instead */
   noStockLabel?: string | null
+  /** false: not for sale right now (draft, in review, ended, marked Sold Out), so stock isn't urgent */
+  watch?: boolean
 }
 
 export type StockAlert = { level: "out" | "low"; label: string; detail: string } | null
@@ -54,8 +56,8 @@ export type StockAlert = { level: "out" | "low"; label: string; detail: string }
  * What needs the store's attention on a product, shown on its photo so it's seen while scrolling:
  * the whole product out or low, or else some of its sizes out or low.
  */
-export function stockAlert(item: { stock: number; sizes: { stock: number }[]; noStockLabel?: string | null }, lowAt = LOW_STOCK): StockAlert {
-  if (item.noStockLabel) return null
+export function stockAlert(item: { stock: number; sizes: { stock: number }[]; noStockLabel?: string | null; watch?: boolean }, lowAt = LOW_STOCK): StockAlert {
+  if (item.noStockLabel || item.watch === false) return null
   if (item.stock === 0) return { level: "out", label: "Out", detail: "Out of stock: buyers can't order it" }
   if (item.stock <= lowAt) return { level: "low", label: "Low", detail: `Almost out: ${item.stock} left` }
   const out = item.sizes.filter((s) => s.stock === 0).length
@@ -76,7 +78,7 @@ export function AlertThumb({ src, alt, alert, size = "md" }: { src: string | nul
   const tone = ALERT_TONE[alert.level]
   const Icon = alert.level === "out" ? PackageX : AlertTriangle
   return (
-    <span className="relative shrink-0" title={alert.detail}>
+    <span className="relative flex shrink-0" title={alert.detail}>
       <ProductThumb src={src} alt={alt} size={size} className={cn("ring-2 ring-offset-1 ring-offset-card", tone.ring)} />
       {size === "xs"
         ? <span className={cn("absolute -right-1 -top-1 flex size-3.5 items-center justify-center rounded-full", tone.bar)}><Icon className="size-2.5" aria-hidden /></span>
@@ -142,7 +144,7 @@ export function StockList({ items, action, productAction, empty = "No products y
                 <summary className="flex cursor-pointer list-none items-center gap-2.5 bg-card py-2 pl-6 pr-3 transition-colors hover:bg-primary/5 group-open:bg-primary/8 sm:pl-10 [&::-webkit-details-marker]:hidden">
                   <span aria-hidden className="h-6 w-3 shrink-0 rounded-bl-md border-b-2 border-l-2 border-primary/25 -translate-y-2" />
                   <AlertThumb src={g.image ?? p.image} alt={g.design} size="xs"
-                    alert={stockAlert({ stock: g.rows.reduce((n, s) => n + s.stock, 0), sizes: g.rows, noStockLabel: p.noStockLabel }, lowAt)} />
+                    alert={stockAlert({ stock: g.rows.reduce((n, s) => n + s.stock, 0), sizes: g.rows, noStockLabel: p.noStockLabel, watch: p.watch }, lowAt)} />
                   <p className="min-w-0 flex-1 truncate text-sm">
                     <span className="mr-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">Design</span>
                     <span className="font-semibold text-foreground">{g.design}</span>

@@ -73,6 +73,7 @@ test("the photo warns when a product or some of its sizes are out or low; pre-or
   assert.equal(stockAlert({ stock: 40, sizes: [{ stock: 37 }, { stock: 3 }] }, 5).label, "1 low")
   assert.equal(stockAlert({ stock: 40, sizes: [{ stock: 20 }, { stock: 20 }] }, 5), null)
   assert.equal(stockAlert({ stock: 0, sizes: [], noStockLabel: "Pre-order · no stock yet" }, 5), null)
+  assert.equal(stockAlert({ stock: 0, sizes: [], watch: false }, 5), null) // draft, in review, ended or marked Sold Out
   const html = renderToStaticMarkup(React.createElement(SellerStockList, {
     items: [{ id: "p", name: "Pre", image: null, stock: 0, variants: [], noStockLabel: "Pre-order · no stock yet" }], empty: "Empty", action: () => null,
   }))

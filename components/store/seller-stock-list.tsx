@@ -15,6 +15,8 @@ export type SellerStockItem = {
   variants: Variant[]
   /** Pre-orders and interest checks: no stock by design, so no warning */
   noStockLabel?: string | null
+  /** false: not for sale right now, so no warning */
+  watch?: boolean
 }
 
 export function SellerStockList({ items, action, empty, lowAt = LOW_STOCK }: {
@@ -27,7 +29,7 @@ export function SellerStockList({ items, action, empty, lowAt = LOW_STOCK }: {
   return <PagedRows variant="plain" sizes pageSize={10} items={items.map((product) => {
     const groups = approvalVariantGroups(product.variants)
     const total = product.variants.length ? groups.reduce((sum, group) => sum + group.stock, 0) : product.stock
-    const alert = stockAlert({ stock: total, sizes: product.variants, noStockLabel: product.noStockLabel }, lowAt)
+    const alert = stockAlert({ stock: total, sizes: product.variants, noStockLabel: product.noStockLabel, watch: product.watch }, lowAt)
     return <article key={product.id} className={cn("overflow-hidden rounded-xl border border-border bg-card", alert && (alert.level === "out" ? "border-l-4 border-l-destructive" : "border-l-4 border-l-amber-500"))}>
       <div className="flex items-start gap-3 p-3">
         <AlertThumb src={product.image} alt={product.name} alert={alert} />
