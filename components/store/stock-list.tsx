@@ -155,7 +155,9 @@ export function StockList({ items, action, productAction, empty = "No products y
                     <span className="font-semibold text-foreground">{g.design}</span>
                     <span className="sr-only"> of {p.name}</span>
                   </p>
-                  <StockPill n={g.rows.reduce((n, s) => n + s.stock, 0)} lowAt={lowAt} />
+                  {p.noStockLabel
+                    ? <span className="inline-flex shrink-0 items-center rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">{p.noStockLabel.split(" · ")[0]}</span>
+                    : <StockPill n={g.rows.reduce((n, s) => n + s.stock, 0)} lowAt={lowAt} />}
                   <span className="flex shrink-0 items-center gap-1 rounded-full border border-primary/40 bg-primary/5 px-3 py-1 text-xs font-semibold text-primary transition-colors group-open:border-primary group-open:bg-primary group-open:text-primary-foreground">
                     <span className="group-open:hidden">Show</span><span className="hidden group-open:inline">Hide</span><ChevronDown className="size-3.5 transition-transform group-open:rotate-180" />
                   </span>
@@ -169,7 +171,7 @@ export function StockList({ items, action, productAction, empty = "No products y
                   {(() => {
                     const colors = colorRows(g.rows)
                     const sizes = [...new Set(g.rows.map((r) => r.size))]
-                    const cols = { gridTemplateColumns: `10.5rem repeat(${sizes.length}, ${action ? "13rem" : "6.5rem"})` }
+                    const cols = { gridTemplateColumns: `10.5rem repeat(${sizes.length}, ${action ? "13rem" : "8rem"})` }
                     return (
                       <div className="w-max min-w-full divide-y divide-border">
                         <div className="grid items-center gap-2 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground" style={cols}>
@@ -181,16 +183,25 @@ export function StockList({ items, action, productAction, empty = "No products y
                               <span className="flex size-8 shrink-0 items-center justify-center">{c.image && <ProductThumb src={c.image} alt="" size="xs" />}</span>
                               <div className="min-w-0">
                                 <p className="truncate text-sm font-semibold">{c.color || "—"}</p>
-                                <p className="text-[11px] tabular-nums text-muted-foreground">{c.total} total</p>
+                                {!p.noStockLabel && <p className="text-[11px] tabular-nums text-muted-foreground">{c.total} total</p>}
                               </div>
                             </div>
                             {sizes.map((z) => {
                               const s = c.rows.find((r) => r.size === z)
                               if (!s) return <span key={z} className="text-center text-muted-foreground/40">—</span>
+                              // Pre-orders and interest checks have no stock by design: not "Out"
+                              const tone = p.noStockLabel ? "text-muted-foreground" : s.stock === 0 ? "font-semibold text-destructive" : s.stock <= lowAt ? "font-semibold text-amber-600 dark:text-amber-400" : "font-medium"
+                              if (!action) return (
+                                // View only (BAO): the exact price first, then how many are in stock
+                                <div key={z} className="flex min-w-0 flex-col rounded-lg border border-border px-2.5 py-1.5">
+                                  {s.price != null && <span className="text-sm font-semibold tabular-nums text-foreground">₱{s.price.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>}
+                                  <span className={cn("text-[11px] tabular-nums", tone)}>{p.noStockLabel ? "No stock yet" : s.stock === 0 ? "Out of stock" : `${s.stock} in stock`}</span>
+                                </div>
+                              )
                               return (
                                 <div key={z} className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-border px-2 py-1">
-                                  <span className={cn("min-w-8 text-sm tabular-nums", s.stock === 0 ? "font-semibold text-destructive" : s.stock <= lowAt ? "font-semibold text-amber-600 dark:text-amber-400" : "font-medium")}>{s.stock === 0 ? "Out" : s.stock}</span>
-                                  {action ? action(p, s) : s.price != null && <span className="text-[11px] tabular-nums text-muted-foreground">₱{s.price.toLocaleString("en-PH")}</span>}
+                                  <span className={cn("min-w-8 text-sm tabular-nums", tone)}>{p.noStockLabel ? "—" : s.stock === 0 ? "Out" : s.stock}</span>
+                                  {action(p, s)}
                                 </div>
                               )
                             })}
