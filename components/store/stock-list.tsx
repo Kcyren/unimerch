@@ -216,7 +216,41 @@ export function StockList({ items, action, productAction, empty = "No products y
                   <p className="pt-2 text-[11px] text-muted-foreground">Royalty: {p.royalty}% of every unit sold of this design, at the price it sold for. Stock is counted per color and size; the design total is their sum.</p>
                 )}
                 <div className="mt-2 overflow-x-auto">
-                  <VariantTable rows={g.rows} noStock={!!p.noStockLabel} lowAt={lowAt} action={action ? (s) => action(p, s) : undefined} />
+                  {!action ? <VariantTable rows={g.rows} noStock={!!p.noStockLabel} lowAt={lowAt} /> : (() => {
+                    const colors = colorRows(g.rows)
+                    const sizes = [...new Set(g.rows.map((r) => r.size))]
+                    const cols = { gridTemplateColumns: `10.5rem repeat(${sizes.length}, 13rem)` }
+                    return (
+                      <div className="w-max min-w-full divide-y divide-border">
+                        <div className="grid items-center gap-2 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground" style={cols}>
+                          <span>Color</span>{sizes.map((z) => <span key={z} className="px-2">{z || "—"}</span>)}
+                        </div>
+                        {colors.map((c) => (
+                          <div key={c.color} className="grid items-center gap-2 py-2" style={cols}>
+                            <div className="flex items-center gap-2">
+                              <span className="flex size-8 shrink-0 items-center justify-center">{c.image && <ProductThumb src={c.image} alt="" size="xs" />}</span>
+                              <div className="min-w-0">
+                                <p className="truncate text-sm font-semibold">{c.color || "—"}</p>
+                                {!p.noStockLabel && <p className="text-[11px] tabular-nums text-muted-foreground">{c.total} total</p>}
+                              </div>
+                            </div>
+                            {sizes.map((z) => {
+                              const s = c.rows.find((r) => r.size === z)
+                              if (!s) return <span key={z} className="text-center text-muted-foreground/40">—</span>
+                              // Pre-orders and interest checks have no stock by design: not "Out"
+                              const tone = p.noStockLabel ? "text-muted-foreground" : s.stock === 0 ? "font-semibold text-destructive" : s.stock <= lowAt ? "font-semibold text-amber-600 dark:text-amber-400" : "font-medium"
+                              return (
+                                <div key={z} className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-border px-2 py-1">
+                                  <span className={cn("min-w-8 text-sm tabular-nums", tone)}>{p.noStockLabel ? "—" : s.stock === 0 ? "Out" : s.stock}</span>
+                                  {action?.(p, s)}
+                                </div>
+                              )
+                            })}
+                          </div>
+                        ))}
+                      </div>
+                    )
+                  })()}
                 </div>
               </div>
             </details>
