@@ -185,7 +185,8 @@ with checks(script, what, applied) as (values
   ('96_gcash_auto_match.sql', 'GCash payments checked against the store''s GCash history (up to 3 accounts, one payment pays one order)',
      to_regclass('public.store_gcash_accounts') is not null and to_regclass('public.gcash_account_holds') is not null
      and to_regprocedure('public.gcash_receipt_vs_row(numeric,timestamp with time zone,text,text,numeric,timestamp with time zone,text,text)') is not null
-     and coalesce(pg_get_functiondef(to_regprocedure('public.import_gcash_statement(uuid,date,date,jsonb)')) like '%One GCash payment can only pay one order%public.orders xo%', false)),
+     -- The import function: scripts/96's 4-input version, or the 5-input one from 100 / 101 (which removes the old one)
+     and coalesce(pg_get_functiondef(coalesce(to_regprocedure('public.import_gcash_statement(uuid,date,date,jsonb,boolean)'), to_regprocedure('public.import_gcash_statement(uuid,date,date,jsonb)'))) like '%One GCash payment can only pay one order%public.orders xo%', false)),
   ('97_pickup_schedule.sql', 'pick-up schedule: a weekly pattern, each date with its own hours and limit, buyers already booked kept',
      to_regclass('public.pickup_weekly_pattern') is not null and to_regprocedure('public.pickup_day_load(uuid,date,date)') is not null
      and to_regprocedure('public.update_pickup_session(uuid,time without time zone,time without time zone,text,integer)') is not null),
