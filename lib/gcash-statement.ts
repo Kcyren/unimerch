@@ -148,6 +148,8 @@ export function parseStatementItems(all: PdfTextItem[]): Statement {
   const corrections = st.corrections
 
   // Checks: the running balance and the printed totals
+  const balanceGaps: { after: string; read: number; expected: number }[] = []
+  let endGap = false
   if (st.startBalance != null) {
     let bal = st.startBalance
     for (const row of rows) {
@@ -166,15 +168,28 @@ export function parseStatementItems(all: PdfTextItem[]): Statement {
         }
       }
       if (row.balance != null && !near(bal, row.balance)) {
-        problems.push(`The balance after ${row.ref || row.at} doesn’t add up (read ${row.balance.toFixed(2)}, expected ${bal.toFixed(2)}).`)
+        balanceGaps.push({ after: row.ref || row.at, read: row.balance, expected: bal })
         bal = row.balance
       }
     }
-    if (st.endBalance != null && !near(bal, st.endBalance)) problems.push("The ending balance doesn’t add up.")
+    if (st.endBalance != null && !near(bal, st.endBalance)) endGap = true
   }
   const sum = (k: "debit" | "credit") => Math.round(rows.reduce((s, r) => s + (r[k] ?? 0), 0) * 100) / 100
   if (st.totalDebit != null && !near(sum("debit"), st.totalDebit)) problems.push(`Debits add up to ${sum("debit").toFixed(2)}, but the file says ${st.totalDebit.toFixed(2)}.`)
   if (st.totalCredit != null && !near(sum("credit"), st.totalCredit)) problems.push(`Credits add up to ${sum("credit").toFixed(2)}, but the file says ${st.totalCredit.toFixed(2)}.`)
+  // A gap in GCash's own running balance (e.g. a failed load refunded without a row of its own) while
+  // BOTH printed totals match every amount read, to the centavo: each amount was read right, so the
+  // file is used and the store is told where the balance jumped. Without matching totals it's refused.
+  const totalsProve = st.totalDebit != null && st.totalCredit != null && near(sum("debit"), st.totalDebit) && near(sum("credit"), st.totalCredit)
+  if (totalsProve) {
+    for (const g of balanceGaps) {
+      const jump = Math.round((g.read - g.expected) * 100) / 100
+      corrections.push(`After ${g.after}, GCash's balance ${jump > 0 ? "goes up" : "goes down"} by ₱${Math.abs(jump).toFixed(2)} with no transaction listed (e.g. a refunded load). Every amount still matches GCash's totals.`)
+    }
+  } else {
+    for (const g of balanceGaps) problems.push(`The balance after ${g.after} doesn’t add up (read ${g.read.toFixed(2)}, expected ${g.expected.toFixed(2)}).`)
+    if (endGap) problems.push("The ending balance doesn’t add up.")
+  }
   // Nothing to check the reading against (no balances and no totals): don't trust it
   if (st.startBalance == null && st.totalCredit == null) problems.push("This file has no starting balance or totals, so the reading can’t be checked. Upload the full GCash Transaction History PDF.")
   if (rows.length === 0 && problems.length === 0) problems.push("No transactions were found in this file.")

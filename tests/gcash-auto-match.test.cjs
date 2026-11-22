@@ -368,3 +368,24 @@ test("a misreading GCash's balance can't explain is still refused: nothing is im
   assert.ok(s.problems.length > 0)
   assert.equal(s.corrections.length, 0)
 })
+
+test("GCash's balance jumps with no row listed (a refunded load) but both totals match: the file is used, with a note", () => {
+  // As in a real statement: a failed ₱52 load refunded without a row of its own. Every printed balance
+  // from one row on (and the ending balance) is ₱52 higher; the Total Debit / Total Credit don't change.
+  const good = st.parseStatementItems(items)
+  const from = good.rows[Math.floor(good.rows.length / 2)]
+  const anchor = items.find((i) => i.str === from.at.replace("T", " ").replace(/^(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})$/, (_, d, h, m) => `${d} ${String(Number(h) % 12 || 12).padStart(2, "0")}:${m} ${Number(h) < 12 ? "AM" : "PM"}`))
+  assert.ok(anchor, "found the row")
+  const balanceHead = items.find((i) => i.str.trim() === "Balance")
+  const bump = (s) => (Number(s.replace(/,/g, "")) + 52).toFixed(2)
+  const ending = items.find((i) => i.str === "ENDING BALANCE")
+  const shifted = items.map((i) => {
+    const isBalanceCell = /^-?[\d,]+\.\d{2}$/.test(i.str) && Math.abs(i.right - balanceHead.right) < 6 && i.page === anchor.page && i.y <= anchor.y + 0.5
+    const isEnding = ending && /^-?[\d,]+\.\d{2}$/.test(i.str) && Math.abs(i.y - ending.y) < 1
+    return isBalanceCell || isEnding ? { ...i, str: bump(i.str) } : i
+  })
+  const s = st.parseStatementItems(shifted)
+  assert.equal(s.problems.length, 0, s.problems.join(" | "))
+  assert.ok(s.corrections.some((c) => /goes up by ₱52\.00 with no transaction listed/.test(c)), s.corrections.join(" | "))
+  assert.deepEqual(s.rows.map((r) => [r.ref, r.debit, r.credit]), good.rows.map((r) => [r.ref, r.debit, r.credit]))
+})
