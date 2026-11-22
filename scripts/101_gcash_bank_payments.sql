@@ -29,6 +29,8 @@ create trigger tidy_order_bank_receipt before insert on public.orders
   for each row execute procedure public.tidy_order_bank_receipt();
 
 -- ── Import (from scripts/100, with bank transfers) ──
+-- The old 4-input version (scripts/96) must not stay next to this one: calls would be ambiguous
+drop function if exists public.import_gcash_statement(uuid, date, date, jsonb);
 create or replace function public.import_gcash_statement(p_account uuid, p_from date, p_to date, p_rows jsonb, p_final boolean default true)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
