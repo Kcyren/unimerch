@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Dialog } from "@/components/ui/dialog"
 import { bankTransfer, buyerPayments, type Statement } from "@/lib/gcash-statement"
 import { peso, showDateTime } from "@/lib/gcash-receipt"
-import { AlertTriangle, CheckCircle2, FileText, HelpCircle, Loader2, Lock, Upload, Wallet } from "lucide-react"
+import { AlertTriangle, CheckCircle2, Clock, FileText, HelpCircle, Loader2, Lock, Upload, Wallet } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 type Account = { id: string; number: string; account_name: string | null; position: number }
@@ -136,14 +136,21 @@ export function GcashImport({ storeId, onDone }: { storeId: string; onDone: () =
         description="Upload the Transaction History PDF that GCash e-mails you. Payments that match exactly are marked paid; the others are listed with the reason.">
         <div className="space-y-4 text-sm">
           {!result && (
+            <p className="flex items-start gap-2 rounded-xl border border-amber-300/60 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+              <Clock className="mt-px size-4 shrink-0" aria-hidden />
+              <span>GCash&apos;s history only goes up to <strong>yesterday</strong>. Payments made today can be checked tomorrow, so import the history each morning.</span>
+            </p>
             <details className="rounded-xl border border-border bg-muted/30 p-3">
               <summary className="flex cursor-pointer items-center gap-2 font-semibold"><HelpCircle className="size-4 text-primary" />How it works, and how to get the file</summary>
               <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-xs leading-relaxed text-muted-foreground">
                 <li><strong className="text-foreground">Why:</strong> instead of checking hundreds of receipts one by one, UniMerch compares every GCash order with your own GCash history. Only payments that match <em>exactly</em> are marked paid.</li>
                 <li><strong className="text-foreground">Get the file:</strong> in the GCash app, open your transaction history and request a copy for the dates you need (for example, this month). GCash sends it to your e-mail as a PDF.</li>
                 <li><strong className="text-foreground">Password:</strong> the PDF is locked. Its password is your <strong>last name and the last 4 digits of your GCash number</strong>, all small letters, no spaces (e.g. <span className="font-mono">delacruz1234</span>). It is used only on this device to open the file and is never saved or sent.</li>
-                <li><strong className="text-foreground">What is read:</strong> only money a buyer <em>sent to this GCash number</em> (“Transfer from 09… to your number”, in the Credit column): reference no., date and time, amount and sender. Everything else is ignored: money you sent out (Debit), remittances, bank, ShopeePay and GSave transfers.</li>
-                <li><strong className="text-foreground">Exact match means:</strong> the same reference no. as the buyer’s receipt; the amount equals what is due (the full price, or exactly 50% for a down payment, or the balance); the same date and time; sent to this GCash number and name. Anything else is left for you to check, with the reason.</li>
+                <li><strong className="text-foreground">What is read:</strong> only money that came <em>into</em> this GCash number: from another GCash, from a bank or e-wallet (BDO, BPI, MariBank, Maya…), or a remittance. Money you sent out, GSave and payments are ignored.</li>
+                <li><strong className="text-foreground">Paid from GCash:</strong> marked paid when the reference no. is the same as on the buyer&apos;s receipt and the amount is exactly what is due (full price, exactly 50%, or the balance).</li>
+                <li><strong className="text-foreground">Paid from a bank or e-wallet:</strong> GCash gives it a new reference no., so it is marked paid when the amount, the bank, the last 4 digits of the account and the time (within 2 minutes) all match one payment.</li>
+                <li><strong className="text-foreground">Remittances</strong> (Western Union, Wise, Palawan…): GCash doesn&apos;t say who sent them, so you check these yourself. We show which payment it probably is.</li>
+                <li>Anything that doesn&apos;t match exactly is left for you to check, with the reason.</li>
                 <li>Importing the same file again is safe: payments already counted are skipped.</li>
               </ol>
             </details>
