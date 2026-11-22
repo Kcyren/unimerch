@@ -135,7 +135,7 @@ export function GcashImport({ storeId, onDone }: { storeId: string; onDone: () =
       <Dialog open={open} onClose={() => { setOpen(false); reset() }} title="Import GCash history" size="lg"
         description="Upload the Transaction History PDF that GCash e-mails you. Payments that match exactly are marked paid; the others are listed with the reason.">
         <div className="space-y-4 text-sm">
-          {!result && (
+          {!result && (<>
             <p className="flex items-start gap-2 rounded-xl border border-amber-300/60 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
               <Clock className="mt-px size-4 shrink-0" aria-hidden />
               <span>GCash&apos;s history only goes up to <strong>yesterday</strong>. Payments made today can be checked tomorrow, so import the history each morning.</span>
@@ -154,7 +154,7 @@ export function GcashImport({ storeId, onDone }: { storeId: string; onDone: () =
                 <li>Importing the same file again is safe: payments already counted are skipped.</li>
               </ol>
             </details>
-          )}
+          </>)}
 
           {accounts === null ? <div className="flex justify-center py-4"><Loader2 className="size-5 animate-spin text-primary" /></div>
           : accounts.length === 0 && !error ? (
