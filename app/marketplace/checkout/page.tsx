@@ -36,6 +36,7 @@ import { unwrap } from "@/lib/action-result"
 import { collegeLabel, describeAllowed, programLabel } from "@/lib/campus-catalog"
 import { joinScreenshots, uploadPaymentReceipt } from "@/lib/payment-receipt"
 import { typedReceipt } from "@/lib/gcash-receipt"
+import { halfOf } from "@/lib/gcash-match"
 import { ReceiptScan, type ScannedReceipt } from "@/components/payments/receipt-scan"
 import { gcashMask } from "@/components/store/gcash-accounts"
 import { GcashPayHelp } from "@/components/payments/gcash-pay-help"
@@ -242,7 +243,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
   // What the buyer sends now: half of a pre-order when they chose to pay half online
   const payOnline = payment !== "cash"
   const halfNow = hasPreOrder && payOnline && paymentPlan === "half"
-  const dueNow = halfNow ? Math.round(subtotal * 50) / 100 : subtotal
+  const dueNow = halfNow ? halfOf(subtotal) : subtotal
   // A screenshot read clearly that shows the wrong amount or another number stops the order (full
   // payment or 50% alike); "read wrong" lets the buyer send it for the store to check by hand
   const peso2 = (n: number) => `₱${n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -252,7 +253,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
     scanned.toNumber && storeNumber && scanned.toNumber !== storeNumber ? `It was sent to ${scanned.toNumber}, not to the store's GCash ${storeNumber}.` : null,
   ].filter((x): x is string => !!x) : []
   // Chose full payment but sent exactly half, and the store lets buyers pick: offer to switch to 50%
-  const halfAmount = Math.round(subtotal * 50) / 100
+  const halfAmount = halfOf(subtotal)
   const paidHalfInstead = hasPreOrder && payOnline && planChoice && paymentPlan === "full"
     && ((!noScreenshot && scanned?.amount != null && Math.abs(scanned.amount - halfAmount) <= 0.004)
       || (noScreenshot && !!typedResult && "fields" in typedResult && typedResult.fields.amount != null && Math.abs(typedResult.fields.amount - halfAmount) <= 0.004))
@@ -266,8 +267,11 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
   // Which GCash account to pay into: the first one still under 90% of its monthly limit (scripts/96).
   // Before that script runs, the store's single QR (sellerQrs) is used.
   const gcashStore = items.find((i) => i.sellerId)?.sellerId ?? null
+  // Once the buyer has paid (proof uploaded or a Reference No. typed), the account they were shown stays:
+  // switching to 50% or a sale price loading must not show them a different number to pay into
+  const accountKept = !!gcashAccount && (receipts.length > 0 || (noScreenshot && typed.ref.trim() !== ""))
   useEffect(() => {
-    if (payment !== "gcash" || !gcashStore || dueNow <= 0) return
+    if (payment !== "gcash" || !gcashStore || dueNow <= 0 || !pricesReady || accountKept) return
     let cancelled = false
     createClient().rpc("checkout_gcash_account", { p_store: gcashStore, p_amount: dueNow }).then(({ data, error }) => {
       if (cancelled) return
@@ -275,7 +279,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
       setGcashAccount(row ?? null)
     })
     return () => { cancelled = true }
-  }, [payment, gcashStore, dueNow])
+  }, [payment, gcashStore, dueNow, pricesReady, accountKept])
 
   function handleReceiptChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]

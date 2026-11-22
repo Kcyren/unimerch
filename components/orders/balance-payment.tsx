@@ -40,23 +40,39 @@ export function BalancePayment({ orderId, storeId, total, paid, status, pickupLo
   const [error, setError] = useState<string | null>(null)
   const [unavailable, setUnavailable] = useState(false)
 
+  // The order's payments and the store's old single QR. The GCash account is picked separately below.
+  const [storeQr, setStoreQr] = useState<string | null>(null)
   const load = useCallback(async () => {
     const supabase = createClient()
-    const left = Math.max(0, total - paid)
-    const [pays, acc, store] = await Promise.all([
+    const [pays, store] = await Promise.all([
       supabase.from("order_payments").select("id, amount, status, review_note, created_at").eq("order_id", orderId).order("created_at", { ascending: false }),
-      storeId && left > 0 ? supabase.rpc("checkout_gcash_account", { p_store: storeId, p_amount: left }) : Promise.resolve({ data: null, error: null }),
       storeId ? supabase.from("seller_profiles").select("gcash_qr_url, qr_status").eq("id", storeId).maybeSingle() : Promise.resolve({ data: null }),
     ])
     if (pays.error) { setUnavailable(true); setPayments([]) } else setPayments((pays.data ?? []) as Payment[])
-    const a = !acc.error && Array.isArray(acc.data) ? (acc.data[0] as { id: string; account_name: string | null; number: string; qr_url: string } | undefined) : undefined
     const s = store.data as { gcash_qr_url: string | null; qr_status: string | null } | null
-    const url = a?.qr_url ?? (s?.qr_status === "active" ? s.gcash_qr_url : null)
-    setAccount(a ? { id: a.id, account_name: a.account_name, number: a.number } : null)
-    setQr(url)
-    if (!url) setMethod("cash")
-  }, [orderId, storeId, total, paid])
+    setStoreQr(s?.qr_status === "active" ? s.gcash_qr_url : null)
+  }, [orderId, storeId])
   useEffect(() => { void Promise.resolve().then(load) }, [load])
+
+  // Picking a GCash account holds the amount on it for 10 minutes (scripts/96), so it's only done when
+  // there's really a balance to pay now: GCash chosen and no payment waiting for the store's check.
+  // Just opening the order page no longer holds money on the store's account.
+  const left = Math.max(0, total - paid)
+  const payable = left > 0 && ["partially_paid", "ready_for_pickup", "paid"].includes(status)
+  const waiting = !!payments?.some((p) => p.status === "pending_review")
+  const wantsAccount = !!storeId && payable && payments !== null && !waiting && method === "gcash"
+  useEffect(() => {
+    if (!wantsAccount) return
+    let cancelled = false
+    createClient().rpc("checkout_gcash_account", { p_store: storeId, p_amount: left }).then(({ data, error: err }) => {
+      if (cancelled) return
+      const a = !err && Array.isArray(data) ? (data[0] as { id: string; account_name: string | null; number: string; qr_url: string } | undefined) : undefined
+      setAccount(a ? { id: a.id, account_name: a.account_name, number: a.number } : null)
+      setQr(a?.qr_url ?? storeQr)
+      if (!(a?.qr_url ?? storeQr)) setMethod("cash") // no GCash QR at all: pay at the counter
+    }, () => {})
+    return () => { cancelled = true }
+  }, [wantsAccount, storeId, left, storeQr])
 
   if (balance <= 0 || !["partially_paid", "ready_for_pickup", "paid"].includes(status)) return null
   const pending = payments?.find((p) => p.status === "pending_review")

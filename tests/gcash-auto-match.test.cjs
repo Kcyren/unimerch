@@ -389,3 +389,14 @@ test("GCash's balance jumps with no row listed (a refunded load) but both totals
   assert.ok(s.corrections.some((c) => /goes up by ₱52\.00 with no payment shown/.test(c)), s.corrections.join(" | "))
   assert.deepEqual(s.rows.map((r) => [r.ref, r.debit, r.credit]), good.rows.map((r) => [r.ref, r.debit, r.credit]))
 })
+
+test("half of a total is worked out like the database (whole centavos, a half centavo rounded up)", () => {
+  // Floating point gave ₱64.08 for ₱128.17; the database (round(total * 0.5, 2)) wants ₱64.09
+  assert.equal(mt.halfOf(128.17), 64.09)
+  assert.equal(mt.dueFor(128.17, "half"), 64.09)
+  assert.equal(mt.halfOf(250), 125)
+  assert.equal(mt.halfOf(0.01), 0.01)
+  assert.equal(mt.halfOf(503.81), 251.91)
+  // Every centavo from ₱0.01 to ₱2,000.00: the same answer as round-half-up on exact centavos
+  for (let c = 1; c <= 200000; c++) assert.equal(Math.round(mt.halfOf(c / 100) * 100), Math.floor((c + 1) / 2), `₱${(c / 100).toFixed(2)}`)
+})

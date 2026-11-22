@@ -1,6 +1,6 @@
 import { unstable_cache } from "next/cache"
 import { createClient } from "@supabase/supabase-js"
-import { NEW_FOR_DAYS, findBestSellers, findDeals, findProducts, type ProductFilters } from "@/lib/products"
+import { newSinceMs, findBestSellers, findDeals, findProducts, type ProductFilters } from "@/lib/products"
 import type { Product } from "@/components/marketplace/product-card"
 import { createClient as createServerClient } from "@/lib/supabase/server"
 import { getCurrentUser } from "@/lib/auth"
@@ -44,9 +44,7 @@ export const findShopProducts = shared("products", (f: ProductFilters) => findPr
  * the new restricted products they may see.
  */
 export async function findShopNewArrivals(limit = 12): Promise<Product[]> {
-  const day = new Date()
-  day.setUTCHours(0, 0, 0, 0)
-  const since = new Date(day.getTime() - NEW_FOR_DAYS * 86_400_000).toISOString()
+  const since = new Date(newSinceMs()).toISOString()
   return findShopProductsFor({ listed: true, listedSince: since, limit })
 }
 

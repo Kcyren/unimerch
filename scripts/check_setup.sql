@@ -193,7 +193,9 @@ with checks(script, what, applied) as (values
      exists (select 1 from pg_trigger where tgname = 'on_auth_user_created' and tgrelid = 'auth.users'::regclass)
      and not exists (select 1 from auth.users u where not exists (select 1 from public.profiles p where p.id = u.id))),
   ('99_gcash_optional_fields.sql', 'GCash: only the Reference No. and amount are needed; date and time, number and name checked only when shown',
-     coalesce(pg_get_functiondef(to_regprocedure('public.gcash_receipt_vs_row(numeric,timestamp with time zone,text,text,numeric,timestamp with time zone,text,text)')) like '%p_paid_at is not null and%', false))
+     coalesce(pg_get_functiondef(to_regprocedure('public.gcash_receipt_vs_row(numeric,timestamp with time zone,text,text,numeric,timestamp with time zone,text,text)')) like '%p_paid_at is not null and%', false)),
+  ('100_gcash_fixes.sql', 'GCash: typed references checked for reuse; big files imported in parts safely; no "not found" without the file''s dates',
+     to_regprocedure('public.import_gcash_statement(uuid,date,date,jsonb,boolean)') is not null)
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,

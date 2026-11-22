@@ -192,6 +192,8 @@ export function parseStatementItems(all: PdfTextItem[]): Statement {
   }
   // Nothing to check the reading against (no balances and no totals): don't trust it
   if (st.startBalance == null && st.totalCredit == null) problems.push("This file has no starting balance or totals, so the reading can’t be checked. Upload the full GCash Transaction History PDF.")
+  // Without the dates ("2026-10-23 to 2026-11-21") the import can't tell which orders this file covers
+  if (!st.from || !st.to) problems.push("The dates this file covers weren’t found. Upload the full GCash Transaction History PDF.")
   if (rows.length === 0 && problems.length === 0) problems.push("No transactions were found in this file.")
   return st
 }

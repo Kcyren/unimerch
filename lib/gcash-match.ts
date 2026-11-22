@@ -18,9 +18,17 @@
 
 export type Plan = "full" | "half" | "balance"
 
+/**
+ * Half of a total, the way the database works it out (round(total * 0.5, 2)): in whole centavos,
+ * a half centavo rounded up. ₱128.17 → ₱64.09 (floating point gave ₱64.08, one centavo short).
+ */
+export function halfOf(total: number): number {
+  return Math.round(Math.round(total * 100) / 2) / 100
+}
+
 export function dueFor(total: number, plan: Plan, alreadyPaid = 0): number {
   const t = Math.round(total * 100) / 100
-  if (plan === "half") return Math.round(t * 50) / 100
+  if (plan === "half") return halfOf(t)
   if (plan === "balance") return Math.max(0, Math.round((t - alreadyPaid) * 100) / 100)
   return t
 }

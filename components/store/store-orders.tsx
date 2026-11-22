@@ -28,6 +28,7 @@ import { confirmAction } from "@/components/ui/confirm"
 import { toast } from "@/components/ui/toaster"
 import { downloadOrdersExcel } from "@/components/store/orders-export"
 import { BalancePaymentReview, type PendingBalancePayment } from "@/components/store/balance-payment-review"
+import { halfOf } from "@/lib/gcash-match"
 
 /** One product line of an order, with the photo and price saved at checkout */
 type OrderLine = { name: string; variant: string | null; quantity: number; unitPrice: number; image: string | null }
@@ -130,7 +131,7 @@ function preorderStep(o: Order): string | null {
       if (o.id_status !== "approved") return "Check the buyer's I.D. first."
       return o.payment_method === "cash"
         ? "Walk-in: record the payment when the buyer pays at the counter (half or full) to put them on the waitlist."
-        : `Check the receipt (${o.payment_plan === "half" ? `half: ${peso(Math.round(o.total * 50) / 100)}` : `full: ${peso(o.total)}`}), then record the payment.`
+        : `Check the receipt (${o.payment_plan === "half" ? `half: ${peso(halfOf(o.total))}` : `full: ${peso(o.total)}`}), then record the payment.`
     case "partially_paid": return `Half paid (${peso(balance)} still due), waiting for stock. When the size arrives, tap Mark Ready for Pick Up, or use Pre-order stock arrived for many orders at once.`
     case "paid": return "Paid in full, waiting for stock. When the size arrives, tap Mark Ready for Pick Up, or use Pre-order stock arrived for many orders at once."
     case "ready_for_pickup":
@@ -246,7 +247,7 @@ function RecordPayment({ order, busy, blocked, onRecord }: {
   const ready = order.status === "ready_for_pickup"
   const due = balanceOf(order)
   // An online "half now" pre-order: the receipt should show half the total
-  const suggested = online && order.status === "pending" && order.payment_plan === "half" ? Math.round(order.total * 50) / 100 : due
+  const suggested = online && order.status === "pending" && order.payment_plan === "half" ? halfOf(order.total) : due
   const [open, setOpen] = useState(false)
   const [amount, setAmount] = useState("")
   const received = amount === "" ? suggested : Number.parseFloat(amount)

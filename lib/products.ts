@@ -49,6 +49,16 @@ export type ProductFilters = {
 /** A product listed within this many days gets the "New" tag */
 export const NEW_FOR_DAYS = 7
 
+/**
+ * Where "new" starts: the start of today (UTC) minus NEW_FOR_DAYS. The New tag and the New arrivals
+ * strip both use it, so every product in the strip is tagged; a day boundary keeps the shared cache warm.
+ */
+export function newSinceMs(now = Date.now()): number {
+  const day = new Date(now)
+  day.setUTCHours(0, 0, 0, 0)
+  return day.getTime() - NEW_FOR_DAYS * 86_400_000
+}
+
 type Row = { id: string; name: string; price: number; image_url: string | null; badge: string; stock: number; seller_id: string; rating_avg?: number; rating_count?: number; sold_count?: number; price_max?: number | null; sell_until?: string | null; created_at?: string | null }
 
 /** Strips characters that would break a PostgREST `or()` filter. */
@@ -122,7 +132,7 @@ export async function findProducts(supabase: Supabase, f: ProductFilters): Promi
   const names = new Map((sellers ?? []).map((s) => [s.id, s.org_name]))
   const campuses = new Map((sellers ?? []).map((s) => [s.id, (s.campus as string | null) ?? null]))
 
-  const newSince = Date.now() - NEW_FOR_DAYS * 86_400_000
+  const newSince = newSinceMs()
   const products = rows.map((p) => ({
     id: p.id,
     name: p.name,

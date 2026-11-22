@@ -47,6 +47,7 @@ async function submit(variantRows, basePrice = 0) {
     "@/lib/product-pricing": {},
     "@/lib/variants": { ...variantsLib, loadVariants: async () => variantRows === null ? null : new Map([["p", variantRows]]) },
     "@/lib/campus-catalog": {},
+    "@/lib/categories": load("lib/categories.ts", () => ({})), // "Also show in" (scripts/95)
     "@/lib/sell-until": load("lib/sell-until.ts", () => ({})),
   }
   const actions = load("app\\seller\\products\\actions.ts", (name) => {

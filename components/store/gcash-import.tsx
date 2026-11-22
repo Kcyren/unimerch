@@ -89,12 +89,17 @@ export function GcashImport({ storeId, onDone }: { storeId: string; onDone: () =
     setImporting(true); setError(null)
     const rows = credits.map((r) => ({ ref: r.ref, at: r.at, amount: r.credit, from: r.fromNumber, to: r.toNumber, description: r.description }))
     const total: Result = { paidCount: 0, checkCount: 0, unclaimedCount: 0, paid: [], check: [], unclaimed: [] }
+    let partsSaved = 0
     try {
       for (let i = 0; i < Math.max(rows.length, 1); i += CHUNK) {
-        const { data, error: err } = await createClient().rpc("import_gcash_statement", {
-          p_account: account.id, p_from: statement.from, p_to: statement.to, p_rows: rows.slice(i, i + CHUNK),
-        })
+        // A big file goes in parts; "not in this history" is only decided with the last part (scripts/100)
+        const last = i + CHUNK >= rows.length
+        const args = { p_account: account.id, p_from: statement.from, p_to: statement.to, p_rows: rows.slice(i, i + CHUNK) }
+        let { data, error: err } = await createClient().rpc("import_gcash_statement", { ...args, p_final: last })
+        // Before scripts/100 the database has no p_final: import the old way
+        if (err && /p_final|function .*import_gcash_statement|schema cache/i.test(err.message)) ({ data, error: err } = await createClient().rpc("import_gcash_statement", args))
         if (err) throw new Error(err.message)
+        partsSaved++
         const r = data as Result
         total.paidCount += r.paidCount; total.checkCount += r.checkCount; total.unclaimedCount += r.unclaimedCount
         total.paid.push(...r.paid); total.check.push(...r.check); total.unclaimed.push(...r.unclaimed)
@@ -103,7 +108,10 @@ export function GcashImport({ storeId, onDone }: { storeId: string; onDone: () =
       setTab(total.checkCount ? "check" : total.paidCount ? "paid" : "unclaimed")
       onDone()
     } catch (e) {
-      setError(e instanceof Error ? e.message : "The import failed. Nothing was changed; try again.")
+      const why = e instanceof Error ? e.message : "The import failed."
+      setError(partsSaved > 0
+        ? `${why} Part of the file was already saved; import the same file again to finish (saved payments are skipped).`
+        : `${why} Nothing was changed; try again.`)
     } finally {
       setImporting(false)
     }
