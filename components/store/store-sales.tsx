@@ -38,6 +38,8 @@ type Draft = {
 }
 
 const MAX_DAYS = 60
+/** Ended sales shown before "Show older" */
+const ENDED_SHOWN = 3
 const SALE_COLUMNS = "id, store_id, name, percent_off, starts_at, ends_at, buyer_types, campuses, colleges, max_per_buyer, max_units, ended_early_at, ended_reason, store_sale_products(product_id)"
 
 function local(d: Date) {
@@ -183,6 +185,8 @@ export function StoreSales({ ctx }: { ctx: DashboardCtx }) {
 
   const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products])
   const groups = (["live", "scheduled", "ended"] as const).map((g) => ({ g, rows: sales.filter((s) => saleStatus(s, now || undefined) === g) }))
+  // Ended sales pile up over the semesters: the latest few show, the rest on request
+  const [showAllEnded, setShowAllEnded] = useState(false)
 
   return (
     <ManagementShell ctx={ctx}>
@@ -210,9 +214,9 @@ export function StoreSales({ ctx }: { ctx: DashboardCtx }) {
             </div>
           ) : groups.filter((x) => x.rows.length).map(({ g, rows }) => (
             <section key={g}>
-              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g === "live" ? "Live now" : g === "scheduled" ? "Scheduled" : "Ended"}</h2>
+              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g === "live" ? "Live now" : g === "scheduled" ? "Scheduled" : `Ended (${rows.length})`}</h2>
               <div className="space-y-3">
-                {rows.map((s) => {
+                {(g === "ended" && !showAllEnded ? rows.slice(0, ENDED_SHOWN) : rows).map((s) => {
                   const audience = saleAudience(s)
                   return (
                     <div key={s.id} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
@@ -267,6 +271,12 @@ export function StoreSales({ ctx }: { ctx: DashboardCtx }) {
                   )
                 })}
               </div>
+              {g === "ended" && rows.length > ENDED_SHOWN && (
+                <button type="button" onClick={() => setShowAllEnded((v) => !v)}
+                  className="mt-3 w-full rounded-xl border border-border bg-card py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
+                  {showAllEnded ? "Show fewer" : `Show ${rows.length - ENDED_SHOWN} older ended ${rows.length - ENDED_SHOWN === 1 ? "sale" : "sales"}`}
+                </button>
+              )}
             </section>
           ))}
       </div>
