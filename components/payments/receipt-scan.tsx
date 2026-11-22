@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { scanReceipt } from "@/lib/receipt-ocr"
-import { mergeReceipts, receiptProblems, peso, showDateTime, type ReceiptFields } from "@/lib/gcash-receipt"
+import { mergeReceipts, receiptProblems, peso, showDateTime, shownReceiver, type ReceiptFields } from "@/lib/gcash-receipt"
 import { AlertTriangle, CheckCircle2, Loader2, ScanText } from "lucide-react"
 
 export type ScannedReceipt = ReceiptFields
@@ -60,6 +60,7 @@ export function ReceiptScan({ files, expected, onScanned, mismatchShownElsewhere
   // A wrong amount or number is shown (and stops the order) by checkout itself: then this box only lists what was read
   const shownElsewhere = allProblems.length > problems.length
   const ok = allProblems.length === 0
+  const receiver = f ? shownReceiver(f, expected) : null
   // The Reference No. and amount are needed; the rest only when the screenshot shows them (scripts/99)
   const row = (label: string, value: string | null, optional = false) => (
     <div className="flex justify-between gap-3 py-1">
@@ -78,7 +79,12 @@ export function ReceiptScan({ files, expected, onScanned, mismatchShownElsewhere
         {row("Reference no.", f?.ref ? f.ref.replace(/^(\d{4})(\d{3})(\d+)$/, "$1 $2 $3") : null)}
         {row("Date and time", f?.paidAt ? showDateTime(f.paidAt) : null, true)}
         {row("Sent to", f?.toNumber ?? null, true)}
-        {row("Receiver", f?.toName ?? null, true)}
+        {receiver?.fromNumber ? (
+          <div className="flex justify-between gap-3 py-1">
+            <dt className="text-muted-foreground">Receiver</dt>
+            <dd className="text-right font-medium">{receiver.name}<span className="block text-xs font-normal text-muted-foreground">GCash name of this number</span></dd>
+          </div>
+        ) : row("Receiver", receiver?.name ?? null, true)}
       </dl>
       {ok ? (
         <p className="mt-2 flex items-start gap-2 text-xs text-emerald-800 dark:text-emerald-300">

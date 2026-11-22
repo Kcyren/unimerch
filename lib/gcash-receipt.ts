@@ -187,6 +187,30 @@ export function maskedNameFits(masked: string | null, fullName: string | null): 
   return m.startsWith(first2) && tail.endsWith(lastInitial)
 }
 
+/** "Cyrene Jane Tan" → "CY•••E JA•E T.", the way GCash hides the account name */
+export function maskName(fullName: string): string {
+  const words = fullName.toUpperCase().replace(/[^A-Z\s]/g, " ").split(/\s+/).filter(Boolean)
+  if (words.length < 2) return words[0] ?? ""
+  const hide = (w: string) => (w.length <= 3 ? w : w.slice(0, 2) + "•".repeat(w.length - 3) + w.slice(-1))
+  return [...words.slice(0, -1).map(hide), words[words.length - 1][0] + "."].join(" ")
+}
+
+/**
+ * The receiver to show the buyer. OCR reads GCash's dots as letters ("CYeeoE JACET."), so a name that
+ * fits the store's is shown the way GCash writes it. Screens without the name (Transaction Details)
+ * still name the receiver when the number is the store's.
+ */
+export function shownReceiver(f: Pick<ReceiptFields, "toName" | "toNumber">, store: { number: string | null; name: string | null }):
+  { name: string; fromNumber: boolean } | null {
+  const digits = (s: string | null) => (s ?? "").replace(/\D/g, "").replace(/^63/, "0")
+  if (f.toName) {
+    if (store.name && maskedNameFits(f.toName, store.name)) return { name: maskName(store.name), fromNumber: false }
+    return { name: f.toName.replace(/[a-z•*°·]/g, "•"), fromNumber: false }
+  }
+  if (store.name && f.toNumber && store.number && digits(f.toNumber) === digits(store.number)) return { name: maskName(store.name), fromNumber: true }
+  return null
+}
+
 /** "₱1,081.00" */
 export function peso(n: number): string {
   return "₱" + n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })

@@ -448,3 +448,16 @@ test("the date is read when OCR drops the space after the comma (\"Nov 22,2026\"
   }
   assert.equal(rc.parseReceiptText("Nov 22,2026 18:33").paidAt, "2026-11-22T18:33", "24-hour clock too")
 })
+
+test("the receiver is shown the way GCash writes it", () => {
+  assert.equal(rc.maskName("Cyrene Jane Tan"), "CY•••E JA•E T.")
+  const store = { number: "09170000001", name: "Cyrene Jane Tan" }
+  // OCR reads the dots as letters: shown cleanly when it fits the store's name
+  assert.deepEqual({ ...rc.shownReceiver({ toName: "CYeeoE JACET.", toNumber: "09170000001" }, store) }, { name: "CY•••E JA•E T.", fromNumber: false })
+  // Transaction Details has no name: the store's number names it
+  assert.deepEqual({ ...rc.shownReceiver({ toName: null, toNumber: "09170000001" }, store) }, { name: "CY•••E JA•E T.", fromNumber: true })
+  // Another number: nothing is made up
+  assert.equal(rc.shownReceiver({ toName: null, toNumber: "09170000009" }, store), null)
+  // A name that doesn't fit is shown as read, dots cleaned
+  assert.deepEqual({ ...rc.shownReceiver({ toName: "MAeooA SAeA T.", toNumber: null }, store) }, { name: "MA•••A SA•A T.", fromNumber: false })
+})
