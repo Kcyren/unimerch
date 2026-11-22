@@ -13,6 +13,8 @@ export function useSaleQuote(lines: QuoteLine[]) {
   const [sales, setSales] = useState<Map<string, StoreSale>>(new Map())
   const [buyer, setBuyer] = useState<SaleBuyer>(null)
   const [used, setUsed] = useState<Map<string, { total: number; mine: number }>>(new Map())
+  // False until the running sales have been checked once: amounts shown before that may still change
+  const [ready, setReady] = useState(false)
   const key = [...new Set(lines.map((l) => l.productId))].sort().join(",")
   // Coming back to the tab re-checks sales, so a sale that started or ended meanwhile shows
   const [visits, setVisits] = useState(0)
@@ -28,6 +30,7 @@ export function useSaleQuote(lines: QuoteLine[]) {
     const ids = key ? key.split(",") : []
     const supabase = createClient()
     ;(async () => {
+      try {
       const [found, { data: { user } }] = await Promise.all([loadRunningSales(supabase, ids), supabase.auth.getUser()])
       const profile = user
         ? (await supabase.from("profiles").select("affiliation, is_identity_verified, campus, department").eq("id", user.id).maybeSingle()).data
@@ -36,6 +39,11 @@ export function useSaleQuote(lines: QuoteLine[]) {
       const counts = new Map(await Promise.all(limited.map(async (s) => [s.id, await saleUnitsUsed(supabase, s.id)] as const)))
       if (cancelled) return
       setSales(found); setBuyer(profile); setUsed(counts)
+      } catch {
+        // Sales couldn't be checked: normal prices stand (checkout re-checks the price on the server)
+      } finally {
+        if (!cancelled) setReady(true)
+      }
     })()
     return () => { cancelled = true }
   }, [key, visits])
@@ -44,6 +52,6 @@ export function useSaleQuote(lines: QuoteLine[]) {
     const quotes: LineQuote[] = quoteLines(lines, sales, buyer, used)
     const total = quotes.reduce((n, q) => n + q.total, 0)
     const original = quotes.reduce((n, q) => n + q.original, 0)
-    return { quotes, total: Math.round(total * 100) / 100, saved: Math.round((original - total) * 100) / 100 }
-  }, [lines, sales, buyer, used])
+    return { quotes, total: Math.round(total * 100) / 100, saved: Math.round((original - total) * 100) / 100, ready }
+  }, [lines, sales, buyer, used, ready])
 }

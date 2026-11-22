@@ -149,7 +149,8 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
   const [scanned, setScanned] = useState<ScannedReceipt | null>(null)
   const [scanning, setScanning] = useState(false)
   const typedResult = noScreenshot ? typedReceipt(typed) : null
-  const gcashReady = noScreenshot ? !!typedResult && "fields" in typedResult : receipts.length > 0 && !scanning
+  // "My screenshot was read wrong": the buyer sends it anyway and the store checks it by hand
+  const [readWrong, setReadWrong] = useState(false)
 
   useEffect(() => {
     const supabase = createClient()
@@ -237,11 +238,30 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
 
   // Store sales (scripts/53): the same prices the server will charge
   const saleLines = useMemo(() => items.map((i) => ({ productId: i.id, sellerId: i.sellerId, unitPrice: i.price, quantity: i.quantity })), [items])
-  const { quotes, total: subtotal, saved } = useSaleQuote(saleLines)
+  const { quotes, total: subtotal, saved, ready: pricesReady } = useSaleQuote(saleLines)
   // What the buyer sends now: half of a pre-order when they chose to pay half online
   const payOnline = payment !== "cash"
   const halfNow = hasPreOrder && payOnline && paymentPlan === "half"
   const dueNow = halfNow ? Math.round(subtotal * 50) / 100 : subtotal
+  // A screenshot read clearly that shows the wrong amount or another number stops the order (full
+  // payment or 50% alike); "read wrong" lets the buyer send it for the store to check by hand
+  const peso2 = (n: number) => `₱${n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  const storeNumber = gcashAccount?.number ?? null
+  const receiptMismatch = !noScreenshot && scanned ? [
+    scanned.amount != null && Math.abs(scanned.amount - dueNow) > 0.004 ? `Your screenshot shows ${peso2(scanned.amount)}, but ${peso2(dueNow)} is due${halfNow ? " (50% down payment)" : ""}.` : null,
+    scanned.toNumber && storeNumber && scanned.toNumber !== storeNumber ? `It was sent to ${scanned.toNumber}, not to the store's GCash ${storeNumber}.` : null,
+  ].filter((x): x is string => !!x) : []
+  // Chose full payment but sent exactly half, and the store lets buyers pick: offer to switch to 50%
+  const halfAmount = Math.round(subtotal * 50) / 100
+  const paidHalfInstead = hasPreOrder && payOnline && planChoice && paymentPlan === "full"
+    && ((!noScreenshot && scanned?.amount != null && Math.abs(scanned.amount - halfAmount) <= 0.004)
+      || (noScreenshot && !!typedResult && "fields" in typedResult && typedResult.fields.amount != null && Math.abs(typedResult.fields.amount - halfAmount) <= 0.004))
+  const typedWrongAmount = !!typedResult && "fields" in typedResult && typedResult.fields.amount != null && Math.abs(typedResult.fields.amount - dueNow) > 0.004
+  const gcashReady = noScreenshot
+    ? !!typedResult && "fields" in typedResult && !typedWrongAmount
+    : receipts.length > 0 && !scanning && (receiptMismatch.length === 0 || readWrong)
+  const canPlace = !submitting && !profileProblem && (payment !== "gcash" || (gcashReady && pricesReady)) && preOrderReady
+  const placeLabel = hasPreOrder ? "Pre-Order" : payment === "gcash" ? "Send Receipt & Place Order" : "Place Order"
 
   // Which GCash account to pay into: the first one still under 90% of its monthly limit (scripts/96).
   // Before that script runs, the store's single QR (sellerQrs) is used.
@@ -261,6 +281,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
     const file = e.target.files?.[0]
     if (!file) return
     // Up to two screenshots of the same payment; a third replaces the second
+    setReadWrong(false)
     setReceipts((cur) => [...cur.slice(0, 1), file].slice(-2))
     setReceiptPreviews((cur) => [...cur.slice(0, 1), URL.createObjectURL(file)].slice(-2))
     e.target.value = ""
@@ -299,7 +320,11 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
       else removeItems(items.map(lineKey))
       router.replace(`/marketplace/order-success?orders=${orderIds.join(",")}`)
     } catch (err: unknown) {
-      setOrderError(err instanceof Error ? err.message : "Failed to place order. Please try again.")
+      const message = err instanceof Error ? err.message : ""
+      // A dropped connection shows as "fetch failed": say what happened, the order wasn't placed
+      setOrderError(/fetch failed|network|Failed to fetch|timeout/i.test(message)
+        ? "Couldn't reach the server just now, so the order wasn't placed. Check your connection and try again."
+        : message || "Failed to place order. Please try again.")
       setSubmitting(false)
     }
   }
@@ -687,9 +712,9 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
                 )}
                 <p className="text-sm font-semibold text-foreground">Scan to Pay via GCash</p>
                 {gcashAccount ? (
-                  <GcashPayHelp qrUrl={gcashAccount.qr_url} number={gcashAccount.number} amount={dueNow} label={gcashAccount.number} />
+                  <GcashPayHelp qrUrl={gcashAccount.qr_url} number={gcashAccount.number} amount={pricesReady ? dueNow : null} label={gcashAccount.number} />
                 ) : sellerQrs.map((s) => (
-                  <GcashPayHelp key={s.sellerId} qrUrl={s.qrUrl} amount={sellerQrs.length === 1 ? dueNow : null} label={s.orgName} />
+                  <GcashPayHelp key={s.sellerId} qrUrl={s.qrUrl} amount={sellerQrs.length === 1 && pricesReady ? dueNow : null} label={s.orgName} />
                 ))}
               </div>
 
@@ -698,7 +723,9 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
                 {[
                   "Open GCash on your phone",
                   gcashAccount ? `Scan the QR code above, or send to ${gcashAccount.number}` : 'Tap "Pay QR" and scan the code above',
-                  `Send exactly ₱${dueNow.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${halfNow ? " (half of your pre-order)" : ""}: not more, not less`,
+                  pricesReady
+                    ? `Send exactly ₱${dueNow.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${halfNow ? " (half of your pre-order)" : ""}: not more, not less`
+                    : "Checking sale prices… the exact amount to send shows in a moment",
                   "Take a screenshot of the GCash receipt or the Transaction Details (the screen with the Ref No.). You can add both",
                   "Upload it below. Nothing to type: we read the Ref No. and amount (and the date and time when shown)",
                 ].map((step, i) => (
@@ -749,9 +776,26 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
 
               {!noScreenshot && receipts.length > 0 && (
                 <div className="mt-3">
-                  <ReceiptScan files={receipts}
+                  <ReceiptScan files={receipts} mismatchShownElsewhere
                     expected={{ amount: dueNow, number: gcashAccount?.number ?? null, name: gcashAccount?.account_name ?? null }}
                     onScanned={(fields, busy) => { setScanned(fields); setScanning(busy) }} />
+                  {!scanning && receiptMismatch.length > 0 && (
+                    <div role="alert" className="mt-3 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-xs">
+                      <p className="font-semibold text-destructive">This payment doesn&apos;t match, so the order can&apos;t be placed yet</p>
+                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-destructive">{receiptMismatch.map((m) => <li key={m}>{m}</li>)}</ul>
+                      {paidHalfInstead ? (
+                        <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+                          <p>You sent exactly 50% ({peso2(halfAmount)}). This shop also takes a 50% down payment: pay the rest before you claim it.</p>
+                          <button type="button" onClick={() => setPaymentPlan("half")}
+                            className="mt-2 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90">Switch to 50% down payment</button>
+                        </div>
+                      ) : <p className="mt-1.5 text-muted-foreground">Send exactly {peso2(dueNow)} to {storeNumber ?? "the store's GCash"} and upload that receipt.</p>}
+                      <label className="mt-2 flex items-start gap-2 text-foreground">
+                        <input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={readWrong} onChange={(e) => setReadWrong(e.target.checked)} />
+                        <span>My screenshot was read wrong: send it and let the store check it by hand</span>
+                      </label>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -781,8 +825,14 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
                     {typedResult && "error" in typedResult && (typed.ref || typed.amount) && (
                       <p role="alert" className="text-xs text-destructive sm:col-span-2">{typedResult.error}</p>
                     )}
-                    {typedResult && "fields" in typedResult && typedResult.fields.amount != null && Math.abs(typedResult.fields.amount - dueNow) > 0.004 && (
-                      <p role="alert" className="text-xs text-amber-800 dark:text-amber-300 sm:col-span-2">₱{dueNow.toFixed(2)} is due. A different amount isn&apos;t accepted automatically.</p>
+                    {paidHalfInstead && (
+                      <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200 sm:col-span-2">
+                        You sent exactly 50% ({peso2(halfAmount)}). This shop also takes a 50% down payment.{" "}
+                        <button type="button" onClick={() => setPaymentPlan("half")} className="font-semibold underline">Switch to 50% down payment</button>
+                      </div>
+                    )}
+                    {!paidHalfInstead && typedResult && "fields" in typedResult && typedResult.fields.amount != null && Math.abs(typedResult.fields.amount - dueNow) > 0.004 && (
+                      <p role="alert" className="text-xs text-amber-800 dark:text-amber-300 sm:col-span-2">₱{dueNow.toFixed(2)} is due{halfNow ? " (50% down payment)" : ""}. Type the exact amount you sent; a different amount can&apos;t be used to order.</p>
                     )}
                     <p className="text-xs text-muted-foreground sm:col-span-2">It&apos;s confirmed when the store loads its GCash history and finds this Reference No. with the exact amount. Paid from a bank? Type the GCash Reference No. if you have it; otherwise the store checks it by hand.</p>
                   </div>
@@ -793,6 +843,22 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
                 <div className="mt-3 flex items-start gap-2 rounded-lg bg-destructive/5 p-3 text-xs text-destructive">
                   <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
                   Please upload your GCash receipt before placing the order.
+                </div>
+              )}
+
+              {/* Pay here, without scrolling back up: what's due and the order button (phones have the bottom bar) */}
+              <div className="mt-5 hidden items-center justify-between gap-4 rounded-xl border border-border bg-muted/30 p-3 lg:flex">
+                <div className="text-sm">
+                  <p className="text-muted-foreground">{halfNow ? "Pay now (50% down payment)" : "Pay now"} · Total {peso2(subtotal)}</p>
+                  <p className="text-xl font-bold text-gold">{peso2(dueNow)}</p>
+                </div>
+                <Button onClick={handlePlaceOrder} size="lg" disabled={!canPlace} className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90">
+                  {submitting ? <><Loader2 className="size-4 animate-spin" /> Placing Order...</> : <>{placeLabel}<ChevronRight className="size-4" /></>}
+                </Button>
+              </div>
+              {orderError && (
+                <div className="mt-3 hidden items-start gap-2 rounded-lg bg-destructive/10 p-3 text-xs text-destructive lg:flex">
+                  <AlertCircle className="mt-0.5 size-3.5 shrink-0" />{orderError}
                 </div>
               )}
             </section>
@@ -845,7 +911,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
                 onClick={handlePlaceOrder}
                 size="lg"
                 className="mt-5 w-full gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
-                disabled={submitting || !!profileProblem || (payment === "gcash" && !gcashReady) || !preOrderReady}
+                disabled={!canPlace}
               >
                 {submitting ? <><Loader2 className="size-4 animate-spin" /> Placing Order...</> : <>{hasPreOrder ? "Pre-Order" : payment === "gcash" ? "Send Receipt & Place Order" : "Place Order"}<ChevronRight className="size-4" /></>}
               </Button>
@@ -862,12 +928,12 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
       <div className="fixed bottom-16 inset-x-0 z-30 border-t border-border bg-primary px-4 py-3 shadow-lg lg:hidden">
         <div className="mx-auto flex max-w-lg items-center justify-between">
           <div>
-            <p className="text-xs text-primary-foreground/70">Total</p>
-            <p className="text-lg font-bold text-gold">₱{subtotal.toLocaleString()}</p>
+            <p className="text-xs text-primary-foreground/70">{halfNow ? `Pay now (50%) · Total ${peso2(subtotal)}` : "Total"}</p>
+            <p className="text-lg font-bold text-gold">{peso2(dueNow)}</p>
           </div>
           <Button
             onClick={handlePlaceOrder}
-            disabled={submitting || !!profileProblem || (payment === "gcash" && !gcashReady) || !preOrderReady}
+            disabled={!canPlace}
             className="rounded-full bg-gold px-6 font-semibold text-primary hover:bg-gold/80"
           >
             {submitting ? <Loader2 className="size-4 animate-spin" /> : hasPreOrder ? "Pre-Order" : payment === "gcash" ? "Pay & Order" : "Place Order"}

@@ -248,22 +248,24 @@ test("the same amount as Credit and as Debit is told apart by its column", () =>
   assert.ok(!refs.includes(out1.ref) && !refs.includes(out2.ref), "money sent out is never counted as received")
 })
 
-test("a Debit amount read in the Credit column is caught: the balances stop adding up and nothing is imported", () => {
+test("a Debit amount read in the Credit column is put back by the printed balance, and the store is told", () => {
   // Move the ₱1,500 sent out on Nov 18 7:33 PM into the Credit column, as if it were misread
   const y = items.find((i) => i.str === "2026-11-18 07:33 PM").y
   const shifted = items.map((i) => (i.str === "1500.00" && Math.abs(i.y - y) < 1 && i.right < 450 ? { ...i, x: i.x + 51.6, right: i.right + 51.6 } : i))
   const s = st.parseStatementItems(shifted)
-  assert.equal(s.rows.find((r) => r.at === "2026-11-18T19:33").credit, 1500) // the misreading happened…
-  assert.ok(s.problems.length > 0, "…and the check refuses the file")
-  assert.ok(s.problems.some((p) => /doesn’t add up|add up to/.test(p)))
+  const row = s.rows.find((r) => r.at === "2026-11-18T19:33")
+  assert.equal(row.debit, 1500) // GCash's own balance after that row says it was money out
+  assert.equal(row.credit, null)
+  assert.equal(s.problems.length, 0, s.problems.join(" | ")) // and the totals still add up
+  assert.equal(s.corrections.length, 1)
 })
 
-test("a Credit amount read in the Debit column is caught too", () => {
+test("a Credit amount read in the Debit column is put back too", () => {
   const y = items.find((i) => i.str === "2026-11-18 05:05 PM").y
   const shifted = items.map((i) => (i.str === "1500.00" && Math.abs(i.y - y) < 1 && i.right > 480 && i.right < 500 ? { ...i, x: i.x - 51.6, right: i.right - 51.6 } : i))
   const s = st.parseStatementItems(shifted)
-  assert.equal(s.rows.find((r) => r.at === "2026-11-18T17:05").debit, 1500)
-  assert.ok(s.problems.length > 0)
+  assert.equal(s.rows.find((r) => r.at === "2026-11-18T17:05").credit, 1500)
+  assert.equal(s.problems.length, 0, s.problems.join(" | "))
 })
 
 test("money the store sent out names the store's number as the SENDER, never as the receiver", () => {
@@ -357,4 +359,12 @@ test("only the Reference No. and amount are needed; a bank app's receipt without
   assert.match(noRef.join(" "), /reference no\./)
   // A number that IS shown and differs still counts
   assert.match(rc.receiptProblems({ ...bank, toNumber: "09180000004" }, { amount: 620, number: STORE, name: null }).join(" "), /09180000004/)
+})
+
+test("a misreading GCash's balance can't explain is still refused: nothing is imported", () => {
+  const y = items.find((i) => i.str === "2026-11-18 05:05 PM").y
+  const misread = items.map((i) => (i.str === "1500.00" && Math.abs(i.y - y) < 1 && i.right > 480 && i.right < 500 ? { ...i, str: "1600.00" } : i))
+  const s = st.parseStatementItems(misread)
+  assert.ok(s.problems.length > 0)
+  assert.equal(s.corrections.length, 0)
 })

@@ -40,7 +40,9 @@ async function submitOrderImpl(args: {
     typed?: boolean }
 }) {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const { data: { user }, error: authError } = await supabase.auth.getUser()
+  // A dropped connection to the sign-in service isn't "signed out": the buyer just tries again
+  if (!user && authError?.name === "AuthRetryableFetchError") throw new Error("Couldn't reach the server just now, so the order wasn't placed. Check your connection and try again.")
   if (!user) throw new Error("Not authenticated")
   if (args.items.length === 0) throw new Error("Cart is empty")
 
@@ -213,15 +215,16 @@ async function submitOrderImpl(args: {
 
   // GCash receipt fields (scripts/96), cleaned up; place_orders writes only columns that exist
   const r = args.paymentMethod === "gcash" ? args.receipt : undefined
-  // Typed (no screenshot): the database checks a reference no. only on orders with a screenshot, so a
-  // reference already used for another order at this store is refused here
-  if (r?.typed && r.ref && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+  // One GCash payment pays one order: a Reference No. already used for another order at this store
+  // (typed, or read from the screenshot) is refused before anything is saved
+  const refDigits = typeof r?.ref === "string" ? r.ref.replace(/\D/g, "") : ""
+  if (r && /^\d{10,16}$/.test(refDigits) && process.env.SUPABASE_SERVICE_ROLE_KEY) {
     const { createClient: createServiceClient } = await import("@supabase/supabase-js")
     const service = createServiceClient(process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY,
       { auth: { autoRefreshToken: false, persistSession: false } })
     for (const storeId of byStore.keys()) {
-      const { data: usedBy } = await service.rpc("gcash_ref_used_by", { p_store: storeId, p_ref: r.ref })
-      if (usedBy) throw new Error(`Reference No. ${r.ref} was already used for order #${usedBy}. Check the number on your GCash receipt.`)
+      const { data: usedBy } = await service.rpc("gcash_ref_used_by", { p_store: storeId, p_ref: refDigits })
+      if (usedBy) throw new Error(`This GCash payment (Reference No. ${refDigits}) was already used for order #${usedBy}. One payment pays one order: send a new payment for this order.`)
     }
   }
   const receiptFields = r ? {

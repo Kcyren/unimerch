@@ -1,4 +1,5 @@
 import { requireDashboard } from "@/lib/dashboards"
+import { ProductsNeedFixing } from "@/components/seller/products-need-fixing"
 import { createClient } from "@/lib/supabase/server"
 import { ManagementShell } from "@/components/management/management-shell"
 import { PageHeading, TabLinks } from "@/components/management/dashboard-ui"
@@ -69,6 +70,7 @@ export default async function CashierProductsPage({ searchParams }: { searchPara
         <PageHeading title="Add Walk-in Product" description="Quickly list a product from the Supply Office counter. It goes live as soon as you publish it." />
         <AddProductModal sellerId={sellerId} module="cashier" />
       </div>
+      <ProductsNeedFixing storeId={sellerId} base="/supply-branch/products" />
 
       {/* One tab per state: live, waiting for BAO, draft, ended, refused */}
       <TabLinks className="mt-5" tabs={productTypeLinks(items, type, (ty) => linkTo("all", ty))} />

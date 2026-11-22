@@ -38,6 +38,8 @@ export type Statement = {
   totalCredit: number | null
   /** Empty when the file was read completely and every check passed */
   problems: string[]
+  /** Amounts read in the wrong column and put right by GCash's printed balance (shown to the store) */
+  corrections: string[]
 }
 
 const DATE_TIME = /^(\d{4}-\d{2}-\d{2}) (\d{1,2}):(\d{2}) ([AP]M)$/
@@ -141,13 +143,28 @@ export function parseStatementItems(all: PdfTextItem[]): Statement {
     startBalance: labelValues["STARTING BALANCE"] ?? null, endBalance: labelValues["ENDING BALANCE"] ?? null,
     totalDebit: labelValues["Total Debit"] ?? null, totalCredit: labelValues["Total Credit"] ?? null,
     problems,
+    corrections: [],
   }
+  const corrections = st.corrections
 
   // Checks: the running balance and the printed totals
   if (st.startBalance != null) {
     let bal = st.startBalance
     for (const row of rows) {
-      bal = Math.round((bal + (row.credit ?? 0) - (row.debit ?? 0)) * 100) / 100
+      const before = bal
+      bal = Math.round((before + (row.credit ?? 0) - (row.debit ?? 0)) * 100) / 100
+      // An amount read in the wrong column (money in taken as money out, or the other way): the
+      // printed balance says which side it is. Swapped only when that makes the balance exact, and
+      // the file's Total Debit / Total Credit below must still add up afterwards.
+      const oneSide = (row.debit != null) !== (row.credit != null)
+      if (row.balance != null && !near(bal, row.balance) && oneSide) {
+        const swapped = Math.round((before + (row.debit ?? 0) - (row.credit ?? 0)) * 100) / 100
+        if (near(swapped, row.balance)) {
+          ;[row.debit, row.credit] = [row.credit, row.debit]
+          bal = swapped
+          corrections.push(`₱${(row.credit ?? row.debit ?? 0).toFixed(2)} on ${row.ref || row.at} was read in the wrong column; GCash's balance shows it was money ${row.credit ? "in" : "out"}.`)
+        }
+      }
       if (row.balance != null && !near(bal, row.balance)) {
         problems.push(`The balance after ${row.ref || row.at} doesn’t add up (read ${row.balance.toFixed(2)}, expected ${bal.toFixed(2)}).`)
         bal = row.balance

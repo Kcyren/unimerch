@@ -168,9 +168,15 @@ export function GcashImport({ storeId, onDone }: { storeId: string; onDone: () =
                     value={password} onChange={(e) => setPassword(e.target.value)} />
                 </div>
               </label>
-              <Button type="button" variant="outline" className="w-full gap-2" disabled={!file || !password.trim() || !account || reading} onClick={read}>
-                {reading ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}{reading ? "Opening the file…" : "Open and read the file"}
+              {/* The main step of this window: a full, solid button; says what's still missing until it can run */}
+              <Button type="button" size="lg" className="h-11 w-full gap-2 text-base font-semibold shadow-sm" disabled={!file || !password.trim() || !account || reading} onClick={read}>
+                {reading ? <Loader2 className="size-5 animate-spin" /> : <Upload className="size-5" />}{reading ? "Opening the file…" : "Open and read the file"}
               </Button>
+              {!reading && (!file || !password.trim() || !account) && (
+                <p className="text-center text-xs text-muted-foreground">
+                  {!account ? "Choose the GCash account first." : !file ? "Choose the GCash Transaction History PDF first." : "Type the PDF password to open it."}
+                </p>
+              )}
             </div>
           )}
 
@@ -195,6 +201,11 @@ export function GcashImport({ storeId, onDone }: { storeId: string; onDone: () =
               <p className="mt-1 text-xs text-muted-foreground">
                 {statement.from} to {statement.to} · {statement.rows.length} transactions · <span className="font-medium text-foreground">{credits.length} payment{credits.length === 1 ? "" : "s"} from buyers ({peso(creditTotal)})</span>{ignored > 0 ? ` · ${ignored} other transaction${ignored === 1 ? "" : "s"} ignored (money sent out, remittances…)` : ""}
               </p>
+              {statement.corrections?.length > 0 && (
+                <ul className="mt-2 space-y-0.5 rounded-lg bg-amber-50 p-2 text-[11px] text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+                  {statement.corrections.map((c) => <li key={c}>Corrected: {c}</li>)}
+                </ul>
+              )}
               <Button type="button" className="mt-3 w-full gap-2" disabled={importing || credits.length === 0} onClick={runImport}>
                 {importing ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
                 {importing ? "Checking every payment…" : `Check ${credits.length} payment${credits.length === 1 ? "" : "s"} against your orders`}

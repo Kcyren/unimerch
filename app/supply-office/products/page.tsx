@@ -1,4 +1,5 @@
 import { requireDashboard } from "@/lib/dashboards"
+import { ProductsNeedFixing } from "@/components/seller/products-need-fixing"
 import { createClient } from "@/lib/supabase/server"
 import { ManagementShell } from "@/components/management/management-shell"
 import { PageHeading, TabLinks } from "@/components/management/dashboard-ui"
@@ -79,6 +80,7 @@ export default async function SupplyOfficeProductsPage({ searchParams }: { searc
         <PageHeading title="My Products" description="Supply Office products go live as soon as you publish them. BAO reviews campus organizations' products." />
         <AddProductModal sellerId={sellerId} module="supply_office" />
       </div>
+      <ProductsNeedFixing storeId={sellerId} base="/supply-office/products" />
       <form className="mt-5 flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-3" aria-label="Search and filter products">
         <label className="min-w-44 flex-1 text-xs font-medium text-muted-foreground">
           Search products

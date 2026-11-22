@@ -13,8 +13,10 @@ export type ScannedReceipt = ReceiptFields
  * next to what is due. A receipt that doesn't fit can still be sent: the store checks it by hand,
  * and it is never marked paid automatically. The store's GCash history always decides.
  */
-export function ReceiptScan({ files, expected, onScanned }: {
+export function ReceiptScan({ files, expected, onScanned, mismatchShownElsewhere = false }: {
   files: File[]
+  /** Checkout shows a wrong amount or number itself (and stops the order): only unreadable parts here */
+  mismatchShownElsewhere?: boolean
   /** Due now and the account shown to the buyer */
   expected: { amount: number; number: string | null; name: string | null }
   onScanned: (fields: ScannedReceipt | null, scanning: boolean) => void
@@ -53,8 +55,11 @@ export function ReceiptScan({ files, expected, onScanned }: {
   }
 
   const f = state.fields
-  const problems = f ? [...(state.conflict ? [state.conflict] : []), ...receiptProblems(f, expected)] : ["The receipt couldn’t be read."]
-  const ok = problems.length === 0
+  const allProblems = f ? [...(state.conflict ? [state.conflict] : []), ...receiptProblems(f, expected)] : ["The receipt couldn’t be read."]
+  const problems = allProblems.filter((p) => !mismatchShownElsewhere || !/^The receipt shows|^The money was sent to|^The receiver/.test(p))
+  // A wrong amount or number is shown (and stops the order) by checkout itself: then this box only lists what was read
+  const shownElsewhere = allProblems.length > problems.length
+  const ok = allProblems.length === 0
   // The Reference No. and amount are needed; the rest only when the screenshot shows them (scripts/99)
   const row = (label: string, value: string | null, optional = false) => (
     <div className="flex justify-between gap-3 py-1">
@@ -79,7 +84,7 @@ export function ReceiptScan({ files, expected, onScanned }: {
         <p className="mt-2 flex items-start gap-2 text-xs text-emerald-800 dark:text-emerald-300">
           <CheckCircle2 className="mt-px size-4 shrink-0" />It matches the {peso(expected.amount)} due and the store’s GCash. The store confirms it from its GCash history.
         </p>
-      ) : (
+      ) : shownElsewhere && problems.length === 0 ? null : (
         <div className="mt-2 space-y-1 text-xs text-amber-900 dark:text-amber-200" role="alert">
           {problems.map((p) => <p key={p} className="flex items-start gap-2"><AlertTriangle className="mt-px size-3.5 shrink-0" />{p}</p>)}
           <p className="pt-1">Upload a clearer screenshot of the GCash receipt, or send it as it is: the store will check it by hand, so it won’t be confirmed automatically.</p>

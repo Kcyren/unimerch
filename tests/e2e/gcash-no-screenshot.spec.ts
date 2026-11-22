@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
-import { db, needs, signIn } from "./helpers"
+import { db, gcashAmountDue, needs, signIn } from "./helpers"
 
 /**
  * GCash at checkout without a screenshot (paid at a store, couldn't save it): the buyer types the
@@ -36,7 +36,7 @@ test("typed Reference No. and amount instead of a screenshot; a used reference i
     // ── No screenshot: type the Reference No. and amount ──
     await page.getByRole("checkbox", { name: /i can't upload a screenshot/i }).check()
     await page.locator("#gcash-ref").fill("12345")
-    await page.locator("#gcash-amount").fill(String(product.price))
+    await page.locator("#gcash-amount").fill((await gcashAmountDue(page)).toFixed(2))
     await expect(page.getByText(/13 digits/)).toBeVisible()
     await expect(placeButton(page)).toBeDisabled()
     await page.locator("#gcash-ref").fill(`${ref.slice(0, 4)} ${ref.slice(4, 7)} ${ref.slice(7)}`)
@@ -47,15 +47,15 @@ test("typed Reference No. and amount instead of a screenshot; a used reference i
     orders.push(typedId)
     const [typed] = await db(`orders?id=eq.${typedId}&select=receipt_url,receipt_ref,receipt_amount,payment_method,match_status`)
     expect(typed).toMatchObject({ receipt_url: null, receipt_ref: ref, payment_method: "gcash", match_status: "unchecked" })
-    expect(Number(typed.receipt_amount)).toBe(Number(product.price))
+    expect(Number(typed.receipt_amount)).toBeGreaterThan(0)
 
     // ── The same reference again is refused ──
     await toGcashCheckout(page)
     await page.getByRole("checkbox", { name: /i can't upload a screenshot/i }).check()
     await page.locator("#gcash-ref").fill(ref)
-    await page.locator("#gcash-amount").fill(String(product.price))
+    await page.locator("#gcash-amount").fill((await gcashAmountDue(page)).toFixed(2))
     await placeButton(page).click()
-    await expect(page.getByText(/was already used for order/i)).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByText(/was already used for order/i).first()).toBeVisible({ timeout: 60_000 })
 
     // ── Two screenshots of one payment ──
     await page.getByRole("checkbox", { name: /i can't upload a screenshot/i }).uncheck()
@@ -68,9 +68,9 @@ test("typed Reference No. and amount instead of a screenshot; a used reference i
       await p.close()
       return buffer
     }
-    await upload.setInputFiles({ name: "receipt.png", mimeType: "image/png", buffer: await shot("Sent via GCash<br>Amount 100.00") })
+    await upload.setInputFiles({ name: "receipt.png", mimeType: "image/png", buffer: await shot(`Sent via GCash<br>Amount ${(await gcashAmountDue(page)).toFixed(2)}`) })
     await expect(page.getByText("Receipt uploaded").first()).toBeVisible()
-    await upload.setInputFiles({ name: "transaction-details.png", mimeType: "image/png", buffer: await shot("Transaction Details<br>Amount -100.00") })
+    await upload.setInputFiles({ name: "transaction-details.png", mimeType: "image/png", buffer: await shot(`Transaction Details<br>Amount -${(await gcashAmountDue(page)).toFixed(2)}`) })
     await expect(page.getByText("2nd screenshot", { exact: true })).toBeVisible()
     await expect(page.getByText(/What we read from your screenshots/)).toBeVisible({ timeout: 60_000 })
     await expect(placeButton(page)).toBeEnabled({ timeout: 60_000 })

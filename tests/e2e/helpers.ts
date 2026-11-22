@@ -147,3 +147,11 @@ export async function noSideScroll(page: Page, where: string) {
   })
   expect(wide, `${where}: ${wide}`).toBeNull()
 }
+
+/** GCash checkout: what it asks to send ("Send exactly ₱…"), shown once the store's sale prices have loaded */
+export async function gcashAmountDue(page: Page) {
+  const line = page.getByText(/Send exactly ₱/).first()
+  await expect(line).toBeVisible({ timeout: 30_000 })
+  const m = (await line.textContent())!.match(/₱([0-9,]+[.][0-9]{2})/)!
+  return Number(m[1].replace(/,/g, ""))
+}

@@ -1,4 +1,5 @@
 import { requireDashboard } from "@/lib/dashboards"
+import { ProductsNeedFixing } from "@/components/seller/products-need-fixing"
 import { createClient } from "@/lib/supabase/server"
 import { ManagementShell } from "@/components/management/management-shell"
 import { PageHeading, TabLinks } from "@/components/management/dashboard-ui"
@@ -69,6 +70,7 @@ export default async function SellerProductsPage({ searchParams }: { searchParam
         <PageHeading title="My Products" description="BAO reviews your products before they go live on the marketplace. Interest Checks go live right away." />
         <AddProductModal sellerId={sellerId} royaltyEligible={ctx.royaltyOrganization !== false} />
       </div>
+      <ProductsNeedFixing storeId={sellerId} base="/seller/products" />
 
       {/* Stats */}
       {/* One tab per state: live, waiting for BAO, draft, ended, refused */}
