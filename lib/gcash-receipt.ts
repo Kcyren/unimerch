@@ -22,7 +22,22 @@ export type ReceiptFields = {
   toNumber: string | null
   /** As printed, e.g. "CY•••E JA•E T." (OCR turns the dots into letters) */
   toName: string | null
+  /** Paid from a bank or e-wallet into GCash (InstaPay): its name as GCash writes it, e.g. "MariBank" */
+  bank?: string | null
+  /** …and the last 4 digits of the account it came from ("MariBank: 16836107852" → "7852") */
+  fromLast4?: string | null
 }
+
+/**
+ * Banks and e-wallets that send money into GCash (InstaPay / PESONet), named the way GCash's history
+ * writes them ("Received GCash from MariBank with account ending in 7852"). Matched without spaces/case.
+ */
+export const SENDING_BANKS = [
+  "MariBank", "ShopeePay", "Maya", "PayMaya", "GoTyme", "SeaBank", "Tonik", "CIMB", "UnionBank", "BPI", "BDO",
+  "Metrobank", "Landbank", "PNB", "RCBC", "Security Bank", "China Bank", "Chinabank", "EastWest", "PSBank",
+  "AUB", "Bank of Commerce", "DBP", "UCPB", "Robinsons Bank", "Sterling Bank", "Coins.ph", "GrabPay", "Komo", "OwnBank",
+]
+export const bankKey = (name: string | null | undefined) => (name ?? "").toLowerCase().replace(/[^a-z0-9]/g, "")
 
 export type ReceiptField = keyof ReceiptFields
 
@@ -44,10 +59,11 @@ export function parseReceiptText(text: string): ReceiptFields {
 
   // "Ref No. 0047 485 355295", "Ref. No.:", "Reference No.", "Reference Number" — on the same line or the next
   let ref: string | null = null
-  const r = all.match(/Ref(?:erence)?\.?\s*(?:No\.?|Number|#)\s*:?\s*([\d\s]{13,24})/i)
+  const r = all.match(/Ref(?:erence)?\.?\s*(?:No\.?|Number|#)\s*:?\s*([\d ]{6,24})/i)
   if (r) {
     const digits = r[1].replace(/\D/g, "")
     if (digits.length >= 13) ref = digits.slice(0, 13)
+    else if (digits.length >= 6) ref = digits // a bank's own reference number
   }
   // No label read: a GCash reference is 13 digits ("7046980451537" or "0047 485 355295"); phone
   // numbers have 11 or 12, so they're never taken for it
@@ -68,6 +84,15 @@ export function parseReceiptText(text: string): ReceiptFields {
   const d2 = d ? null : all.match(new RegExp(`\\b(\\d{1,2})\\s+${M}\\s+(\\d{4}),?\\s+(?:at\\s+)?(\\d{1,2}):(\\d{2})\\s*([AP])\\.?\\s?M`, "i"))
   if (d) paidAt = at(d[3], d[1], d[2], d[4], d[5], d[6])
   else if (d2) paidAt = at(d2[3], d2[2], d2[1], d2[4], d2[5], d2[6])
+  else {
+    // Bank apps use a 24-hour clock: "22 Nov 2026, 18:33" or "Nov 22, 2026 18:33" (no AM / PM)
+    const at24 = (y: string, mon: string, day: string, hh: string, mm: string) =>
+      `${y}-${MONTHS[mon.slice(0, 3).toLowerCase()]}-${day.padStart(2, "0")}T${hh.padStart(2, "0")}:${mm}`
+    const e1 = all.match(new RegExp(`\\b(\\d{1,2})\\s+${M}\\s+(\\d{4}),?\\s+(\\d{1,2}):(\\d{2})(?!\\s*[AP]\\.?\\s?M)`, "i"))
+    const e2 = e1 ? null : all.match(new RegExp(`\\b${M}\\s+(\\d{1,2}),?\\s+(\\d{4}),?\\s+(\\d{1,2}):(\\d{2})(?!\\s*[AP]\\.?\\s?M)`, "i"))
+    if (e1 && Number(e1[4]) < 24) paidAt = at24(e1[3], e1[2], e1[1], e1[4], e1[5])
+    else if (e2 && Number(e2[4]) < 24) paidAt = at24(e2[3], e2[1], e2[2], e2[4], e2[5])
+  }
 
   let toNumber: string | null = null
   let numberLine = -1
@@ -76,6 +101,10 @@ export function parseReceiptText(text: string): ReceiptFields {
     const m = l.match(/\+?\s*63\s*(9\d{2})\s*(\d{3})\s*(\d{4})/)
     if (m) { toNumber = "0" + m[1] + m[2] + m[3]; numberLine = i }
   })
+  if (!toNumber) {
+    const acct = all.match(/Acc(?:ou)?n?t\.?\s*(?:No\.?|Number)\s*:?\s*(09\d{2})\s*(\d{3})\s*(\d{4})\b/i)
+    if (acct) toNumber = acct[1] + acct[2] + acct[3]
+  }
   // GCash "Transaction Details": "Transfer from 09351682673 to 09561167824" (maybe on two lines) — the "to" one
   if (!toNumber) {
     const t = all.match(/\bto\s+(09\d{2})\s*(\d{3})\s*(\d{4})\b/i)
@@ -89,7 +118,23 @@ export function parseReceiptText(text: string): ReceiptFields {
     if (/[A-Z]{2}/.test(l) && /\.\s*$|[A-Z]\.?$/.test(l) && !/GCash|Express|Send/i.test(l)) { toName = l; break }
   }
 
-  return { amount, ref, paidAt, toNumber, toName }
+  let bank: string | null = null
+  let fromLast4: string | null = null
+  const flat = all.replace(/\s+/g, " ")
+  for (const b of SENDING_BANKS) {
+    const re = new RegExp(`\\b${b.replace(/[.]/g, "\\.").replace(/ /g, "\\s*")}\\b\\s*:?\\s*([\\d*•xX\\s-]{4,24}\\d)?`, "i")
+    const m = flat.match(re)
+    if (m) {
+      bank = b
+      const digits = (m[1] ?? "").replace(/\D/g, "")
+      if (digits.length >= 4) fromLast4 = digits.slice(-4)
+      break
+    }
+  }
+  // Paid from a bank: a GCash 13-digit reference isn't what the bank shows
+  if (!bank && /\b(InstaPay|PESONet)\b/i.test(flat)) bank = "Bank"
+
+  return { amount, ref, paidAt, toNumber, toName, bank, fromLast4 }
 }
 
 /**
@@ -98,8 +143,8 @@ export function parseReceiptText(text: string): ReceiptFields {
  * numbers or amounts disagree) can't be combined: the reason is returned instead.
  */
 export function mergeReceipts(list: ReceiptFields[]): { fields: ReceiptFields; conflict: string | null } {
-  const keys = ["amount", "ref", "paidAt", "toNumber", "toName"] as const
-  const fields = { amount: null, ref: null, paidAt: null, toNumber: null, toName: null } as ReceiptFields
+  const keys = ["amount", "ref", "paidAt", "toNumber", "toName", "bank", "fromLast4"] as const
+  const fields = { amount: null, ref: null, paidAt: null, toNumber: null, toName: null, bank: null, fromLast4: null } as ReceiptFields
   for (const f of list) for (const k of keys) if (fields[k] == null && f[k] != null) (fields as Record<string, unknown>)[k] = f[k]
   const refs = new Set(list.map((f) => f.ref).filter(Boolean))
   const amounts = new Set(list.map((f) => f.amount).filter((n) => n != null))
@@ -111,7 +156,8 @@ export function mergeReceipts(list: ReceiptFields[]): { fields: ReceiptFields; c
 /** What the buyer typed when they couldn't upload a screenshot → cleaned fields, or the reason it can't be used */
 export function typedReceipt(input: { ref: string; amount: string; paidAt?: string }): { fields: ReceiptFields } | { error: string } {
   const ref = input.ref.replace(/\D/g, "")
-  if (ref.length !== 13) return { error: "The Reference No. has 13 digits (e.g. 0047 485 355295)." }
+  // GCash: 13 digits. Paid from a bank (InstaPay): the bank's own number, often shorter (e.g. 829460)
+  if (ref.length < 6 || ref.length > 20) return { error: "Type the Reference No. from your receipt (GCash: 13 digits, e.g. 0047 485 355295; bank: at least 6 digits)." }
   const amount = Math.round(Number(input.amount.replace(/[^\d.]/g, "")) * 100) / 100
   if (!Number.isFinite(amount) || amount <= 0) return { error: "Type the amount you sent, e.g. 80.00." }
   const paidAt = input.paidAt && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(input.paidAt) ? input.paidAt : null
@@ -165,7 +211,7 @@ export function receiptProblems(
   const out: string[] = []
   // Only the Reference No. and the amount are needed (scripts/99); the date and time, the number and
   // the name are checked when the screenshot shows them (Transaction Details and bank apps don't all)
-  const label: Record<ReceiptField, string> = { amount: "amount", ref: "reference no.", paidAt: "date and time", toNumber: "number it was sent to", toName: "receiver’s name" }
+  const label: Record<ReceiptField, string> = { amount: "amount", ref: "reference no.", paidAt: "date and time", toNumber: "number it was sent to", toName: "receiver’s name", bank: "bank", fromLast4: "account it came from" }
   const missing = missingFields(f).filter((k) => k === "amount" || k === "ref")
   if (missing.length) out.push("Couldn’t read the " + missing.map((k) => label[k]).join(" and ") + " on the screenshot.")
   if (f.amount != null && Math.abs(f.amount - expected.amount) > 0.004) out.push(`The receipt shows ${peso(f.amount)}, but ${peso(expected.amount)} is due.`)

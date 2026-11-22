@@ -37,7 +37,7 @@ test("typed Reference No. and amount instead of a screenshot; a used reference i
     await page.getByRole("checkbox", { name: /i can't upload a screenshot/i }).check()
     await page.locator("#gcash-ref").fill("12345")
     await page.locator("#gcash-amount").fill((await gcashAmountDue(page)).toFixed(2))
-    await expect(page.getByText(/13 digits/)).toBeVisible()
+    await expect(page.getByText(/at least 6 digits/)).toBeVisible()
     await expect(placeButton(page)).toBeDisabled()
     await page.locator("#gcash-ref").fill(`${ref.slice(0, 4)} ${ref.slice(4, 7)} ${ref.slice(7)}`)
     await expect(placeButton(page)).toBeEnabled()

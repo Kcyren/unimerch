@@ -316,7 +316,7 @@ test("two screenshots of one payment are combined; two different payments are re
   const receipt = { ...rc.parseReceiptText(RECEIPT_TO_STORE), paidAt: null }
   const { fields, conflict } = rc.mergeReceipts([details, receipt])
   assert.equal(conflict, null)
-  assert.deepEqual({ ...fields }, { amount: 80, ref: "0047000000019", paidAt: "2026-11-20T17:53", toNumber: STORE, toName: "MAeooA SAeA T." })
+  assert.deepEqual({ ...fields }, { amount: 80, ref: "0047000000019", paidAt: "2026-11-20T17:53", toNumber: STORE, toName: "MAeooA SAeA T.", bank: null, fromLast4: null })
   assert.equal(rc.receiptProblems(fields, { amount: 80, number: STORE, name: "Maria Santos Tan" }).length, 0)
   assert.match(rc.mergeReceipts([details, rc.parseReceiptText(RECEIPT_ELSEWHERE)]).conflict, /different reference numbers/)
 })
@@ -325,7 +325,8 @@ test("typed details (no screenshot): 13-digit reference and an amount; the time 
   const ok = rc.typedReceipt({ ref: "0047 000 000019", amount: "₱80.00", paidAt: "2026-11-20T17:53" })
   assert.deepEqual({ ...ok.fields }, { amount: 80, ref: "0047000000019", paidAt: "2026-11-20T17:53", toNumber: null, toName: null })
   assert.equal(rc.typedReceipt({ ref: "0047 000 000019", amount: "80" }).fields.paidAt, null)
-  assert.match(rc.typedReceipt({ ref: "12345", amount: "80" }).error, /13 digits/)
+  assert.match(rc.typedReceipt({ ref: "12345", amount: "80" }).error, /at least 6 digits/)
+  assert.equal(rc.typedReceipt({ ref: "829460", amount: "15" }).fields.ref, "829460") // a bank's own number (InstaPay)
   assert.match(rc.typedReceipt({ ref: "0047000000019", amount: "" }).error, /amount/)
 })
 
@@ -399,4 +400,25 @@ test("half of a total is worked out like the database (whole centavos, a half ce
   assert.equal(mt.halfOf(503.81), 251.91)
   // Every centavo from ₱0.01 to ₱2,000.00: the same answer as round-half-up on exact centavos
   for (let c = 1; c <= 200000; c++) assert.equal(Math.round(mt.halfOf(c / 100) * 100), Math.floor((c + 1) / 2), `₱${(c / 100).toFixed(2)}`)
+})
+
+// A bank app's receipt for money sent INTO GCash by InstaPay (numbers replaced)
+const MARIBANK_RECEIPT = `Transaction Details
+PHP 15.00
+From CYRENE JANE T.
+MariBank: 16830000052
+To cyrene jane c teodocio
+G-Xchange / GCash
+Acct No.: 09170000001
+Transfer Amount PHP 15.00
+Reference Number 829460
+Transfer Method instaPay
+Transaction Date & Time 22 Nov 2026, 18:33`
+
+test("a bank's InstaPay receipt is read: its own reference, 24-hour time, the GCash number, the bank and account ending", () => {
+  const f = rc.parseReceiptText(MARIBANK_RECEIPT)
+  assert.deepEqual({ ...f }, { amount: 15, ref: "829460", paidAt: "2026-11-22T18:33", toNumber: STORE, toName: null, bank: "MariBank", fromLast4: "0052" })
+  assert.deepEqual([...rc.receiptProblems(f, { amount: 15, number: STORE, name: null })], [])
+  // A GCash receipt isn't taken for a bank one
+  assert.equal(rc.parseReceiptText(RECEIPT_TO_STORE).bank, null)
 })

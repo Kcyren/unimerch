@@ -105,7 +105,7 @@ async function submitOrderImpl(args: {
   const mode = PAYMENT_METHOD_MODE[args.paymentMethod]
   if (!mode) throw new Error("Choose a payment method.")
   // GCash: a receipt screenshot, or (paid at a store, couldn't save it) the 13-digit Reference No. and the amount typed in
-  const typedOk = !!args.receipt?.typed && /^\d{13}$/.test(args.receipt.ref ?? "") && typeof args.receipt.amount === "number" && args.receipt.amount > 0
+  const typedOk = !!args.receipt?.typed && /^\d{6,20}$/.test(args.receipt.ref ?? "") && typeof args.receipt.amount === "number" && args.receipt.amount > 0
   if (args.paymentMethod === "gcash" && !args.receiptUrl?.trim() && !typedOk) throw new Error("Upload your payment receipt, or type its Reference No. and amount, before placing the order.")
   const notAllowed = products.find((product) => !parsePaymentModes(product.payment_modes).includes(mode))
   if (notAllowed) {
@@ -218,7 +218,7 @@ async function submitOrderImpl(args: {
   // One GCash payment pays one order: a Reference No. already used for another order at this store
   // (typed, or read from the screenshot) is refused before anything is saved
   const refDigits = typeof r?.ref === "string" ? r.ref.replace(/\D/g, "") : ""
-  if (r && /^\d{10,16}$/.test(refDigits) && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+  if (r && /^\d{6,20}$/.test(refDigits) && process.env.SUPABASE_SERVICE_ROLE_KEY) {
     const { createClient: createServiceClient } = await import("@supabase/supabase-js")
     const service = createServiceClient(process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY,
       { auth: { autoRefreshToken: false, persistSession: false } })
@@ -229,7 +229,7 @@ async function submitOrderImpl(args: {
   }
   const receiptFields = r ? {
     gcash_account_id: typeof r.accountId === "string" && /^[0-9a-f-]{36}$/i.test(r.accountId) ? r.accountId : null,
-    receipt_ref: typeof r.ref === "string" && /^\d{10,16}$/.test(r.ref) ? r.ref : null,
+    receipt_ref: typeof r.ref === "string" && /^\d{6,20}$/.test(r.ref) ? r.ref : null,
     receipt_amount: typeof r.amount === "number" && Number.isFinite(r.amount) && r.amount > 0 ? Math.round(r.amount * 100) / 100 : null,
     receipt_paid_at: typeof r.paidAt === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(r.paidAt) ? `${r.paidAt}:00+08:00` : null,
     receipt_to_number: typeof r.toNumber === "string" && /^09\d{9}$/.test(r.toNumber) ? r.toNumber : null,
