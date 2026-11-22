@@ -102,7 +102,9 @@ export async function requireDashboard(module: ModuleKey, perm: string | null = 
 /** Same check for server actions (throws instead of redirecting). */
 export async function assertDashboard(module: ModuleKey, perm: string | null = null) {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const { data: { user }, error: authError } = await supabase.auth.getUser()
+  // A dropped connection to the sign-in service isn't "signed out": say so, so staff just try again
+  if (!user && authError?.name === "AuthRetryableFetchError") throw new Error("Couldn't reach the server just now. Check your connection and try again.")
   if (!user) throw new Error("Not authenticated")
   const memberships = await getMemberships(supabase, user.id)
   let candidates = memberships.filter((m) => m.module === module)
