@@ -62,6 +62,15 @@ before(async () => {
   const { error } = await admin.from("pickup_weekly_pattern").select("id").limit(1)
   if (error) throw new Error("Run scripts/97_pickup_schedule.sql in the test project first (" + error.message + ")")
   await admin.from("pickup_weekly_pattern").delete().eq("store_id", storeId)
+  // A run that was stopped halfway leaves its bookings behind, and they'd be counted on the same dates.
+  // Remove what this test makes (₱50 cash orders ready for pick-up by the test buyer, "Test lobby" sessions).
+  const { data: left } = await admin.from("orders").select("id").eq("seller_id", storeId).eq("buyer_id", buyerId)
+    .eq("status", "ready_for_pickup").eq("payment_method", "cash").eq("total", 50)
+  if (left?.length) {
+    const { error: delErr } = await admin.from("orders").delete().in("id", left.map((o) => o.id))
+    if (delErr) throw new Error("Couldn't remove a stopped run's test orders: " + delErr.message)
+  }
+  await admin.from("pickup_sessions").delete().eq("store_id", storeId).eq("location", "Test lobby")
 })
 
 after(async () => {

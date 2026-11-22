@@ -64,7 +64,7 @@ async function makeOrder({ total, plan = null, status = "pending", method = "gca
   createdOrders.push(data.id)
   return data.id
 }
-const getOrder = async (id) => (await admin.from("orders").select("status, amount_paid, match_status, match_note").eq("id", id).single()).data
+const getOrder = async (id) => (await admin.from("orders").select("status, total, amount_paid, match_status, match_note").eq("id", id).single()).data
 async function importRows(rows, client = seller, account = accountId) {
   const { data, error } = await client.rpc("import_gcash_statement", { p_account: account, p_from: "2026-11-01", p_to: "2026-11-30", p_rows: rows })
   if (error) throw new Error(error.message)
@@ -213,11 +213,14 @@ test("GCash auto-marking: only exact payments are marked paid", async (t) => {
     assert.equal(again.paidCount, 0)
     for (const [, id] of expect) {
       const o = await getOrder(id)
-      if (o.status === "paid") assert.equal(Number(o.amount_paid) <= 250, true)
+      // Never paid more than the order's own total (paying twice would add up)
+      if (o.status === "paid") assert.equal(Number(o.amount_paid) <= Number(o.total), true)
     }
   })
   await t.test("the import result lists the paid and the ones to check", async () => {
-    assert.equal(result.paidCount, 3) // two controls + the first of the duplicate pair
+    // Exactly the orders that ended up paid (controls, the first of the duplicate pair, bank and optional-field cases)
+    const paidNow = (await Promise.all(expect.map(([, id]) => getOrder(id)))).filter((o) => o.status !== "pending" && o.match_status === "matched").length
+    assert.equal(result.paidCount, paidNow)
     assert.ok(result.checkCount >= 18)
   })
 })

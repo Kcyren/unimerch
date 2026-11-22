@@ -2,6 +2,9 @@
 -- UniMerch — GCash payments checked automatically
 -- Run in Supabase SQL Editor AFTER 95_extra_categories.sql. Paste the WHOLE file. Safe to re-run.
 --
+-- !! Re-running this file puts back its OLD GCash rules. If 99, 100 or 101 were already run, run
+-- !! 99_gcash_optional_fields.sql, 100_gcash_fixes.sql and 101_gcash_bank_payments.sql again after it.
+--
 --   • store_gcash_accounts        — up to 3 GCash accounts per store: the name as registered in GCash,
 --                                   the number, the QR code and the monthly limit (from the GCash app)
 --   • checkout_gcash_account()    — the account buyers pay into; it moves to the next account when the
