@@ -2,7 +2,7 @@ import { HomeBanners } from "@/components/marketplace/home-banners"
 import { CategoryGrid } from "@/components/marketplace/category-grid"
 import { ProductGrid } from "@/components/marketplace/product-grid"
 import { HomeInterestChecks } from "@/components/marketplace/home-interest-checks"
-import { HomeBestSellers, HomeBuyAgain, HomeHotDeals } from "@/components/marketplace/home-product-strip"
+import { HomeBestSellers, HomeBuyAgain, HomeHotDeals, HomeNewArrivals } from "@/components/marketplace/home-product-strip"
 import { HelpTour } from "@/components/help/help-tour"
 
 /** The marketplace is the same for every user; management happens inside dashboards. */
@@ -14,6 +14,7 @@ export default function MarketplacePage() {
       <HomeBanners />
       <HomeBuyAgain />
       <HomeHotDeals />
+      <HomeNewArrivals />
       <CategoryGrid />
       <HomeBestSellers />
       <HomeInterestChecks />

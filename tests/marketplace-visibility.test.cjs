@@ -51,7 +51,8 @@ test("home, category and subsequent pages filter stock and use a server-readable
   await category.default({ params: Promise.resolve({ slug: "merchandise" }) })
   await actions.loadMoreProducts(20, 20)
   assert.equal(calls.length, 3)
-  for (const filters of calls) assert.equal(filters.inStock, true)
+  // Sold-out items are left out, pre-orders stay (they have no stock until made)
+  for (const filters of calls) assert.equal(filters.listed, true)
   assert.equal(calls[0].limit, 20)
   assert.equal(calls[1].category, "Merch & Souvenirs")
   assert.equal(calls[2].offset, 20)
@@ -115,4 +116,44 @@ test("explicit in-stock search still filters zero-stock products", async () => {
   const inStock = await findProducts(db, { inStock: true })
   assert.deepEqual(Array.from(all, (p) => p.id), ["in-stock", "preorder"])
   assert.deepEqual(Array.from(inStock, (p) => p.id), ["in-stock"])
+})
+
+test("the shop's lists keep pre-orders without stock but not sold-out items; products listed this week say New", async () => {
+  const { findProducts, NEW_FOR_DAYS } = load("lib/products.ts", {
+    "@/lib/variants": { withPriceRange: async (_, products) => products },
+    "@/lib/campus-catalog": { effectiveCampus: (value) => value },
+  })
+  const daysAgo = (n) => new Date(Date.now() - n * 86_400_000).toISOString()
+  const rows = [
+    { id: "shirt", seller_id: "s", name: "Shirt", price: 10, stock: 5, badge: "Available", status: "approved", sell_until: null, created_at: daysAgo(2) },
+    { id: "new-preorder", seller_id: "s", name: "Pre-order", price: 20, stock: 0, badge: "Pre-Order", status: "approved", sell_until: null, created_at: daysAgo(1) },
+    { id: "sold-out", seller_id: "s", name: "Cap", price: 30, stock: 0, badge: "Available", status: "approved", sell_until: null, created_at: daysAgo(10) },
+  ]
+  const db = {
+    from(table) {
+      let filtered = table === "products" ? rows.slice() : [{ id: "s", org_name: "Store", campus: null }]
+      const query = {
+        select() { return query },
+        eq(field, value) { filtered = filtered.filter((row) => row[field] === value); return query },
+        gt(field, value) { filtered = filtered.filter((row) => row[field] > value); return query },
+        gte(field, value) { filtered = filtered.filter((row) => row[field] >= value); return query },
+        // Only the "listed" filter is read here (in stock, or a pre-order)
+        or(expr) { if (expr === "stock.gt.0,badge.eq.Pre-Order") filtered = filtered.filter((row) => row.stock > 0 || row.badge === "Pre-Order"); return query },
+        order() { return query },
+        range(start, end) { filtered = filtered.slice(start, end + 1); return query },
+        in(field, values) { filtered = filtered.filter((row) => values.includes(row[field])); return query },
+        then(resolve) { return Promise.resolve({ data: filtered, error: null }).then(resolve) },
+      }
+      return query
+    },
+  }
+  const listed = await findProducts(db, { listed: true })
+  assert.deepEqual(Array.from(listed, (p) => p.id), ["shirt", "new-preorder"])
+  const inStockOnly = await findProducts(db, { inStock: true })
+  assert.deepEqual(Array.from(inStockOnly, (p) => p.id), ["shirt"], "search's In stock only still leaves pre-orders out")
+  assert.equal(NEW_FOR_DAYS, 7)
+  const all = await findProducts(db, {})
+  assert.deepEqual(Object.fromEntries(all.map((p) => [p.id, p.isNew])), { shirt: true, "new-preorder": true, "sold-out": false })
+  const thisWeek = await findProducts(db, { listed: true, listedSince: daysAgo(7) })
+  assert.deepEqual(Array.from(thisWeek, (p) => p.id), ["shirt", "new-preorder"])
 })

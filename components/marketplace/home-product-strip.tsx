@@ -1,8 +1,8 @@
 import Link from "next/link"
-import { ChevronRight, Flame, RotateCcw, TrendingUp } from "lucide-react"
+import { ChevronRight, Flame, RotateCcw, Sparkles, TrendingUp } from "lucide-react"
 import { createClient } from "@/lib/supabase/server"
 import { findProducts } from "@/lib/products"
-import { findShopBestSellers, findShopDeals } from "@/lib/public-data"
+import { findShopBestSellers, findShopDeals, findShopNewArrivals } from "@/lib/public-data"
 import { ProductCard, type Product } from "@/components/marketplace/product-card"
 
 /** A titled row of product cards that scrolls sideways, with "See all". Hidden when empty. */
@@ -35,6 +35,15 @@ export async function HomeHotDeals() {
   return (
     <Strip id="home-hot-deals" title="Hot Deals" accent="text-rose-700 dark:text-rose-400" href="/marketplace/deals"
       icon={<Flame className="size-5 text-rose-600" aria-hidden />} note={`On sale now · up to ${top}% off`} products={deals} />
+  )
+}
+
+/** New arrivals: listed in the last week, newest first (each card also says "New"). Hidden when none. */
+export async function HomeNewArrivals() {
+  const fresh = await findShopNewArrivals(12).catch(() => [])
+  return (
+    <Strip id="home-new-arrivals" title="New arrivals" accent="text-emerald-700 dark:text-emerald-400" href="/marketplace/search?sort=newest"
+      icon={<Sparkles className="size-5 text-emerald-600" aria-hidden />} note="Just listed this week" products={fresh} />
   )
 }
 

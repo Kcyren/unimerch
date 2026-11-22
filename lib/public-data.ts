@@ -1,6 +1,6 @@
 import { unstable_cache } from "next/cache"
 import { createClient } from "@supabase/supabase-js"
-import { findBestSellers, findDeals, findProducts, type ProductFilters } from "@/lib/products"
+import { NEW_FOR_DAYS, findBestSellers, findDeals, findProducts, type ProductFilters } from "@/lib/products"
 import type { Product } from "@/components/marketplace/product-card"
 import { createClient as createServerClient } from "@/lib/supabase/server"
 import { getCurrentUser } from "@/lib/auth"
@@ -37,6 +37,18 @@ function shared<A extends unknown[], R>(name: string, fn: (...args: A) => Promis
 }
 
 export const findShopProducts = shared("products", (f: ProductFilters) => findProducts(visitor(), f))
+
+/**
+ * New arrivals: products listed in the last NEW_FOR_DAYS days, newest first (pre-orders included).
+ * The start is rounded to the day so the shared cache is reused all day; signed-in people also get
+ * the new restricted products they may see.
+ */
+export async function findShopNewArrivals(limit = 12): Promise<Product[]> {
+  const day = new Date()
+  day.setUTCHours(0, 0, 0, 0)
+  const since = new Date(day.getTime() - NEW_FOR_DAYS * 86_400_000).toISOString()
+  return findShopProductsFor({ listed: true, listedSince: since, limit })
+}
 
 /**
  * The shared list plus the restricted products this signed-in person may see (Verified Students,

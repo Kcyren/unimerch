@@ -32,6 +32,8 @@ export type Product = {
   stock?: number
   /** Last day the seller sells this item (scripts/38) */
   sellUntil?: string | null
+  /** Listed in the last few days (lib/products.ts NEW_FOR_DAYS): a "New" tag */
+  isNew?: boolean
 }
 
 /** "Ends today" / "Ends in 2 days" for items whose sale ends within a week. */
@@ -127,6 +129,9 @@ export function ProductCard({ product, readOnly = false }: { product: Product; r
             title={sale.sale.name}>
             −{sale.sale.percent_off}%
           </span>
+        )}
+        {product.isNew && (
+          <span className="absolute bottom-1.5 right-1.5 z-10 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow">New</span>
         )}
         {saleEndsLabel(product.sellUntil, product.badge) && (
           <span suppressHydrationWarning className="absolute bottom-1.5 left-1.5 z-10 rounded-full bg-amber-700 px-2 py-0.5 text-[10px] font-bold text-white shadow">

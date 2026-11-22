@@ -37,9 +37,19 @@ export type ProductFilters = {
   minSold?: number
   /** Only restricted products (the ones a signed-in viewer is allowed to see; the database decides) */
   restricted?: boolean
+  /**
+   * The shop's lists (home grid, categories): no sold-out items, but pre-orders stay — they have no
+   * stock until they're made. (inStock is stricter: search's "In stock only" leaves pre-orders out.)
+   */
+  listed?: boolean
+  /** Only products listed on or after this time (ISO), e.g. New arrivals */
+  listedSince?: string
 }
 
-type Row = { id: string; name: string; price: number; image_url: string | null; badge: string; stock: number; seller_id: string; rating_avg?: number; rating_count?: number; sold_count?: number; price_max?: number | null; sell_until?: string | null }
+/** A product listed within this many days gets the "New" tag */
+export const NEW_FOR_DAYS = 7
+
+type Row = { id: string; name: string; price: number; image_url: string | null; badge: string; stock: number; seller_id: string; rating_avg?: number; rating_count?: number; sold_count?: number; price_max?: number | null; sell_until?: string | null; created_at?: string | null }
 
 /** Strips characters that would break a PostgREST `or()` filter. */
 export function cleanTerm(q: string) {
@@ -71,7 +81,7 @@ export async function findProducts(supabase: Supabase, f: ProductFilters): Promi
   const run = (extended: boolean) => {
     let q = supabase
       .from("products")
-      .select(`id, name, price, image_url, badge, stock, seller_id${extended ? ", rating_avg, rating_count, sold_count, price_max" : ""}, sell_until`)
+      .select(`id, name, price, image_url, badge, stock, seller_id${extended ? ", rating_avg, rating_count, sold_count, price_max" : ""}, sell_until, created_at`)
       .eq("status", "approved")
     // Products the seller stopped selling (sell_until passed) leave the marketplace; scripts/38
     q = q.or(`sell_until.is.null,sell_until.gt.${new Date().toISOString()}`)
@@ -81,6 +91,8 @@ export async function findProducts(supabase: Supabase, f: ProductFilters): Promi
     if (f.minPrice != null) q = q.gte("price", f.minPrice)
     if (f.maxPrice != null) q = q.lte("price", f.maxPrice)
     if (f.inStock) q = q.gt("stock", 0)
+    if (f.listed) q = q.or("stock.gt.0,badge.eq.Pre-Order")
+    if (f.listedSince) q = q.gte("created_at", f.listedSince)
     if (f.badge) q = q.eq("badge", f.badge)
     if (f.restricted) q = q.eq("is_restricted", true)
     if (f.ids) q = q.in("id", f.ids.length ? f.ids : ["00000000-0000-0000-0000-000000000000"])
@@ -110,6 +122,7 @@ export async function findProducts(supabase: Supabase, f: ProductFilters): Promi
   const names = new Map((sellers ?? []).map((s) => [s.id, s.org_name]))
   const campuses = new Map((sellers ?? []).map((s) => [s.id, (s.campus as string | null) ?? null]))
 
+  const newSince = Date.now() - NEW_FOR_DAYS * 86_400_000
   const products = rows.map((p) => ({
     id: p.id,
     name: p.name,
@@ -125,6 +138,7 @@ export async function findProducts(supabase: Supabase, f: ProductFilters): Promi
     sold: p.sold_count ?? 0,
     priceMax: p.price_max != null ? Number(p.price_max) : null,
     sellUntil: p.sell_until ?? null,
+    isNew: !!p.created_at && Date.parse(p.created_at) >= newSince,
   }))
   return extended ? products : withPriceRange(supabase, products)
 }

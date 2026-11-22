@@ -8,5 +8,5 @@ import type { Product } from "@/components/marketplace/product-card"
 export async function loadMoreProducts(offset: number, limit = MARKETPLACE_PAGE_SIZE): Promise<Product[]> {
   const from = Number.isFinite(offset) ? Math.max(0, Math.floor(offset)) : 0
   const size = Math.min(40, Math.max(1, Math.floor(limit) || MARKETPLACE_PAGE_SIZE))
-  return findShopProducts({ inStock: true, offset: from, limit: size })
+  return findShopProducts({ listed: true, offset: from, limit: size })
 }

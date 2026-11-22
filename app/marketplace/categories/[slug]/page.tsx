@@ -25,7 +25,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
   // Capped like search, so a big catalogue doesn't load every product at once
   const products = await findShopProductsFor({
     category: dbCategory ?? undefined,
-    inStock: true,
+    listed: true,
     limit: 120,
   })
 
