@@ -86,7 +86,11 @@ async function payByGcash(page: Page, receipt: Buffer, expectMatch: boolean) {
   const scan = page.getByText("What we read from your receipt").locator("..")
   await expect(scan).toBeVisible({ timeout: 90_000 }) // the reader loads the first time (~3 MB)
   if (expectMatch) await expect(page.getByText(/It matches the ₱100\.00 due/)).toBeVisible()
-  else await expect(page.getByText(/The receipt shows ₱50\.00, but ₱100\.00 is due/)).toBeVisible()
+  else {
+    // A wrong amount stops the order; "read wrong" sends it anyway, for the store to check by hand
+    await expect(page.getByText(/Your screenshot shows ₱50\.00, but ₱100\.00 is due/)).toBeVisible()
+    await page.getByRole("checkbox", { name: /read wrong/i }).check()
+  }
   await page.getByRole("button", { name: /place order|pay & order/i }).filter({ visible: true }).first().click()
   await page.waitForURL(/order-success\?orders=/, { timeout: 30_000 })
   return new URL(page.url()).searchParams.get("orders")!.split(",")[0]

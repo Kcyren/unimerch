@@ -1,0 +1,220 @@
+[
+ {
+  "name": "GCash Express Send",
+  "text": "GCash\nExpress Send\nCYseeE JACET.\n+63 917 000 0001\n\nSent via GCash\nAmount 50.00\nTotal Amount Sent £50.00\n\nRef No. 0047 569 839883\nNov 22, 2026 11:28 PM\n",
+  "want": {
+   "amount": 50,
+   "ref": "0047569839883",
+   "paidAt": "2026-11-22T23:28",
+   "toNumber": "09170000001"
+  }
+ },
+ {
+  "name": "GCash Transaction Details",
+  "text": "GCash\nTransaction Details\nTransfer from 09170000009\nto 09170000001\n-50.00\nNov 22, 2026 11:28 PM\n0047569839883\n",
+  "want": {
+   "amount": 50,
+   "ref": "0047569839883",
+   "paidAt": "2026-11-22T23:28",
+   "toNumber": "09170000001"
+  }
+ },
+ {
+  "name": "MariBank",
+  "text": "MariBank\nTransfer Successful\nTransfer Amount PHP 15.00\nFrom MariBank: 16836107852\nTo GCash 09170000001\nTransfer Method InstaPay\nReference No. 829460\nTransaction Time 22 Nov 2026, 18:33\n",
+  "want": {
+   "amount": 15,
+   "ref": "829460",
+   "paidAt": "2026-11-22T18:33",
+   "toNumber": "09170000001",
+   "bank": "MariBank",
+   "fromLast4": "7852"
+  }
+ },
+ {
+  "name": "Maya",
+  "text": "\\YEVE]\nSent money\n$1,250.00\nRecipient GCash\nAccount number 09170000001\nDate Nov 22, 2026, 6:33 PM\nReference ID 6A2B 91C0 FF12\nInstaPay Trace No. 482913\nSent from Maya\n",
+  "want": {
+   "amount": 1250,
+   "ref": "482913",
+   "paidAt": "2026-11-22T18:33",
+   "toNumber": "09170000001",
+   "bank": "Maya"
+  }
+ },
+ {
+  "name": "BPI",
+  "text": "BPI\nBPI\nTransaction Successful\n\nAmount PHP 500.00\nTransfer from Savings ****1234\nTransfer to GCash\nAccount Number 09170000001\nReference Number BPI202611221833\nTransaction Date 11/22/2026 06:33 PM\nChannel InstaPay\n",
+  "want": {
+   "amount": 500,
+   "paidAt": "2026-11-22T18:33",
+   "toNumber": "09170000001",
+   "bank": "BPI",
+   "fromLast4": "1234"
+  }
+ },
+ {
+  "name": "BDO",
+  "text": "BDO\nBDO Online\nTransfer Money\nYour transaction was successful.\nAmount PHP 2,000.00\nService Fee PHP 25.00\nSource Account SA ****¥**5678\nDestination Bank G-Xchange / GCash\nAccount Number 09170000001\nReference No. 731045588\nDate 22 Nov 2026 18:33:05\n",
+  "want": {
+   "amount": 2000,
+   "ref": "731045588",
+   "paidAt": "2026-11-22T18:33",
+   "toNumber": "09170000001",
+   "bank": "BDO",
+   "fromLast4": "5678"
+  }
+ },
+ {
+  "name": "UnionBank",
+  "text": "UnionBank\nUnionBank\nYou sent\n\nPHP 300.00\nTo GCash 0917 000 0001\nFrom Savings esse 4321\nReference No. UB12345678\nDate November 22, 2026 at 6:33 PM\nVia InstaPay\n",
+  "want": {
+   "amount": 300,
+   "paidAt": "2026-11-22T18:33",
+   "toNumber": "09170000001",
+   "bank": "UnionBank",
+   "fromLast4": "4321"
+  }
+ },
+ {
+  "name": "Landbank",
+  "text": "Landbank\nLANDBANK\nFund Transfer\nTransaction Amount PHP 750.00\nSource Account XXXXXX9012\nReceiving Institution GCASH\nReceiving Account 09170000001\nTransaction Reference No. 202611221833001\nTransaction Date 2026-11-22 18:33:41\n",
+  "want": {
+   "amount": 750,
+   "paidAt": "2026-11-22T18:33",
+   "toNumber": "09170000001",
+   "bank": "Landbank",
+   "fromLast4": "9012"
+  }
+ },
+ {
+  "name": "GoTyme",
+  "text": "GoTyme\nGoTyme Bank\nMoney sent!\n\n£120.00\nTo GCash - 09170000001\nFrom Everyday Account «ees 2468\nReference GT2611220001\nDate 22 Nov 2026, 6:33 PM\n",
+  "want": {
+   "amount": 120,
+   "paidAt": "2026-11-22T18:33",
+   "toNumber": "09170000001",
+   "bank": "GoTyme",
+   "fromLast4": "2468"
+  }
+ },
+ {
+  "name": "SeaBank",
+  "text": "SeaBank\nSeaBank\nTransfer Successful\n£80.00\n\nRecipient GCash\nRecipient Account 09170000001\nTransfer Via InstaPay\nTransaction ID SB0000123456\nReference No. 556677\nTransaction Time 22/11/2026 18:33\n",
+  "want": {
+   "amount": 80,
+   "ref": "556677",
+   "paidAt": "2026-11-22T18:33",
+   "toNumber": "09170000001",
+   "bank": "SeaBank"
+  }
+ },
+ {
+  "name": "Metrobank",
+  "text": "Metrobank\nMetrobank\nTransfer Completed\n\nAmount PHP 1,000.00\nFrom Savings 123-4-56789012-3\nTo GCash 09170000001\nConfirmation No. MB98765432\nDate and Time Nov 22, 2026 06:33 PM\n",
+  "want": {
+   "amount": 1000,
+   "paidAt": "2026-11-22T18:33",
+   "toNumber": "09170000001",
+   "bank": "Metrobank",
+   "fromLast4": "0123"
+  }
+ },
+ {
+  "name": "Security Bank",
+  "text": "Security\nSecurity Bank\nSend Money - InstaPay\nAmount PHP 450.00\nAccount 0000-123456-789\nRecipient GCash 09170000001\nRef. No. 112233445566\nDate 22-Nov-2026 06:33 PM\n",
+  "want": {
+   "amount": 450,
+   "ref": "112233445566",
+   "paidAt": "2026-11-22T18:33",
+   "toNumber": "09170000001",
+   "bank": "Security Bank"
+  }
+ },
+ {
+  "name": "RCBC",
+  "text": "RCBC\nRCBC Pulz\nTransaction Successful\nTotal Amount PHP 600.00\nFrom Account FHFxA*3579\nTo GCash / 09170000001\nReference Number 998877665\nTransaction Date 2026-11-22 06:33 PM\n",
+  "want": {
+   "amount": 600,
+   "ref": "998877665",
+   "paidAt": "2026-11-22T18:33",
+   "toNumber": "09170000001",
+   "bank": "RCBC",
+   "fromLast4": "3579"
+  }
+ },
+ {
+  "name": "ShopeePay",
+  "text": "ShopeePay\nShopeePay\nTransfer to Bank Successful\n\nAmount £99.00\nBank GCash\nAccount No. 09170000001\nTransaction ID 2611221833ABC\nReference No. 404040\nTime 22-11-2026 18:33\n",
+  "want": {
+   "amount": 99,
+   "ref": "404040",
+   "paidAt": "2026-11-22T18:33",
+   "toNumber": "09170000001",
+   "bank": "ShopeePay"
+  }
+ },
+ {
+  "name": "PNB",
+  "text": "PNB\nPNB Digital\nTransfer Successful\nAmount Php 350.00\nFrom SA-1122334455\nTo GCash 09170000001\nReference No. PNB778899\nDate 11/22/2026 18:33\n",
+  "want": {
+   "amount": 350,
+   "paidAt": "2026-11-22T18:33",
+   "toNumber": "09170000001",
+   "bank": "PNB",
+   "fromLast4": "4455"
+  }
+ },
+ {
+  "name": "China Bank",
+  "text": "China\nChina Bank\nFunds Transfer Successful\nAmount PHP 820.50\nSource SA ****7531\nDestination GCash 09170000001\nReference No. CB20261122\nDate Nov 22, 2026 6:33PM\n",
+  "want": {
+   "amount": 820.5,
+   "paidAt": "2026-11-22T18:33",
+   "toNumber": "09170000001",
+   "bank": "China Bank",
+   "fromLast4": "7531"
+  }
+ },
+ {
+  "name": "Wise",
+  "text": "Wise\nWise\nYou sent 1,000.00 PHP\nto CYRENE JANE T\n09170000001\n1234567890\n22 November 2026, 18:33\n",
+  "want": {
+   "amount": 1000,
+   "paidAt": "2026-11-22T18:33",
+   "toNumber": "09170000001",
+   "bank": "Wise"
+  }
+ },
+ {
+  "name": "Western Union",
+  "text": "Western\nWestern Union\nMoney Transfer Sent\nAmount PHP 5,000.00\nReceiver CYRENE JANE TAN\nDelivery Mobile Wallet - GCash 09170000001\nMTCN 123-456-7890\nDate 11/22/2026 6:33 PM\n",
+  "want": {
+   "amount": 5000,
+   "paidAt": "2026-11-22T18:33",
+   "toNumber": "09170000001",
+   "bank": "Western Union"
+  }
+ },
+ {
+  "name": "Coins.ph",
+  "text": "Coins.ph\nCoins.ph\nCash Out Successful\nAmount PHP 200.00\nTo GCash 09170000001\nReference No. COINS12345\nDate Nov 22, 2026 6:33 PM\n",
+  "want": {
+   "amount": 200,
+   "paidAt": "2026-11-22T18:33",
+   "toNumber": "09170000001",
+   "bank": "Coins.ph"
+  }
+ },
+ {
+  "name": "Palawan Pay",
+  "text": "Palawan\nPalawan Pay\nSend to GCash\nAmount £150.00\nAccount number 09170000001\nRef No PP-7788990\nDate 2026-11-22 18:33\n",
+  "want": {
+   "amount": 150,
+   "ref": "7788990",
+   "paidAt": "2026-11-22T18:33",
+   "toNumber": "09170000001",
+   "bank": "Palawan"
+  }
+ }
+]

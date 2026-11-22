@@ -461,3 +461,37 @@ test("the receiver is shown the way GCash writes it", () => {
   // A name that doesn't fit is shown as read, dots cleaned
   assert.deepEqual({ ...rc.shownReceiver({ toName: "MAeooA SAeA T.", toNumber: null }, store) }, { name: "MA•••A SA•A T.", fromNumber: false })
 })
+
+test("receipts from other banks and e-wallets are read (OCR text of 20 app layouts, numbers made up)", () => {
+  const list = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "bank-receipts-ocr.json"), "utf8"))
+  // Known limits: Wise's faint label was lost (no way to know which number is the reference);
+  // Coins.ph's "COINS12345" has only 5 digits. Both still show the amount, date, number and bank.
+  const noRef = new Set(["Wise", "Coins.ph"])
+  for (const c of list) {
+    const f = rc.parseReceiptText(c.text)
+    for (const [k, v] of Object.entries(c.want)) {
+      if (k === "ref" && noRef.has(c.name)) continue
+      assert.equal(f[k], v, `${c.name}: ${k}`)
+    }
+    if (!noRef.has(c.name)) assert.ok(f.ref, `${c.name}: reference no.`)
+    assert.ok(f.amount > 0, `${c.name}: amount`)
+  }
+})
+
+test("receipt reader: ₱ misread, amount on the next line, many date styles, the sender's number is skipped", () => {
+  const r = (t) => rc.parseReceiptText(t)
+  assert.equal(r("Amount\n£1,250.00").amount, 1250)
+  assert.equal(r("You sent\n$300.00\nService fee ¥15.00").amount, 300)
+  assert.equal(r("Service Fee PHP 25.00\nAmount PHP 2,000.00").amount, 2000, "the fee is never the amount")
+  assert.equal(r("Amount ₱500").amount, 500)
+  assert.equal(r("11/22/2026 06:33 PM").paidAt, "2026-11-22T18:33")
+  assert.equal(r("22/11/2026 18:33").paidAt, "2026-11-22T18:33")
+  assert.equal(r("2026-11-22 18:33:41").paidAt, "2026-11-22T18:33")
+  assert.equal(r("22-Nov-2026 06:33 PM").paidAt, "2026-11-22T18:33")
+  assert.equal(r("6:33 PM, Nov 22 2026").paidAt, "2026-11-22T18:33", "time before the date")
+  assert.equal(r("Nov 22, 2026").paidAt, null, "no time: not guessed")
+  assert.equal(r("Transfer from 09170000009 to 09170000001").toNumber, "09170000001")
+  assert.equal(r("From 09170000009\nTo GCash 0917-000-0001").toNumber, "09170000001")
+  assert.equal(r("Maya\nSent to 09170000001").fromLast4, null, "the receiver's number is not the sender's account")
+  assert.equal(r("Reference ID 6A2B 91C0 FF12\nTrace No. 482913").ref, "482913")
+})

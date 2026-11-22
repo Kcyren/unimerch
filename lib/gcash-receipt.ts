@@ -45,96 +45,176 @@ export type ReceiptField = keyof ReceiptFields
 
 const MONTHS: Record<string, string> = { jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06", jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12" }
 
+// OCR reads ₱ as £, $, ¥ or €; "PHP" / "Php" / a lone P are written out by banks
+const CUR = "(?:PHP|Php|php|₱|£|\\$|¥|€|\\bP(?=\\s?\\d))"
+const NUM = "((?:\\d{1,3}(?:,\\s?\\d{3})+|\\d+)\\.\\s?\\d{2})(?!\\d)"
+const toPeso = (s: string) => Math.round(Number(s.replace(/[\s,]/g, "")) * 100) / 100
+
+/** Mobile numbers: "+63 917 000 0001", "09170000001", "0917-000-0001" */
+const MOBILE = /(?<![\d])(?:\+?\s*63\s*|0)(9\d{2})[\s-]*(\d{3})[\s-]*(\d{4})(?!\d)/g
+
+function readAmount(lines: string[]): number | null {
+  const money = new RegExp(`(?:${CUR}\\s*)?-?\\s*${NUM}`)
+  const noise = /fee|charge|balance|discount|rebate|points|cash\s*back|limit/i
+  // 1. "Amount 80.00" alone on its line (GCash's receipt: "Total Amount Sent ₱80.00" may read as 480.00)
+  for (const l of lines) {
+    const m = l.match(new RegExp(`^Amount\\s*:?\\s*(?:${CUR})?\\s*-?\\s*${NUM}\\s*(?:PHP)?$`, "i"))
+    if (m) return toPeso(m[1])
+  }
+  // 2. A labelled amount: "Transfer Amount PHP 620.00", "Amount: -80.00", "You sent 1,000.00 PHP", "Total ₱50.00";
+  //    the value may be on the next line ("Amount" / "₱500.00")
+  const label = /amount|you\s+sent|total|sent\s+money|money\s+sent|you\s+paid|you\s+transferred/i
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i]
+    if (!label.test(l) || noise.test(l)) continue
+    const m = l.match(money)
+    if (m) return toPeso(m[1])
+    const whole = l.match(new RegExp(`${CUR}\\s*((?:\\d{1,3}(?:,\\d{3})+|\\d+))(?![\\d.,])`))
+    if (whole) return toPeso(whole[1])
+    const next = lines[i + 1]?.match(new RegExp(`^(?:${CUR}\\s*)?-?\\s*${NUM}\\s*(?:PHP)?$`, "i"))
+    if (next) return toPeso(next[1])
+  }
+  // 3. The amount shown big on its own line: "₱120.00", "PHP 300.00", "-50.00"
+  for (const l of lines) {
+    if (noise.test(l)) continue
+    const m = l.match(new RegExp(`^(?:${CUR}\\s*)?-?\\s*${NUM}\\s*(?:PHP)?$`, "i"))
+    if (m) return toPeso(m[1])
+  }
+  return null
+}
+
+/**
+ * The reference number. GCash: 13 digits ("0047 485 355295"). Banks and e-wallets: their own number,
+ * maybe with letters in front ("UB12345678", "PP-7788990"): the digits are kept. An InstaPay trace
+ * number is preferred, as it is the one both banks know.
+ */
+function readRef(lines: string[], isBank: boolean): string | null {
+  const labels: RegExp[] = [
+    /(?:InstaPay\s+)?Trace\s*(?:No\.?|Number|#)/i,
+    /Ref(?:erence)?\.?\s*(?:No\.?|Number|#|Code)/i,
+    /(?:Transaction|Transfer|Txn)\s+Ref(?:erence)?\.?(?:\s*(?:No\.?|Number|ID))?/i,
+    /Reference\s*ID|Ref\s*ID/i,
+    /MTCN|Control\s*(?:No\.?|Number)|Tracking\s*(?:No\.?|Number)/i,
+    /Confirmation\s*(?:No\.?|Number|Code)|Transfer\s*(?:#|No\.?|Number)|Invoice\s*(?:No\.?|Number)/i,
+    /(?:Transaction|Txn)\s*(?:ID|No\.?|Number|#)/i,
+    /^Reference\b/i,
+  ]
+  const valueOf = (raw: string): string | null => {
+    // Letters only in front ("UB", "PP-"): the rest must be digits (spaces and dashes allowed)
+    const m = raw.trim().replace(/^[:#.\s]+/, "").match(/^(?:[A-Za-z]{1,6}[\s-]?)?(\d[\d\s-]{4,30}\d)(?![A-Za-z\d])/)
+    if (!m) return null
+    const digits = m[1].replace(/\D/g, "")
+    if (digits.length < 6) return null
+    if (!isBank && digits.length >= 13) return digits.slice(0, 13)
+    return digits.length <= 20 ? digits : null
+  }
+  for (const label of labels) {
+    for (let i = 0; i < lines.length; i++) {
+      const m = lines[i].match(label)
+      if (!m || m.index == null) continue
+      const after = lines[i].slice(m.index + m[0].length)
+      const v = valueOf(after) ?? (after.trim() === "" && lines[i + 1] ? valueOf(lines[i + 1]) : null)
+      if (v) return v
+    }
+  }
+  // No label read: a GCash reference is 13 digits; phone numbers have 11 or 12, so they're never taken for it
+  const bare = lines.join("\n").match(/(?<![\d+])(\d{4}\s?\d{3}\s?\d{6})(?!\d)/)
+  return bare ? bare[1].replace(/\D/g, "") : null
+}
+
+/**
+ * The date and time, in the many ways apps write it: "Nov 20, 2026 5:53 PM", "Nov 20,2026 5:53 PM"
+ * (OCR drops the space), "November 20 2026 at 05:53 PM", "20 Nov 2026, 17:53", "20-Nov-2026 5:53 PM",
+ * "11/20/2026 05:53 PM", "20/11/2026 17:53", "2026-11-20 17:53:41". The time may come before the date.
+ */
+function readDateTime(all: string): string | null {
+  const M = "(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?"
+  const mon = (s: string) => Number(MONTHS[s.slice(0, 3).toLowerCase()])
+  type D = { y: number; m: number; d: number; start: number; end: number }
+  const dates: D[] = []
+  const add = (re: RegExp, pick: (m: RegExpExecArray) => [number, number, number]) => {
+    for (const m of all.matchAll(new RegExp(re.source, "gi"))) {
+      const [y, mo, d] = pick(m as RegExpExecArray)
+      if (y >= 2020 && y <= 2100 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31) dates.push({ y, m: mo, d, start: m.index!, end: m.index! + m[0].length })
+    }
+  }
+  add(new RegExp(`\\b${M}\\s*(\\d{1,2})(?:,\\s*|\\s+)(\\d{4})`), (m) => [Number(m[3]), mon(m[1]), Number(m[2])])
+  add(new RegExp(`\\b(\\d{1,2})[\\s-]+${M}[\\s-,]+(\\d{4})`), (m) => [Number(m[3]), mon(m[2]), Number(m[1])])
+  add(/\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b/, (m) => [Number(m[1]), Number(m[2]), Number(m[3])])
+  // 11/22/2026 (month first, as in the Philippines) or 22/11/2026 when the first number can't be a month
+  add(/\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b/, (m) => {
+    const a = Number(m[1]), b = Number(m[2])
+    return a > 12 ? [Number(m[3]), b, a] : [Number(m[3]), a, b]
+  })
+  dates.sort((p, q) => p.start - q.start)
+  const TIME = "(\\d{1,2}):(\\d{2})(?::\\d{2})?(?:\\s*([AP])\\.?\\s?M\\b\\.?)?"
+  const clock = (h: number, mm: string, ap?: string): string | null => {
+    if (ap) { if (h < 1 || h > 12) return null; h = (h % 12) + (ap.toUpperCase() === "P" ? 12 : 0) }
+    if (h > 23 || Number(mm) > 59) return null
+    return `${String(h).padStart(2, "0")}:${mm}`
+  }
+  for (const d of dates) {
+    const after = all.slice(d.end).match(new RegExp(`^[,\\s|•·-]*(?:at\\s+)?${TIME}`, "i"))
+    const before = all.slice(Math.max(0, d.start - 16), d.start).match(new RegExp(`${TIME}[,\\s|•·-]*(?:on\\s+)?$`, "i"))
+    const t = after ? clock(Number(after[1]), after[2], after[3]) : before ? clock(Number(before[1]), before[2], before[3]) : null
+    if (t) return `${d.y}-${String(d.m).padStart(2, "0")}-${String(d.d).padStart(2, "0")}T${t}`
+  }
+  return null
+}
+
 export function parseReceiptText(text: string): ReceiptFields {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
   const all = lines.join("\n")
-
-  // "Amount 80.00" (receipt) or "Amount PHP 80.00" / "Amount ₱80.00" / "Amount: -80.00" (Transaction
-  // Details). A misread ₱ is never taken as a digit: only PHP, ₱ and a lone P are skipped.
-  let amount: number | null = null
-  const a = all.match(/^Amount\s*:?\s*(?:PHP|₱|P(?=\s?\d))?\s*-?\s*([\d,]+\.\d{2})\s*$/im) ?? all.match(/^Amount\s*:?\s*(?:PHP|₱|P(?=\s?\d))?\s*-?\s*([\d,\s]+\.\s?\d{2})/im)
-  // Other apps (paying into GCash from a bank): "Transfer Amount PHP 620.00", "Amount Sent: ₱620.00" —
-  // only with PHP / ₱ written, so a misread ₱ (as 4) is never part of the number
-  const a2 = a ? null : all.match(/^(?:Transfer|Total|Send)?\s*Amount(?:\s+(?:Sent|Paid|Transferred))?\s*:?\s*(?:PHP|₱)\s*-?\s*([\d,]+\.\d{2})/im)
-  const am = a ?? a2
-  if (am) amount = Math.round(Number(am[1].replace(/[\s,]/g, "")) * 100) / 100
-
-  // "Ref No. 0047 485 355295", "Ref. No.:", "Reference No.", "Reference Number" — on the same line or the next
-  let ref: string | null = null
-  const r = all.match(/Ref(?:erence)?\.?\s*(?:No\.?|Number|#)\s*:?\s*([\d ]{6,24})/i)
-  if (r) {
-    const digits = r[1].replace(/\D/g, "")
-    if (digits.length >= 13) ref = digits.slice(0, 13)
-    else if (digits.length >= 6) ref = digits // a bank's own reference number
-  }
-  // No label read: a GCash reference is 13 digits ("7046980451537" or "0047 485 355295"); phone
-  // numbers have 11 or 12, so they're never taken for it
-  if (!ref) {
-    const bare = all.match(/(?<![\d+])(\d{4}\s?\d{3}\s?\d{6})(?!\d)/)
-    if (bare) ref = bare[1].replace(/\D/g, "")
-  }
-
-  // "Nov 20, 2026 5:53 PM", "Nov 20,2026 5:53 PM" (OCR drops the space), "Nov 20, 2026, 5:53 PM", "November 20 2026 05:53 PM", "20 Nov 2026 5:53 PM"
-  let paidAt: string | null = null
-  const at = (y: string, mon: string, day: string, hh: string, mm: string, ap: string) => {
-    let h = Number(hh) % 12
-    if (ap.toUpperCase() === "P") h += 12
-    return `${y}-${MONTHS[mon.slice(0, 3).toLowerCase()]}-${day.padStart(2, "0")}T${String(h).padStart(2, "0")}:${mm}`
-  }
-  const M = "(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?"
-  const d = all.match(new RegExp(`\\b${M}\\s+(\\d{1,2})(?:,\\s*|\\s+)(\\d{4}),?\\s+(?:at\\s+)?(\\d{1,2}):(\\d{2})\\s*([AP])\\.?\\s?M`, "i"))
-  const d2 = d ? null : all.match(new RegExp(`\\b(\\d{1,2})\\s+${M}\\s+(\\d{4}),?\\s+(?:at\\s+)?(\\d{1,2}):(\\d{2})\\s*([AP])\\.?\\s?M`, "i"))
-  if (d) paidAt = at(d[3], d[1], d[2], d[4], d[5], d[6])
-  else if (d2) paidAt = at(d2[3], d2[2], d2[1], d2[4], d2[5], d2[6])
-  else {
-    // Bank apps use a 24-hour clock: "22 Nov 2026, 18:33" or "Nov 22, 2026 18:33" (no AM / PM)
-    const at24 = (y: string, mon: string, day: string, hh: string, mm: string) =>
-      `${y}-${MONTHS[mon.slice(0, 3).toLowerCase()]}-${day.padStart(2, "0")}T${hh.padStart(2, "0")}:${mm}`
-    const e1 = all.match(new RegExp(`\\b(\\d{1,2})\\s+${M}\\s+(\\d{4}),?\\s+(\\d{1,2}):(\\d{2})(?!\\s*[AP]\\.?\\s?M)`, "i"))
-    const e2 = e1 ? null : all.match(new RegExp(`\\b${M}\\s+(\\d{1,2})(?:,\\s*|\\s+)(\\d{4}),?\\s+(\\d{1,2}):(\\d{2})(?!\\s*[AP]\\.?\\s?M)`, "i"))
-    if (e1 && Number(e1[4]) < 24) paidAt = at24(e1[3], e1[2], e1[1], e1[4], e1[5])
-    else if (e2 && Number(e2[4]) < 24) paidAt = at24(e2[3], e2[1], e2[2], e2[4], e2[5])
-  }
-
-  let toNumber: string | null = null
-  let numberLine = -1
-  lines.forEach((l, i) => {
-    if (toNumber) return
-    const m = l.match(/\+?\s*63\s*(9\d{2})\s*(\d{3})\s*(\d{4})/)
-    if (m) { toNumber = "0" + m[1] + m[2] + m[3]; numberLine = i }
-  })
-  if (!toNumber) {
-    const acct = all.match(/Acc(?:ou)?n?t\.?\s*(?:No\.?|Number)\s*:?\s*(09\d{2})\s*(\d{3})\s*(\d{4})\b/i)
-    if (acct) toNumber = acct[1] + acct[2] + acct[3]
-  }
-  // GCash "Transaction Details": "Transfer from 09351682673 to 09561167824" (maybe on two lines) — the "to" one
-  if (!toNumber) {
-    const t = all.match(/\bto\s+(09\d{2})\s*(\d{3})\s*(\d{4})\b/i)
-    if (t) toNumber = t[1] + t[2] + t[3]
-  }
-
-  // The receiver's name is the line just above the number
-  let toName: string | null = null
-  for (let i = numberLine - 1; i >= 0 && i >= numberLine - 2; i--) {
-    const l = lines[i]
-    if (/[A-Z]{2}/.test(l) && /\.\s*$|[A-Z]\.?$/.test(l) && !/GCash|Express|Send/i.test(l)) { toName = l; break }
-  }
-
-  let bank: string | null = null
-  let fromLast4: string | null = null
   const flat = all.replace(/\s+/g, " ")
+
+  // Paid from a bank or e-wallet: its name (the one written first: the app's own name is at the top)
+  let bank: string | null = null
+  let bankAt = Infinity
+  let bankMatch: RegExpMatchArray | null = null
   for (const b of SENDING_BANKS) {
     const re = new RegExp(`\\b${b.replace(/[.]/g, "\\.").replace(/ /g, "\\s*")}\\b\\s*:?\\s*([\\d*•xX\\s-]{4,24}\\d)?`, "i")
     const m = flat.match(re)
-    if (m) {
-      bank = b
-      const digits = (m[1] ?? "").replace(/\D/g, "")
-      if (digits.length >= 4) fromLast4 = digits.slice(-4)
-      break
+    if (m && m.index! < bankAt) { bank = b; bankAt = m.index!; bankMatch = m }
+  }
+  if (!bank && /\b(InstaPay|PESONet)\b/i.test(flat)) bank = "Bank"
+
+  const amount = readAmount(lines)
+  const ref = readRef(lines, bank != null)
+  const paidAt = readDateTime(all)
+
+  // The number it was sent to: not the one after "from" (Transaction Details: "Transfer from 0917… to 0935…")
+  let toNumber: string | null = null
+  let numberLine = -1
+  lines.forEach((l, i) => {
+    if (toNumber || /^(?:from|source|sender|debit)/i.test(l)) return
+    for (const m of l.matchAll(MOBILE)) {
+      if (/from\s*:?\s*$/i.test(l.slice(0, m.index))) continue
+      toNumber = "0" + m[1] + m[2] + m[3]; numberLine = i; break
+    }
+  })
+
+  // The receiver's name is the line just above the number (GCash's receipt: "CY•••E JA•E T.")
+  let toName: string | null = null
+  for (let i = numberLine - 1; i >= 0 && i >= numberLine - 2; i--) {
+    const l = lines[i]
+    if (/[A-Z]{2}/.test(l) && /\.\s*$|[A-Z]\.?$/.test(l) && !/GCash|Express|Send|Account|Recipient|Number/i.test(l)) { toName = l; break }
+  }
+
+  // The last 4 digits of the account it came from: "MariBank: 16836107852", "From Savings ****1234",
+  // "Source Account SA *******5678"
+  let fromLast4: string | null = null
+  if (bank) {
+    const raw = bankMatch?.[1] ?? ""
+    const digits = raw.match(MOBILE) ? "" : raw.replace(/\D/g, "")
+    if (digits.length >= 4) fromLast4 = digits.slice(-4)
+    for (const l of lines) {
+      if (fromLast4) break
+      if (!/^(?:(?:transfer\s+)?from|source|sender|debit|pay\s+from|send\s+from)/i.test(l) || l.match(MOBILE)) continue
+      const m = l.match(/(\d[\d\s-]*\d|\d)\s*$/)
+      const d = m ? m[1].replace(/\D/g, "") : ""
+      if (d.length >= 4) fromLast4 = d.slice(-4)
     }
   }
-  // Paid from a bank: a GCash 13-digit reference isn't what the bank shows
-  if (!bank && /\b(InstaPay|PESONet)\b/i.test(flat)) bank = "Bank"
 
   return { amount, ref, paidAt, toNumber, toName, bank, fromLast4 }
 }
