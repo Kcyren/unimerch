@@ -19,6 +19,7 @@ import {
   ShoppingBag,
   AlertTriangle,
   Clock,
+  X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -33,7 +34,8 @@ import { validateFullName } from "@/lib/profile-rules"
 import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
 import { unwrap } from "@/lib/action-result"
 import { collegeLabel, describeAllowed, programLabel } from "@/lib/campus-catalog"
-import { uploadPaymentReceipt } from "@/lib/payment-receipt"
+import { joinScreenshots, uploadPaymentReceipt } from "@/lib/payment-receipt"
+import { typedReceipt } from "@/lib/gcash-receipt"
 import { ReceiptScan, type ScannedReceipt } from "@/components/payments/receipt-scan"
 import { gcashMask } from "@/components/store/gcash-accounts"
 import { GcashPayHelp } from "@/components/payments/gcash-pay-help"
@@ -124,8 +126,12 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
   }, [])
   // Unpaid penalties with this checkout's shop block ordering from it (scripts/29)
   const [penaltyShops, setPenaltyShops] = useState<{ name: string; amount: number }[]>([])
-  const [receipt, setReceipt] = useState<File | null>(null)
-  const [receiptPreview, setReceiptPreview] = useState<string | null>(null)
+  // GCash: one or two screenshots (e.g. "Transaction Details" + the "Send Money" receipt), or — when
+  // the buyer can't upload one (paid at a store, couldn't save it) — the Reference No. and amount typed in
+  const [receipts, setReceipts] = useState<File[]>([])
+  const [receiptPreviews, setReceiptPreviews] = useState<string[]>([])
+  const [noScreenshot, setNoScreenshot] = useState(false)
+  const [typed, setTyped] = useState({ ref: "", amount: "", paidAt: "" })
   const [submitting, setSubmitting] = useState(false)
   const [orderError, setOrderError] = useState<string | null>(null)
   // Set once the order is placed so emptying the cart doesn't flash "Your cart is empty" before the redirect
@@ -142,6 +148,8 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
   /** What was read from the receipt screenshot (the buyer types nothing) */
   const [scanned, setScanned] = useState<ScannedReceipt | null>(null)
   const [scanning, setScanning] = useState(false)
+  const typedResult = noScreenshot ? typedReceipt(typed) : null
+  const gcashReady = noScreenshot ? !!typedResult && "fields" in typedResult : receipts.length > 0 && !scanning
 
   useEffect(() => {
     const supabase = createClient()
@@ -252,12 +260,14 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
   function handleReceiptChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
-    setReceipt(file)
-    setReceiptPreview(URL.createObjectURL(file))
+    // Up to two screenshots of the same payment; a third replaces the second
+    setReceipts((cur) => [...cur.slice(0, 1), file].slice(-2))
+    setReceiptPreviews((cur) => [...cur.slice(0, 1), URL.createObjectURL(file)].slice(-2))
+    e.target.value = ""
   }
 
   async function handlePlaceOrder() {
-    if (payment === "gcash" && (!receipt || scanning)) return
+    if (payment === "gcash" && !gcashReady) return
     if (items.length === 0 || shopCount > 1 || !preOrderReady || penaltyShops.length > 0) return
     setSubmitting(true)
     setOrderError(null)
@@ -278,11 +288,12 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
         }
       }
       let receiptUrl: string | undefined
-      if (payment === "gcash" && receipt) {
-        receiptUrl = await uploadPaymentReceipt(createClient(), receipt)
+      if (payment === "gcash" && !noScreenshot && receipts.length) {
+        receiptUrl = await uploadPaymentReceipt(createClient(), await joinScreenshots(receipts))
       }
+      const receiptFields = noScreenshot && typedResult && "fields" in typedResult ? typedResult.fields : scanned
       const { orderIds } = unwrap(await submitOrder({ items: items.map((i) => ({ id: i.id, sellerId: i.sellerId, name: i.name, seller: i.seller, price: i.price, image: i.image, quantity: i.quantity, variant: i.variant, variantId: i.variantId })), paymentMethod: payment, receiptUrl, total: subtotal, ...(hasPreOrder ? { idPath, paymentPlan: payOnline ? paymentPlan : undefined } : {}),
-        ...(payment === "gcash" ? { receipt: { accountId: gcashAccount?.id ?? null, ...(scanned ?? {}) } } : {}) }))
+        ...(payment === "gcash" ? { receipt: { accountId: gcashAccount?.id ?? null, typed: noScreenshot, ...(receiptFields ?? {}) } } : {}) }))
       setPlaced(true)
       if (buyMode) clearBuyNowItem()
       else removeItems(items.map(lineKey))
@@ -688,8 +699,8 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
                   "Open GCash on your phone",
                   gcashAccount ? `Scan the QR code above, or send to ${gcashAccount.number}` : 'Tap "Pay QR" and scan the code above',
                   `Send exactly ₱${dueNow.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${halfNow ? " (half of your pre-order)" : ""}: not more, not less`,
-                  "Take a screenshot of the GCash receipt (the screen with the Ref No.)",
-                  "Upload it below. Nothing to type: we read the amount, Ref No., date and time from it",
+                  "Take a screenshot of the GCash receipt or the Transaction Details (the screen with the Ref No.). You can add both",
+                  "Upload it below. Nothing to type: we read the Ref No. and amount (and the date and time when shown)",
                 ].map((step, i) => (
                   <li key={i} className="flex items-start gap-2.5 text-sm text-muted-foreground">
                     <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold text-primary">{i + 1}</span>
@@ -698,50 +709,87 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
                 ))}
               </ol>
 
-              {/* Upload receipt */}
-              <div className="mt-5">
-                <input ref={fileRef} type="file" accept="image/*" onChange={handleReceiptChange} className="hidden" />
-                {receiptPreview ? (
-                  <div className="relative">
-                    <Image
-                      src={receiptPreview}
-                      alt="Payment receipt"
-                      width={400}
-                      height={200}
-                      className="w-full rounded-xl object-cover"
-                    />
-                    <div className="absolute right-2 top-2 flex items-center gap-1.5 rounded-full bg-emerald-500 px-2.5 py-1">
-                      <CheckCircle2 className="size-3.5 text-white" />
-                      <span className="text-[11px] font-semibold text-white">Receipt uploaded</span>
+              {/* Upload receipt: one or two screenshots of the same payment */}
+              <input ref={fileRef} type="file" accept="image/*" onChange={handleReceiptChange} className="hidden" />
+              {!noScreenshot && (
+                <div className="mt-5">
+                  {receiptPreviews.length ? (
+                    <div className="space-y-2">
+                      <div className={cn("grid gap-2", receiptPreviews.length > 1 && "grid-cols-2")}>
+                        {receiptPreviews.map((src, i) => (
+                          <div key={src} className="relative">
+                            <Image src={src} alt={`Payment screenshot ${i + 1}`} width={400} height={200} className="max-h-72 w-full rounded-xl border border-border object-contain" />
+                            <div className="absolute right-2 top-2 flex items-center gap-1.5 rounded-full bg-emerald-500 px-2.5 py-1">
+                              <CheckCircle2 className="size-3.5 text-white" />
+                              <span className="text-[11px] font-semibold text-white">{i === 0 ? "Receipt uploaded" : "2nd screenshot"}</span>
+                            </div>
+                            <button type="button" aria-label={`Remove screenshot ${i + 1}`}
+                              onClick={() => { setReceipts((cur) => cur.filter((_, j) => j !== i)); setReceiptPreviews((cur) => cur.filter((_, j) => j !== i)) }}
+                              className="absolute left-2 top-2 flex size-7 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80">
+                              <X className="size-4" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                      <button type="button" onClick={() => fileRef.current?.click()}
+                        className="w-full rounded-xl border border-border py-2 text-xs text-muted-foreground hover:bg-muted">
+                        {receiptPreviews.length < 2 ? "+ Add a 2nd screenshot (optional, e.g. Transaction Details)" : "Replace the 2nd screenshot"}
+                      </button>
                     </div>
-                    <button
-                      onClick={() => fileRef.current?.click()}
-                      className="mt-2 w-full rounded-xl border border-border py-2 text-xs text-muted-foreground hover:bg-muted"
-                    >
-                      Replace receipt
+                  ) : (
+                    <button type="button" onClick={() => fileRef.current?.click()}
+                      className="flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed border-gold/40 py-8 transition-colors hover:border-gold/70 hover:bg-gold/5">
+                      <Upload className="size-7 text-gold/60" />
+                      <span className="text-sm font-medium text-foreground">Upload payment receipt</span>
+                      <span className="text-xs text-muted-foreground">JPG, PNG — tap to browse. You can add 2 (receipt + Transaction Details)</span>
                     </button>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => fileRef.current?.click()}
-                    className="flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed border-gold/40 py-8 transition-colors hover:border-gold/70 hover:bg-gold/5"
-                  >
-                    <Upload className="size-7 text-gold/60" />
-                    <span className="text-sm font-medium text-foreground">Upload payment receipt</span>
-                    <span className="text-xs text-muted-foreground">JPG, PNG — tap to browse</span>
-                  </button>
-                )}
-              </div>
+                  )}
+                </div>
+              )}
 
-              {receipt && (
+              {!noScreenshot && receipts.length > 0 && (
                 <div className="mt-3">
-                  <ReceiptScan file={receipt}
+                  <ReceiptScan files={receipts}
                     expected={{ amount: dueNow, number: gcashAccount?.number ?? null, name: gcashAccount?.account_name ?? null }}
                     onScanned={(fields, busy) => { setScanned(fields); setScanning(busy) }} />
                 </div>
               )}
 
-              {!receipt && (
+              {/* No screenshot (paid at a store, or couldn't save it): type the Reference No. and amount */}
+              <div className="mt-4 rounded-xl border border-border p-3">
+                <label className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={noScreenshot} onChange={(e) => setNoScreenshot(e.target.checked)} />
+                  <span><span className="font-medium">I can&apos;t upload a screenshot</span>
+                    <span className="block text-xs text-muted-foreground">Paid at a store or outlet, or couldn&apos;t save the receipt? Type the Reference No. and amount instead.</span></span>
+                </label>
+                {noScreenshot && (
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <div className="sm:col-span-2">
+                      <label htmlFor="gcash-ref" className="text-xs font-medium">Reference No. *</label>
+                      <Input id="gcash-ref" inputMode="numeric" autoComplete="off" placeholder="e.g. 0047 485 355295" maxLength={20}
+                        value={typed.ref} onChange={(e) => setTyped((t) => ({ ...t, ref: e.target.value }))} className="mt-1" />
+                    </div>
+                    <div>
+                      <label htmlFor="gcash-amount" className="text-xs font-medium">Amount sent (₱) *</label>
+                      <Input id="gcash-amount" inputMode="decimal" placeholder={dueNow.toFixed(2)}
+                        value={typed.amount} onChange={(e) => setTyped((t) => ({ ...t, amount: e.target.value }))} className="mt-1" />
+                    </div>
+                    <div>
+                      <label htmlFor="gcash-at" className="text-xs font-medium">Date and time paid (optional)</label>
+                      <Input id="gcash-at" type="datetime-local" value={typed.paidAt} onChange={(e) => setTyped((t) => ({ ...t, paidAt: e.target.value }))} className="mt-1" />
+                    </div>
+                    {typedResult && "error" in typedResult && (typed.ref || typed.amount) && (
+                      <p role="alert" className="text-xs text-destructive sm:col-span-2">{typedResult.error}</p>
+                    )}
+                    {typedResult && "fields" in typedResult && typedResult.fields.amount != null && Math.abs(typedResult.fields.amount - dueNow) > 0.004 && (
+                      <p role="alert" className="text-xs text-amber-800 dark:text-amber-300 sm:col-span-2">₱{dueNow.toFixed(2)} is due. A different amount isn&apos;t accepted automatically.</p>
+                    )}
+                    <p className="text-xs text-muted-foreground sm:col-span-2">It&apos;s confirmed when the store loads its GCash history and finds this Reference No. with the exact amount. Paid from a bank? Type the GCash Reference No. if you have it; otherwise the store checks it by hand.</p>
+                  </div>
+                )}
+              </div>
+
+              {!gcashReady && !scanning && !noScreenshot && (
                 <div className="mt-3 flex items-start gap-2 rounded-lg bg-destructive/5 p-3 text-xs text-destructive">
                   <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
                   Please upload your GCash receipt before placing the order.
@@ -797,7 +845,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
                 onClick={handlePlaceOrder}
                 size="lg"
                 className="mt-5 w-full gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
-                disabled={submitting || !!profileProblem || (payment === "gcash" && (!receipt || scanning)) || !preOrderReady}
+                disabled={submitting || !!profileProblem || (payment === "gcash" && !gcashReady) || !preOrderReady}
               >
                 {submitting ? <><Loader2 className="size-4 animate-spin" /> Placing Order...</> : <>{hasPreOrder ? "Pre-Order" : payment === "gcash" ? "Send Receipt & Place Order" : "Place Order"}<ChevronRight className="size-4" /></>}
               </Button>
@@ -819,7 +867,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
           </div>
           <Button
             onClick={handlePlaceOrder}
-            disabled={submitting || !!profileProblem || (payment === "gcash" && (!receipt || scanning)) || !preOrderReady}
+            disabled={submitting || !!profileProblem || (payment === "gcash" && !gcashReady) || !preOrderReady}
             className="rounded-full bg-gold px-6 font-semibold text-primary hover:bg-gold/80"
           >
             {submitting ? <Loader2 className="size-4 animate-spin" /> : hasPreOrder ? "Pre-Order" : payment === "gcash" ? "Pay & Order" : "Place Order"}

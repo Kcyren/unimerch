@@ -35,7 +35,9 @@ async function submitOrderImpl(args: {
   /** GCash (scripts/96): what the receipt screenshot says, read on the buyer's phone, and the account
    *  the buyer was shown. These are only claims: the store's GCash history decides, and the database
    *  works out by itself whether they fit what is due. */
-  receipt?: { accountId?: string | null; ref?: string | null; amount?: number | null; paidAt?: string | null; toNumber?: string | null; toName?: string | null }
+  receipt?: { accountId?: string | null; ref?: string | null; amount?: number | null; paidAt?: string | null; toNumber?: string | null; toName?: string | null
+    /** No screenshot: the buyer typed the Reference No. and amount (the store confirms it by hand) */
+    typed?: boolean }
 }) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -100,7 +102,9 @@ async function submitOrderImpl(args: {
   // Each product allows walk-in payment, online payment or both; the chosen method must suit every item.
   const mode = PAYMENT_METHOD_MODE[args.paymentMethod]
   if (!mode) throw new Error("Choose a payment method.")
-  if (args.paymentMethod === "gcash" && !args.receiptUrl?.trim()) throw new Error("Upload your payment receipt before placing the order.")
+  // GCash: a receipt screenshot, or (paid at a store, couldn't save it) the 13-digit Reference No. and the amount typed in
+  const typedOk = !!args.receipt?.typed && /^\d{13}$/.test(args.receipt.ref ?? "") && typeof args.receipt.amount === "number" && args.receipt.amount > 0
+  if (args.paymentMethod === "gcash" && !args.receiptUrl?.trim() && !typedOk) throw new Error("Upload your payment receipt, or type its Reference No. and amount, before placing the order.")
   const notAllowed = products.find((product) => !parsePaymentModes(product.payment_modes).includes(mode))
   if (notAllowed) {
     throw new Error(`${notAllowed.name} can only be paid ${mode === "online" ? "at the store (walk-in)" : "online"}.`)
@@ -209,6 +213,17 @@ async function submitOrderImpl(args: {
 
   // GCash receipt fields (scripts/96), cleaned up; place_orders writes only columns that exist
   const r = args.paymentMethod === "gcash" ? args.receipt : undefined
+  // Typed (no screenshot): the database checks a reference no. only on orders with a screenshot, so a
+  // reference already used for another order at this store is refused here
+  if (r?.typed && r.ref && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    const { createClient: createServiceClient } = await import("@supabase/supabase-js")
+    const service = createServiceClient(process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY,
+      { auth: { autoRefreshToken: false, persistSession: false } })
+    for (const storeId of byStore.keys()) {
+      const { data: usedBy } = await service.rpc("gcash_ref_used_by", { p_store: storeId, p_ref: r.ref })
+      if (usedBy) throw new Error(`Reference No. ${r.ref} was already used for order #${usedBy}. Check the number on your GCash receipt.`)
+    }
+  }
   const receiptFields = r ? {
     gcash_account_id: typeof r.accountId === "string" && /^[0-9a-f-]{36}$/i.test(r.accountId) ? r.accountId : null,
     receipt_ref: typeof r.ref === "string" && /^\d{10,16}$/.test(r.ref) ? r.ref : null,

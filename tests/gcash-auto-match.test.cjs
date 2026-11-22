@@ -153,7 +153,7 @@ test("a receipt sent elsewhere, for the wrong amount, or unreadable is flagged w
   assert.ok(half.some((p) => p.includes("₱40.00 is due")))
 
   const blank = rc.receiptProblems(rc.parseReceiptText("a blurry photo"), store)
-  assert.match(blank[0], /Couldn’t read the amount, reference no\./)
+  assert.match(blank[0], /Couldn’t read the amount and reference no\./) // the only two that are needed (scripts/99)
 })
 
 test("dates are shown the way GCash shows them", () => {
@@ -290,4 +290,71 @@ test("only money a buyer sent TO the store is read: no debits, remittances, Shop
   assert.ok(!pays.some((r) => r.at === "2026-11-18T19:33" || r.at === "2026-11-20T14:51"))
   // Another account's number reads nothing from this file
   assert.equal(st.buyerPayments(s, "09189999999").length, 0)
+})
+
+// GCash's "Transaction Details" screen (the other screenshot buyers send): different labels, PHP, a comma before the time
+const TRANSACTION_DETAILS = `Transaction Details
+Send Money
+Amount PHP 80.00
+Reference No. 0047 000 000019
+Date Nov 20, 2026, 5:53 PM
+Status Successful`
+
+test("the Transaction Details screen is read too (Reference No., PHP amount, comma before the time)", () => {
+  const f = rc.parseReceiptText(TRANSACTION_DETAILS)
+  assert.equal(f.amount, 80)
+  assert.equal(f.ref, "0047000000019")
+  assert.equal(f.paidAt, "2026-11-20T17:53")
+  assert.equal(f.toNumber, null) // this screen doesn't show the number: the other screenshot does
+  assert.equal(rc.parseReceiptText("Amount ₱1,081.00\nRef. No.: 7047 000 000014\n17 Nov 2026 5:52 PM").paidAt, "2026-11-17T17:52")
+})
+
+test("two screenshots of one payment are combined; two different payments are refused", () => {
+  const details = rc.parseReceiptText(TRANSACTION_DETAILS)
+  const receipt = { ...rc.parseReceiptText(RECEIPT_TO_STORE), paidAt: null }
+  const { fields, conflict } = rc.mergeReceipts([details, receipt])
+  assert.equal(conflict, null)
+  assert.deepEqual({ ...fields }, { amount: 80, ref: "0047000000019", paidAt: "2026-11-20T17:53", toNumber: STORE, toName: "MAeooA SAeA T." })
+  assert.equal(rc.receiptProblems(fields, { amount: 80, number: STORE, name: "Maria Santos Tan" }).length, 0)
+  assert.match(rc.mergeReceipts([details, rc.parseReceiptText(RECEIPT_ELSEWHERE)]).conflict, /different reference numbers/)
+})
+
+test("typed details (no screenshot): 13-digit reference and an amount; the time is optional", () => {
+  const ok = rc.typedReceipt({ ref: "0047 000 000019", amount: "₱80.00", paidAt: "2026-11-20T17:53" })
+  assert.deepEqual({ ...ok.fields }, { amount: 80, ref: "0047000000019", paidAt: "2026-11-20T17:53", toNumber: null, toName: null })
+  assert.equal(rc.typedReceipt({ ref: "0047 000 000019", amount: "80" }).fields.paidAt, null)
+  assert.match(rc.typedReceipt({ ref: "12345", amount: "80" }).error, /13 digits/)
+  assert.match(rc.typedReceipt({ ref: "0047000000019", amount: "" }).error, /amount/)
+})
+
+// GCash "Transaction Details" as buyers actually send it (numbers and reference replaced)
+const TRANSFER_DETAILS = `Transaction Details
+Transfer from 09170000009
+to 09170000001
+Amount -620.00
+Date & Time Nov 7, 2026 10:27 AM
+Reference Number 7046000000037
+Have questions or concerns about this
+transaction? Get Help`
+
+test("Transaction Details (Transfer from … to …): the receiver's number, -amount, Date & Time, unspaced Reference Number", () => {
+  const f = rc.parseReceiptText(TRANSFER_DETAILS)
+  assert.equal(f.amount, 620)
+  assert.equal(f.ref, "7046000000037")
+  assert.equal(f.paidAt, "2026-11-07T10:27")
+  assert.equal(f.toNumber, STORE, "the TO number, never the sender's")
+  assert.equal(f.toName, null)
+  // No name on this screen: not a problem (only the Reference No. and amount are needed)
+  assert.deepEqual([...rc.receiptProblems(f, { amount: 620, number: STORE, name: "Maria Santos Tan" })], [])
+})
+
+test("only the Reference No. and amount are needed; a bank app's receipt without labels still gives the reference", () => {
+  const bank = rc.parseReceiptText("BPI\nTransfer Amount PHP 620.00\nTo GCash 0917 000 0001\n7046 000 000037\nNov 7, 2026 10:27 AM")
+  assert.equal(bank.amount, 620)
+  assert.equal(bank.ref, "7046000000037")
+  assert.deepEqual([...rc.receiptProblems(bank, { amount: 620, number: STORE, name: null })], [])
+  const noRef = rc.receiptProblems(rc.parseReceiptText("Amount 620.00"), { amount: 620, number: STORE, name: null })
+  assert.match(noRef.join(" "), /reference no\./)
+  // A number that IS shown and differs still counts
+  assert.match(rc.receiptProblems({ ...bank, toNumber: "09180000004" }, { amount: 620, number: STORE, name: null }).join(" "), /09180000004/)
 })

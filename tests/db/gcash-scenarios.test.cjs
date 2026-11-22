@@ -144,9 +144,14 @@ test("GCash auto-marking: only exact payments are marked paid", async (t) => {
   // ── Unreadable receipts ──
   { const id = await makeOrder({ total: 250, ref: null }); mustStayUnpaid("no reference no. could be read", id, "couldn't be read") }
   { const ref = newRef(); const id = await makeOrder({ total: 250, ref, receipt: { amount: null } }); rows.push(credit(ref, 250)); mustStayUnpaid("amount unreadable", id, "amount on the receipt couldn't be read") }
-  { const ref = newRef(); const id = await makeOrder({ total: 250, ref, receipt: { paidAt: null } }); rows.push(credit(ref, 250)); mustStayUnpaid("date and time unreadable", id, "date and time on the receipt couldn't be read") }
-  { const ref = newRef(); const id = await makeOrder({ total: 250, ref, receipt: { toNumber: null } }); rows.push(credit(ref, 250)); mustStayUnpaid("number unreadable", id, "number on the receipt couldn't be read") }
-  { const ref = newRef(); const id = await makeOrder({ total: 250, ref, receipt: { toName: null } }); rows.push(credit(ref, 250)); mustStayUnpaid("name unreadable", id, "name on the receipt couldn't be read") }
+  { const ref = newRef(); const id = await makeOrder({ total: 250, ref, receipt: { paidAt: null } }); rows.push(credit(ref, 250)); expect.push(["no date and time on the screenshot (scripts/99: optional)", id, (o) => { assert.equal(o.status, "paid"); assert.equal(o.match_status, "matched") }]) }
+  { const ref = newRef(); const id = await makeOrder({ total: 250, ref, receipt: { toNumber: null } }); rows.push(credit(ref, 250)); expect.push(["no number on the screenshot (Transaction Details from a bank)", id, (o) => { assert.equal(o.status, "paid"); assert.equal(o.match_status, "matched") }]) }
+  { const ref = newRef(); const id = await makeOrder({ total: 250, ref, receipt: { toName: null } }); rows.push(credit(ref, 250)); expect.push(["no name on the screenshot (Transaction Details)", id, (o) => { assert.equal(o.status, "paid"); assert.equal(o.match_status, "matched") }]) }
+
+  // ── No screenshot: only the Reference No. and amount typed (scripts/99) ──
+  { const ref = newRef(); const id = await makeOrder({ total: 250, ref, receipt: { paidAt: null, toNumber: null, toName: null } }); rows.push(credit(ref, 250))
+    expect.push(["typed Reference No. and amount only, money is in the GCash history", id, (o) => { assert.equal(o.status, "paid"); assert.equal(o.match_status, "matched") }]) }
+  { const ref = newRef(); const id = await makeOrder({ total: 250, ref, receipt: { paidAt: null, toNumber: null, toName: null, amount: 250 } }); rows.push(credit(ref, 50)); mustStayUnpaid("typed ₱250 but GCash got ₱50", id, "Short by ₱200.00") }
 
   // ── Not in the GCash history / not really received by this account ──
   { const ref = newRef(); const id = await makeOrder({ total: 250, ref }); mustStayUnpaid("reference not in the GCash file (fake receipt)", id, "isn't in this GCash history") }

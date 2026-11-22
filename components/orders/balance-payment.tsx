@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Banknote, CheckCircle2, Clock, Loader2, QrCode, Upload, XCircle } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
@@ -32,6 +32,8 @@ export function BalancePayment({ orderId, storeId, total, paid, status, pickupLo
   const [account, setAccount] = useState<{ id: string; account_name: string | null; number: string } | null>(null)
   const [method, setMethod] = useState<"gcash" | "cash">("gcash")
   const [file, setFile] = useState<File | null>(null)
+  // The reader takes a list (checkout allows two screenshots); one here, kept stable so it reads once
+  const files = useMemo(() => (file ? [file] : []), [file])
   const [scanned, setScanned] = useState<ScannedReceipt | null>(null)
   const [scanning, setScanning] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -132,7 +134,7 @@ export function BalancePayment({ orderId, storeId, total, paid, status, pickupLo
                   <span className="min-w-0 truncate">{file ? file.name : "Upload receipt screenshot"}</span>
                   <input type="file" accept="image/*" className="sr-only" aria-label="GCash receipt" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
                 </label>
-                <ReceiptScan file={file} expected={{ amount: balance, number: account?.number ?? null, name: account?.account_name ?? null }}
+                <ReceiptScan files={files} expected={{ amount: balance, number: account?.number ?? null, name: account?.account_name ?? null }}
                   onScanned={(fields, isBusy) => { setScanned(fields); setScanning(isBusy) }} />
                 {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
                 <Button type="button" onClick={send} disabled={busy || !file || scanning} className="w-full gap-1.5">

@@ -191,7 +191,9 @@ with checks(script, what, applied) as (values
      and to_regprocedure('public.update_pickup_session(uuid,time without time zone,time without time zone,text,integer)') is not null),
   ('98_missing_profiles.sql', 'every account has a profile row (else verifying fails with verification_requests_user_id_fkey)',
      exists (select 1 from pg_trigger where tgname = 'on_auth_user_created' and tgrelid = 'auth.users'::regclass)
-     and not exists (select 1 from auth.users u where not exists (select 1 from public.profiles p where p.id = u.id)))
+     and not exists (select 1 from auth.users u where not exists (select 1 from public.profiles p where p.id = u.id))),
+  ('99_gcash_optional_fields.sql', 'GCash: only the Reference No. and amount are needed; date and time, number and name checked only when shown',
+     coalesce(pg_get_functiondef(to_regprocedure('public.gcash_receipt_vs_row(numeric,timestamp with time zone,text,text,numeric,timestamp with time zone,text,text)')) like '%p_paid_at is not null and%', false))
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,

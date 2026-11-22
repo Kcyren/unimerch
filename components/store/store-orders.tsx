@@ -47,7 +47,7 @@ type Order = {
   amount_paid: number | null; buyer_id: string
   items: OrderLine[]
   /** GCash check against the store's GCash history (scripts/96) */
-  match_status?: "unchecked" | "matched" | "mismatch" | "not_found"; match_note?: string | null; receipt_ref?: string | null
+  match_status?: "unchecked" | "matched" | "mismatch" | "not_found"; match_note?: string | null; receipt_ref?: string | null; receipt_amount?: number | null; receipt_paid_at?: string | null
   /** Pre-orders (scripts/29): pick-up day the buyer chose and its deadline, I.D. photo and the
    *  shop's I.D. check, and full / half online payment */
   is_preorder?: boolean; pickup_date?: string | null; pickup_deadline?: string | null
@@ -383,7 +383,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
         .eq("seller_id", ctx.storeId ?? "")
       return (newestFirst ? q.order("orders(created_at)", { ascending: false }) : q.order("order_id", { ascending: false })).limit(1000)
     }
-    const GCASH = ", match_status, match_note, receipt_ref" // scripts/96
+    const GCASH = ", match_status, match_note, receipt_ref, receipt_amount, receipt_paid_at" // scripts/96
     const fetchLines = async () => {
       let result = await lines(BASIC + PREORDER + GCASH, true)
       if (result.error) result = await lines(BASIC + PREORDER, true)
@@ -844,6 +844,17 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                   <span>{o.match_status === "matched"
                     ? <><span className="font-semibold">Matched with your GCash history</span>{o.receipt_ref ? ` (Ref ${o.receipt_ref})` : ""}</>
                     : <><span className="font-semibold">Check this GCash payment yourself: </span>{o.match_note}</>}</span>
+                </div>
+              )}
+
+              {/* No screenshot: the buyer typed the Reference No. and amount (paid at a store, couldn't save it) */}
+              {o.payment_method === "gcash" && !o.receipt_url && o.receipt_ref && o.status === "pending" && o.match_status !== "matched" && (
+                <div className="flex items-start gap-2 border-t border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                  <AlertTriangle className="mt-px size-4 shrink-0" />
+                  <span><span className="font-semibold">No screenshot — the buyer typed: </span>
+                    Ref No. <span className="font-mono">{o.receipt_ref}</span>{o.receipt_amount != null ? ` · ₱${Number(o.receipt_amount).toLocaleString("en-PH", { minimumFractionDigits: 2 })}` : ""}
+                    {o.receipt_paid_at ? ` · ${new Date(o.receipt_paid_at).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}.
+                    {" "}Find it in your GCash history before marking it paid.</span>
                 </div>
               )}
 
