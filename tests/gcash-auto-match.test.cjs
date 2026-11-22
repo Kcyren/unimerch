@@ -435,3 +435,16 @@ test("money into GCash from a bank or e-wallet, or a remittance, is read with wh
   // A remittance receipt names the service; GCash's history won't, so it is only shown to the store
   assert.equal(rc.parseReceiptText("Western Union\nAmount PHP 500.00\nMTCN 1234567890\n22 Nov 2026, 10:05").bank, "Western Union")
 })
+
+test("the date is read when OCR drops the space after the comma (\"Nov 22,2026\")", () => {
+  // OCR text of a real Express Send receipt and its Transaction Details (numbers changed)
+  const receipt = "X Express Send\nCYeeoE JACET.\n+63 917 000 0001\nSent via GCash\nAmount 50.00\nTotal Amount Sent £50.00\nRef No. 0047 000 000001\nNov 22,2026 11:28 PM"
+  const details = "c= Transaction Details\nTransfer from 09170000009\nto 09170000001\n\nAmount -50.00\n\nDate & Time Nov 22,2026 11:28 PM\n\nReference Number 0047000000001 (J"
+  for (const text of [receipt, details]) {
+    const f = rc.parseReceiptText(text)
+    assert.equal(f.paidAt, "2026-11-22T23:28")
+    assert.equal(f.amount, 50)
+    assert.equal(f.ref, "0047000000001")
+  }
+  assert.equal(rc.parseReceiptText("Nov 22,2026 18:33").paidAt, "2026-11-22T18:33", "24-hour clock too")
+})

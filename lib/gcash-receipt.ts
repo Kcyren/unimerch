@@ -74,7 +74,7 @@ export function parseReceiptText(text: string): ReceiptFields {
     if (bare) ref = bare[1].replace(/\D/g, "")
   }
 
-  // "Nov 20, 2026 5:53 PM", "Nov 20, 2026, 5:53 PM", "November 20 2026 05:53 PM", "20 Nov 2026 5:53 PM"
+  // "Nov 20, 2026 5:53 PM", "Nov 20,2026 5:53 PM" (OCR drops the space), "Nov 20, 2026, 5:53 PM", "November 20 2026 05:53 PM", "20 Nov 2026 5:53 PM"
   let paidAt: string | null = null
   const at = (y: string, mon: string, day: string, hh: string, mm: string, ap: string) => {
     let h = Number(hh) % 12
@@ -82,7 +82,7 @@ export function parseReceiptText(text: string): ReceiptFields {
     return `${y}-${MONTHS[mon.slice(0, 3).toLowerCase()]}-${day.padStart(2, "0")}T${String(h).padStart(2, "0")}:${mm}`
   }
   const M = "(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?"
-  const d = all.match(new RegExp(`\\b${M}\\s+(\\d{1,2}),?\\s+(\\d{4}),?\\s+(?:at\\s+)?(\\d{1,2}):(\\d{2})\\s*([AP])\\.?\\s?M`, "i"))
+  const d = all.match(new RegExp(`\\b${M}\\s+(\\d{1,2})(?:,\\s*|\\s+)(\\d{4}),?\\s+(?:at\\s+)?(\\d{1,2}):(\\d{2})\\s*([AP])\\.?\\s?M`, "i"))
   const d2 = d ? null : all.match(new RegExp(`\\b(\\d{1,2})\\s+${M}\\s+(\\d{4}),?\\s+(?:at\\s+)?(\\d{1,2}):(\\d{2})\\s*([AP])\\.?\\s?M`, "i"))
   if (d) paidAt = at(d[3], d[1], d[2], d[4], d[5], d[6])
   else if (d2) paidAt = at(d2[3], d2[2], d2[1], d2[4], d2[5], d2[6])
@@ -91,7 +91,7 @@ export function parseReceiptText(text: string): ReceiptFields {
     const at24 = (y: string, mon: string, day: string, hh: string, mm: string) =>
       `${y}-${MONTHS[mon.slice(0, 3).toLowerCase()]}-${day.padStart(2, "0")}T${hh.padStart(2, "0")}:${mm}`
     const e1 = all.match(new RegExp(`\\b(\\d{1,2})\\s+${M}\\s+(\\d{4}),?\\s+(\\d{1,2}):(\\d{2})(?!\\s*[AP]\\.?\\s?M)`, "i"))
-    const e2 = e1 ? null : all.match(new RegExp(`\\b${M}\\s+(\\d{1,2}),?\\s+(\\d{4}),?\\s+(\\d{1,2}):(\\d{2})(?!\\s*[AP]\\.?\\s?M)`, "i"))
+    const e2 = e1 ? null : all.match(new RegExp(`\\b${M}\\s+(\\d{1,2})(?:,\\s*|\\s+)(\\d{4}),?\\s+(\\d{1,2}):(\\d{2})(?!\\s*[AP]\\.?\\s?M)`, "i"))
     if (e1 && Number(e1[4]) < 24) paidAt = at24(e1[3], e1[2], e1[1], e1[4], e1[5])
     else if (e2 && Number(e2[4]) < 24) paidAt = at24(e2[3], e2[1], e2[2], e2[4], e2[5])
   }
