@@ -164,7 +164,7 @@ export function parseStatementItems(all: PdfTextItem[]): Statement {
         if (near(swapped, row.balance)) {
           ;[row.debit, row.credit] = [row.credit, row.debit]
           bal = swapped
-          corrections.push(`₱${(row.credit ?? row.debit ?? 0).toFixed(2)} on ${row.ref || row.at} was read in the wrong column; GCash's balance shows it was money ${row.credit ? "in" : "out"}.`)
+          corrections.push(`₱${(row.credit ?? row.debit ?? 0).toFixed(2)} (Ref. ${row.ref || row.at}) was fixed: it is money ${row.credit ? "received" : "sent out"}, as the GCash balance shows.`)
         }
       }
       if (row.balance != null && !near(bal, row.balance)) {
@@ -184,7 +184,7 @@ export function parseStatementItems(all: PdfTextItem[]): Statement {
   if (totalsProve) {
     for (const g of balanceGaps) {
       const jump = Math.round((g.read - g.expected) * 100) / 100
-      corrections.push(`After ${g.after}, GCash's balance ${jump > 0 ? "goes up" : "goes down"} by ₱${Math.abs(jump).toFixed(2)} with no transaction listed (e.g. a refunded load). Every amount still matches GCash's totals.`)
+      corrections.push(`After Ref. ${g.after}, the GCash balance ${jump > 0 ? "goes up" : "goes down"} by ₱${Math.abs(jump).toFixed(2)} with no payment shown (maybe a refund). This is OK: all the totals still match.`)
     }
   } else {
     for (const g of balanceGaps) problems.push(`The balance after ${g.after} doesn’t add up (read ${g.read.toFixed(2)}, expected ${g.expected.toFixed(2)}).`)

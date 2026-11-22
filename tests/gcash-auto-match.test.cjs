@@ -386,6 +386,6 @@ test("GCash's balance jumps with no row listed (a refunded load) but both totals
   })
   const s = st.parseStatementItems(shifted)
   assert.equal(s.problems.length, 0, s.problems.join(" | "))
-  assert.ok(s.corrections.some((c) => /goes up by ₱52\.00 with no transaction listed/.test(c)), s.corrections.join(" | "))
+  assert.ok(s.corrections.some((c) => /goes up by ₱52\.00 with no payment shown/.test(c)), s.corrections.join(" | "))
   assert.deepEqual(s.rows.map((r) => [r.ref, r.debit, r.credit]), good.rows.map((r) => [r.ref, r.debit, r.credit]))
 })

@@ -203,7 +203,7 @@ export function GcashImport({ storeId, onDone }: { storeId: string; onDone: () =
               </p>
               {statement.corrections?.length > 0 && (
                 <ul className="mt-2 space-y-0.5 rounded-lg bg-amber-50 p-2 text-[11px] text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
-                  {statement.corrections.map((c) => <li key={c}>Corrected: {c}</li>)}
+                  {statement.corrections.map((c) => <li key={c}>Note: {c}</li>)}
                 </ul>
               )}
               <Button type="button" className="mt-3 w-full gap-2" disabled={importing || credits.length === 0} onClick={runImport}>
@@ -215,6 +215,18 @@ export function GcashImport({ storeId, onDone }: { storeId: string; onDone: () =
 
           {result && (
             <div className="space-y-3">
+              {/* What this import could and couldn't see, so "0 / 0 / 0" is never a mystery */}
+              {(() => {
+                const fromFile = result.paidCount + result.unclaimedCount + result.check.filter((c) => c.ref && credits.some((r) => r.ref === c.ref)).length
+                const already = Math.max(0, credits.length - fromFile)
+                return (
+                  <ul className="space-y-1 rounded-xl border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
+                    <li>This file has payments from <span className="font-medium text-foreground">{statement?.from}</span> to <span className="font-medium text-foreground">{statement?.to}</span>. A payment made after that is not in this file. Download a new history from GCash to check it.</li>
+                    <li>Money sent to {account?.number} in this file: <span className="font-medium text-foreground">{credits.length}</span>.{already > 0 && <> Already checked before: <span className="font-medium text-foreground">{already}</span> (skipped this time).</>}</li>
+                    {(accounts?.length ?? 0) > 1 && <li>This only checks orders paid to <span className="font-medium text-foreground">{account?.number}</span>. If the buyer paid to your other GCash number, upload that number&apos;s history.</li>}
+                  </ul>
+                )
+              })()}
               <div role="tablist" aria-label="Import results" className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-muted/40 p-1">
                 {([["paid", "Paid automatically", result.paidCount], ["check", "Needs checking", result.checkCount], ["unclaimed", "No order", result.unclaimedCount]] as const).map(([k, l, n]) => (
                   <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
