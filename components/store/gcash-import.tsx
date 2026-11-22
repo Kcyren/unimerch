@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Dialog } from "@/components/ui/dialog"
-import { buyerPayments, type Statement } from "@/lib/gcash-statement"
+import { bankTransfer, buyerPayments, type Statement } from "@/lib/gcash-statement"
 import { peso, showDateTime } from "@/lib/gcash-receipt"
 import { AlertTriangle, CheckCircle2, FileText, HelpCircle, Loader2, Lock, Upload, Wallet } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -87,7 +87,11 @@ export function GcashImport({ storeId, onDone }: { storeId: string; onDone: () =
   async function runImport() {
     if (!statement || !account) return
     setImporting(true); setError(null)
-    const rows = credits.map((r) => ({ ref: r.ref, at: r.at, amount: r.credit, from: r.fromNumber, to: r.toNumber, description: r.description }))
+    // Bank / e-wallet and remittance payments carry who sent them (scripts/101; ignored before it)
+    const rows = credits.map((r) => {
+      const bank = bankTransfer(r.description)
+      return { ref: r.ref, at: r.at, amount: r.credit, from: r.fromNumber, to: r.toNumber, description: r.description, bank: bank?.bank ?? null, last4: bank?.last4 ?? null, invno: bank?.invno ?? null }
+    })
     const total: Result = { paidCount: 0, checkCount: 0, unclaimedCount: 0, paid: [], check: [], unclaimed: [] }
     let partsSaved = 0
     try {

@@ -276,22 +276,23 @@ test("money the store sent out names the store's number as the SENDER, never as 
   }
 })
 
-test("only money a buyer sent TO the store is read: no debits, remittances, ShopeePay or GSave", () => {
+test("only money that came IN is read: GCash transfers to the store, banks / e-wallets and remittances; never money out or GSave", () => {
   const s = st.parseStatementItems(items)
   const pays = st.buyerPayments(s, STORE)
   assert.ok(pays.length > 0)
   for (const r of pays) {
     assert.ok(r.credit > 0 && !r.debit, `${r.ref} is a credit`)
+    if (st.bankTransfer(r.description)) continue // from a bank, e-wallet or remittance (scripts/101)
     assert.equal(r.toNumber, STORE)
     assert.notEqual(r.fromNumber, STORE)
     assert.match(r.description, /^Transfer from 0\d{10} to 0\d{10}$/)
   }
   const descs = pays.map((r) => r.description).join(" | ")
-  assert.doesNotMatch(descs, /Remittance|ShopeePay|GSave|MariBank|Payment to/)
+  assert.doesNotMatch(descs, /GSave|Payment to|Sent GCash to|Transfer from \S+ to (?!09170000001)/)
   // The ₱1,500 sent out on Nov 18 and Nov 20 (debits with the same amount as credits) are not there
   assert.ok(!pays.some((r) => r.at === "2026-11-18T19:33" || r.at === "2026-11-20T14:51"))
-  // Another account's number reads nothing from this file
-  assert.equal(st.buyerPayments(s, "09189999999").length, 0)
+  // Another account's number reads no GCash-to-GCash transfers from this file
+  assert.equal(st.buyerPayments(s, "09189999999").filter((r) => !st.bankTransfer(r.description)).length, 0)
 })
 
 // GCash's "Transaction Details" screen (the other screenshot buyers send): different labels, PHP, a comma before the time
@@ -421,4 +422,16 @@ test("a bank's InstaPay receipt is read: its own reference, 24-hour time, the GC
   assert.deepEqual([...rc.receiptProblems(f, { amount: 15, number: STORE, name: null })], [])
   // A GCash receipt isn't taken for a bank one
   assert.equal(rc.parseReceiptText(RECEIPT_TO_STORE).bank, null)
+})
+
+test("money into GCash from a bank or e-wallet, or a remittance, is read with who sent it (scripts/101)", () => {
+  assert.deepEqual({ ...st.bankTransfer("Received GCash from MariBank with account ending in 0052 and invno:20261112LAUIPHM2XXXB000000642065612") },
+    { bank: "MariBank", last4: "0052", invno: "20261112LAUIPHM2XXXB000000642065612" })
+  assert.deepEqual({ ...st.bankTransfer("Received GCash from ShopeePay with account ending in 2673 and invno:20261116SHPHPHM2XXXB000000824250381") },
+    { bank: "ShopeePay", last4: "2673", invno: "20261116SHPHPHM2XXXB000000824250381" })
+  assert.deepEqual({ ...st.bankTransfer("Received Remittance") }, { bank: "Remittance", last4: null, invno: null })
+  assert.equal(st.bankTransfer("Transfer from 09170000009 to 09170000001"), null)
+  assert.equal(st.bankTransfer("Sent GCash to MariBank with account ending in 0052"), null, "money sent OUT is never a payment")
+  // A remittance receipt names the service; GCash's history won't, so it is only shown to the store
+  assert.equal(rc.parseReceiptText("Western Union\nAmount PHP 500.00\nMTCN 1234567890\n22 Nov 2026, 10:05").bank, "Western Union")
 })

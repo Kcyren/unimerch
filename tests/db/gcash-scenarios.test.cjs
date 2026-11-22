@@ -56,6 +56,8 @@ async function makeOrder({ total, plan = null, status = "pending", method = "gca
     receipt_paid_at: "paidAt" in receipt ? receipt.paidAt : ts("17:53"),
     receipt_to_number: "toNumber" in receipt ? receipt.toNumber : NUMBER,
     receipt_to_name: "toName" in receipt ? receipt.toName : MASKED,
+    // Paid from a bank / e-wallet / remittance (scripts/101): only sent when a case sets it
+    ...("bank" in receipt ? { receipt_bank: receipt.bank, receipt_from_last4: receipt.fromLast4 ?? null } : {}),
   }
   const { data, error } = await admin.from("orders").insert(row).select("id").single()
   if (error) throw new Error("Couldn't create a test order: " + error.message)
@@ -68,6 +70,10 @@ async function importRows(rows, client = seller, account = accountId) {
   if (error) throw new Error(error.message)
   return data
 }
+// Money in from a bank / e-wallet by InstaPay, or a remittance, as GCash's history writes it (scripts/101)
+const bankCredit = (ref, amount, hhmm, bank, last4, invno = null) => ({ ref, at: at(hhmm), amount, from: null, to: null,
+  description: bank === "Remittance" ? "Received Remittance" : `Received GCash from ${bank} with account ending in ${last4}${invno ? " and invno:" + invno : ""}`,
+  bank, last4: bank === "Remittance" ? null : last4, invno })
 const credit = (ref, amount, hhmm = "17:53", extra = {}) => ({ ref, at: at(hhmm, extra.day), amount, from: "09180000006", to: extra.to ?? NUMBER, description: `Transfer from 09180000006 to ${extra.to ?? NUMBER}` })
 
 // Every scenario: [name, order setup, GCash row(s), what must happen]
@@ -152,6 +158,27 @@ test("GCash auto-marking: only exact payments are marked paid", async (t) => {
   { const ref = newRef(); const id = await makeOrder({ total: 250, ref, receipt: { paidAt: null, toNumber: null, toName: null } }); rows.push(credit(ref, 250))
     expect.push(["typed Reference No. and amount only, money is in the GCash history", id, (o) => { assert.equal(o.status, "paid"); assert.equal(o.match_status, "matched") }]) }
   { const ref = newRef(); const id = await makeOrder({ total: 250, ref, receipt: { paidAt: null, toNumber: null, toName: null, amount: 250 } }); rows.push(credit(ref, 50)); mustStayUnpaid("typed ₱250 but GCash got ₱50", id, "Short by ₱200.00") }
+
+  // ── Paid from a bank / e-wallet by InstaPay (scripts/101): GCash gives its own reference ──
+  { const id = await makeOrder({ total: 311, ref: "829460", receipt: { paidAt: ts("18:33"), toNumber: null, toName: null, bank: "MariBank", fromLast4: "7852" } })
+    rows.push(bankCredit(newRef(), 311, "18:33", "MariBank", "7852"))
+    expect.push(["bank: exact amount, same bank, same account ending, same minute", id, (o) => { assert.equal(o.status, "paid"); assert.equal(o.match_status, "matched") }]) }
+  { const id = await makeOrder({ total: 312, ref: "829461", receipt: { paidAt: ts("18:34"), toNumber: null, toName: null, bank: "MariBank", fromLast4: null } })
+    rows.push(bankCredit(newRef(), 312, "18:35", "MariBank", "1111", "20261122LAUIPHM2XXXB000000829461"))
+    expect.push(["bank: no account ending, but the bank's reference is in GCash's invno", id, (o) => { assert.equal(o.status, "paid") }]) }
+  { const id = await makeOrder({ total: 313, ref: "829462", receipt: { paidAt: ts("18:40"), toNumber: null, toName: null, bank: "MariBank", fromLast4: "7852" } })
+    rows.push(bankCredit(newRef(), 313, "18:40", "MariBank", "9999")); mustStayUnpaid("bank: another account ending", id, "Probably GCash ref") }
+  { const id = await makeOrder({ total: 314, ref: "829463", receipt: { paidAt: ts("18:40"), toNumber: null, toName: null, bank: "MariBank", fromLast4: "7852" } })
+    rows.push(bankCredit(newRef(), 314, "18:46", "MariBank", "7852")); mustStayUnpaid("bank: 6 minutes apart", id, "Probably GCash ref") }
+  { const id = await makeOrder({ total: 315, ref: "829464", receipt: { paidAt: ts("18:50"), toNumber: null, toName: null, bank: "BDO", fromLast4: "7852" } })
+    rows.push(bankCredit(newRef(), 315, "18:50", "MariBank", "7852")); mustStayUnpaid("bank: a different bank", id, "Probably GCash ref") }
+  { const id = await makeOrder({ total: 316, ref: "829465", receipt: { paidAt: ts("18:55"), toNumber: null, toName: null, bank: "MariBank", fromLast4: "7852" } })
+    rows.push(bankCredit(newRef(), 158, "18:55", "MariBank", "7852")); mustStayUnpaid("bank: only half was sent", id) }
+  { const id = await makeOrder({ total: 317, ref: "829466", receipt: { paidAt: ts("19:00"), toNumber: null, toName: null, bank: "MariBank", fromLast4: "7852" } })
+    rows.push(bankCredit(newRef(), 317, "19:00", "MariBank", "7852"), bankCredit(newRef(), 317, "19:01", "MariBank", "7852"))
+    mustStayUnpaid("bank: two transfers fit, so it isn't guessed", id, "fit this receipt") }
+  { const id = await makeOrder({ total: 318, ref: "1234567890", receipt: { paidAt: ts("19:05"), toNumber: null, toName: null, bank: "Western Union", fromLast4: null } })
+    rows.push(bankCredit(newRef(), 318, "19:05", "Remittance", null)); mustStayUnpaid("remittance: GCash names no sender, so the store confirms", id, "Probably GCash ref") }
 
   // ── Not in the GCash history / not really received by this account ──
   { const ref = newRef(); const id = await makeOrder({ total: 250, ref }); mustStayUnpaid("reference not in the GCash file (fake receipt)", id, "isn't in this GCash history") }

@@ -195,7 +195,10 @@ with checks(script, what, applied) as (values
   ('99_gcash_optional_fields.sql', 'GCash: only the Reference No. and amount are needed; date and time, number and name checked only when shown',
      coalesce(pg_get_functiondef(to_regprocedure('public.gcash_receipt_vs_row(numeric,timestamp with time zone,text,text,numeric,timestamp with time zone,text,text)')) like '%p_paid_at is not null and%', false)),
   ('100_gcash_fixes.sql', 'GCash: typed references checked for reuse; big files imported in parts safely; no "not found" without the file''s dates',
-     to_regprocedure('public.import_gcash_statement(uuid,date,date,jsonb,boolean)') is not null)
+     to_regprocedure('public.import_gcash_statement(uuid,date,date,jsonb,boolean)') is not null),
+  ('101_gcash_bank_payments.sql', 'GCash: payments from banks / e-wallets (InstaPay) matched by amount, time, bank and account ending; remittances shown to confirm',
+     exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'orders' and column_name = 'receipt_bank')
+     and coalesce(pg_get_functiondef(to_regprocedure('public.import_gcash_statement(uuid,date,date,jsonb,boolean)')) like '%1b. Orders paid from a bank%', false))
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,

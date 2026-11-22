@@ -36,6 +36,8 @@ export const SENDING_BANKS = [
   "MariBank", "ShopeePay", "Maya", "PayMaya", "GoTyme", "SeaBank", "Tonik", "CIMB", "UnionBank", "BPI", "BDO",
   "Metrobank", "Landbank", "PNB", "RCBC", "Security Bank", "China Bank", "Chinabank", "EastWest", "PSBank",
   "AUB", "Bank of Commerce", "DBP", "UCPB", "Robinsons Bank", "Sterling Bank", "Coins.ph", "GrabPay", "Komo", "OwnBank",
+  // Remittances: GCash's history only says "Received Remittance", so these are shown to the store to confirm
+  "Western Union", "Wise", "Remitly", "MoneyGram", "WorldRemit", "Xoom", "Ria", "Palawan", "Cebuana", "M Lhuillier", "LBC",
 ]
 export const bankKey = (name: string | null | undefined) => (name ?? "").toLowerCase().replace(/[^a-z0-9]/g, "")
 

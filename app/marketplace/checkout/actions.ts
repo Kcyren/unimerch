@@ -36,6 +36,8 @@ async function submitOrderImpl(args: {
    *  the buyer was shown. These are only claims: the store's GCash history decides, and the database
    *  works out by itself whether they fit what is due. */
   receipt?: { accountId?: string | null; ref?: string | null; amount?: number | null; paidAt?: string | null; toNumber?: string | null; toName?: string | null
+    /** Paid from a bank / e-wallet / remittance into GCash (scripts/101) */
+    bank?: string | null; fromLast4?: string | null
     /** No screenshot: the buyer typed the Reference No. and amount (the store confirms it by hand) */
     typed?: boolean }
 }) {
@@ -234,6 +236,9 @@ async function submitOrderImpl(args: {
     receipt_paid_at: typeof r.paidAt === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(r.paidAt) ? `${r.paidAt}:00+08:00` : null,
     receipt_to_number: typeof r.toNumber === "string" && /^09\d{9}$/.test(r.toNumber) ? r.toNumber : null,
     receipt_to_name: typeof r.toName === "string" ? r.toName.slice(0, 80) : null,
+    // Paid from a bank / e-wallet (scripts/101; place_orders leaves out columns the database doesn't have yet)
+    receipt_bank: typeof r.bank === "string" && r.bank.trim() ? r.bank.trim().slice(0, 60) : null,
+    receipt_from_last4: typeof r.fromLast4 === "string" && /^[0-9]{3,6}$/.test(r.fromLast4) ? r.fromLast4 : null,
   } : {}
 
   // One step (scripts/86): every store's order and all its items are saved together, or nothing is

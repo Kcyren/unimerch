@@ -211,9 +211,23 @@ export function creditRows(st: Statement): StatementRow[] {
  */
 export function buyerPayments(st: Statement, accountNumber: string): StatementRow[] {
   return st.rows.filter((r) =>
-    (r.credit ?? 0) > 0 && !r.debit && !!r.ref &&
-    r.toNumber === accountNumber && !!r.fromNumber && r.fromNumber !== accountNumber &&
-    /^Transfer from 0\d{10} to 0\d{10}$/.test(r.description))
+    (r.credit ?? 0) > 0 && !r.debit && !!r.ref && (
+      (r.toNumber === accountNumber && !!r.fromNumber && r.fromNumber !== accountNumber &&
+        /^Transfer from 0\d{10} to 0\d{10}$/.test(r.description))
+      // Paid from a bank / e-wallet by InstaPay, or a remittance (scripts/101)
+      || bankTransfer(r.description) !== null))
+}
+
+/**
+ * Money into GCash from outside GCash, as the history writes it:
+ *   "Received GCash from MariBank with account ending in 7852 and invno:20261112LAUIPHM2XXXB000000642065612"
+ *   "Received Remittance" (Western Union, Wise, Palawan…: GCash names no sender)
+ */
+export function bankTransfer(description: string): { bank: string; last4: string | null; invno: string | null } | null {
+  const m = description.match(/^Received GCash from (.+?) with account ending in (\d{3,6})(?:\s+and)?(?:\s*invno:\s*(\S+))?/i)
+  if (m) return { bank: m[1].trim(), last4: m[2], invno: m[3] ?? null }
+  if (/^Received Remittance\b/i.test(description)) return { bank: "Remittance", last4: null, invno: null }
+  return null
 }
 
 /** Turn any way of writing a PH mobile number into 09xxxxxxxxx (or null) */
