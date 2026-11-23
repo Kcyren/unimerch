@@ -551,13 +551,14 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
       <PageHeading title="Orders" description="Manage incoming orders from your shop." />
       {/* The two daily counter tasks, first on the page */}
       {ctx.storeId && (
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
+        // Phones: a 2×2 grid of small tiles (icon + name); tablets and up: cards with a description
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-3 2xl:grid-cols-4">
           <Link href={`${MODULES[ctx.module].basePath}/pickups`}
-            className="flex items-center gap-3 rounded-2xl bg-primary p-4 text-primary-foreground shadow-sm transition hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-white/15"><QrCode className="size-6" aria-hidden /></span>
+            className="flex flex-col items-start gap-2 rounded-2xl bg-primary p-3 text-primary-foreground shadow-sm transition hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:flex-row sm:items-center sm:gap-3 sm:p-4">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/15 sm:size-12"><QrCode className="size-5 sm:size-6" aria-hidden /></span>
             <span className="min-w-0">
-              <span className="block text-base font-bold">Scan QR &amp; Pick-ups</span>
-              <span className="block text-xs text-primary-foreground/80">Scan the buyer&apos;s QR or search today&apos;s pick-up list</span>
+              <span className="block text-sm font-bold leading-tight sm:text-base">Scan QR &amp; Pick-ups</span>
+              <span className="hidden text-xs text-primary-foreground/80 sm:block">Scan the buyer&apos;s QR or search today&apos;s pick-up list</span>
             </span>
           </Link>
           <BatchRelease storeId={ctx.storeId} onDone={load} />

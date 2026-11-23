@@ -86,11 +86,11 @@ export function BatchRelease({ storeId, onDone }: { storeId: string; onDone: () 
   return (
     <>
       <button type="button" onClick={() => setOpen(true)}
-        className="flex w-full items-center gap-3 rounded-2xl border-2 border-gold bg-gold/15 p-4 text-left shadow-sm transition hover:bg-gold/25 focus-visible:outline-2 focus-visible:outline-primary">
-        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-gold text-on-gold"><PackagePlus className="size-6" aria-hidden /></span>
+        className="flex w-full flex-col items-start gap-2 rounded-2xl border-2 border-gold bg-gold/15 p-4 text-left shadow-sm transition hover:bg-gold/25 focus-visible:outline-2 focus-visible:outline-primary sm:flex-row sm:items-center sm:gap-3 sm:p-4">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl sm:size-12 bg-gold text-on-gold"><PackagePlus className="size-5 sm:size-6" aria-hidden /></span>
         <span className="min-w-0">
-          <span className="block text-base font-bold text-foreground">Pre-order stock arrived</span>
-          <span className="block text-xs text-muted-foreground">Enter what came per size: buyers are notified first come, first served</span>
+          <span className="block text-sm font-bold leading-tight text-foreground sm:text-base">Pre-order stock arrived</span>
+          <span className="hidden text-xs text-muted-foreground sm:block">Enter what came per size: buyers are notified first come, first served</span>
         </span>
       </button>
       {open && (

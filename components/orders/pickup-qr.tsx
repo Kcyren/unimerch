@@ -27,6 +27,20 @@ export function PickupQr({ orderId, token, code, canRenew = true }: { orderId: s
     return () => { off = true }
   }, [token])
 
+  // At the counter: once the shop scans it and marks it claimed, the page updates by itself (the QR
+  // goes away and the order shows as picked up). Checked every few seconds while the page is open.
+  useEffect(() => {
+    let off = false
+    const check = async () => {
+      if (off || document.visibilityState !== "visible") return
+      const { data } = await createClient().from("orders").select("status").eq("id", orderId).maybeSingle()
+      if (!off && data && data.status !== "ready_for_pickup") { off = true; router.refresh() }
+    }
+    const timer = window.setInterval(check, 6000)
+    document.addEventListener("visibilitychange", check)
+    return () => { off = true; window.clearInterval(timer); document.removeEventListener("visibilitychange", check) }
+  }, [orderId, router])
+
   async function save() {
     const QR = await import("qrcode")
     const url = await QR.toDataURL(link, { width: 720, margin: 2 })

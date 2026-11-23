@@ -153,11 +153,11 @@ export function GcashImport({ storeId, onDone }: { storeId: string; onDone: () =
   return (
     <>
       <button type="button" onClick={() => setOpen(true)}
-        className="flex w-full items-center gap-3 rounded-2xl border-2 border-blue-300 bg-blue-50 p-4 text-left shadow-sm transition hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-primary dark:border-blue-500/40 dark:bg-blue-500/10 dark:hover:bg-blue-500/20">
-        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white"><Wallet className="size-6" aria-hidden /></span>
+        className="flex w-full flex-col items-start gap-2 rounded-2xl border-2 border-blue-300 bg-blue-50 p-4 text-left shadow-sm transition hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-primary dark:border-blue-500/40 dark:bg-blue-500/10 dark:hover:bg-blue-500/20 sm:flex-row sm:items-center sm:gap-3 sm:p-4">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl sm:size-12 bg-blue-600 text-white"><Wallet className="size-5 sm:size-6" aria-hidden /></span>
         <span className="min-w-0">
-          <span className="block text-base font-bold text-foreground">Import GCash history</span>
-          <span className="block text-xs text-muted-foreground">Upload your GCash history PDF: payments that match exactly are marked paid</span>
+          <span className="block text-sm font-bold leading-tight text-foreground sm:text-base">Import GCash history</span>
+          <span className="hidden text-xs text-muted-foreground sm:block">Upload your GCash history PDF: payments that match exactly are marked paid</span>
         </span>
       </button>
 

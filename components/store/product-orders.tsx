@@ -125,11 +125,11 @@ export function ProductOrders({ storeId, onDone }: { storeId: string; onDone: ()
   return (
     <>
       <button type="button" onClick={() => setOpen(true)}
-        className="flex w-full items-center gap-3 rounded-2xl border-2 border-sky-300 bg-sky-50 p-4 text-left shadow-sm transition hover:bg-sky-100 focus-visible:outline-2 focus-visible:outline-primary dark:border-sky-500/40 dark:bg-sky-500/10 dark:hover:bg-sky-500/20">
-        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-sky-600 text-white"><Megaphone className="size-6" aria-hidden /></span>
+        className="flex w-full flex-col items-start gap-2 rounded-2xl border-2 border-sky-300 bg-sky-50 p-4 text-left shadow-sm transition hover:bg-sky-100 focus-visible:outline-2 focus-visible:outline-primary dark:border-sky-500/40 dark:bg-sky-500/10 dark:hover:bg-sky-500/20 sm:flex-row sm:items-center sm:gap-3 sm:p-4">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl sm:size-12 bg-sky-600 text-white"><Megaphone className="size-5 sm:size-6" aria-hidden /></span>
         <span className="min-w-0">
-          <span className="block text-base font-bold text-foreground">Orders by product</span>
-          <span className="block text-xs text-muted-foreground">Notify all or the first in line, with a time and place, or message every buyer</span>
+          <span className="block text-sm font-bold leading-tight text-foreground sm:text-base">Orders by product</span>
+          <span className="hidden text-xs text-muted-foreground sm:block">Notify all or the first in line, with a time and place, or message every buyer</span>
         </span>
       </button>
 

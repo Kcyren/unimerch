@@ -106,13 +106,14 @@ export function ConfirmHost() {
         </span>
         <h2 id={titleId} className="mt-3 font-serif text-lg font-semibold leading-snug">{pending.title ?? "Are you sure?"}</h2>
         {pending.message && <p id={descId} className="mt-1.5 whitespace-pre-line text-sm text-muted-foreground">{pending.message}</p>}
-        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row">
+        {/* Stacked on phones: full-height, easy-to-tap buttons (flex-1 only side by side, or it squashes them) */}
+        <div className="mt-5 flex flex-col-reverse gap-2.5 sm:flex-row">
           <button type="button" onClick={() => settle(false)}
-            className="h-10 flex-1 rounded-xl border border-border bg-background text-sm font-medium hover:bg-muted">
+            className="h-12 w-full shrink-0 rounded-xl border border-border bg-background text-base font-medium hover:bg-muted sm:h-10 sm:flex-1 sm:text-sm">
             {pending.cancelLabel ?? "No, go back"}
           </button>
           <button ref={confirmBtn} type="button" onClick={() => settle(true)}
-            className={cn("h-10 flex-1 rounded-xl text-sm font-semibold shadow-sm",
+            className={cn("h-12 w-full shrink-0 rounded-xl text-base font-semibold shadow-sm sm:h-10 sm:flex-1 sm:text-sm",
               danger ? "bg-destructive text-white hover:bg-destructive/90" : "bg-primary text-primary-foreground hover:bg-primary/90")}>
             {pending.confirmLabel ?? defaultLabel(pending)}
           </button>
