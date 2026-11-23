@@ -2,6 +2,7 @@ import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Source_Sans_3, Fraunces } from 'next/font/google'
 import { THEME_SCRIPT } from '@/lib/theme'
+import { DESKTOP_SITE_SCRIPT } from '@/lib/desktop-site'
 import { PwaRegister } from '@/components/pwa/pwa-register'
 import { OfflineBanner } from '@/components/pwa/offline-banner'
 import { NavigationProgress } from '@/components/navigation-progress'
@@ -61,6 +62,7 @@ export default function RootLayout({
     <html lang="en" className={`bg-background ${sourceSans.variable} ${fraunces.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: DESKTOP_SITE_SCRIPT }} />
       </head>
       <body className="font-sans antialiased">
         {/* Keyboard / screen-reader users jump past the header and menus */}

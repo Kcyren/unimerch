@@ -31,7 +31,7 @@ export function DesktopModeHint() {
       style={{ fontSize: "max(16px, 1.6vw)" }}>
       <MonitorSmartphone className="mt-0.5 size-[1.4em] shrink-0" aria-hidden />
       <p className="min-w-0 flex-1 leading-snug">
-        <strong>Everything looks small?</strong> Your browser is showing the computer version. In Chrome, tap <strong>⋮</strong> (top right) and turn off <strong>Desktop site</strong>.
+        <strong>Tip:</strong> for the clearest view on this tablet, tap <strong>⋮</strong> (top right) in Chrome and turn off <strong>Desktop site</strong>.
       </p>
       <button type="button" onClick={close} aria-label="Close" className="shrink-0 rounded-full p-[0.4em] hover:bg-amber-100"><X className="size-[1.2em]" /></button>
     </div>
