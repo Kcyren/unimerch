@@ -3,6 +3,11 @@
 @import 'shadcn/tailwind.css';
 
 @custom-variant dark (&:is(.dark *));
+/* Tablets held upright use the phone / tablet layout; the computer layout needs a wide AND landscape screen */
+@custom-variant lg (@media (width >= 64rem) and (orientation: landscape));
+@custom-variant xl (@media (width >= 80rem) and (orientation: landscape));
+@custom-variant 2xl (@media (width >= 96rem) and (orientation: landscape));
+@custom-variant max-lg (@media not all and (width >= 64rem) and (orientation: landscape));
 
 @theme inline {
   --font-brand: var(--font-poppins), var(--font-sans), system-ui, sans-serif;

@@ -9,6 +9,7 @@ import { NavHistoryTracker } from '@/components/navigation/history-nav'
 import { SessionGuard } from '@/components/auth/session-guard'
 import { Toaster } from '@/components/ui/toaster'
 import { ConfirmHost } from '@/components/ui/confirm'
+import { DesktopModeHint } from '@/components/layout/desktop-mode-hint'
 import './globals.css'
 
 const sourceSans = Source_Sans_3({
@@ -74,6 +75,7 @@ export default function RootLayout({
         <PwaRegister />
         <Toaster />
         <ConfirmHost />
+        <DesktopModeHint />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>
