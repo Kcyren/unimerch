@@ -27,7 +27,8 @@ if (real.NEXT_PUBLIC_SUPABASE_URL && real.NEXT_PUBLIC_SUPABASE_URL === env.NEXT_
   throw new Error("Refusing to run: .env.test points at the same database as .env.local (the real one).")
 }
 
-const opts = { auth: { persistSession: false, autoRefreshToken: false } }
+const { retryFetch } = require("./retry-fetch.cjs")
+const opts = { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: retryFetch } }
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, opts)
 const seller = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, opts)
 const buyer = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, opts)

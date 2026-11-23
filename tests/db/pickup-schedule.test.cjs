@@ -21,7 +21,8 @@ const env = readEnv(".env.test"), real = readEnv(".env.local")
 if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY || !env.TEST_SELLER_EMAIL || !env.TEST_BUYER_EMAIL) throw new Error("Set up .env.test first.")
 if (real.NEXT_PUBLIC_SUPABASE_URL === env.NEXT_PUBLIC_SUPABASE_URL) throw new Error("Refusing to run: .env.test is the real database.")
 
-const opts = { auth: { persistSession: false, autoRefreshToken: false } }
+const { retryFetch } = require("./retry-fetch.cjs")
+const opts = { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: retryFetch } }
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, opts)
 const seller = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, opts)
 const buyer = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, opts)

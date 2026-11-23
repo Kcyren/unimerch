@@ -51,7 +51,7 @@ export async function signInAs(page: Page, email: string, password: string) {
 /** The test database through the service key (test database only: .env.test) */
 export async function db(path: string, init: RequestInit = {}) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.SUPABASE_SERVICE_ROLE_KEY!
-  const res = await fetch(`${url}/${path.startsWith("auth/") || path.startsWith("storage/") ? "" : "rest/v1/"}${path}`, {
+  const res = await netFetch(`${url}/${path.startsWith("auth/") || path.startsWith("storage/") ? "" : "rest/v1/"}${path}`, {
     ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers },
   })
   const text = await res.text()
@@ -118,9 +118,9 @@ export async function confirmPopup(page: Page) {
 /** The same change made as the BAO account (live products can only be changed through BAO) */
 export async function asBao(path: string, init: RequestInit) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!, anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  const auth = await fetch(`${url}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: anon, "Content-Type": "application/json" },
+  const auth = await netFetch(`${url}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: anon, "Content-Type": "application/json" },
     body: JSON.stringify({ email: process.env.TEST_BAO_EMAIL, password: process.env.TEST_BAO_PASSWORD }) }).then((r) => r.json())
-  const res = await fetch(`${url}/rest/v1/${path}`, { ...init, headers: { apikey: anon, Authorization: `Bearer ${auth.access_token}`, "Content-Type": "application/json", Prefer: "return=representation" } })
+  const res = await netFetch(`${url}/rest/v1/${path}`, { ...init, headers: { apikey: anon, Authorization: `Bearer ${auth.access_token}`, "Content-Type": "application/json", Prefer: "return=representation" } })
   if (!res.ok) throw new Error(`${path}: ${await res.text()}`)
 }
 
@@ -154,4 +154,20 @@ export async function gcashAmountDue(page: Page) {
   await expect(line).toBeVisible({ timeout: 30_000 })
   const m = (await line.textContent())!.match(/₱([0-9,]+[.][0-9]{2})/)!
   return Number(m[1].replace(/,/g, ""))
+}
+
+/**
+ * fetch that tries again when the connection to the test database couldn't be opened (a dropped
+ * Wi-Fi link). The request never reached the server, so it can't run twice; other errors are thrown.
+ */
+async function netFetch(input: string, init?: RequestInit): Promise<Response> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fetch(input, init)
+    } catch (e) {
+      const code = (e as { cause?: { code?: string } })?.cause?.code
+      if (attempt >= 4 || !["UND_ERR_CONNECT_TIMEOUT", "ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "ENETUNREACH"].includes(code ?? "")) throw e
+      await new Promise((r) => setTimeout(r, 500 * attempt))
+    }
+  }
 }

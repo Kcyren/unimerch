@@ -7,14 +7,16 @@ import { Input } from "@/components/ui/input"
 import { Dialog } from "@/components/ui/dialog"
 import { bankTransfer, buyerPayments, type Statement } from "@/lib/gcash-statement"
 import { peso, showDateTime } from "@/lib/gcash-receipt"
-import { AlertTriangle, CheckCircle2, Clock, FileText, HelpCircle, Loader2, Lock, Upload, Wallet } from "lucide-react"
+import { importNotes, type CheckItem, type Note, type OrderInfo, type UnclaimedRow } from "@/lib/gcash-import-notes"
+import { AlertTriangle, CheckCircle2, Clock, FileText, HelpCircle, Info, Loader2, Lock, ShieldAlert, Upload, Wallet } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 type Account = { id: string; number: string; account_name: string | null; position: number }
 type Paid = { kind: string; orderId: string; code: string; buyer: string; amount: number; plan: string }
-type Check = { kind: string; orderId: string; code: string; buyer: string; ref: string | null; amount: number | null; reasons: string[] }
-type Unclaimed = { ref: string; at: string; amount: number; from: string | null; description: string | null }
-type Result = { paidCount: number; checkCount: number; unclaimedCount: number; paid: Paid[]; check: Check[]; unclaimed: Unclaimed[] }
+type Check = CheckItem
+type Unclaimed = UnclaimedRow
+/** halfCount / balanceCount come from scripts/102; before it they are worked out from the list */
+type Result = { paidCount: number; halfCount?: number; balanceCount?: number; checkCount: number; unclaimedCount: number; paid: Paid[]; check: Check[]; unclaimed: Unclaimed[] }
 
 const CHUNK = 5000
 
@@ -39,6 +41,10 @@ export function GcashImport({ storeId, onDone }: { storeId: string; onDone: () =
   /** Wrong passwords so far. The file is opened on this device only, so there is no lockout: after a
    *  few tries the seller just gets more help. */
   const [wrongTries, setWrongTries] = useState(0)
+  /** What each unpaid order's receipt said, for the notes on what to be careful of */
+  const [orderInfo, setOrderInfo] = useState<Map<string, OrderInfo>>(new Map())
+  /** GCash orders placed after the file's last day: they can only be checked with the next file */
+  const [afterFile, setAfterFile] = useState<number | null>(null)
 
   useEffect(() => {
     if (!open || accounts) return
@@ -55,9 +61,29 @@ export function GcashImport({ storeId, onDone }: { storeId: string; onDone: () =
   const credits = statement && account ? buyerPayments(statement, account.number) : []
   const ignored = statement ? statement.rows.length - credits.length : 0
   const creditTotal = credits.reduce((s, r) => s + (r.credit ?? 0), 0)
+  // What to be careful of, for each order that wasn't marked paid and each payment with no order
+  const notes = result && account
+    ? importNotes(result.check, result.unclaimed, orderInfo, { to: statement?.to ?? null, number: account.number })
+    : { forItem: new Map<string, Note[]>(), forUnclaimed: new Map<string, string>() }
 
   function reset() {
-    setFile(null); setPassword(""); setStatement(null); setError(null); setResult(null)
+    setFile(null); setPassword(""); setStatement(null); setError(null); setResult(null); setOrderInfo(new Map()); setAfterFile(null)
+  }
+
+  /** After the check: what the unpaid orders' receipts said, and how many orders came after the file */
+  async function loadDetails(r: Result, to: string | null) {
+    const supabase = createClient()
+    const ids = [...new Set(r.check.map((c) => c.orderId))].slice(0, 500)
+    if (ids.length) {
+      const { data } = await supabase.from("orders").select("id, total, payment_plan, receipt_paid_at, receipt_amount, receipt_to_number").in("id", ids)
+      setOrderInfo(new Map(((data ?? []) as OrderInfo[]).map((o) => [o.id, o])))
+    }
+    if (to) {
+      const { count } = await supabase.from("orders").select("id", { count: "exact", head: true })
+        .eq("seller_id", storeId).eq("payment_method", "gcash").eq("status", "pending")
+        .gte("created_at", new Date(Date.parse(`${to}T00:00:00+08:00`) + 86_400_000).toISOString())
+      setAfterFile(count ?? 0)
+    }
   }
 
   async function read() {
@@ -106,11 +132,14 @@ export function GcashImport({ storeId, onDone }: { storeId: string; onDone: () =
         partsSaved++
         const r = data as Result
         total.paidCount += r.paidCount; total.checkCount += r.checkCount; total.unclaimedCount += r.unclaimedCount
+        if (r.halfCount != null) total.halfCount = (total.halfCount ?? 0) + r.halfCount
+        if (r.balanceCount != null) total.balanceCount = (total.balanceCount ?? 0) + r.balanceCount
         total.paid.push(...r.paid); total.check.push(...r.check); total.unclaimed.push(...r.unclaimed)
       }
       setResult(total)
       setTab(total.checkCount ? "check" : total.paidCount ? "paid" : "unclaimed")
       onDone()
+      void loadDetails(total, statement.to).catch(() => {}) // only adds notes: the result is already shown
     } catch (e) {
       const why = e instanceof Error ? e.message : "The import failed."
       setError(partsSaved > 0
@@ -183,10 +212,17 @@ export function GcashImport({ storeId, onDone }: { storeId: string; onDone: () =
               <label className="block font-medium">PDF password
                 <div className="relative mt-1">
                   <Lock className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-                  <Input type="password" autoComplete="off" className="pl-9" placeholder="last name + last 4 digits, e.g. delacruz1234"
+                  <Input type="password" autoComplete="off" className="pl-9" aria-describedby="gcash-pdf-password-help"
+                    placeholder={`last name + ${account ? account.number.slice(-4) : "last 4 digits"}, e.g. delacruz${account ? account.number.slice(-4) : "1234"}`}
                     value={password} onChange={(e) => setPassword(e.target.value)} />
                 </div>
               </label>
+              <div id="gcash-pdf-password-help" className="-mt-1 rounded-lg border border-sky-200 bg-sky-50 p-2.5 text-xs text-sky-950 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-100">
+                <p className="flex items-start gap-1.5"><Info className="mt-px size-3.5 shrink-0" aria-hidden />
+                  <span>The password is set by GCash: your <strong>last name</strong> (as registered in GCash) + the <strong>last 4 digits of your GCash number</strong>{account ? <> (<span className="font-mono font-semibold">{account.number.slice(-4)}</span> for {account.number})</> : null}. Use small letters, with no spaces, dots or dashes.</span>
+                </p>
+                <p className="mt-1 pl-5">Example: Dela Cruz → <span className="font-mono">delacruz{account ? account.number.slice(-4) : "4567"}</span>. The password is only used on this device to open the file. It is never saved or sent.</p>
+              </div>
               {/* The main step of this window: a full, solid button; says what's still missing until it can run */}
               <Button type="button" size="lg" className="h-11 w-full gap-2 text-base font-semibold shadow-sm" disabled={!file || !password.trim() || !account || reading} onClick={read}>
                 {reading ? <Loader2 className="size-5 animate-spin" /> : <Upload className="size-5" />}{reading ? "Opening the file…" : "Open and read the file"}
@@ -234,6 +270,32 @@ export function GcashImport({ storeId, onDone }: { storeId: string; onDone: () =
 
           {result && (
             <div className="space-y-3">
+              {/* The answer first: what was done, and what needs the store */}
+              {(() => {
+                const half = result.halfCount ?? result.paid.filter((p) => p.plan === "50% down payment").length
+                const balance = result.balanceCount ?? result.paid.filter((p) => p.plan === "balance").length
+                const full = Math.max(0, result.paidCount - half - balance)
+                const careful = result.check.filter((c) => notes.forItem.get(`${c.kind}-${c.orderId}`)?.some((n) => n.level === "warn")).length
+                const line = (ok: boolean, text: React.ReactNode) => (
+                  <li className="flex items-start gap-2">{ok ? <CheckCircle2 className="mt-px size-4 shrink-0 text-emerald-600" /> : <AlertTriangle className="mt-px size-4 shrink-0 text-amber-600" />}<span>{text}</span></li>
+                )
+                return (
+                  <div role="status" className={cn("rounded-xl border p-3", result.checkCount ? "border-amber-300 bg-amber-50/70 dark:border-amber-500/40 dark:bg-amber-500/10" : "border-emerald-300 bg-emerald-50/70 dark:border-emerald-500/40 dark:bg-emerald-500/10")}>
+                    <p className="font-semibold">Check done: {result.paidCount} marked paid{result.checkCount ? `, ${result.checkCount} to check` : ""}</p>
+                    <ul className="mt-2 space-y-1 text-xs">
+                      {full > 0 && line(true, <><strong>{full}</strong> paid in full: ready to prepare.</>)}
+                      {half > 0 && line(true, <><strong>{half}</strong> down payment{half === 1 ? "" : "s"} (50%): now <strong>partially paid</strong>. The buyer still owes the rest.</>)}
+                      {balance > 0 && line(true, <><strong>{balance}</strong> balance payment{balance === 1 ? "" : "s"} approved.</>)}
+                      {result.paidCount === 0 && line(false, <>No order was marked paid from this file.</>)}
+                      {result.checkCount > 0 && line(false, <><strong>{result.checkCount}</strong> didn&apos;t match and stay unpaid{careful ? <>; <strong className="text-destructive">{careful} look suspicious</strong></> : ""}. See <em>Needs checking</em> before you give any items.</>)}
+                      {result.unclaimedCount > 0 && line(false, <><strong>{result.unclaimedCount}</strong> payment{result.unclaimedCount === 1 ? "" : "s"} in the file {result.unclaimedCount === 1 ? "has" : "have"} no order. See <em>No order</em>.</>)}
+                      {afterFile != null && afterFile > 0 && <li className="flex items-start gap-2 text-muted-foreground"><Clock className="mt-px size-4 shrink-0" /><span><strong>{afterFile}</strong> GCash order{afterFile === 1 ? " was" : "s were"} placed after {statement?.to}, so {afterFile === 1 ? "it isn't" : "they aren't"} in this file. Import the next history to check {afterFile === 1 ? "it" : "them"}.</span></li>}
+                    </ul>
+                    {/* scripts/102 sends it after every import (it also returns halfCount) */}
+                    {result.halfCount != null && <p className="mt-2 text-[11px] text-muted-foreground">Your store&apos;s staff also get a notification with this summary.</p>}
+                  </div>
+                )
+              })()}
               {/* What this import could and couldn't see, so "0 / 0 / 0" is never a mystery */}
               {(() => {
                 const fromFile = result.paidCount + result.unclaimedCount + result.check.filter((c) => c.ref && credits.some((r) => r.ref === c.ref)).length
@@ -270,17 +332,33 @@ export function GcashImport({ storeId, onDone }: { storeId: string; onDone: () =
               {tab === "check" && (
                 <ul className="divide-y divide-border rounded-xl border border-amber-300 dark:border-amber-500/40">
                   {result.check.length === 0 && <li className="p-3 text-xs text-muted-foreground">Nothing to check.</li>}
-                  {result.check.map((c) => (
-                    <li key={`${c.kind}-${c.orderId}`} className="p-3">
-                      <p className="flex flex-wrap items-baseline justify-between gap-2">
-                        <span><span className="font-semibold">#{c.code}</span> · {c.buyer}{c.kind === "payment" ? " · balance payment" : ""}</span>
-                        <span className="text-xs text-muted-foreground">{c.ref ? `Ref ${c.ref}` : "no reference"}{c.amount != null ? ` · ${peso(c.amount)}` : ""}</span>
-                      </p>
-                      <ul className="mt-1 space-y-0.5 text-xs text-amber-900 dark:text-amber-200">
-                        {c.reasons.map((r) => <li key={r} className="flex items-start gap-1.5"><AlertTriangle className="mt-px size-3.5 shrink-0" />{r}</li>)}
-                      </ul>
-                    </li>
-                  ))}
+                  {result.check.map((c) => {
+                    const extra = notes.forItem.get(`${c.kind}-${c.orderId}`) ?? []
+                    const careful = extra.some((n) => n.level === "warn")
+                    return (
+                      <li key={`${c.kind}-${c.orderId}`} className="p-3">
+                        <p className="flex flex-wrap items-baseline justify-between gap-2">
+                          <span>
+                            <span className="font-semibold">#{c.code}</span> · {c.buyer}{c.kind === "payment" ? " · balance payment" : ""}
+                            {careful && <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-semibold text-destructive"><ShieldAlert className="size-3" />Be careful</span>}
+                          </span>
+                          <span className="text-xs text-muted-foreground">{c.ref ? `Ref ${c.ref}` : "no reference"}{c.amount != null ? ` · ${peso(c.amount)}` : ""}</span>
+                        </p>
+                        <ul className="mt-1 space-y-0.5 text-xs text-amber-900 dark:text-amber-200">
+                          {c.reasons.map((r) => <li key={r} className="flex items-start gap-1.5"><AlertTriangle className="mt-px size-3.5 shrink-0" />{r}</li>)}
+                        </ul>
+                        {extra.length > 0 && (
+                          <ul className="mt-1.5 space-y-1 text-xs">
+                            {extra.map((n) => (
+                              <li key={n.text} className={cn("flex items-start gap-1.5 rounded-md p-1.5", n.level === "warn" ? "bg-destructive/5 text-destructive" : "bg-muted/60 text-muted-foreground")}>
+                                {n.level === "warn" ? <ShieldAlert className="mt-px size-3.5 shrink-0" /> : <Info className="mt-px size-3.5 shrink-0" />}{n.text}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </li>
+                    )
+                  })}
                   {result.check.length > 0 && <li className="p-3 text-xs text-muted-foreground">These stay unpaid. Open the order (search its number on the Orders page), look at the receipt and your GCash, then mark it yourself.</li>}
                 </ul>
               )}
@@ -289,7 +367,8 @@ export function GcashImport({ storeId, onDone }: { storeId: string; onDone: () =
                   {result.unclaimed.length === 0 && <li className="p-3 text-xs text-muted-foreground">All money received belongs to an order.</li>}
                   {result.unclaimed.map((u) => (
                     <li key={u.ref} className="flex items-center justify-between gap-2 p-3">
-                      <span className="min-w-0 text-xs"><span className="font-mono">Ref {u.ref}</span> · {showDateTime(u.at)}<span className="block truncate text-muted-foreground">{u.description}</span></span>
+                      <span className="min-w-0 text-xs"><span className="font-mono">Ref {u.ref}</span> · {showDateTime(u.at)}<span className="block truncate text-muted-foreground">{u.description}</span>
+                        {notes.forUnclaimed.get(u.ref) && <span className="mt-0.5 flex items-start gap-1 text-muted-foreground"><Info className="mt-px size-3 shrink-0" />{notes.forUnclaimed.get(u.ref)}</span>}</span>
                       <span className="font-semibold tabular-nums">{peso(Number(u.amount))}</span>
                     </li>
                   ))}

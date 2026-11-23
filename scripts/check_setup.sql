@@ -199,7 +199,9 @@ with checks(script, what, applied) as (values
      to_regprocedure('public.import_gcash_statement(uuid,date,date,jsonb,boolean)') is not null),
   ('101_gcash_bank_payments.sql', 'GCash: payments from banks / e-wallets (InstaPay) matched by amount, time, bank and account ending; remittances shown to confirm',
      exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'orders' and column_name = 'receipt_bank')
-     and coalesce(pg_get_functiondef(to_regprocedure('public.import_gcash_statement(uuid,date,date,jsonb,boolean)')) like '%1b. Orders paid from a bank%', false))
+     and coalesce(pg_get_functiondef(to_regprocedure('public.import_gcash_statement(uuid,date,date,jsonb,boolean)')) like '%1b. Orders paid from a bank%', false)),
+  ('102_gcash_import_notice.sql', 'GCash: after every import the store is told how many were paid in full, down payments, to check and with no order',
+     coalesce(pg_get_functiondef(to_regprocedure('public.import_gcash_statement(uuid,date,date,jsonb,boolean)')) like '%GCash check done%', false))
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,
