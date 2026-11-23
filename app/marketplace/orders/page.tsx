@@ -14,9 +14,7 @@ import { PagedRows } from "@/components/ui/paged-rows"
 type Row = { status: string; pickupDate: string | null; isPreorder: boolean }
 /** One tab per step, in the order an order moves through them; an order moves on as soon as it's updated */
 const TABS: { id: string; label: string; match: (o: Row) => boolean; empty: string; past?: boolean }[] = [
-  { id: "active", label: "All Active", match: (o) => ["pending", "partially_paid", "paid", "ready_for_pickup"].includes(o.status), empty: "No orders in progress." },
-  { id: "to-pay", label: "To Pay", match: (o) => o.status === "pending", empty: "Nothing waiting for payment or a payment check." },
-  { id: "partial", label: "Partial Paid", match: (o) => o.status === "partially_paid", empty: "No part-paid orders." },
+  { id: "to-pay", label: "To Pay", match: (o) => o.status === "pending" || o.status === "partially_paid", empty: "Nothing to pay." },
   { id: "paid", label: "Paid", match: (o) => o.status === "paid", empty: "No paid orders being prepared." },
   { id: "choose-day", label: "Choose Pick-up Day", match: (o) => o.status === "ready_for_pickup" && !o.pickupDate, empty: "No ready orders without a pick-up day." },
   { id: "pickup", label: "For Pick-up", match: (o) => o.status === "ready_for_pickup" && !!o.pickupDate, empty: "No orders waiting for pick-up." },
@@ -24,10 +22,18 @@ const TABS: { id: string; label: string; match: (o: Row) => boolean; empty: stri
   { id: "refunded", label: "Return & Refund", match: (o) => o.status === "refunded", empty: "No returned or refunded orders.", past: true },
   { id: "cancelled", label: "Cancelled", match: (o) => o.status === "cancelled", empty: "No cancelled orders.", past: true },
 ]
-const TYPES = [["all", "All"], ["available", "Available"], ["preorder", "Pre-Orders"]] as const
+/** Inside "To Pay": nothing paid yet, or the 50% down payment made and the balance still due */
+const PAY = [
+  ["all", "All", (o: Row) => o.status === "pending" || o.status === "partially_paid", "Nothing to pay."],
+  ["full", "Pay in full", (o: Row) => o.status === "pending", "No orders waiting for payment or a payment check."],
+  ["partial", "Partial paid", (o: Row) => o.status === "partially_paid", "No part-paid orders."],
+] as const
 
-export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ tab?: string; type?: string }> }) {
-  const { tab: tabParam, type: typeParam } = await searchParams
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ tab?: string; pay?: string }> }) {
+  const { tab: rawTab, pay: rawPay } = await searchParams
+  // Old links: "partial" was its own tab (now To Pay → Partial paid); "active" was All Active
+  const tabParam = rawTab === "partial" ? "to-pay" : rawTab
+  const payParam = rawTab === "partial" ? "partial" : rawPay
   const supabase = await createClient()
   const user = await getCurrentUser()
   if (!user) redirect("/auth/login")
@@ -38,18 +44,18 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   // Completed is the buyer's full purchase history, so load well past the usual page size
   const allOrders = await getBuyerOrders(supabase, { limit: 500 })
 
-  const tab = TABS.find((t) => t.id === tabParam) ?? TABS[0]
-  // Available stock or pre-orders, kept apart
-  const type = TYPES.find(([k]) => k === typeParam)?.[0] ?? "all"
-  const ofType = (o: Row) => type === "all" || (type === "preorder" ? o.isPreorder : !o.isPreorder)
-  const countFor = (t: (typeof TABS)[number]) => allOrders.filter((o) => ofType(o) && t.match(o)).length
-  const orders = allOrders.filter((o) => ofType(o) && tab.match(o))
+  const countFor = (t: (typeof TABS)[number]) => allOrders.filter((o) => t.match(o)).length
+  // No tab chosen: the first step that has something for the buyer to do (or their history)
+  const tab = TABS.find((t) => t.id === tabParam)
+    ?? TABS.find((t) => !t.past && countFor(t) > 0) ?? TABS.find((t) => t.id === "completed")!
+  const pay = PAY.find(([k]) => k === payParam) ?? PAY[0]
+  const orders = allOrders.filter((o) => tab.match(o) && (tab.id !== "to-pay" || pay[2](o)))
   const isPast = !!tab.past
-  const href = (tabId: string, typeId: string) => {
-    const q = new URLSearchParams()
-    if (tabId !== "active") q.set("tab", tabId)
-    if (typeId !== "all") q.set("type", typeId)
-    return `/marketplace/orders${q.size ? `?${q}` : ""}`
+  const emptyText = tab.id === "to-pay" ? pay[3] : tab.empty
+  const href = (tabId: string, payId?: string) => {
+    const q = new URLSearchParams({ tab: tabId })
+    if (payId && payId !== "all") q.set("pay", payId)
+    return `/marketplace/orders?${q}`
   }
   // Pre-orders whose I.D. the shop couldn't accept (scripts/50): flagged so the buyer notices
   const { data: idFixRows } = await supabase.from("orders").select("id").eq("buyer_id", user.id).eq("status", "pending").eq("id_status", "rejected")
@@ -69,19 +75,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       </div>
       <div className="mt-1.5 h-px bg-linear-to-r from-gold/60 via-gold/20 to-transparent" />
 
-      <nav className="mt-4 flex gap-1 rounded-xl border border-border bg-muted/40 p-1" aria-label="Order type">
-        {TYPES.map(([k, l]) => (
-          <Link key={k} href={href(tab.id, k)} aria-current={k === type ? "page" : undefined}
-            className={cn("flex-1 rounded-lg py-1.5 text-center text-xs font-medium transition-colors sm:text-sm",
-              k === type ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{l}</Link>
-        ))}
-      </nav>
-      <nav className="-mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1 md:flex-wrap md:overflow-visible" aria-label="Order status">
+      <nav className="-mx-1 mt-4 flex gap-1.5 overflow-x-auto px-1 pb-1 md:flex-wrap md:overflow-visible" aria-label="Order status">
         {TABS.map((t) => {
           const n = countFor(t)
           const on = t.id === tab.id
           return (
-            <Link key={t.id} href={href(t.id, type)} aria-current={on ? "page" : undefined}
+            <Link key={t.id} href={href(t.id)} aria-current={on ? "page" : undefined}
               className={cn("flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
                 on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground")}>
               {t.label}
@@ -90,11 +89,26 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           )
         })}
       </nav>
+      {/* To Pay: nothing paid yet, or the balance after a 50% down payment */}
+      {tab.id === "to-pay" && (
+        <nav className="mt-2 flex gap-1 rounded-xl border border-border bg-muted/40 p-1" aria-label="To pay">
+          {PAY.map(([k, l, match]) => {
+            const n = allOrders.filter((o) => match(o)).length
+            return (
+              <Link key={k} href={href("to-pay", k)} aria-current={k === pay[0] ? "page" : undefined}
+                className={cn("flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-center text-xs font-medium transition-colors sm:text-sm",
+                  k === pay[0] ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+                {l}<span className="rounded-full bg-muted px-1.5 text-[10px] font-bold text-muted-foreground">{n}</span>
+              </Link>
+            )
+          })}
+        </nav>
+      )}
 
       {orders.length === 0 ? (
         <div className="mt-6 rounded-2xl border border-dashed border-border bg-card p-10 text-center">
           <Package className="mx-auto size-8 text-muted-foreground/40" />
-          <p className="mt-3 text-sm text-muted-foreground">{allOrders.length === 0 ? "You haven't placed any orders yet." : tab.empty}</p>
+          <p className="mt-3 text-sm text-muted-foreground">{allOrders.length === 0 ? "You haven't placed any orders yet." : emptyText}</p>
           <Link href="/marketplace" className="mt-4 inline-block text-sm font-medium text-primary hover:underline">Browse the marketplace</Link>
         </div>
       ) : (

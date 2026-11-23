@@ -57,7 +57,10 @@ test("buyer My Orders: a part-paid order is under Partial Paid, not under Paid",
   await expect(link.first()).toBeVisible({ timeout: 15_000 })
   await page.goto("/marketplace/orders?tab=paid")
   await expect(link).toHaveCount(0)
-  await page.goto("/marketplace/orders?tab=partial&type=preorder")
+  // To Pay → Partial paid has it; To Pay → Pay in full does not
+  await page.goto("/marketplace/orders?tab=to-pay&pay=partial")
+  await expect(link.first()).toBeVisible({ timeout: 15_000 })
+  await page.goto("/marketplace/orders?tab=to-pay&pay=full")
   await expect(link).toHaveCount(0)
   await db(`orders?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ status: "cancelled" }) })
 })

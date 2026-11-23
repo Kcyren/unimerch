@@ -9,7 +9,7 @@ import { noSideScroll, signIn, signInAs } from "./helpers"
 const PAGES = {
   GUEST: ["/marketplace", "/marketplace/categories", "/marketplace/interest-checks", "/marketplace/stores", "/marketplace/search?q=shirt", "/marketplace/help"],
   BUYER: ["/marketplace", "/marketplace/cart", "/marketplace/orders", "/marketplace/messages", "/marketplace/notifications", "/marketplace/support",
-    "/marketplace/account", "/marketplace/settings", "/marketplace/interest-checks", "/marketplace/stores", "/marketplace/saved", "/marketplace/orders?tab=partial&type=preorder"],
+    "/marketplace/account", "/marketplace/settings", "/marketplace/interest-checks", "/marketplace/stores", "/marketplace/saved", "/marketplace/orders?tab=to-pay&pay=partial"],
   SELLER: ["/seller", "/seller/products", "/seller/orders", "/seller/inventory", "/seller/sales", "/seller/reports", "/seller/royalty", "/seller/shop",
     "/seller/messages", "/seller/members", "/seller/analytics", "/seller/supply-requests", "/seller/size-requests", "/seller/refunds", "/seller/reviews", "/seller/pickups"],
   BAO: ["/bao", "/bao/approvals", "/bao/marketplace", "/bao/browse", "/bao/scorecard", "/bao/sellers", "/bao/remittances", "/bao/royalty", "/bao/reports", "/bao/analytics", "/bao/logs", "/bao/settings"],
