@@ -53,32 +53,38 @@ export async function loadVariants(supabase: SupabaseClient, productIds: string[
   const out = new Map<string, Variant[]>()
   if (ids.length === 0) return out
   const pageSize = 500
-  let offset = 0
-  let total: number | null = null
-  const page = (from: number) => supabase
-    .from("product_variants")
-    .select(VARIANT_COLUMNS, { count: "exact" })
-    .in("product_id", ids)
-    .order("position")
-    .order("created_at")
-    .order("id")
-    .range(from, from + pageSize - 1)
-  do {
-    let { data, error, count } = await page(offset)
-    // A dropped connection (weak mobile data) is tried once more instead of failing the whole page
-    if (error && /fetch failed|network|timed? ?out|ECONN|socket|terminated/i.test(`${error.message} ${(error as { details?: string }).details ?? ""}`)) {
-      ({ data, error, count } = await page(offset))
-    }
-    if (error || count === null || !data) return null
-    total = count
-    for (const r of data as Row[]) {
-      const variants = out.get(r.product_id) ?? []
-      variants.push(toVariant(r))
-      out.set(r.product_id, variants)
-    }
-    if (data.length === 0 && offset < total) return null
-    offset += data.length
-  } while (offset < total)
+  // The product ids go in the request's address: a store with hundreds of products would make it too
+  // long (about 400+ ids fail), so they are asked for in batches. A product's sizes are all in its batch.
+  const BATCH = 150
+  for (let b = 0; b < ids.length; b += BATCH) {
+    const batch = ids.slice(b, b + BATCH)
+    let offset = 0
+    let total: number | null = null
+    const page = (from: number) => supabase
+      .from("product_variants")
+      .select(VARIANT_COLUMNS, { count: "exact" })
+      .in("product_id", batch)
+      .order("position")
+      .order("created_at")
+      .order("id")
+      .range(from, from + pageSize - 1)
+    do {
+      let { data, error, count } = await page(offset)
+      // A dropped connection (weak mobile data) is tried once more instead of failing the whole page
+      if (error && /fetch failed|network|timed? ?out|ECONN|socket|terminated/i.test(`${error.message} ${(error as { details?: string }).details ?? ""}`)) {
+        ({ data, error, count } = await page(offset))
+      }
+      if (error || count === null || !data) return null
+      total = count
+      for (const r of data as Row[]) {
+        const variants = out.get(r.product_id) ?? []
+        variants.push(toVariant(r))
+        out.set(r.product_id, variants)
+      }
+      if (data.length === 0 && offset < total) return null
+      offset += data.length
+    } while (offset < total)
+  }
   return out
 }
 
