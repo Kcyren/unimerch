@@ -1,7 +1,7 @@
 -- 102: after every GCash history import, the store is told what was done: how many orders were paid in
 -- full, how many down payments (now partially paid), balance payments, how many need checking and how much
 -- money has no order. Before, a notice was sent only when something failed to match. Run after 101.
--- Safe to re-run. The matching itself is exactly as in 101.
+-- The person who imported gets it too. Safe to re-run. The matching itself is exactly as in 101.
 
 create or replace function public.import_gcash_statement(p_account uuid, p_from date, p_to date, p_rows jsonb, p_final boolean default true)
 returns jsonb language plpgsql security definer set search_path = public as $$
@@ -292,7 +292,12 @@ begin
       case when n_rows > 0 then n_rows || ' payment(s) in the file have no order.' end,
       case when n_paid = 0 and n_check = 0 and n_rows = 0 then 'Nothing new in this file.' end,
       'By ' || coalesce(who, 'someone') || ', GCash ' || acc.number || '.');
+    -- Everyone on the store's team who handles orders…
     perform public.notify_dashboard(dash.dashboard_id, 'orders', 'order', title, body, dash.base || '/orders');
+    -- …and the person who imported (notify_dashboard leaves out whoever made the change)
+    if auth.uid() is not null then
+      insert into public.notifications (user_id, kind, title, body, href) values (auth.uid(), 'order', title, body, dash.base || '/orders');
+    end if;
   end if;
 
   return jsonb_build_object('importId', imp, 'creditRows', jsonb_array_length(p_rows), 'paidCount', n_paid, 'halfCount', n_half, 'balanceCount', n_balance, 'checkCount', n_check, 'unclaimedCount', n_rows,

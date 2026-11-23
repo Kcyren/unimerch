@@ -201,7 +201,7 @@ with checks(script, what, applied) as (values
      exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'orders' and column_name = 'receipt_bank')
      and coalesce(pg_get_functiondef(to_regprocedure('public.import_gcash_statement(uuid,date,date,jsonb,boolean)')) like '%1b. Orders paid from a bank%', false)),
   ('102_gcash_import_notice.sql', 'GCash: after every import the store is told how many were paid in full, down payments, to check and with no order',
-     coalesce(pg_get_functiondef(to_regprocedure('public.import_gcash_statement(uuid,date,date,jsonb,boolean)')) like '%GCash check done%', false))
+     coalesce(pg_get_functiondef(to_regprocedure('public.import_gcash_statement(uuid,date,date,jsonb,boolean)')) like '%the person who imported%', false))
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,

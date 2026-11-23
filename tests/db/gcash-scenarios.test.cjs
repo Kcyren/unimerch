@@ -38,7 +38,7 @@ const NAME = "Maria Sana Torres"
 const MASKED = "MAeooA SAeA T."
 const DAY = "2026-11-20"
 const startedAt = new Date().toISOString()
-let storeId, otherStoreId, buyerId, accountId, otherAccountId
+let storeId, otherStoreId, buyerId, accountId, otherAccountId, sellerUserId
 const createdOrders = []
 let seq = 0
 // A fresh 13-digit reference for each case
@@ -87,6 +87,7 @@ before(async () => {
   const b = await buyer.auth.signInWithPassword({ email: env.TEST_BUYER_EMAIL, password: env.TEST_BUYER_PASSWORD })
   if (b.error) throw new Error("Test buyer can't sign in: " + b.error.message)
   buyerId = b.data.user.id
+  sellerUserId = s.data.user.id
   const { data: mem } = await admin.from("dashboard_members").select("dashboards(store_id)").eq("user_id", s.data.user.id)
   storeId = (mem ?? []).map((m) => (Array.isArray(m.dashboards) ? m.dashboards[0] : m.dashboards)?.store_id).find(Boolean)
   assert.ok(storeId, "the test seller runs a store")
@@ -281,4 +282,28 @@ test("nobody can label an order 'Matched' by hand (only the GCash check can)", a
   const o = (await admin.from("orders").select("match_status, receipt_amount").eq("id", id).single()).data
   assert.notEqual(o.match_status, "matched")
   assert.equal(Number(o.receipt_amount), 250)
+})
+
+test("after an import the store is told what was done, and so is the person who imported (scripts/102)", async (t) => {
+  const full = newRef(), half = newRef(), wrong = newRef()
+  await makeOrder({ total: 250, ref: full })
+  await makeOrder({ total: 250, plan: "half", ref: half, receipt: { amount: 125 } })
+  await makeOrder({ total: 250, ref: wrong, receipt: { amount: 50 } })
+  const since = new Date().toISOString()
+  const r = await importRows([credit(full, 250), credit(half, 125), credit(wrong, 50), credit(newRef(), 77)])
+  if (r.halfCount === undefined) return t.skip("run scripts/102_gcash_import_notice.sql in the test project first")
+  assert.equal(r.paidCount, 2)
+  assert.equal(r.halfCount, 1, "the 50% down payment is counted as a down payment")
+  assert.equal(r.balanceCount, 0)
+  assert.ok(r.checkCount >= 1, "the ₱50 one is listed to check")
+  assert.ok(r.unclaimedCount >= 1, "the ₱77 with no order is listed")
+  const { data: mine } = await admin.from("notifications").select("id, title, body").eq("user_id", sellerUserId).gte("created_at", since).like("title", "GCash check done%")
+  assert.ok(mine?.length, "the person who imported gets the summary too")
+  const n = mine.at(-1)
+  assert.match(n.title, /^GCash check done: 2 marked paid, \d+ to check$/)
+  assert.match(n.body, /1 paid in full\./)
+  assert.match(n.body, /1 down payment\(s\): now partially paid\./)
+  assert.match(n.body, /didn't match/)
+  assert.match(n.body, /payment\(s\) in the file have no order/)
+  await admin.from("notifications").delete().like("title", "GCash check done%").gte("created_at", since)
 })
