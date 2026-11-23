@@ -721,7 +721,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                     )}
                   </span>
                   <span className="mt-1 flex items-center gap-1 text-sm font-medium text-foreground">
-                    <span className="truncate">{buyer ? buyer.name || "No name" : buyersState === "failed" ? "Buyer" : "Loading buyer…"}</span>
+                    <span className="truncate">{buyer ? buyer.name || "No name" : buyersState === "loading" ? "Loading buyer…" : o.payment_method === "cash" ? "Walk-in buyer" : "Buyer"}</span>
                     {buyer?.verified && <BadgeCheck className="size-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-label="Verified" />}
                     {buyer && buyer.accountStatus !== "active" && (
                       <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-semibold capitalize text-destructive">{buyer.accountStatus}</span>
@@ -806,8 +806,11 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                         </>
                       ) : buyersState === "failed" ? (
                         <p className="text-xs text-muted-foreground">Buyer details couldn&apos;t load. <button type="button" onClick={() => load()} className="font-semibold text-primary hover:underline">Try again</button></p>
-                      ) : (
+                      ) : buyersState === "loading" ? (
                         <p className="text-xs text-muted-foreground">Loading buyer…</p>
+                      ) : (
+                        // Loaded, but nothing for this order (a walk-in, or an order that came in after the list loaded)
+                        <p className="text-xs text-muted-foreground">No buyer details. <button type="button" onClick={() => load()} className="font-semibold text-primary hover:underline">Refresh</button></p>
                       )}
                     </div>
 
