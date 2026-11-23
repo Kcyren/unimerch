@@ -63,6 +63,12 @@ export default async function ProductMonitorPage({ searchParams }: { searchParam
   if (error) ({ data, error } = await build(false))
   const rows = (data ?? []) as unknown as Row[]
   const names = await storeNames(supabase, rows.map((r) => r.seller_id))
+  // Supply Office products (main and branches) aren't reviewed by BAO: no Pull out for them (scripts/103)
+  const sellerIds = [...new Set(rows.map((r) => r.seller_id))]
+  const { data: supplyDash } = sellerIds.length
+    ? await supabase.from("dashboards").select("store_id").in("module", ["supply_office", "cashier"]).in("store_id", sellerIds)
+    : { data: [] }
+  const supplyStores = new Set(((supplyDash ?? []) as { store_id: string | null }[]).map((d) => d.store_id))
   const variantsByProduct = await loadVariants(supabase, rows.map((row) => row.id))
   if (!variantsByProduct) throw new Error("Could not load product variants for Product Monitor.")
 
@@ -161,7 +167,9 @@ export default async function ProductMonitorPage({ searchParams }: { searchParam
                 <dl className="flex gap-5 text-sm">
                   <div><dt className="text-[11px] text-muted-foreground">Price</dt><dd className="font-semibold tabular-nums">{sizes.length ? priceRangeLabel(Number(p.price), sizes) : peso(Number(p.price))}</dd></div>
                 </dl>
-                <ProductControl id={p.id} status={p.status} pulledReason={p.pulled_reason} />
+                {supplyStores.has(p.seller_id)
+                  ? <span className="text-[11px] text-muted-foreground">Supply Office: no BAO review</span>
+                  : <ProductControl id={p.id} status={p.status} pulledReason={p.pulled_reason} />}
               </div>
             )
           }} />

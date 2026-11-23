@@ -481,7 +481,9 @@ async function deleteProductImpl(productId: string, module: ModuleKey = "seller"
   const { data, error } = await supabase.rpc("delete_store_product", { p_product: productId, p_store: storeId })
 
   if (error) throw new Error(error.code === "PGRST202" ? "Run scripts/43_product_deletion_notifications.sql in Supabase first." : error.message)
-  if (!data) throw new Error("This product could not be deleted. It may have changed status or already been deleted.")
+  if (!data) throw new Error(module !== "seller"
+    ? "This product could not be deleted. If it is live, run scripts/103_supply_no_bao.sql in Supabase first (the Supply Office then deletes its own products)."
+    : "This product could not be deleted. It may have changed status or already been deleted.")
   revalidatePath(path)
 }
 

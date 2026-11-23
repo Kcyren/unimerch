@@ -13,7 +13,6 @@ import { ActionForm } from "@/components/ui/action-form"
 import { EditVariantsButton } from "@/components/seller/edit-variants-button"
 import { SizeGuideButton } from "@/components/seller/size-guide-button"
 import { EditProductButton } from "@/components/seller/edit-product-button"
-import { RequestDeleteButton } from "@/components/seller/request-delete-button"
 import { draftPriceSummary, loadVariants, priceRangeLabel } from "@/lib/variants"
 import { ProductCardImages } from "@/components/seller/product-card-images"
 import Link from "next/link"
@@ -24,10 +23,10 @@ import { loadPendingEdits } from "@/lib/product-edits"
 const PAGE_SIZE = 10
 const STATUS_STYLES = {
   draft:    { label: "Draft", icon: FilePenLine, color: "bg-muted text-muted-foreground" },
-  pending:  { label: "Pending BAO Review",  icon: Clock,         color: "bg-amber-100/90 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300" },
+  pending:  { label: "Going live",  icon: Clock,        color: "bg-amber-100/90 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300" },
   approved: { label: "Live on Marketplace", icon: CheckCircle2, color: "bg-emerald-100/90 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" },
-  rejected: { label: "Rejected",            icon: XCircle,      color: "bg-destructive/10 text-destructive" },
-  pulled:   { label: "Pulled out by BAO", icon: XCircle, color: "bg-destructive/90 text-destructive-foreground" },
+  rejected: { label: "Hidden",              icon: XCircle,      color: "bg-destructive/10 text-destructive" },
+  pulled:   { label: "Hidden", icon: XCircle, color: "bg-destructive/90 text-destructive-foreground" },
 }
 
 export default async function SupplyOfficeProductsPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string; tab?: string; type?: string }> }) {
@@ -138,11 +137,9 @@ export default async function SupplyOfficeProductsPage({ searchParams }: { searc
                           <button type="submit" className="mt-1.5 w-full rounded-lg border border-primary/20 bg-primary/8 py-1 text-[10px] font-semibold text-primary hover:bg-primary/15">Publish</button>
                         </ActionForm>
                       )}
-                      {["approved", "rejected", "pulled"].includes(product.status) && (
-                        <RequestDeleteButton productId={product.id} name={product.name} module="supply_office" requested={!!product.delete_requested_at} blockedByStock={product.stock > 0} />
-                      )}
-                      {["pending", "draft"].includes(product.status) && (
-                        <ActionForm action={deleteProduct.bind(null, product.id, "supply_office")} confirmMessage={`Permanently delete "${product.name}"? This cannot be undone. BAO will be notified.`}>
+                      {/* The Supply Office deletes its own products, live ones too: no BAO (scripts/103) */}
+                      {(
+                        <ActionForm action={deleteProduct.bind(null, product.id, "supply_office")} confirmMessage={`Permanently delete "${product.name}"? It is removed from the marketplace. This cannot be undone.`}>
                           <button type="submit" disabled={product.stock > 0} className="mt-1.5 w-full rounded-lg border border-destructive/20 py-1 text-[10px] font-semibold text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50">Delete</button>
                         </ActionForm>
                       )}
