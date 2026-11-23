@@ -34,6 +34,20 @@ const ACCOUNTS = Number(process.env.LOAD_ACCOUNTS ?? 12), USERS = Number(process
 const TAG = `LOADROLES-${Date.now().toString(36)}`
 const PASSWORD = `Load-${Date.now().toString(36)}!`
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+// A connection that couldn't be opened (this PC's Wi-Fi, not UniMerch) is tried again: the request never
+// reached the server, so it can't run twice. Every other error, and every answer, is counted as it is.
+{
+  const plainFetch = globalThis.fetch
+  globalThis.fetch = async (input, init) => {
+    for (let attempt = 1; ; attempt++) {
+      try { return await plainFetch(input, init) } catch (e) {
+        const code = e?.cause?.code
+        if (attempt >= 4 || !["UND_ERR_CONNECT_TIMEOUT", "ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN"].includes(code)) throw e
+        await sleep(500 * attempt)
+      }
+    }
+  }
+}
 const pick = (a) => a[Math.floor(Math.random() * a.length)]
 
 const rest = (path, { key = ANON, token, ...init } = {}) => fetch(`${URL_}/rest/v1/${path}`, {
