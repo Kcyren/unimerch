@@ -16,6 +16,17 @@ const show12 = (t: string) => {
   const [h, m] = t.split(":").map(Number)
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`
 }
+/** Today in the Philippines, as a date at noon UTC (safe to add days to) */
+const todayPH = () => new Date(`${new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })}T12:00:00Z`)
+const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000)
+const showDate = (d: Date) => d.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" })
+/** The dates of one weekday (1 = Mon … 7 = Sun) in the next `weeks` weeks, starting today */
+function datesOf(weekday: number, weeks: number): Date[] {
+  const t = todayPH()
+  const isoDow = ((t.getUTCDay() + 6) % 7) + 1
+  const first = addDays(t, (weekday - isoDow + 7) % 7)
+  return Array.from({ length: weeks }, (_, i) => addDays(first, i * 7))
+}
 
 /**
  * Pick-ups → "Weekly pattern" (scripts/97): the usual pick-up times of each weekday, e.g.
@@ -48,6 +59,12 @@ export function WeeklyPattern({ storeId, defaultPlace, onCreated }: { storeId: s
   async function add() {
     if (!days.length) { setError("Choose at least one day."); return }
     if (!(ends > starts)) { setError("The time must end after it starts."); return }
+    // Two times on the same day are fine (e.g. morning and afternoon), but they can't overlap
+    const clash = (rows ?? []).find((p) => days.includes(p.weekday) && hm(p.starts) < ends && hm(p.ends) > starts)
+    if (clash) {
+      setError(`${DAYS[clash.weekday - 1]} already has ${show12(clash.starts)}–${show12(clash.ends)}. You can add another time on the same day, but the times can't overlap: start it at ${show12(clash.ends)} or later, or end it by ${show12(clash.starts)}.`)
+      return
+    }
     const cap = Number(capacity)
     if (!Number.isInteger(cap) || cap < 1 || cap > 5000) { setError("How many people: 1 to 5000."); return }
     if (!(await confirmUnusual(starts, ends, cap))) return
@@ -59,6 +76,8 @@ export function WeeklyPattern({ storeId, defaultPlace, onCreated }: { storeId: s
     if (err) { setError(err.message.includes("duplicate") ? "One of these days already has a time starting then." : err.message); return }
     load()
   }
+  const weekCount = Number(weeks) || 2
+  const until = addDays(todayPH(), weekCount * 7 - 1)
 
   async function remove(p: Pattern) {
     await createClient().from("pickup_weekly_pattern").delete().eq("id", p.id)
@@ -73,7 +92,7 @@ export function WeeklyPattern({ storeId, defaultPlace, onCreated }: { storeId: s
     const r = data as { made: number; skipped_busy: number; skipped_existing: number }
     toast({
       title: r.made ? `${r.made} session${r.made === 1 ? "" : "s"} created` : "No new sessions",
-      description: [r.skipped_existing && `${r.skipped_existing} already had a session (kept as you set it)`, r.skipped_busy && `${r.skipped_busy} skipped: the shop is busy or closed then`].filter(Boolean).join(" · ") || undefined,
+      description: [r.skipped_existing && `${r.skipped_existing} skipped: that date already has a session at the same or an overlapping time (kept as you set it)`, r.skipped_busy && `${r.skipped_busy} skipped: the shop is busy or closed then`].filter(Boolean).join(" · ") || undefined,
       variant: "success",
     })
     onCreated()
@@ -98,6 +117,7 @@ export function WeeklyPattern({ storeId, defaultPlace, onCreated }: { storeId: s
               <span>
                 <span className="font-semibold">{g.map((p) => DAYS[p.weekday - 1]).join(", ")}</span>{" "}
                 {show12(g[0].starts)}–{show12(g[0].ends)} · up to {g[0].capacity}{g[0].location ? ` · ${g[0].location}` : ""}
+                <span className="block text-[11px] text-muted-foreground">Next: {g.map((p) => datesOf(p.weekday, 1)[0]).sort((a, b) => a.getTime() - b.getTime()).map(showDate).join(", ")}</span>
               </span>
               <span className="flex gap-1">
                 {g.map((p) => (
@@ -124,6 +144,12 @@ export function WeeklyPattern({ storeId, defaultPlace, onCreated }: { storeId: s
             )
           })}
         </div>
+        {days.length > 0 && (
+          <p className="text-[11px] text-muted-foreground">
+            Dates: {days.flatMap((d) => datesOf(d, weekCount)).sort((a, b) => a.getTime() - b.getTime()).map(showDate).join(", ")}
+            {" "}(the next {weekCount} week{weekCount === 1 ? "" : "s"})
+          </p>
+        )}
         <div className="grid gap-2 sm:grid-cols-4">
           <label className="text-xs font-medium">From<Input type="time" value={starts} onChange={(e) => setStarts(e.target.value)} className="mt-1 h-9" /></label>
           <label className="text-xs font-medium">Until<Input type="time" value={ends} onChange={(e) => setEnds(e.target.value)} className="mt-1 h-9" /></label>
@@ -144,6 +170,7 @@ export function WeeklyPattern({ storeId, defaultPlace, onCreated }: { storeId: s
           <Button type="button" size="sm" className="gap-1" onClick={createSessions} disabled={busy}>
             {busy ? <Loader2 className="size-3.5 animate-spin" /> : <CalendarRange className="size-3.5" />}Create sessions
           </Button>
+          <span className="text-xs text-muted-foreground">{showDate(todayPH())} – {showDate(until)}</span>
         </div>
       )}
     </details>
@@ -160,6 +187,8 @@ export async function confirmUnusual(starts: string, ends: string, capacity: num
   const notes = [
     capacity > 200 && `${capacity} people in one time slot is a lot.`,
     hours > 8 && `${show12(starts)}–${show12(ends)} is ${Math.round(hours * 10) / 10} hours long.`,
+    // 1:00 AM instead of 1:00 PM: the AM / PM switch is easy to miss
+    sh >= 1 && sh < 6 && `It starts at ${show12(starts)}, in the middle of the night. Did you mean ${show12(`${String(sh + 12).padStart(2, "0")}:${String(sm).padStart(2, "0")}`)}?`,
   ].filter(Boolean)
   if (!notes.length) return true
   return confirmAction({ title: "Is this right?", message: `${notes.join(" ")} Buyers can book up to that many seats at once, so check for a typo before saving.`, confirmLabel: "Yes, it's right", cancelLabel: "Fix it" })
