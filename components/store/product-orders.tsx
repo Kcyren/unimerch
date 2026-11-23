@@ -232,7 +232,7 @@ export function ProductOrders({ storeId, onDone }: { storeId: string; onDone: ()
                       placeholder="e.g. The shirts arrive on Friday. Pick-up moves to Room 101."
                       className="mt-2 block w-full rounded-md border border-input bg-background p-2 text-sm" />
                     <div className="mt-1 flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-muted-foreground">{message.trim().length}/300 · every buyer with an open order of this product gets it as a notification. It doesn&apos;t change anyone&apos;s pick-up time.</span>
+                      <span className="text-[11px] text-muted-foreground">{message.trim().length}/300 · every buyer with an open order of this product gets it as a notification, and sees it on their order page. It doesn&apos;t change anyone&apos;s pick-up time.</span>
                       <Button disabled={busy !== null || message.trim().length < 5} onClick={send} className="gap-1.5">
                         {busy === "message" ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}Send
                       </Button>

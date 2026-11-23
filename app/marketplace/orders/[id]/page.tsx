@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation"
 import Link from "next/link"
-import { ChevronDown, Headset, MessageCircle, Package, Receipt, Star } from "lucide-react"
+import { ChevronDown, Headset, Megaphone, MessageCircle, Package, Receipt, Star } from "lucide-react"
 import { createClient } from "@/lib/supabase/server"
 import { ReceiptButton } from "@/components/orders/receipt-button"
 import { BalancePayment } from "@/components/orders/balance-payment"
@@ -68,6 +68,15 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const refundWindowOpen = !completed || !doneAt || new Date(doneAt).getTime() > new Date().getTime() - 7 * 24 * 60 * 60 * 1000
   const showRefund = refundable && !rated && (refundWindowOpen || refundPending)
   const rateable = completed && order.items.some((i) => i.productId)
+
+  // Messages the shop sent to everyone who ordered one of these items (Orders by product → Message,
+  // scripts/79). Each buyer gets them as a notification that opens this order: "<shop>: <product>".
+  const { data: noteRows } = await supabase.from("notifications").select("id, title, body, created_at")
+    .eq("user_id", user.id).eq("href", `/marketplace/orders/${order.id}`).order("created_at", { ascending: false }).limit(30)
+  const itemNames = [...new Set(order.items.map((i) => i.name))]
+  const shopMessages = ((noteRows ?? []) as { id: string; title: string; body: string | null; created_at: string }[])
+    .filter((n) => n.body && itemNames.some((name) => n.title.endsWith(`: ${name}`)))
+    .slice(0, 3)
 
   const originalTotal = order.items.reduce((sum, i) => sum + i.originalPrice * i.quantity, 0)
   const discount = Math.max(0, originalTotal - order.total)
@@ -144,6 +153,23 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
       {/* 1 · What to do now: only the cards that apply to this order */}
       <div className="mt-4">
         <div className="space-y-3">
+          {/* The shop's latest message about these items (also sent as a notification) */}
+          {shopMessages.length > 0 && (
+            <section aria-label="Messages from the shop" className="rounded-2xl border border-sky-200 bg-sky-50 p-4 dark:border-sky-500/30 dark:bg-sky-500/10">
+              <p className="flex items-center gap-2 text-sm font-semibold text-sky-950 dark:text-sky-100"><Megaphone className="size-4" />{shopMessages.length === 1 ? "Message from the shop" : "Messages from the shop"}</p>
+              <ul className="mt-2 space-y-2">
+                {shopMessages.map((m) => (
+                  <li key={m.id} className="rounded-lg bg-card/80 px-3 py-2 text-sm">
+                    <p className="whitespace-pre-line text-foreground">{m.body}</p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      {m.title.slice(m.title.lastIndexOf(": ") + 2)} · {new Date(m.created_at).toLocaleString("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-[11px] text-muted-foreground">Sent to everyone who ordered this item. Questions? Use Chat with Seller below.</p>
+            </section>
+          )}
           {idFix && order.store && <ReplacePreorderId orderId={order.id} storeId={order.store.id} userId={user.id} reason={idFix.reason} savedIdPath={idFix.savedIdPath} docs={idFix.docs} askedAt={idFix.askedAt} />}
           {order.store && !(["completed", "cancelled", "refunded"] as string[]).includes(order.status) && <ShopClosedNotice storeId={order.store.id} storeName={order.store.name} />}
           {/* Part-paid: what's left and how to pay it, until it's fully paid */}
