@@ -11,6 +11,7 @@ import { toast } from "@/components/ui/toaster"
 import { createClient } from "@/lib/supabase/client"
 import { loadSessions, partOfDay, sessionText, sessionWhen, type PickupSession } from "@/lib/pickup-sessions"
 import { NewSessionForm } from "@/components/store/pickup-sessions"
+import { AUDIENCE, DownloadProductList, SizeLine, audienceCounts, templates, type Audience, type BuyerLine, type SizeRow } from "@/components/store/product-orders-tools"
 import { cn } from "@/lib/utils"
 
 type Row = { product_id: string; product_name: string; ready_to_mark: number; open_buyers: number }
@@ -39,6 +40,12 @@ export function ProductOrders({ storeId, onDone }: { storeId: string; onDone: ()
   const [making, setMaking] = useState(false)
   const [queue, setQueue] = useState<InLine[]>([])
   const [place, setPlace] = useState<string | null>(null)
+  const [store, setStore] = useState("")
+  // scripts/104: the line per size, the buyer list, and who gets a message ("missing" before it's run)
+  const [sizes, setSizes] = useState<SizeRow[] | null | "missing">(null)
+  const [lines, setLines] = useState<BuyerLine[]>([])
+  const [preorder, setPreorder] = useState(false)
+  const [audience, setAudience] = useState<Audience>("all")
 
   const load = useCallback(async () => {
     const { data, error: err } = await createClient().rpc("product_order_summary", { p_store: storeId })
@@ -53,9 +60,32 @@ export function ProductOrders({ storeId, onDone }: { storeId: string; onDone: ()
   useEffect(() => {
     if (!open) return
     startTransition(() => { load(); loadSess() })
-    createClient().from("seller_profiles").select("pickup_location").eq("id", storeId).maybeSingle()
-      .then(({ data }) => setPlace((data?.pickup_location as string | null) ?? null), () => {})
+    createClient().from("seller_profiles").select("pickup_location, org_name").eq("id", storeId).maybeSingle()
+      .then(({ data }) => { setPlace((data?.pickup_location as string | null) ?? null); setStore((data?.org_name as string | null) ?? "") }, () => {})
   }, [open, load, loadSess, storeId])
+
+  // The chosen product's sizes and buyers
+  const loadDetails = useCallback(async (id: string) => {
+    const supabase = createClient()
+    const [s, l, p] = await Promise.all([
+      supabase.rpc("product_order_sizes", { p_product: id }),
+      supabase.rpc("product_buyer_list", { p_product: id }),
+      supabase.from("products").select("badge").eq("id", id).maybeSingle(),
+    ])
+    if (s.error || l.error) { setSizes("missing"); setLines([]); return }
+    setSizes((s.data ?? []) as SizeRow[])
+    setLines((l.data ?? []) as BuyerLine[])
+    setPreorder(p.data?.badge === "Pre-Order")
+  }, [])
+  useEffect(() => {
+    if (!open || !product) return
+    startTransition(() => {
+      setSizes(null); setAudience("all")
+      loadDetails(product).catch(() => setSizes("missing"))
+    })
+  }, [open, product, loadDetails])
+  const counts = useMemo(() => audienceCounts(lines), [lines])
+  const tools = Array.isArray(sizes)
 
   const row = rows?.find((r) => r.product_id === product)
   const sessionById = useMemo(() => new Map((sessions ?? []).map((s) => [s.id, s])), [sessions])
@@ -107,17 +137,28 @@ export function ProductOrders({ storeId, onDone }: { storeId: string; onDone: ()
       : `${r.marked} marked ready · ${r.left_waiting} still waiting`
     toast({ title: "Buyers notified", description: text, variant: "success" })
     setParts([{ session: "", count: "" }])
-    await Promise.all([load(), loadSess()]); onDone()
+    await Promise.all([load(), loadSess(), loadDetails(row.product_id)]); onDone()
   }
 
   async function send() {
     if (!row) return
     setBusy("message"); setError(null)
-    const { data, error: err } = await createClient().rpc("message_product_buyers", { p_product: row.product_id, p_message: message.trim() })
+    // One group (scripts/104); before it is run, everyone, as before
+    const { data, error: err } = tools
+      ? await createClient().rpc("message_product_buyers", { p_product: row.product_id, p_message: message.trim(), p_audience: audience })
+      : await createClient().rpc("message_product_buyers", { p_product: row.product_id, p_message: message.trim() })
     setBusy(null)
     if (err) { setError(err.message); return }
     toast({ title: `Message sent to ${data} buyer${data === 1 ? "" : "s"}`, variant: "success" })
     setMessage("")
+  }
+
+  /** A quick reminder: picks the group and fills in the message, ready to check and send */
+  function remind(to: Audience, label: string) {
+    const t = templates(row?.product_name ?? "your order", place).find((x) => x.label === label)
+    setAudience(to)
+    if (t) setMessage(t.text)
+    requestAnimationFrame(() => document.getElementById("product-message")?.focus())
   }
 
   const canMark = !!row && row.ready_to_mark > 0 && (mode === "all" || (total > 0 && !plan.some((p) => p.over)))
@@ -149,6 +190,18 @@ export function ProductOrders({ storeId, onDone }: { storeId: string; onDone: ()
               )}
               {row && (
                 <>
+                  {sizes === null && <div className="flex justify-center py-3"><Loader2 className="size-4 animate-spin text-primary" /></div>}
+                  {tools && sizes.length > 0 && (
+                    <SizeLine sizes={sizes} preorder={preorder}
+                      onRemindReady={() => remind("ready", "Please pick up")} onRemindUnpaid={() => remind("unpaid", "Pay to keep your slot")} />
+                  )}
+                  {tools && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs text-muted-foreground">A list of every buyer, size, status and pick-up day, with a column to tick at the counter.</p>
+                      <DownloadProductList product={row.product_name} store={store} lines={lines} sizes={sizes} />
+                    </div>
+                  )}
+
                   <section aria-label="Notify buyers that it is ready" className="rounded-xl border border-border p-3">
                     <p className="flex items-center gap-1.5 font-semibold"><PackageCheck className="size-4 text-emerald-700 dark:text-emerald-400" />Notify: ready for pick-up
                       <InfoTip text="First come, first served: the buyers who ordered first are notified first. Give each group a pick-up session (time, place and seats), e.g. 50 this morning and 50 this afternoon. Buyers not notified stay waiting for the next round." label="How does Notify work?" />
@@ -226,17 +279,52 @@ export function ProductOrders({ storeId, onDone }: { storeId: string; onDone: ()
                     )}
                   </section>
 
-                  <section aria-label="Message all buyers" className="rounded-xl border border-border p-3">
-                    <p className="flex items-center gap-2 font-semibold"><Megaphone className="size-4 text-sky-700 dark:text-sky-300" />{row.open_buyers === 1 ? "Message the 1 buyer" : `Message all ${row.open_buyers} buyers`}</p>
-                    <textarea value={message} onChange={(e) => setMessage(e.target.value)} maxLength={300} rows={3} aria-label="Message to buyers"
+                  <section aria-label="Message buyers" className="rounded-xl border border-border p-3">
+                    <p className="flex items-center gap-2 font-semibold"><Megaphone className="size-4 text-sky-700 dark:text-sky-300" />Message buyers</p>
+
+                    {tools && (
+                      <div className="mt-2">
+                        <p className="text-xs font-medium">Who gets it</p>
+                        <div className="mt-1 grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap" role="radiogroup" aria-label="Who gets the message">
+                          {(Object.keys(AUDIENCE) as (keyof typeof AUDIENCE)[]).map((a) => (
+                            <button key={a} type="button" role="radio" aria-checked={audience === a} disabled={counts[a] === 0}
+                              onClick={() => setAudience(a)}
+                              className={cn("min-h-9 rounded-full border px-3 py-1.5 text-xs font-semibold disabled:opacity-40",
+                                audience === a ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted")}>
+                              {AUDIENCE[a].label} ({counts[a]})
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="mt-3">
+                      <p className="text-xs font-medium">Ready-made messages</p>
+                      <div className="mt-1 flex flex-wrap gap-1.5">
+                        {templates(row.product_name, place).map((t) => (
+                          <button key={t.label} type="button" onClick={() => { setMessage(t.text); if (t.audience && tools && counts[t.audience] > 0) setAudience(t.audience) }}
+                            className="min-h-8 rounded-full border border-dashed border-border px-2.5 py-1 text-xs hover:bg-muted">
+                            {t.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <textarea id="product-message" value={message} onChange={(e) => setMessage(e.target.value)} maxLength={300} rows={3} aria-label="Message to buyers"
                       placeholder="e.g. The shirts arrive on Friday. Pick-up moves to Room 101."
                       className="mt-2 block w-full rounded-md border border-input bg-background p-2 text-sm" />
-                    <div className="mt-1 flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-muted-foreground">{message.trim().length}/300 · every buyer with an open order of this product gets it as a notification, and sees it on their order page. It doesn&apos;t change anyone&apos;s pick-up time.</span>
-                      <Button disabled={busy !== null || message.trim().length < 5} onClick={send} className="gap-1.5">
+                    <div className="mt-1 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                      <span className="text-[11px] text-muted-foreground">
+                        {message.trim().length}/300 · {tools
+                          ? <>Goes to <b>{counts[audience]} buyer{counts[audience] === 1 ? "" : "s"}</b>: {AUDIENCE[audience].hint}.</>
+                          : <>Goes to every buyer with an open order of this product.</>}
+                        {" "}They get a notification and see it on their order page. It doesn&apos;t change anyone&apos;s pick-up time.
+                      </span>
+                      <Button disabled={busy !== null || message.trim().length < 5 || (tools && counts[audience] === 0)} onClick={send} className="gap-1.5 self-end sm:self-auto">
                         {busy === "message" ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}Send
                       </Button>
                     </div>
+                    {sizes === "missing" && <p className="mt-2 text-[11px] text-muted-foreground">Choosing who gets it, the orders per size and the buyer list turn on after <code>scripts/104_product_orders_tools.sql</code> is run.</p>}
                   </section>
                 </>
               )}

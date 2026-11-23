@@ -79,7 +79,8 @@ export async function placeWalkInOrder(page: Page, productId = process.env.TEST_
   await expect(page).toHaveURL(/\/marketplace\/checkout/)
   await page.getByText("Cash (Walk-in)").first().click()
   await page.getByRole("button", { name: /^place order/i }).filter({ visible: true }).first().click()
-  await page.waitForURL(/order-success\?orders=/, { timeout: 30_000 })
+  // The order number is in the address as soon as it changes; don't wait for every image to load
+  await page.waitForURL(/order-success\?orders=/, { timeout: 30_000, waitUntil: "commit" })
   return new URL(page.url()).searchParams.get("orders")!.split(",")[0]
 }
 

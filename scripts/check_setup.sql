@@ -204,7 +204,10 @@ with checks(script, what, applied) as (values
      coalesce(pg_get_functiondef(to_regprocedure('public.import_gcash_statement(uuid,date,date,jsonb,boolean)')) like '%the person who imported%', false)),
   ('103_supply_no_bao.sql', 'Supply Office (main and branches): deletes its own products, BAO can''t pull them out and isn''t notified',
      to_regprocedure('public.guard_supply_product_status()') is not null
-     and coalesce(pg_get_functiondef(to_regprocedure('public.delete_store_product(uuid,uuid)')) like '%store_royalty_eligible%', false))
+     and coalesce(pg_get_functiondef(to_regprocedure('public.delete_store_product(uuid,uuid)')) like '%store_royalty_eligible%', false)),
+  ('104_product_orders_tools.sql', 'Orders by product: message one group of buyers, the line per size, the buyer list',
+     to_regprocedure('public.message_product_buyers(uuid,text,text)') is not null
+     and to_regprocedure('public.product_order_sizes(uuid)') is not null and to_regprocedure('public.product_buyer_list(uuid)') is not null)
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,
