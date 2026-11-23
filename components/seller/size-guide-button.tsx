@@ -79,7 +79,7 @@ export function SizeGuideButton({ productId, productName, guide: raw }: { produc
   return (
     <>
       <button type="button" onClick={() => setOpen(true)}
-        className="mt-1.5 flex w-full items-center justify-center gap-1 rounded-lg border border-border py-1 text-[10px] font-semibold text-foreground transition-colors hover:bg-muted">
+        className="mt-1.5 flex w-full items-center justify-center gap-1 rounded-lg border border-border py-2 text-xs sm:py-1 sm:text-[10px] font-semibold text-foreground transition-colors hover:bg-muted">
         <Ruler className="size-3" />{saved ? "Edit size guide" : "Add size guide"}
       </button>
       <Dialog open={open} onClose={() => setOpen(false)} title="Size guide" description={`Measurements for ${productName}. Fewer wrong sizes means fewer returns.`} size="lg"

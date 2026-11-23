@@ -134,13 +134,13 @@ export default async function SupplyOfficeProductsPage({ searchParams }: { searc
                       {canSellAgain(product) && <SellAgainButton productId={product.id} productName={product.name} module="supply_office" inventoryHref="/supply-office/inventory" royalty={false} />}
                       {product.status === "draft" && (
                         <ActionForm action={publishDraft.bind(null, product.id, "supply_office")}>
-                          <button type="submit" className="mt-1.5 w-full rounded-lg border border-primary/20 bg-primary/8 py-1 text-[10px] font-semibold text-primary hover:bg-primary/15">Publish</button>
+                          <button type="submit" className="mt-1.5 w-full rounded-lg border border-primary/20 bg-primary/8 py-2 text-xs sm:py-1 sm:text-[10px] font-semibold text-primary hover:bg-primary/15">Publish</button>
                         </ActionForm>
                       )}
                       {/* The Supply Office deletes its own products, live ones too: no BAO (scripts/103) */}
                       {(
                         <ActionForm action={deleteProduct.bind(null, product.id, "supply_office")} confirmMessage={`Permanently delete "${product.name}"? It is removed from the marketplace. This cannot be undone.`}>
-                          <button type="submit" disabled={product.stock > 0} className="mt-1.5 w-full rounded-lg border border-destructive/20 py-1 text-[10px] font-semibold text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50">Delete</button>
+                          <button type="submit" disabled={product.stock > 0} className="mt-1.5 w-full rounded-lg border border-destructive/20 py-2 text-xs sm:py-1 sm:text-[10px] font-semibold text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50">Delete</button>
                         </ActionForm>
                       )}
                     </div>

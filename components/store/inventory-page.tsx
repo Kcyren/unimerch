@@ -133,7 +133,7 @@ export async function InventoryPage({ ctx, view, filter, q }: { ctx: DashboardCt
               <nav aria-label="Show" className="flex gap-1.5">
                 {([[undefined, `All (${products.length})`], ["low", `Low (${low})`], ["out", `Out (${out})`]] as const).map(([f, l]) => (
                   <Link key={l} href={filterHref(f)} aria-current={filter === f ? "page" : undefined}
-                    className={cn("rounded-full border px-3 py-1 text-xs font-medium", (filter ?? undefined) === f ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground")}>{l}</Link>
+                    className={cn("rounded-full border px-3 py-2 text-xs font-medium sm:py-1", (filter ?? undefined) === f ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground")}>{l}</Link>
                 ))}
               </nav>
             </div>

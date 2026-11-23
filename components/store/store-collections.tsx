@@ -64,8 +64,8 @@ export function StoreCollections({ module, collections, unavailable = false }: {
       </form>
 
       {collections.length > 0 && (
-        <div className="mt-4 grid gap-4 md:grid-cols-[14rem_1fr]">
-          <ul className="space-y-1" aria-label="Your categories">
+        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-[14rem_1fr]">
+          <ul className="min-w-0 space-y-1" aria-label="Your categories">
             {collections.map((c, i) => (
               <li key={c.id} className={cn("group flex items-center gap-1 rounded-lg border px-2 py-1.5", openId === c.id ? "border-primary bg-primary/5" : "border-border")}>
                 {renaming?.id === c.id ? (
@@ -75,20 +75,20 @@ export function StoreCollections({ module, collections, unavailable = false }: {
                   }}>
                     <Input autoFocus value={renaming.name} maxLength={40} onChange={(e) => setRenaming({ id: c.id, name: e.target.value })} aria-label="Category name" className="h-7 text-xs" />
                     <button type="submit" aria-label="Save name" className="rounded p-1 text-primary hover:bg-muted"><Check className="size-4" /></button>
-                    <button type="button" aria-label="Cancel rename" onClick={() => setRenaming(null)} className="rounded p-1 text-muted-foreground hover:bg-muted"><X className="size-4" /></button>
+                    <button type="button" aria-label="Cancel rename" onClick={() => setRenaming(null)} className="shrink-0 rounded p-2 sm:p-1 text-muted-foreground hover:bg-muted"><X className="size-4" /></button>
                   </form>
                 ) : (
                   <>
                     <button type="button" onClick={() => setOpenId(c.id)} className="min-w-0 flex-1 truncate text-left text-sm font-medium">
                       {c.name} <span className="text-xs font-normal text-muted-foreground">{c.products.length}</span>
                     </button>
-                    <button type="button" aria-label={`Move ${c.name} up`} disabled={pending || i === 0} onClick={() => run(() => moveStoreCollection(module, c.id, -1))} className="rounded p-1 text-muted-foreground hover:bg-muted disabled:opacity-30"><ArrowUp className="size-3.5" /></button>
-                    <button type="button" aria-label={`Move ${c.name} down`} disabled={pending || i === collections.length - 1} onClick={() => run(() => moveStoreCollection(module, c.id, 1))} className="rounded p-1 text-muted-foreground hover:bg-muted disabled:opacity-30"><ArrowDown className="size-3.5" /></button>
-                    <button type="button" aria-label={`Rename ${c.name}`} onClick={() => setRenaming({ id: c.id, name: c.name })} className="rounded p-1 text-muted-foreground hover:bg-muted"><Pencil className="size-3.5" /></button>
+                    <button type="button" aria-label={`Move ${c.name} up`} disabled={pending || i === 0} onClick={() => run(() => moveStoreCollection(module, c.id, -1))} className="shrink-0 rounded p-2 sm:p-1 text-muted-foreground hover:bg-muted disabled:opacity-30"><ArrowUp className="size-3.5" /></button>
+                    <button type="button" aria-label={`Move ${c.name} down`} disabled={pending || i === collections.length - 1} onClick={() => run(() => moveStoreCollection(module, c.id, 1))} className="shrink-0 rounded p-2 sm:p-1 text-muted-foreground hover:bg-muted disabled:opacity-30"><ArrowDown className="size-3.5" /></button>
+                    <button type="button" aria-label={`Rename ${c.name}`} onClick={() => setRenaming({ id: c.id, name: c.name })} className="shrink-0 rounded p-2 sm:p-1 text-muted-foreground hover:bg-muted"><Pencil className="size-3.5" /></button>
                     <button type="button" aria-label={`Delete ${c.name}`} disabled={pending} onClick={async () => {
                       if (!(await confirmAction(`Delete the category "${c.name}"? Its products stay in your store.`))) return
                       run(() => deleteStoreCollection(module, c.id), () => setOpenId(null), "Category deleted")
-                    }} className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="size-3.5" /></button>
+                    }} className="shrink-0 rounded p-2 sm:p-1 text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="size-3.5" /></button>
                   </>
                 )}
               </li>

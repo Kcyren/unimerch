@@ -66,7 +66,7 @@ export function HelpTour({ role, className }: { role: TourRole; className?: stri
   return (
     <>
       <button type="button" onClick={() => { setStep(0); setOpen(true) }}
-        className={cn("inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline print:hidden", className)}>
+        className={cn("inline-flex items-center gap-1 py-2 text-xs font-semibold text-primary hover:underline sm:py-0 print:hidden", className)}>
         <HelpCircle className="size-3.5" />Show tips
       </button>
       {open && (

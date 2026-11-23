@@ -154,12 +154,12 @@ export default async function SellerProductsPage({ searchParams }: { searchParam
                       {product.status === "draft" && (
                         <div className="mt-1.5 flex gap-1.5">
                           <ActionForm action={publishDraft.bind(null, product.id, "seller")} className="flex-1">
-                            <button type="submit" className="w-full rounded-lg border border-primary/20 bg-primary/8 py-1 text-[10px] font-semibold text-primary hover:bg-primary/15 transition-colors">
+                            <button type="submit" className="w-full rounded-lg border border-primary/20 bg-primary/8 py-2 text-xs sm:py-1 sm:text-[10px] font-semibold text-primary hover:bg-primary/15 transition-colors">
                               Publish
                             </button>
                           </ActionForm>
                           <ActionForm action={deleteProduct.bind(null, product.id, "seller")} className="flex-1" confirmMessage={`Permanently delete "${product.name}"? This cannot be undone. BAO will be notified.`}>
-                            <button type="submit" disabled={product.stock > 0} className="w-full rounded-lg border border-destructive/20 py-1 text-[10px] font-semibold text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50">
+                            <button type="submit" disabled={product.stock > 0} className="w-full rounded-lg border border-destructive/20 py-2 text-xs sm:py-1 sm:text-[10px] font-semibold text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50">
                               Delete
                             </button>
                           </ActionForm>
@@ -170,7 +170,7 @@ export default async function SellerProductsPage({ searchParams }: { searchParam
                       )}
                       {product.status === "pending" && (
                         <ActionForm action={deleteProduct.bind(null, product.id, "seller")} confirmMessage={`Permanently delete "${product.name}"? This cannot be undone. BAO will be notified.`}>
-                          <button type="submit" disabled={product.stock > 0} className="mt-1.5 w-full rounded-lg border border-destructive/20 py-1 text-[10px] font-semibold text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50">
+                          <button type="submit" disabled={product.stock > 0} className="mt-1.5 w-full rounded-lg border border-destructive/20 py-2 text-xs sm:py-1 sm:text-[10px] font-semibold text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50">
                             Delete
                           </button>
                         </ActionForm>

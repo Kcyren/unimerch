@@ -31,7 +31,7 @@ export function RequestDeleteButton({
             Delete requested — waiting for BAO to confirm
           </p>
           <button type="button" disabled={pending} onClick={() => run(true)}
-            className="mt-1 w-full rounded-lg border border-border py-1 text-[10px] font-semibold text-muted-foreground transition-colors hover:bg-muted disabled:opacity-60">
+            className="mt-1 w-full rounded-lg border border-border py-2 text-xs sm:py-1 sm:text-[10px] font-semibold text-muted-foreground transition-colors hover:bg-muted disabled:opacity-60">
             Cancel request
           </button>
         </>
@@ -50,7 +50,7 @@ export function RequestDeleteButton({
         </div>
       ) : (
         <button type="button" disabled={pending || blockedByStock} onClick={() => setAsking(true)}
-          className="w-full rounded-lg border border-destructive/20 py-1 text-[10px] font-semibold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-60">
+          className="w-full rounded-lg border border-destructive/20 py-2 text-xs sm:py-1 sm:text-[10px] font-semibold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-60">
           Delete
         </button>
       )}

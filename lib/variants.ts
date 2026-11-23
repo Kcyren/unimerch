@@ -55,15 +55,20 @@ export async function loadVariants(supabase: SupabaseClient, productIds: string[
   const pageSize = 500
   let offset = 0
   let total: number | null = null
+  const page = (from: number) => supabase
+    .from("product_variants")
+    .select(VARIANT_COLUMNS, { count: "exact" })
+    .in("product_id", ids)
+    .order("position")
+    .order("created_at")
+    .order("id")
+    .range(from, from + pageSize - 1)
   do {
-    const { data, error, count } = await supabase
-      .from("product_variants")
-      .select(VARIANT_COLUMNS, { count: "exact" })
-      .in("product_id", ids)
-      .order("position")
-      .order("created_at")
-      .order("id")
-      .range(offset, offset + pageSize - 1)
+    let { data, error, count } = await page(offset)
+    // A dropped connection (weak mobile data) is tried once more instead of failing the whole page
+    if (error && /fetch failed|network|timed? ?out|ECONN|socket|terminated/i.test(`${error.message} ${(error as { details?: string }).details ?? ""}`)) {
+      ({ data, error, count } = await page(offset))
+    }
     if (error || count === null || !data) return null
     total = count
     for (const r of data as Row[]) {

@@ -138,7 +138,7 @@ export function WeeklyPattern({ storeId, defaultPlace, onCreated }: { storeId: s
             const on = days.includes(i + 1)
             return (
               <button key={d} type="button" aria-pressed={on} onClick={() => setDays((x) => (on ? x.filter((y) => y !== i + 1) : [...x, i + 1]))}
-                className={on ? "rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground" : "rounded-full border border-border px-3 py-1 text-xs text-muted-foreground hover:bg-muted"}>
+                className={on ? "rounded-full bg-primary px-3 py-2 text-xs sm:py-1 font-semibold text-primary-foreground" : "rounded-full border border-border px-3 py-2 text-xs sm:py-1 text-muted-foreground hover:bg-muted"}>
                 {d}
               </button>
             )

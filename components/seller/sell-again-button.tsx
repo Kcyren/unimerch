@@ -51,7 +51,7 @@ export function SellAgainButton({ productId, productName, module, inventoryHref,
   return (
     <>
       <button type="button" onClick={() => { setOpen(true); setError(null) }}
-        className="mt-1.5 flex w-full items-center justify-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 py-1 text-[10px] font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+        className="mt-1.5 flex w-full items-center justify-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 py-2 text-xs sm:py-1 sm:text-[10px] font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
         <RefreshCcw className="size-3" />Sell Again
       </button>
       <Dialog open={open} onClose={() => setOpen(false)} title="Sell Again" size="sm"

@@ -101,7 +101,7 @@ export function EditVariantsButton({
   return (
     <>
       <button type="button" onClick={openEditor} disabled={awaitingReview}
-        className="mt-1.5 flex w-full items-center justify-center gap-1 rounded-lg border border-primary/20 py-1 text-[10px] font-semibold text-primary transition-colors hover:bg-primary/8 disabled:cursor-not-allowed disabled:opacity-50">
+        className="mt-1.5 flex w-full items-center justify-center gap-1 rounded-lg border border-primary/20 py-2 text-xs sm:py-1 sm:text-[10px] font-semibold text-primary transition-colors hover:bg-primary/8 disabled:cursor-not-allowed disabled:opacity-50">
         <Ruler className="size-3" />Sizes &amp; Prices
       </button>
       {saved && <p role="status" className="text-[10px] text-emerald-700 dark:text-emerald-400">{requested ? "Edit request sent to BAO." : liveReviewed ? "Saved. BAO was notified." : "Sizes, stock and photos saved."}</p>}
