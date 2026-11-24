@@ -21,14 +21,37 @@ export type PurchaseOptions = {
 }
 
 /** Loads a product's variants, falling back to its legacy sizes and stock. */
-export async function loadPurchaseOptions(productId: string): Promise<PurchaseOptions | null> {
+async function fetchPurchaseOptions(productId: string): Promise<PurchaseOptions | null> {
   const supabase = createClient()
-  const { data, error } = await supabase.from("products").select("stock, variations, badge, sell_until").eq("id", productId).eq("status", "approved").maybeSingle()
+  // The product and its sizes at the same time (one wait instead of two)
+  const [{ data, error }, map] = await Promise.all([
+    supabase.from("products").select("stock, variations, badge, sell_until").eq("id", productId).eq("status", "approved").maybeSingle(),
+    loadVariants(supabase, [productId]),
+  ])
   if (error || !data || data.badge === "Interest Check" || (data.sell_until && new Date(data.sell_until) <= new Date())) return null
-  const map = await loadVariants(supabase, [productId])
   if (!map) return null
   const legacy = Array.isArray(data.variations) ? data.variations.filter((v: unknown): v is string => typeof v === "string") : []
   return { variants: map.get(productId) ?? [], legacySizes: map.get(productId)?.length ? [] : legacy, stock: Number(data.stock ?? 0) }
+}
+
+// Kept for a minute: opening the same product again shows its sizes at once, and pointing at
+// "Add to Cart" / "Buy" starts loading before the tap. Stock is checked again at checkout.
+const KEEP_MS = 60_000
+const cache = new Map<string, { at: number; promise: Promise<PurchaseOptions | null> }>()
+
+export function loadPurchaseOptions(productId: string): Promise<PurchaseOptions | null> {
+  const hit = cache.get(productId)
+  if (hit && Date.now() - hit.at < KEEP_MS) return hit.promise
+  const promise = fetchPurchaseOptions(productId).catch(() => null)
+  cache.set(productId, { at: Date.now(), promise })
+  // A failed load isn't kept, so the next try asks again
+  promise.then((o) => { if (!o && cache.get(productId)?.promise === promise) cache.delete(productId) })
+  return promise
+}
+
+/** Start loading a product's sizes early (on hover, focus or touch of a buy button) */
+export function prefetchPurchaseOptions(productId: string) {
+  void loadPurchaseOptions(productId)
 }
 
 export function usePurchaseOptions(productId: string, given?: PurchaseOptions) {

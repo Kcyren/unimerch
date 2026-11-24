@@ -111,7 +111,7 @@ export async function leaveCurrentAccount() {
 export async function signOutToLogin() {
   try {
     await leaveCurrentAccount()
-    resetTheme()
+    resetTheme({ nextPage: true })
     // Drop the browser client and any cached pages after clearing the active session cookie.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign("/auth/login")

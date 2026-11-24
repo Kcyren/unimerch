@@ -8,7 +8,6 @@ import { getSavedAccounts, leaveCurrentAccount, saveAccount, signInWithSaved, si
 import { SavedAccountRow } from "@/components/account/saved-account-row"
 import Image from "@/components/ui/smart-image"
 import { createClient } from "@/lib/supabase/client"
-import { resetTheme } from "@/lib/theme"
 import { cn } from "@/lib/utils"
 import { toast } from "@/components/ui/toaster"
 
@@ -67,7 +66,7 @@ export function ProfileMenu({ name, email, subtitle, avatarUrl, initials, items,
           if (result.error) throw result.error
         }
         if (await signInWithSaved(target)) {
-          resetTheme()
+          // The other account opens in the same light / dark mode, with no flash on the way.
           // A fresh document prevents navigation using a cached server response for another account.
           // eslint-disable-next-line @next/next/no-location-assign-relative-destination
           window.location.assign("/")
@@ -75,7 +74,6 @@ export function ProfileMenu({ name, email, subtitle, avatarUrl, initials, items,
         }
       }
       await leaveCurrentAccount()
-      resetTheme()
       window.location.assign(target ? `/auth/login?email=${encodeURIComponent(target.email)}${target.session ? "&expired=1" : ""}` : "/auth/login")
     } catch (error) {
       console.error("Could not switch accounts", error)

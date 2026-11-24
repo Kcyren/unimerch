@@ -25,8 +25,16 @@ export function setTheme(choice: ThemeChoice) {
   window.dispatchEvent(new CustomEvent(THEME_EVENT))
 }
 
-/** Called on sign-in and sign-out: every session starts in light mode. */
-export function resetTheme() {
+/**
+ * Called on sign-in and sign-out: every session starts in light mode. Pass `{ nextPage: true }` when a
+ * full page load follows (window.location): only the next page is light, so the page being left
+ * doesn't flash white first. (Switching between saved accounts keeps the current mode.)
+ */
+export function resetTheme(opts?: { nextPage?: boolean }) {
+  if (opts?.nextPage) {
+    try { localStorage.setItem(THEME_STORAGE_KEY, "light") } catch {}
+    return
+  }
   setTheme("light")
 }
 

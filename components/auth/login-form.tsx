@@ -98,7 +98,7 @@ export function LoginForm({ defaultEmail = "", savedSessionExpired = false }: { 
                 setLoading(true)
                 try {
                   if (await signInWithSaved(a)) {
-                    resetTheme()
+                    resetTheme({ nextPage: true })
                     // A fresh document prevents navigation using a cached server response for another account.
                     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
                     window.location.assign("/")

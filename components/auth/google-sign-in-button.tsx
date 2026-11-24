@@ -12,7 +12,7 @@ export function GoogleSignInButton() {
     setError(null)
     setLoading(true)
     const supabase = createClient()
-    resetTheme() // the browser leaves for Google, so reset before redirecting
+    resetTheme({ nextPage: true }) // the browser leaves for Google: only the next page is light
     const { error: oauthError } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: `${window.location.origin}/auth/callback` },

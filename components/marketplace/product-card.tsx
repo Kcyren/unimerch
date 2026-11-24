@@ -6,6 +6,7 @@ import { useState } from "react"
 import { ShoppingCart, Zap, CheckCircle2, MapPin } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { ProductOptionsSheet } from "@/components/marketplace/product-options-sheet"
+import { prefetchPurchaseOptions } from "@/components/marketplace/variant-picker"
 import { RatingSummary } from "@/components/reviews/stars"
 import { priceRangeLabel } from "@/lib/variants"
 import { CAMPUS_LABELS, CAMPUS_SHORT_LABELS, type Campus } from "@/lib/roles"
@@ -73,8 +74,10 @@ function BuyerActions({ product }: { product: Product }) {
     e.stopPropagation()
     setSheet(mode)
   }
+  // Start loading the sizes when a buy button is pointed at, focused or touched
+  const early = () => prefetchPurchaseOptions(product.id)
   return (
-    <div className="mt-2 flex gap-1.5" onClick={(e) => e.preventDefault()}>
+    <div className="mt-2 flex gap-1.5" onClick={(e) => e.preventDefault()} onPointerEnter={early} onFocus={early} onTouchStart={early}>
       <button
         onClick={open("cart")}
         className={cn(
