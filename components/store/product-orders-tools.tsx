@@ -23,13 +23,28 @@ export const AUDIENCE: Record<Audience, { label: string; statuses: string[]; hin
   unpaid: { label: "Not paid yet", statuses: ["pending"], hint: "buyers who have not paid yet" },
 }
 
-/** Buyers (not orders) in each group: one message per buyer */
+/** Buyers in each group (one message per buyer, however many orders they have) */
 export function audienceCounts(lines: BuyerLine[]): Record<Audience, number> {
   const out = { all: 0, ready: 0, waiting: 0, unpaid: 0 } as Record<Audience, number>
   for (const a of Object.keys(AUDIENCE) as Audience[]) {
     out[a] = new Set(lines.filter((l) => AUDIENCE[a].statuses.includes(l.status)).map((l) => l.buyer_id)).size
   }
   return out
+}
+
+/** Orders in each group (a buyer can have several) */
+export function audienceOrders(lines: BuyerLine[]): Record<Audience, number> {
+  const out = { all: 0, ready: 0, waiting: 0, unpaid: 0 } as Record<Audience, number>
+  for (const a of Object.keys(AUDIENCE) as Audience[]) {
+    out[a] = new Set(lines.filter((l) => AUDIENCE[a].statuses.includes(l.status)).map((l) => l.order_id)).size
+  }
+  return out
+}
+
+/** "1 buyer · 4 orders", or "3 buyers" when each has one order */
+export function whoText(buyers: number, orders: number) {
+  const b = `${buyers} buyer${buyers === 1 ? "" : "s"}`
+  return orders > buyers ? `${b} · ${orders} orders` : b
 }
 
 /** Ready-made messages; some also pick the group they're for */
@@ -39,6 +54,7 @@ export function templates(product: string, place: string | null): { label: strin
     { label: "Delayed", text: `Sorry, ${product} is delayed. We will tell you as soon as it is ready. Your place in line is kept.` },
     { label: "Bring your I.D.", text: `When you pick up ${product}, please bring your school I.D. (or COR) and your pick-up QR.` },
     { label: "Please pick up", audience: "ready", text: `Your ${product} is ready. Please pick it up on your chosen day and bring your pick-up QR.` },
+    { label: "Book a pick-up time", audience: "ready", text: `Pick-up times for ${product} are open. Open your order and book a time. Seats are first come, first served.` },
     { label: "Pay to keep your slot", audience: "unpaid", text: `Please pay for your ${product} order soon to keep your slot. Open your order to pay.` },
   ]
 }

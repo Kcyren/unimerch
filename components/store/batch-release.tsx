@@ -63,21 +63,39 @@ export function BatchRelease({ storeId, onDone }: { storeId: string; onDone: () 
     return data as Result
   }
 
-  async function doPreview() {
-    const r = await run(true)
-    if (r) setPreview(r)
-  }
+  // What will happen is worked out by itself a moment after the numbers change: no separate Preview step
+  const [checking, setChecking] = useState(false)
+  const arrivedKey = JSON.stringify(arrived)
+  useEffect(() => {
+    if (!product || arrivedKey === "{}") return
+    let off = false
+    const t = setTimeout(async () => {
+      setChecking(true); setError(null)
+      const { data, error: err } = await createClient().rpc("release_preorder_batch", { p_product: product, p_arrived: JSON.parse(arrivedKey), p_preview: true, p_note: null })
+      if (off) return
+      setChecking(false)
+      if (err) { setError(err.message); return }
+      setPreview(data as Result)
+    }, 450)
+    return () => { off = true; clearTimeout(t) }
+  }, [product, arrivedKey])
+
   async function doRelease() {
     if (!preview) return
     if (!(await confirmAction({ title: "Release and notify buyers?", message: `${preview.arrived || "The stock"} goes into stock. ${preview.ready} order(s) become ready, ${preview.offers} buyer(s) get a "take now or wait" offer, and ${preview.waiting} keep waiting. Everyone is notified.`, confirmLabel: "Release & notify", tone: "default" }))) return
     const r = await run(false)
     if (!r) return
     let booked = ""
+    let bookingProblem: string | null = null
     if (sessionId && r.batch_id && r.ready > 0) {
+      const s = sessions?.find((x) => x.id === sessionId)
       const { data, error: err } = await createClient().rpc("book_batch_into_session", { p_batch: r.batch_id, p_session: sessionId })
-      booked = err ? ` (not booked into the session: ${err.message})` : ` · ${data} booked into ${sessions?.find((x) => x.id === sessionId)?.label ?? "the session"}`
+      if (err) bookingProblem = `They weren't booked into the session (${err.message}). They choose their own pick-up day, or message them to book a time.`
+      else if (!data) bookingProblem = "The session had no free seats, so nobody was booked into it. The buyers choose their own pick-up day."
+      else booked = ` ${data} booked into ${s ? sessionText(s) : "the session"}${Number(data) < r.ready ? `; the other ${r.ready - Number(data)} choose a day` : ""}.`
     }
     toast({ title: `${r.ready} ready · ${r.offers} offered · ${r.waiting} still waiting`, description: `Buyers were notified.${booked}`, variant: "success" })
+    if (bookingProblem) toast({ title: "Pick-up session", description: bookingProblem, variant: "error", duration: 10000 })
     setCounts({}); setPreview(null)
     await load()
     onDone()
@@ -118,27 +136,42 @@ export function BatchRelease({ storeId, onDone }: { storeId: string; onDone: () 
                   </label>
                 )}
                 {rows.length > 0 && (
-                  <table className="mt-3 w-full text-xs">
-                    <thead className="text-left text-muted-foreground">
-                      <tr><th className="py-1">Size</th><th>Waiting</th><th>Ready</th><th>Held</th><th>In stock</th><th className="w-24">Arrived</th></tr>
-                    </thead>
-                    <tbody>
-                      {rows.map((r) => {
-                        const key = r.variant_id ?? r.product_id
-                        return (
-                          <tr key={key} className="border-t border-border">
-                            <td className="py-1.5 font-semibold">{r.variant_name ?? "—"}</td>
-                            <td>{r.waiting_qty} <span className="text-muted-foreground">({r.waiting_orders})</span></td>
-                            <td>{r.ready_qty}</td>
-                            <td>{r.held_qty}</td>
-                            <td>{r.in_stock}</td>
-                            <td><Input type="number" min={0} inputMode="numeric" value={counts[key] ?? ""} aria-label={`Arrived ${r.variant_name ?? r.product_name}`}
-                              onChange={(e) => { setCounts((c) => ({ ...c, [key]: e.target.value })); setPreview(null) }} className="h-8 w-20 text-xs" /></td>
+                  <>
+                    <p className="mt-4 text-sm font-semibold">1. Type how many pieces arrived per size</p>
+                    <div className="mt-1 overflow-x-auto">
+                      <table className="w-full text-xs tabular-nums">
+                        <thead className="text-left text-muted-foreground">
+                          <tr>
+                            <th scope="col" className="py-1 font-medium">Size</th>
+                            <th scope="col" className="font-medium">Paid, waiting</th>
+                            <th scope="col" className="hidden font-medium sm:table-cell">Ready</th>
+                            <th scope="col" className="hidden font-medium sm:table-cell">Offered</th>
+                            <th scope="col" className="font-medium">In stock</th>
+                            <th scope="col" className="w-20 font-medium text-foreground">Arrived now</th>
                           </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
+                        </thead>
+                        <tbody>
+                          {rows.map((r) => {
+                            const key = r.variant_id ?? r.product_id
+                            return (
+                              <tr key={key} className="border-t border-border">
+                                <th scope="row" className="py-1.5 text-left font-semibold">{r.variant_name ?? "—"}</th>
+                                <td>{r.waiting_qty} pc{r.waiting_qty === 1 ? "" : "s"} <span className="text-muted-foreground">· {r.waiting_orders} order{r.waiting_orders === 1 ? "" : "s"}</span></td>
+                                <td className="hidden sm:table-cell">{r.ready_qty}</td>
+                                <td className="hidden sm:table-cell">{r.held_qty}</td>
+                                <td>{r.in_stock}</td>
+                                <td><Input type="number" min={0} inputMode="numeric" value={counts[key] ?? ""} placeholder="0" aria-label={`Arrived ${r.variant_name ?? r.product_name}`}
+                                  onChange={(e) => { setCounts((c) => ({ ...c, [key]: e.target.value })); setPreview(null) }} className="h-9 w-16 text-sm sm:w-20" /></td>
+                              </tr>
+                            )
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                    <p className="mt-1 text-[11px] text-muted-foreground">
+                      <b>Paid, waiting</b>: pieces buyers paid for that haven&apos;t arrived. <span className="hidden sm:inline"><b>Ready</b>: already given out, waiting for pick-up. <b>Offered</b>: held for buyers who were offered part of their order.</span>
+                    </p>
+                  </>
                 )}
                 {rows.length > 0 && sessions && sessions.length > 0 && (
                   <label className="mt-3 block text-xs font-medium">Pick-up session for the ready orders (optional)
@@ -148,17 +181,39 @@ export function BatchRelease({ storeId, onDone }: { storeId: string; onDone: () 
                     </select>
                   </label>
                 )}
-                {preview && (
-                  <p role="status" className="mt-3 rounded-lg bg-muted p-3 text-sm">
-                    <b>{preview.ready}</b> order(s) ready · <b>{preview.offers}</b> partial offer(s) · <b>{preview.waiting}</b> keep waiting
-                    {preview.arrived && <span className="block text-xs text-muted-foreground">Arrived: {preview.arrived}</span>}
-                  </p>
+                {rows.length > 0 && (
+                  <div className="mt-4" role="status" aria-live="polite">
+                    <p className="text-sm font-semibold">2. Check what will happen</p>
+                    {Object.keys(arrived).length === 0 ? (
+                      <p className="mt-1 rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">Type a number under <b>Arrived now</b>. You&apos;ll see here who gets their order before anyone is notified.</p>
+                    ) : checking || !preview ? (
+                      <p className="mt-1 flex items-center gap-2 rounded-lg bg-muted p-3 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" />Working it out…</p>
+                    ) : (
+                      <ul className="mt-1 space-y-1 rounded-lg bg-muted p-3 text-sm">
+                        <li><b className="text-emerald-700 dark:text-emerald-400">{preview.ready} order{preview.ready === 1 ? "" : "s"}</b> {preview.ready === 1 ? "becomes" : "become"} ready for pick-up.{" "}
+                          {(() => {
+                            const s = sessions?.find((x) => x.id === sessionId)
+                            if (!s || preview.ready === 0) return "The buyers are told to choose a pick-up day."
+                            const seats = Math.min(preview.ready, s.seats_left)
+                            return seats >= preview.ready
+                              ? `All of them are booked into ${sessionText(s)}.`
+                              : `The first ${seats} in line are booked into ${sessionText(s)} (${s.seats_left} seat${s.seats_left === 1 ? "" : "s"} left); the other ${preview.ready - seats} choose a pick-up day.`
+                          })()}</li>
+                        {preview.offers > 0 && <li><b className="text-amber-700 dark:text-amber-400">{preview.offers} buyer{preview.offers === 1 ? "" : "s"}</b> {preview.offers === 1 ? "only gets" : "only get"} part of their order now. They choose: take what arrived, or wait for the rest (2 days to answer).</li>}
+                        <li><b>{preview.waiting} order{preview.waiting === 1 ? "" : "s"}</b> {preview.waiting === 1 ? "keeps" : "keep"} waiting in line. The buyers are told their place.</li>
+                        {preview.arrived && <li className="text-xs text-muted-foreground">Arrived: {preview.arrived}</li>}
+                      </ul>
+                    )}
+                  </div>
                 )}
                 {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
                 {rows.length > 0 && (
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Button variant="outline" disabled={busy || Object.keys(arrived).length === 0} onClick={doPreview}>{busy && !preview ? <Loader2 className="size-4 animate-spin" /> : null}Preview</Button>
-                    <Button disabled={busy || !preview} onClick={doRelease} className="gap-1">{busy && preview ? <Loader2 className="size-4 animate-spin" /> : null}Release &amp; notify</Button>
+                  <div className="mt-4">
+                    <p className="text-sm font-semibold">3. Release and notify the buyers</p>
+                    <Button disabled={busy || checking || !preview} onClick={doRelease} className="mt-1 gap-1 w-full sm:w-auto">
+                      {busy ? <Loader2 className="size-4 animate-spin" /> : null}Release &amp; notify
+                    </Button>
+                    <p className="mt-1 text-[11px] text-muted-foreground">Nothing changes and no one is notified until you press this.</p>
                   </div>
                 )}
                 {batches.length > 0 && (

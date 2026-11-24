@@ -184,16 +184,15 @@ test("pre-order stock arrives: the oldest paid order gets a partial offer; the b
   try {
     await db("order_items", { method: "POST", body: JSON.stringify({ order_id: pre.id, product_id: product.id, seller_id: product.seller_id, product_name: product.name, quantity: want, unit_price: product.price }) })
 
-    // Store: Pre-order stock arrived → 1 piece → preview → release & notify
+    // Store: Pre-order stock arrived → 1 piece → what will happen shows by itself → release & notify
     const seller = await browser.newPage()
     await signIn(seller, "SELLER")
     await seller.goto("/seller/orders")
     await seller.getByRole("button", { name: /pre-order stock arrived/i }).click()
     const dialog = seller.getByRole("dialog", { name: /pre-order stock arrived/i })
-    await dialog.getByRole("combobox").selectOption(product.id)
+    await dialog.getByRole("combobox").first().selectOption(product.id)
     await dialog.getByRole("spinbutton", { name: `Arrived ${product.name}` }).fill("1")
-    await dialog.getByRole("button", { name: /^preview$/i }).click()
-    await expect(dialog.getByRole("status")).toContainText(/partial offer/i, { timeout: 20_000 })
+    await expect(dialog.getByRole("status")).toContainText(/only gets? part of their order/i, { timeout: 20_000 })
     await dialog.getByRole("button", { name: /release & notify/i }).click()
     await confirmPopup(seller)
     await expect.poll(async () => (await db(`preorder_offers?order_id=eq.${pre.id}&status=eq.pending&select=id`)).length, { timeout: 20_000 }).toBe(1)
@@ -216,5 +215,51 @@ test("pre-order stock arrives: the oldest paid order gets a partial offer; the b
   } finally {
     await db(`preorder_offers?order_id=eq.${pre.id}&status=eq.pending`, { method: "PATCH", body: JSON.stringify({ status: "expired" }) }).catch(() => {})
     await tidy(...ids)
+  }
+})
+
+test("pre-order stock arrives into a pick-up session: the first in line get its seats, the rest choose a day", async ({ browser }) => {
+  const ok = await db("pickup_sessions?select=id&limit=1").then(() => true, () => false)
+  test.skip(!ok, "Run scripts/80_pickup_sessions.sql on the test database")
+  const product = (await db(`products?id=eq.${process.env.TEST_PRODUCT_ID}&select=id,name,seller_id,price`))[0]
+  const buyer = await browser.newPage()
+  await signIn(buyer, "BUYER")
+  const probe = await placeWalkInOrder(buyer)
+  const buyerId = (await order(probe)).buyer_id as string
+  await tidy(probe)
+
+  // Four paid pre-orders (one buyer, like a student ordering four sizes) and a session with 3 seats
+  const tomorrow = new Date(Date.now() + 8 * 3600_000 + 86_400_000).toISOString().slice(0, 10)
+  const [session] = await db("pickup_sessions", { method: "POST", body: JSON.stringify({ store_id: product.seller_id, day: tomorrow, starts: "06:00", ends: "06:30", location: `Test room ${runId()}`, capacity: 3 }) })
+  const ids: string[] = []
+  try {
+    for (let i = 0; i < 4; i++) {
+      const [pre] = await db("orders", { method: "POST", body: JSON.stringify({ buyer_id: buyerId, seller_id: product.seller_id, status: "paid", total: Number(product.price), amount_paid: Number(product.price), payment_method: "cash", is_preorder: true }) })
+      ids.push(pre.id)
+      await db("order_items", { method: "POST", body: JSON.stringify({ order_id: pre.id, product_id: product.id, seller_id: product.seller_id, product_name: product.name, quantity: 1, unit_price: product.price }) })
+    }
+
+    const seller = await browser.newPage()
+    await signIn(seller, "SELLER")
+    await seller.goto("/seller/orders")
+    await seller.getByRole("button", { name: /pre-order stock arrived/i }).click()
+    const dialog = seller.getByRole("dialog", { name: /pre-order stock arrived/i })
+    await dialog.getByRole("combobox").first().selectOption(product.id)
+    await dialog.getByRole("spinbutton", { name: `Arrived ${product.name}` }).fill("4")
+    await dialog.getByLabel(/pick-up session for the ready orders/i).selectOption(session.id)
+    // What will happen shows by itself; Release & notify can be pressed without a Preview step
+    await expect(dialog.getByRole("status")).toContainText(/becomes? ready for pick-up/i, { timeout: 20_000 })
+    await expect(dialog.getByRole("status")).toContainText(/first 3 in line are booked into/i)
+    await dialog.getByRole("button", { name: /release & notify/i }).click()
+    await confirmPopup(seller)
+
+    // Exactly the 3 seats are given, first in line first; the 4th chooses a day
+    await expect.poll(async () => (await db(`orders?pickup_session_id=eq.${session.id}&select=id`)).length, { timeout: 20_000 }).toBe(3)
+    const mine = await db(`orders?id=in.(${ids.join(",")})&select=id,status,pickup_session_id,created_at&order=created_at`)
+    expect(mine.every((o: { status: string }) => o.status === "ready_for_pickup")).toBe(true)
+    expect(mine.filter((o: { pickup_session_id: string | null }) => !o.pickup_session_id).length).toBeGreaterThanOrEqual(1)
+  } finally {
+    await tidy(...ids)
+    await db(`pickup_sessions?id=eq.${session.id}`, { method: "DELETE" }).catch(() => {})
   }
 })

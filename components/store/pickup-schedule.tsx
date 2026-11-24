@@ -44,6 +44,11 @@ export function WeeklyPattern({ storeId, defaultPlace, onCreated }: { storeId: s
   const [weeks, setWeeks] = useState("2")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // The form below the saved pattern is a draft until "Add to the weekly pattern": remember when the
+  // store changed it, so "Create sessions" can ask before leaving a chosen day out
+  const [edited, setEdited] = useState(false)
+  const [askDraft, setAskDraft] = useState(false)
+  const draft = <T,>(set: (v: T) => void) => (v: T) => { set(v); setEdited(true); setAskDraft(false) }
 
   const load = useCallback(async () => {
     const { data, error: err } = await createClient().from("pickup_weekly_pattern")
@@ -56,26 +61,33 @@ export function WeeklyPattern({ storeId, defaultPlace, onCreated }: { storeId: s
 
   if (rows === null) return null // scripts/97 not run yet
 
-  async function add() {
-    if (!days.length) { setError("Choose at least one day."); return }
-    if (!(ends > starts)) { setError("The time must end after it starts."); return }
+  /** Adds the form's days to the weekly pattern; true when it was saved */
+  async function add(): Promise<boolean> {
+    if (!days.length) { setError("Choose at least one day."); return false }
+    if (!(ends > starts)) { setError("The time must end after it starts."); return false }
     // Two times on the same day are fine (e.g. morning and afternoon), but they can't overlap
     const clash = (rows ?? []).find((p) => days.includes(p.weekday) && hm(p.starts) < ends && hm(p.ends) > starts)
     if (clash) {
       setError(`${DAYS[clash.weekday - 1]} already has ${show12(clash.starts)}–${show12(clash.ends)}. You can add another time on the same day, but the times can't overlap: start it at ${show12(clash.ends)} or later, or end it by ${show12(clash.starts)}.`)
-      return
+      return false
     }
     const cap = Number(capacity)
-    if (!Number.isInteger(cap) || cap < 1 || cap > 5000) { setError("How many people: 1 to 5000."); return }
-    if (!(await confirmUnusual(starts, ends, cap))) return
+    if (!Number.isInteger(cap) || cap < 1 || cap > 5000) { setError("How many people: 1 to 5000."); return false }
+    if (!(await confirmUnusual(starts, ends, cap))) return false
     setBusy(true); setError(null)
     const { error: err } = await createClient().from("pickup_weekly_pattern").insert(days.map((weekday) => ({
       store_id: storeId, weekday, starts, ends, capacity: cap, location: place.trim() || null,
     })))
     setBusy(false)
-    if (err) { setError(err.message.includes("duplicate") ? "One of these days already has a time starting then." : err.message); return }
-    load()
+    if (err) { setError(err.message.includes("duplicate") ? "One of these days already has a time starting then." : err.message); return false }
+    setEdited(false); setAskDraft(false)
+    await load()
+    return true
   }
+
+  // Chosen in the form but not in the saved pattern (same day and time)
+  const unsaved = days.filter((d) => !(rows ?? []).some((p) => p.weekday === d && hm(p.starts) === starts && hm(p.ends) === ends))
+  const draftText = `${[...unsaved].sort((a, b) => a - b).map((d) => DAYS[d - 1]).join(", ")} ${show12(starts)}–${show12(ends)}`
   const weekCount = Number(weeks) || 2
   const until = addDays(todayPH(), weekCount * 7 - 1)
 
@@ -84,7 +96,12 @@ export function WeeklyPattern({ storeId, defaultPlace, onCreated }: { storeId: s
     load()
   }
 
-  async function createSessions() {
+  async function createSessions(how: "ask" | "add" | "without" = "ask") {
+    // A day chosen in the form but never added would be left out: ask first
+    if (how === "ask" && edited && unsaved.length > 0) { setAskDraft(true); return }
+    setAskDraft(false)
+    if (how === "add" && !(await add())) return
+    if (how === "without") setEdited(false)
     setBusy(true); setError(null)
     const { data, error: err } = await createClient().rpc("apply_pickup_pattern", { p_store: storeId, p_weeks: Number(weeks) || 2 })
     setBusy(false)
@@ -137,7 +154,7 @@ export function WeeklyPattern({ storeId, defaultPlace, onCreated }: { storeId: s
           {DAYS.map((d, i) => {
             const on = days.includes(i + 1)
             return (
-              <button key={d} type="button" aria-pressed={on} onClick={() => setDays((x) => (on ? x.filter((y) => y !== i + 1) : [...x, i + 1]))}
+              <button key={d} type="button" aria-pressed={on} onClick={() => draft(setDays)(on ? days.filter((y) => y !== i + 1) : [...days, i + 1])}
                 className={on ? "rounded-full bg-primary px-3 py-2 text-xs sm:py-1 font-semibold text-primary-foreground" : "rounded-full border border-border px-3 py-2 text-xs sm:py-1 text-muted-foreground hover:bg-muted"}>
                 {d}
               </button>
@@ -146,17 +163,20 @@ export function WeeklyPattern({ storeId, defaultPlace, onCreated }: { storeId: s
         </div>
         {days.length > 0 && (
           <p className="text-[11px] text-muted-foreground">
-            Dates: {days.flatMap((d) => datesOf(d, weekCount)).sort((a, b) => a.getTime() - b.getTime()).map(showDate).join(", ")}
+            Once added, it covers: {days.flatMap((d) => datesOf(d, weekCount)).sort((a, b) => a.getTime() - b.getTime()).map(showDate).join(", ")}
             {" "}(the next {weekCount} week{weekCount === 1 ? "" : "s"})
           </p>
         )}
         <div className="grid gap-2 sm:grid-cols-4">
-          <label className="text-xs font-medium">From<Input type="time" value={starts} onChange={(e) => setStarts(e.target.value)} className="mt-1 h-9" /></label>
-          <label className="text-xs font-medium">Until<Input type="time" value={ends} onChange={(e) => setEnds(e.target.value)} className="mt-1 h-9" /></label>
-          <label className="text-xs font-medium">How many people<Input type="number" min={1} max={5000} inputMode="numeric" value={capacity} onChange={(e) => setCapacity(e.target.value)} className="mt-1 h-9" /></label>
-          <label className="text-xs font-medium">Place<Input value={place} onChange={(e) => setPlace(e.target.value)} maxLength={160} placeholder="e.g. Supply Office lobby" className="mt-1 h-9" /></label>
+          <label className="text-xs font-medium">From<Input type="time" value={starts} onChange={(e) => draft(setStarts)(e.target.value)} className="mt-1 h-9" /></label>
+          <label className="text-xs font-medium">Until<Input type="time" value={ends} onChange={(e) => draft(setEnds)(e.target.value)} className="mt-1 h-9" /></label>
+          <label className="text-xs font-medium">How many people<Input type="number" min={1} max={5000} inputMode="numeric" value={capacity} onChange={(e) => draft(setCapacity)(e.target.value)} className="mt-1 h-9" /></label>
+          <label className="text-xs font-medium">Place<Input value={place} onChange={(e) => draft(setPlace)(e.target.value)} maxLength={160} placeholder="e.g. Supply Office lobby" className="mt-1 h-9" /></label>
         </div>
-        <Button type="button" size="sm" variant="outline" className="gap-1" onClick={add} disabled={busy}><Plus className="size-3.5" />Add to the weekly pattern</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => void add()} disabled={busy}><Plus className="size-3.5" />Add to the weekly pattern</Button>
+          {edited && unsaved.length > 0 && <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400">Not added yet: {draftText}</span>}
+        </div>
       </div>
 
       {error && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}
@@ -167,10 +187,23 @@ export function WeeklyPattern({ storeId, defaultPlace, onCreated }: { storeId: s
           <select value={weeks} onChange={(e) => setWeeks(e.target.value)} aria-label="Weeks" className="h-8 rounded-md border border-input bg-background px-2 text-xs">
             {[1, 2, 3, 4, 6, 8].map((w) => <option key={w} value={w}>{w} week{w === 1 ? "" : "s"}</option>)}
           </select>
-          <Button type="button" size="sm" className="gap-1" onClick={createSessions} disabled={busy}>
+          <Button type="button" size="sm" className="gap-1" onClick={() => void createSessions()} disabled={busy}>
             {busy ? <Loader2 className="size-3.5 animate-spin" /> : <CalendarRange className="size-3.5" />}Create sessions
           </Button>
           <span className="text-xs text-muted-foreground">{showDate(todayPH())} – {showDate(until)}</span>
+          <p className="basis-full text-[11px] text-muted-foreground">Uses only the saved weekly pattern above. Dates that already have a session are skipped.</p>
+        </div>
+      )}
+
+      {askDraft && (
+        <div role="alertdialog" aria-label="Add the chosen day first?" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs dark:border-amber-500/40 dark:bg-amber-500/10">
+          <p className="text-sm font-semibold">Add {draftText} to the weekly pattern first?</p>
+          <p className="mt-1 text-muted-foreground">You chose it above but didn&apos;t tap &quot;Add to the weekly pattern&quot;. Create sessions only uses the saved pattern, so it would be left out.</p>
+          <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <Button type="button" size="sm" className="gap-1" onClick={() => void createSessions("add")} disabled={busy}><Plus className="size-3.5" />Add it, then create</Button>
+            <Button type="button" size="sm" variant="outline" onClick={() => void createSessions("without")} disabled={busy}>Create without it</Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setAskDraft(false)} disabled={busy}>Go back</Button>
+          </div>
         </div>
       )}
     </details>

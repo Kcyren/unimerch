@@ -11,7 +11,7 @@ import { toast } from "@/components/ui/toaster"
 import { createClient } from "@/lib/supabase/client"
 import { loadSessions, partOfDay, sessionText, sessionWhen, type PickupSession } from "@/lib/pickup-sessions"
 import { NewSessionForm } from "@/components/store/pickup-sessions"
-import { AUDIENCE, DownloadProductList, SizeLine, audienceCounts, templates, type Audience, type BuyerLine, type SizeRow } from "@/components/store/product-orders-tools"
+import { AUDIENCE, DownloadProductList, SizeLine, audienceCounts, audienceOrders, templates, whoText, type Audience, type BuyerLine, type SizeRow } from "@/components/store/product-orders-tools"
 import { cn } from "@/lib/utils"
 
 type Row = { product_id: string; product_name: string; ready_to_mark: number; open_buyers: number }
@@ -85,6 +85,7 @@ export function ProductOrders({ storeId, onDone }: { storeId: string; onDone: ()
     })
   }, [open, product, loadDetails])
   const counts = useMemo(() => audienceCounts(lines), [lines])
+  const orderCounts = useMemo(() => audienceOrders(lines), [lines])
   const tools = Array.isArray(sizes)
 
   const row = rows?.find((r) => r.product_id === product)
@@ -291,7 +292,7 @@ export function ProductOrders({ storeId, onDone }: { storeId: string; onDone: ()
                               onClick={() => setAudience(a)}
                               className={cn("min-h-9 rounded-full border px-3 py-1.5 text-xs font-semibold disabled:opacity-40",
                                 audience === a ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted")}>
-                              {AUDIENCE[a].label} ({counts[a]})
+                              {AUDIENCE[a].label} ({whoText(counts[a], orderCounts[a])})
                             </button>
                           ))}
                         </div>
@@ -316,7 +317,7 @@ export function ProductOrders({ storeId, onDone }: { storeId: string; onDone: ()
                     <div className="mt-1 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                       <span className="text-[11px] text-muted-foreground">
                         {message.trim().length}/300 · {tools
-                          ? <>Goes to <b>{counts[audience]} buyer{counts[audience] === 1 ? "" : "s"}</b>: {AUDIENCE[audience].hint}.</>
+                          ? <>Goes to <b>{whoText(counts[audience], orderCounts[audience])}</b>: {AUDIENCE[audience].hint}. A buyer with several orders gets it once.</>
                           : <>Goes to every buyer with an open order of this product.</>}
                         {" "}They get a notification and see it on their order page. It doesn&apos;t change anyone&apos;s pick-up time.
                       </span>

@@ -69,8 +69,9 @@ test("Orders by product: sizes, message one group with a ready-made reminder, do
 
     // Who gets it: the groups show how many buyers each
     const groups = dlg.getByRole("radiogroup", { name: /who gets the message/i })
-    await expect(groups.getByRole("radio", { name: /^ready for pick-up \(\d+\)/i })).toBeEnabled()
-    await expect(groups.getByRole("radio", { name: /^not paid yet \(\d+\)/i })).toBeEnabled()
+    // Buyers, and orders too when a buyer has several (one message per buyer)
+    await expect(groups.getByRole("radio", { name: /^ready for pick-up \(\d+ buyers?/i })).toBeEnabled()
+    await expect(groups.getByRole("radio", { name: /^not paid yet \(\d+ buyers?/i })).toBeEnabled()
 
     // "Remind who hasn't picked up": picks the group and fills in the message
     await sizes.getByRole("button", { name: /remind who hasn't picked up/i }).click()
