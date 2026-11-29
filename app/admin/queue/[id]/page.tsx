@@ -41,6 +41,9 @@ export default async function VerificationRequestPage({ params }: { params: Prom
   const others = duplicate?.accounts.filter((a) => a.userId !== request.user_id) ?? []
   const isOpen = ["pending", "under_review"].includes(request.status)
   const isStudent = request.claimed_affiliation === "student"
+  // Two different cases: an already verified person updating documents stays verified whatever the
+  // decision; someone not verified yet stays a guest until approved, and a resubmission comes back here
+  const alreadyVerified = !!applicant.is_identity_verified
   // A resubmission (scripts/49): what the reviewer asked to fix last time, and what's new
   const { data: previous } = request.previous_request
     ? await supabase.from("verification_requests").select("*").eq("id", request.previous_request).maybeSingle()
@@ -57,6 +60,22 @@ export default async function VerificationRequestPage({ params }: { params: Prom
         title={`Verification request — ${request.full_name}`}
         description={`Applying as ${AFFILIATION_LABELS[request.claimed_affiliation as Affiliation] ?? request.claimed_affiliation} · submitted ${formatDateTime(request.created_at)} · status: ${request.status.replace(/_/g, " ")}`}
       />
+
+      <div className={`mt-4 rounded-xl border p-3 text-sm ${alreadyVerified
+        ? "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200"
+        : "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"}`}>
+        {alreadyVerified ? (
+          <>
+            <p className="font-semibold">Already verified · this is a document update</p>
+            <p className="mt-0.5">They stay verified whatever you choose. <b>Approve</b> replaces their documents on file. <b>Ask to resubmit</b> or <b>Decline</b> keeps their current documents, and they stay verified.</p>
+          </>
+        ) : (
+          <>
+            <p className="font-semibold">Not verified yet</p>
+            <p className="mt-0.5">They stay a guest until you approve. <b>Ask to resubmit</b> sends it back with your reason: what they send next comes back to this queue as pending, and is not verified until you approve it.</p>
+          </>
+        )}
+      </div>
 
       {others.length > 0 && (
         <div className="mt-4 flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
@@ -138,7 +157,9 @@ export default async function VerificationRequestPage({ params }: { params: Prom
           <button name="decision" value="approved" className="h-9 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700">
             Approve
           </button>
-          <ConfirmSubmit name="decision" value="rejected" confirm={{ title: "Decline this verification?", message: "The user stays unverified and sees your reason.", confirmLabel: "Decline" }}
+          <ConfirmSubmit name="decision" value="rejected" confirm={alreadyVerified
+            ? { title: "Decline this update?", message: "They stay verified with their current documents, and see your reason.", confirmLabel: "Decline update" }
+            : { title: "Decline this verification?", message: "The user stays unverified and sees your reason.", confirmLabel: "Decline" }}
             className="h-9 rounded-lg bg-destructive px-4 text-sm font-semibold text-destructive-foreground hover:bg-destructive/90">
             Decline
           </ConfirmSubmit>

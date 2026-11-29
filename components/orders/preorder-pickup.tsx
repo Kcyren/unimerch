@@ -6,7 +6,7 @@ import { AlertTriangle, CalendarCheck, CalendarDays, Clock, Loader2, MapPin, Use
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { createClient } from "@/lib/supabase/client"
-import { fullyBusy, periodLabel, type BusyPeriod } from "@/lib/busy-periods"
+import { fullyBusy, periodLabel, timeLabel, type BusyPeriod } from "@/lib/busy-periods"
 import { peso } from "@/lib/order-status"
 import { loadSessions, sessionWhen, type PickupSession } from "@/lib/pickup-sessions"
 import { cn } from "@/lib/utils"
@@ -29,6 +29,7 @@ export function PreorderPickup({ order, storeId, children }: {
   const router = useRouter()
   const [date, setDate] = useState("")
   const [error, setError] = useState<string | null>(null)
+  const [pickDay, setPickDay] = useState("")
   const [pending, startTransition] = useTransition()
   const [busyDays, setBusyDays] = useState<BusyPeriod[]>([])
 
@@ -146,32 +147,61 @@ export function PreorderPickup({ order, storeId, children }: {
         ) : (
           <>
             <p className="flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-300"><CalendarDays className="size-4" />{changing ? "Choose another pick-up session" : `Your ${preorder ? "pre-order" : "order"} is ready. Choose a pick-up session`}</p>
-            <p className="mt-1 text-xs text-muted-foreground">Each session has a limited number of seats. Whoever lines up first in the session is served first.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Pick a day, then a time. Seats are limited: whoever lines up first in the session is served first.</p>
+            {error && <p role="alert" className="mt-2 rounded-lg bg-destructive/10 p-2 text-xs font-medium text-destructive">{error}</p>}
             {open.length === 0 || open.every((x) => x.seats_left === 0)
               ? <p role="status" className="mt-2 text-xs font-medium text-amber-800 dark:text-amber-300">No seats left in any session right now. Use Request reschedule above or chat with the shop.</p>
-              : (
-                <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-                  {open.map((x) => (
-                    <li key={x.id}>
-                      <button type="button" disabled={pending || x.seats_left === 0} onClick={() => book(x.id)}
-                        className={cn("w-full rounded-lg border p-3 text-left transition",
-                          x.seats_left === 0 ? "cursor-not-allowed border-border bg-muted/50 opacity-60" : "border-emerald-300 bg-card hover:bg-emerald-50 dark:border-emerald-500/30 dark:hover:bg-emerald-500/10")}>
-                        <span className="flex items-center gap-1.5 text-sm font-semibold"><Clock className="size-3.5 text-emerald-700 dark:text-emerald-400" />{sessionWhen(x)}</span>
-                        {x.location && <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground"><MapPin className="size-3" />{x.location}</span>}
-                        <span className={cn("mt-1 flex items-center gap-1.5 text-xs font-semibold", x.seats_left === 0 ? "text-destructive" : x.seats_left <= 10 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-400")}>
-                          <Users className="size-3" />{x.seats_left === 0 ? "Full — choose another" : `${x.seats_left} seat${x.seats_left === 1 ? "" : "s"} left`}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              : (() => {
+                  // Days first (a short row), then only the chosen day's times: no long list
+                  const days = [...new Set(open.map((x) => x.day))].sort()
+                  const hasSeats = (d: string) => open.some((x) => x.day === d && x.seats_left > 0)
+                  const current = pickDay && days.includes(pickDay) ? pickDay : days.find(hasSeats) ?? days[0]
+                  const times = open.filter((x) => x.day === current).sort((a, b) => a.starts.localeCompare(b.starts))
+                  const dayChip = (d: string) => {
+                    const dt = new Date(`${d}T00:00:00`)
+                    return { wd: dt.toLocaleDateString(undefined, { weekday: "short" }), md: dt.toLocaleDateString(undefined, { month: "short", day: "numeric" }) }
+                  }
+                  return (
+                    <>
+                      <div role="radiogroup" aria-label="Pick-up day" className="-mx-1 mt-3 flex gap-1.5 overflow-x-auto px-1 pb-1">
+                        {days.map((d) => {
+                          const on = d === current, c = dayChip(d), seats = hasSeats(d)
+                          return (
+                            <button key={d} type="button" role="radio" aria-checked={on} onClick={() => setPickDay(d)}
+                              className={cn("flex min-w-14 shrink-0 flex-col items-center rounded-lg border px-2.5 py-1.5 text-xs transition",
+                                on ? "border-emerald-600 bg-emerald-600 text-white" : seats ? "border-emerald-300 bg-card hover:bg-emerald-50 dark:border-emerald-500/30 dark:hover:bg-emerald-500/10" : "border-border bg-muted/50 text-muted-foreground line-through")}>
+                              <span className="font-semibold">{c.wd}</span><span>{c.md}</span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                      <ul className="mt-2 space-y-1.5" aria-label="Pick-up times">
+                        {times.map((x) => (
+                          <li key={x.id}>
+                            <button type="button" disabled={pending || x.seats_left === 0} onClick={() => book(x.id)}
+                              className={cn("flex w-full items-center gap-2 rounded-lg border px-3 py-2.5 text-left transition",
+                                x.seats_left === 0 ? "cursor-not-allowed border-border bg-muted/50 opacity-60" : "border-emerald-300 bg-card hover:bg-emerald-50 dark:border-emerald-500/30 dark:hover:bg-emerald-500/10")}>
+                              <Clock className="size-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+                              <span className="min-w-0 flex-1">
+                                <span className="block text-sm font-semibold">{timeLabel(x.starts)} – {timeLabel(x.ends)}</span>
+                                {x.location && <span className="flex items-center gap-1 truncate text-xs text-muted-foreground"><MapPin className="size-3 shrink-0" />{x.location}</span>}
+                              </span>
+                              <span className={cn("flex shrink-0 items-center gap-1 text-xs font-semibold", x.seats_left === 0 ? "text-destructive" : x.seats_left <= 10 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-400")}>
+                                <Users className="size-3" />{x.seats_left === 0 ? "Full" : `${x.seats_left} left`}
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )
+                })()}
             {changing && <Button size="sm" variant="ghost" className="mt-2" onClick={() => setChanging(false)}>Keep my session</Button>}
             {pending && <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground"><Loader2 className="size-3 animate-spin" />Booking…</p>}
           </>
         )}
         {balanceNote}
-        {error && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}
+        {mine && !changing && error && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}
       </div>
     )
   }

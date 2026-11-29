@@ -51,6 +51,8 @@ test("Create sessions asks before leaving out a day that was chosen but not adde
     const rows = await db(`pickup_weekly_pattern?store_id=eq.${store}&select=id`).catch(() => [])
     for (const r of rows as { id: string }[]) if (!before.includes(r.id)) await db(`pickup_weekly_pattern?id=eq.${r.id}`, { method: "DELETE" }).catch(() => {})
     if (mon) await db(`pickup_weekly_pattern?id=eq.${mon.id}`, { method: "DELETE" }).catch(() => {})
-    await db(`pickup_sessions?store_id=eq.${store}&created_at=gte.${start}&starts=eq.07:00:00`, { method: "DELETE" }).catch(() => {})
+    // Every 7:00–7:30 session (this test's hour), even from a run that stopped halfway: left over, they give
+    // buyers free seats and other tests expect none
+    await db(`pickup_sessions?store_id=eq.${store}&starts=eq.07:00:00&ends=eq.07:30:00`, { method: "DELETE" }).catch(() => {})
   }
 })

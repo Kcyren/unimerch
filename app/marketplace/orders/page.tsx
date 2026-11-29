@@ -42,7 +42,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     supabase.rpc("notify_rating_reminders").then(() => {}, () => {}), // scripts/83: "How was your …? Rate it"
   ])
   // Completed is the buyer's full purchase history, so load well past the usual page size
-  const allOrders = await getBuyerOrders(supabase, { limit: 500 })
+  const allOrders = await getBuyerOrders(supabase, { buyerId: user.id, limit: 500 })
 
   const countFor = (t: (typeof TABS)[number]) => allOrders.filter((o) => t.match(o)).length
   // No tab chosen: the first step that has something for the buyer to do (or their history)

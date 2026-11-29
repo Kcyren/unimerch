@@ -82,7 +82,7 @@ test("Notify splits the first buyers in line into a morning and an afternoon ses
     // One more seat in the afternoon → the buyer books it
     await db(`pickup_sessions?id=eq.${afternoon.id}`, { method: "PATCH", body: JSON.stringify({ capacity: 2 }) })
     await buyer.reload()
-    await buyer.getByRole("button", { name: /1 seat left/i }).click()
+    await buyer.getByRole("button", { name: /1 left/i }).click()
     await expect(buyer.getByText(/^Pick-up: /)).toBeVisible({ timeout: 20_000 })
     expect((await order(orders[2])).pickup_session_id).toBe(afternoon.id)
 

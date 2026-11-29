@@ -34,7 +34,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   if (!user) redirect("/auth/login")
 
   const [[order], { data: me }] = await Promise.all([
-    getBuyerOrders(supabase, { ids: [id], limit: 1 }),
+    getBuyerOrders(supabase, { buyerId: user.id, ids: [id], limit: 1 }),
     supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
   ])
   if (!order) notFound()

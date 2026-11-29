@@ -52,6 +52,12 @@ export default async function VerificationQueuePage({ searchParams }: { searchPa
   ])
   const requests = data ?? []
   const duplicateIds = new Set(duplicates.map((d) => d.idNumber))
+  // Already verified people sending newer documents stay verified; the rest aren't verified yet
+  const userIds = [...new Set(requests.map((r) => r.user_id as string))]
+  const { data: verifiedRows } = userIds.length
+    ? await supabase.from("profiles").select("id").in("id", userIds).eq("is_identity_verified", true)
+    : { data: [] as { id: string }[] }
+  const verifiedIds = new Set((verifiedRows ?? []).map((p) => p.id as string))
 
   return (
     <ManagementShell ctx={ctx}>
@@ -106,6 +112,9 @@ export default async function VerificationQueuePage({ searchParams }: { searchPa
               <p className="flex flex-wrap items-center gap-2 font-medium text-foreground">
                 {r.full_name}
                 <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize", STATUS_STYLES[r.status])}>{r.status.replace(/_/g, " ")}</span>
+                {verifiedIds.has(r.user_id)
+                  ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">Verified · document update</span>
+                  : <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">Not verified yet</span>}
                 {r.previous_request && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-800 dark:bg-sky-500/15 dark:text-sky-300">Resubmission</span>}
                 {duplicateIds.has(r.student_employee_id?.trim()) && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-semibold text-destructive">

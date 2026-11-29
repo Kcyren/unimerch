@@ -52,7 +52,11 @@ const ITEM_COLUMNS = "id, product_id, seller_id, product_name, product_image_url
 const BASE = `id, status, created_at, total, payment_method, reference_number, receipt_url`
 
 /** The signed-in buyer's orders (RLS limits rows to their own), newest first. */
-export async function getBuyerOrders(supabase: Supabase, opts: { ids?: string[]; limit?: number } = {}): Promise<BuyerOrder[]> {
+/**
+ * The signed-in buyer's own orders. `buyerId` is required: store staff can read their store's orders,
+ * so without it a staff member's buyer pages would also list (and open) other buyers' orders.
+ */
+export async function getBuyerOrders(supabase: Supabase, opts: { buyerId: string; ids?: string[]; limit?: number }): Promise<BuyerOrder[]> {
   const run = (extended: boolean) => {
     let q = supabase
       .from("orders")
@@ -61,6 +65,7 @@ export async function getBuyerOrders(supabase: Supabase, opts: { ids?: string[];
           ? `${BASE}, seller_id, pickup_location, pickup_notes, order_items(${ITEM_COLUMNS}, original_price, products(badge, price))`
           : `${BASE}, order_items(${ITEM_COLUMNS}, products(badge, price))`,
       )
+      .eq("buyer_id", opts.buyerId)
       .order("created_at", { ascending: false })
       .limit(opts.limit ?? 50)
     if (opts.ids?.length) q = q.in("id", opts.ids)

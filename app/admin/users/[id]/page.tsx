@@ -142,6 +142,23 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
                   )}
                 </div>
               )}
+              {!user.is_identity_verified && (requests.data ?? [])[0] && (() => {
+                const latest = (requests.data ?? [])[0]
+                const waiting = ["pending", "under_review"].includes(latest.status)
+                return (
+                  <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs dark:border-amber-700 dark:bg-amber-950/30">
+                    <p className="font-semibold text-foreground">Not verified yet · latest request: <span className="capitalize">{latest.status.replace(/_/g, " ")}</span></p>
+                    <p className="mt-1 text-muted-foreground">
+                      {waiting
+                        ? "To ask for a new I.D. or COR, open the request and choose Ask to resubmit. They stay a guest; what they send next comes back to the queue and is only verified when you approve it."
+                        : latest.status === "needs_resubmission"
+                          ? "You asked them to resubmit. They stay a guest until they send new documents and you approve them."
+                          : "They stay a guest. A new request from them will appear in the Verification Queue."}
+                    </p>
+                    <Link href={`/admin/queue/${latest.id}`} className="mt-1 inline-block font-medium text-primary hover:underline">Open the request</Link>
+                  </div>
+                )
+              })()}
               {user.is_identity_verified && !docAsk.error && (
                 <div id="ask-documents" className="border-t border-border pt-4">
                   <p className="text-sm font-semibold text-foreground">Ask for newer documents</p>

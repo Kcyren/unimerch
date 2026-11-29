@@ -19,7 +19,7 @@ export default async function OrderSuccessPage({ searchParams }: { searchParams:
   if (!user) redirect("/auth/login")
 
   const ids = (raw ?? "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 20)
-  const orders = ids.length ? await getBuyerOrders(supabase, { ids }) : await getBuyerOrders(supabase, { limit: 1 })
+  const orders = ids.length ? await getBuyerOrders(supabase, { buyerId: user.id, ids }) : await getBuyerOrders(supabase, { buyerId: user.id, limit: 1 })
   const grandTotal = orders.reduce((sum, o) => sum + o.total, 0)
 
   return (
