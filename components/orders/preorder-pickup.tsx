@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
-import { AlertTriangle, CalendarCheck, CalendarDays, Clock, Loader2, MapPin, Users } from "lucide-react"
+import { AlertTriangle, CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, Clock, Loader2, MapPin, Users } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { createClient } from "@/lib/supabase/client"
@@ -152,29 +152,46 @@ export function PreorderPickup({ order, storeId, children }: {
             {open.length === 0 || open.every((x) => x.seats_left === 0)
               ? <p role="status" className="mt-2 text-xs font-medium text-amber-800 dark:text-amber-300">No seats left in any session right now. Use Request reschedule above or chat with the shop.</p>
               : (() => {
-                  // Days first (a short row), then only the chosen day's times: no long list
+                  // One week at a time (‹ › to move), then only the chosen day's times: short even with many sessions
                   const days = [...new Set(open.map((x) => x.day))].sort()
                   const hasSeats = (d: string) => open.some((x) => x.day === d && x.seats_left > 0)
                   const current = pickDay && days.includes(pickDay) ? pickDay : days.find(hasSeats) ?? days[0]
                   const times = open.filter((x) => x.day === current).sort((a, b) => a.starts.localeCompare(b.starts))
-                  const dayChip = (d: string) => {
-                    const dt = new Date(`${d}T00:00:00`)
-                    return { wd: dt.toLocaleDateString(undefined, { weekday: "short" }), md: dt.toLocaleDateString(undefined, { month: "short", day: "numeric" }) }
-                  }
+                  const utc = (d: string) => new Date(`${d}T00:00:00Z`)
+                  const addDays = (d: string, n: number) => new Date(utc(d).getTime() + n * 86_400_000).toISOString().slice(0, 10)
+                  const monday = (d: string) => addDays(d, -((utc(d).getUTCDay() + 6) % 7))
+                  const weeks = [...new Set(days.map(monday))]
+                  const week = monday(current)
+                  const wi = weeks.indexOf(week)
+                  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(week, i))
+                  const fmt = (d: string, o: Intl.DateTimeFormatOptions) => utc(d).toLocaleDateString(undefined, { ...o, timeZone: "UTC" })
+                  const goWeek = (to: string) => setPickDay(days.find((d) => monday(d) === to && hasSeats(d)) ?? days.find((d) => monday(d) === to) ?? current)
+                  const openDays = weekDays.filter(hasSeats).length
                   return (
                     <>
-                      <div role="radiogroup" aria-label="Pick-up day" className="-mx-1 mt-3 flex gap-1.5 overflow-x-auto px-1 pb-1">
-                        {days.map((d) => {
-                          const on = d === current, c = dayChip(d), seats = hasSeats(d)
+                      <div className="mt-3 flex items-center justify-between gap-2">
+                        <Button type="button" size="icon" variant="outline" className="size-8" disabled={wi <= 0} onClick={() => goWeek(weeks[wi - 1])} aria-label="Earlier week"><ChevronLeft className="size-4" /></Button>
+                        <p className="text-center text-xs">
+                          <span className="font-semibold">{fmt(week, { month: "short", day: "numeric" })} – {fmt(addDays(week, 6), { month: "short", day: "numeric" })}</span>
+                          <span className="block text-muted-foreground">{openDays} day{openDays === 1 ? "" : "s"} with seats this week{weeks.length > 1 ? ` · week ${wi + 1} of ${weeks.length}` : ""}</span>
+                        </p>
+                        <Button type="button" size="icon" variant="outline" className="size-8" disabled={wi >= weeks.length - 1} onClick={() => goWeek(weeks[wi + 1])} aria-label="Later week"><ChevronRight className="size-4" /></Button>
+                      </div>
+                      <div role="radiogroup" aria-label="Pick-up day" className="mt-2 grid grid-cols-7 gap-1">
+                        {weekDays.map((d) => {
+                          const has = days.includes(d), on = d === current, seats = hasSeats(d)
+                          const label = <><span className="font-semibold">{fmt(d, { weekday: "short" })}</span><span>{fmt(d, { day: "numeric" })}</span></>
+                          if (!has) return <span key={d} aria-hidden className="flex flex-col items-center rounded-lg px-1 py-1.5 text-xs text-muted-foreground/50">{label}</span>
                           return (
-                            <button key={d} type="button" role="radio" aria-checked={on} onClick={() => setPickDay(d)}
-                              className={cn("flex min-w-14 shrink-0 flex-col items-center rounded-lg border px-2.5 py-1.5 text-xs transition",
+                            <button key={d} type="button" role="radio" aria-checked={on} aria-label={`${fmt(d, { weekday: "long", month: "long", day: "numeric" })}${seats ? "" : ", full"}`} onClick={() => setPickDay(d)}
+                              className={cn("flex flex-col items-center rounded-lg border px-1 py-1.5 text-xs transition",
                                 on ? "border-emerald-600 bg-emerald-600 text-white" : seats ? "border-emerald-300 bg-card hover:bg-emerald-50 dark:border-emerald-500/30 dark:hover:bg-emerald-500/10" : "border-border bg-muted/50 text-muted-foreground line-through")}>
-                              <span className="font-semibold">{c.wd}</span><span>{c.md}</span>
+                              {label}
                             </button>
                           )
                         })}
                       </div>
+                      <p className="mt-2 text-xs font-medium text-foreground">{fmt(current, { weekday: "long", month: "long", day: "numeric" })}</p>
                       <ul className="mt-2 space-y-1.5" aria-label="Pick-up times">
                         {times.map((x) => (
                           <li key={x.id}>
