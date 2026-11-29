@@ -207,7 +207,9 @@ with checks(script, what, applied) as (values
      and coalesce(pg_get_functiondef(to_regprocedure('public.delete_store_product(uuid,uuid)')) like '%store_royalty_eligible%', false)),
   ('104_product_orders_tools.sql', 'Orders by product: message one group of buyers, the line per size, the buyer list',
      to_regprocedure('public.message_product_buyers(uuid,text,text)') is not null
-     and to_regprocedure('public.product_order_sizes(uuid)') is not null and to_regprocedure('public.product_buyer_list(uuid)') is not null)
+     and to_regprocedure('public.product_order_sizes(uuid)') is not null and to_regprocedure('public.product_buyer_list(uuid)') is not null),
+  ('105_pasalo_friend.sql', 'Pasalo: confirm the student before the request, the PIN for the friend, and pick-up notices for the friend',
+     to_regprocedure('public.pasalo_student_preview(text)') is not null and to_regprocedure('public.tell_pasalo_pickup_change()') is not null)
 )
 select script,
        case when applied then 'ok' else 'MISSING' end as status,

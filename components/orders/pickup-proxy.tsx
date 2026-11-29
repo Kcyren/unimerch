@@ -10,6 +10,7 @@ import { InfoTip } from "@/components/ui/info-tip"
 import { createClient } from "@/lib/supabase/client"
 import { confirmAction } from "@/components/ui/confirm"
 import { cn } from "@/lib/utils"
+import { getCollege } from "@/lib/campus-catalog"
 
 type Proxy = { kind: "student" | "guest"; full_name: string; id_number: string; relation: string | null; status: string }
 const STATUS: Record<string, string> = {
@@ -38,6 +39,8 @@ export function PickupProxy({ orderId, code }: { orderId: string; code: string }
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
+  // Verified student: who that I.D. number belongs to, partly hidden, confirmed before the request (scripts/105)
+  const [confirmWho, setConfirmWho] = useState<{ name: string; college: string | null } | null>(null)
 
   const fetchProxy = () => createClient().from("pickup_proxies")
     .select("kind, full_name, id_number, relation, status").eq("order_id", orderId).maybeSingle()
@@ -62,12 +65,30 @@ export function PickupProxy({ orderId, code }: { orderId: string; code: string }
 
   function save() {
     setError(null)
+    if (kind === "student" && !confirmWho) {
+      startTransition(async () => {
+        const { data, error: err } = await createClient().rpc("pasalo_student_preview", { p_id_number: idNumber.trim() })
+        // Before scripts/105 there is no preview: send as before
+        if (err && /pasalo_student_preview|PGRST202/.test(`${err.message} ${err.code ?? ""}`)) { send(); return }
+        if (err) { setError(err.message); return }
+        const who = (data as { masked_name: string; college: string | null }[] | null)?.[0]
+        if (!who) { setError("No verified UniMerch account has that I.D. number. Check the number, or add them as a guest."); return }
+        const c = getCollege(who.college)
+        setConfirmWho({ name: who.masked_name, college: c ? c.abbr || c.name : who.college })
+      })
+      return
+    }
+    send()
+  }
+
+  function send() {
+    setError(null)
     startTransition(async () => {
       const { data, error: err } = await createClient().rpc("set_pickup_proxy", {
         p_order: orderId, p_kind: kind, p_id_number: idNumber.trim(), p_full_name: kind === "guest" ? name.trim() : null, p_relation: relation.trim() || null,
       })
       if (err) { setError(err.message); return }
-      setPin(String(data)); setShowPin(true); setPinMissing(false); setEditing(false)
+      setPin(String(data)); setShowPin(true); setPinMissing(false); setEditing(false); setConfirmWho(null)
       const { data: p } = await fetchProxy()
       setProxy((p as Proxy | null) ?? null)
       router.refresh() // a changed person gets a new QR
@@ -134,7 +155,7 @@ export function PickupProxy({ orderId, code }: { orderId: string; code: string }
                     </div>
                   )}
                   <p className="mt-1.5 text-[11px] text-muted-foreground">
-                    {proxy.kind === "student" ? "Once they accept, the QR shows in their account." : "Also send them your pick-up QR (Save image)."}
+                    {proxy.kind === "student" ? "Once they accept, the QR and this PIN show in their account (Pasalo for friends), and they get the pick-up notices. No need to send them." : "Also send them your pick-up QR (Save image)."}
                   </p>
                 </div>
               )}
@@ -152,25 +173,36 @@ export function PickupProxy({ orderId, code }: { orderId: string; code: string }
             <div className="space-y-2">
               <div className="flex gap-1.5" role="radiogroup" aria-label="Who">
                 {(["student", "guest"] as const).map((k) => (
-                  <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)}
+                  <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => { setKind(k); setConfirmWho(null) }}
                     className={cn("rounded-full border px-3 py-1 text-xs font-semibold", kind === k ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted")}>
                     {k === "student" ? "Verified student" : "Guest (no account)"}
                   </button>
                 ))}
               </div>
               <p className="text-xs text-muted-foreground">
-                {kind === "student" ? "Their UniMerch account must be verified. They accept, then get the QR." : "Type their name exactly as on their I.D. The store will check it."}
+                {kind === "student" ? "Type their student I.D. number. You'll see whose account it is before the request is sent. They accept, then get the QR and the PIN." : "Type their first and last name as on their I.D. A middle name or initial is optional. The I.D. number must match their I.D. exactly: the store checks both."}
               </p>
               {kind === "guest" && <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name (first and last)" aria-label="Full name" maxLength={120} className="h-9 text-sm" />}
-              <Input value={idNumber} onChange={(e) => setIdNumber(e.target.value)} placeholder={kind === "student" ? "Their student I.D. number" : "I.D. number (school or government I.D.)"} aria-label="I.D. number" maxLength={40} className="h-9 text-sm" />
+              <Input value={idNumber} onChange={(e) => { setIdNumber(e.target.value); setConfirmWho(null) }} placeholder={kind === "student" ? "Their student I.D. number" : "I.D. number (school or government I.D.)"} aria-label="I.D. number" maxLength={40} className="h-9 text-sm" />
               <Input value={relation} onChange={(e) => setRelation(e.target.value)} placeholder="Relation (optional, e.g. classmate, sister)" aria-label="Relation" maxLength={60} className="h-9 text-sm" />
               {live && <p className="text-xs text-muted-foreground">Naming someone new makes a new PIN and a new QR.</p>}
-              <div className="flex gap-2">
-                <Button type="button" size="sm" onClick={save} disabled={pending || idNumber.trim().length < 3 || (kind === "guest" && name.trim().length < 5)} className="gap-1">
-                  {pending && <Loader2 className="size-3 animate-spin" />}Save and get PIN
-                </Button>
-                {editing && <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>}
-              </div>
+              {confirmWho ? (
+                <div role="alertdialog" aria-label="Is this the right person?" className="rounded-lg border border-sky-300 bg-sky-50 p-3 dark:border-sky-500/40 dark:bg-sky-500/10">
+                  <p className="text-sm font-semibold">Send the pasalo request to {confirmWho.name}{confirmWho.college ? ` · ${confirmWho.college}` : ""}?</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">Part of the name is hidden. If this isn&apos;t your friend, check the I.D. number.</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Button type="button" size="sm" onClick={send} disabled={pending} className="gap-1">{pending && <Loader2 className="size-3 animate-spin" />}Yes, that&apos;s them</Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => setConfirmWho(null)} disabled={pending}>No, check the number</Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <Button type="button" size="sm" onClick={save} disabled={pending || idNumber.trim().length < 3 || (kind === "guest" && name.trim().length < 5)} className="gap-1">
+                    {pending && <Loader2 className="size-3 animate-spin" />}{kind === "student" ? "Next" : "Save and get PIN"}
+                  </Button>
+                  {editing && <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>}
+                </div>
+              )}
             </div>
           )}
           {error && <p role="alert" className="text-xs text-destructive">{error}</p>}

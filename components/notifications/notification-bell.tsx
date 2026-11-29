@@ -35,6 +35,13 @@ export function NotificationBell({ tone = "light", showAll = true }: { tone?: "l
   const [loading, setLoading] = useState(false)
   const [unavailable, setUnavailable] = useState(false)
   const boxRef = useRef<HTMLDivElement>(null)
+  // Phones: the bell isn't at the screen edge, so a panel lined up with it ran off the left side.
+  // There it spans the screen just under the bell (the header heights differ, so it is measured).
+  const [phoneTop, setPhoneTop] = useState<number | null>(null)
+  const place = () => {
+    const r = boxRef.current?.getBoundingClientRect()
+    setPhoneTop(r && window.innerWidth < 640 ? Math.round(r.bottom) : null)
+  }
 
   const load = useCallback(async () => {
     const userId = await currentUserId()
@@ -96,7 +103,7 @@ export function NotificationBell({ tone = "light", showAll = true }: { tone?: "l
     <div ref={boxRef} className="relative">
       <button
         type="button"
-        onClick={() => { setOpen((o) => !o); if (!open) load() }}
+        onClick={() => { if (!open) { place(); load() } setOpen((o) => !o) }}
         aria-label={unread ? `Notifications, ${unread > 9 ? "9+" : unread} unread` : "Notifications"}
         aria-expanded={open}
         className={cn(
@@ -114,6 +121,7 @@ export function NotificationBell({ tone = "light", showAll = true }: { tone?: "l
 
       {open && (
         <div role="dialog" aria-label="Notifications"
+          style={phoneTop != null ? { position: "fixed", top: phoneTop, left: 8, right: 8, width: "auto", maxWidth: "none" } : undefined}
           className="absolute right-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-border bg-card text-foreground shadow-xl">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <p className="text-sm font-semibold">Notifications</p>
