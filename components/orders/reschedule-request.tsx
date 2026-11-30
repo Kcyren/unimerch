@@ -9,6 +9,7 @@ import { Dialog } from "@/components/ui/dialog"
 import { InfoTip } from "@/components/ui/info-tip"
 import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
+import { SessionPicker } from "@/components/orders/session-picker"
 import { loadSessions, sessionText, type PickupSession } from "@/lib/pickup-sessions"
 
 type Req = { id: string; requested_date: string; status: "pending" | "approved" | "declined"; seller_note: string | null; created_at: string }
@@ -95,7 +96,7 @@ export function RescheduleRequest({ orderId, storeId, userId, canAsk }: { orderI
       </Button>
       <InfoTip text={RESCHEDULE_HELP} label="What is Request reschedule?" className="absolute right-1 top-1/2 -translate-y-1/2" />
 
-      <Dialog open={open} onClose={() => setOpen(false)} title="Request reschedule" description={RESCHEDULE_HELP} size="sm"
+      <Dialog open={open} onClose={() => setOpen(false)} title="Request reschedule" description={RESCHEDULE_HELP} size={useSessions ? "md" : "sm"}
         footer={canSend ? (
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Close</Button>
@@ -125,12 +126,13 @@ export function RescheduleRequest({ orderId, storeId, userId, canAsk }: { orderI
                 <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Or type your reason" aria-label="Reason" maxLength={500} className="mt-2 h-9 text-sm" />
               </div>
               {useSessions ? (
-                <label className="block text-xs font-medium">New pick-up session
-                  <select value={sessionId} onChange={(e) => setSessionId(e.target.value)} className="mt-1 block h-9 w-full rounded-md border border-input bg-background px-2 text-sm">
-                    <option value="">Choose…</option>
-                    {sessions!.map((x) => <option key={x.id} value={x.id} disabled={x.seats_left === 0}>{sessionText(x)} · {x.seats_left ? `${x.seats_left} seats left` : "Full"}</option>)}
-                  </select>
-                </label>
+                <div role="group" aria-label="New pick-up session">
+                  <p className="mb-1.5 text-xs font-medium">New pick-up session</p>
+                  {sessions!.every((x) => x.seats_left === 0)
+                    ? <p role="status" className="text-xs text-amber-800 dark:text-amber-300">No seats left in any session right now. Message the shop.</p>
+                    : <SessionPicker sessions={sessions!} selectedId={sessionId} onSelect={setSessionId} disabled={pending} />}
+                  {sessionId && (() => { const x = sessions!.find((y) => y.id === sessionId); return x ? <p className="mt-2 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">Chosen: <b>{sessionText(x)}</b></p> : null })()}
+                </div>
               ) : (
                 <label className="block text-xs font-medium">New pick-up day
                   <Input type="date" min={today} max={addDays(today, 14)} value={date} onChange={(e) => setDate(e.target.value)} className="mt-1 h-9 w-44 text-sm" />

@@ -2,14 +2,14 @@
 
 import { useEffect, useState, useTransition, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
-import { AlertTriangle, CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, Clock, Loader2, MapPin, Users } from "lucide-react"
+import { AlertTriangle, CalendarCheck, CalendarDays, Loader2, MapPin } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { createClient } from "@/lib/supabase/client"
-import { fullyBusy, periodLabel, timeLabel, type BusyPeriod } from "@/lib/busy-periods"
+import { fullyBusy, periodLabel, type BusyPeriod } from "@/lib/busy-periods"
 import { peso } from "@/lib/order-status"
 import { loadSessions, sessionWhen, type PickupSession } from "@/lib/pickup-sessions"
-import { cn } from "@/lib/utils"
+import { SessionPicker } from "@/components/orders/session-picker"
 
 /** Today / a deadline's day as YYYY-MM-DD in Philippine time */
 const manilaDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })
@@ -29,7 +29,6 @@ export function PreorderPickup({ order, storeId, children }: {
   const router = useRouter()
   const [date, setDate] = useState("")
   const [error, setError] = useState<string | null>(null)
-  const [pickDay, setPickDay] = useState("")
   const [pending, startTransition] = useTransition()
   const [busyDays, setBusyDays] = useState<BusyPeriod[]>([])
 
@@ -151,68 +150,7 @@ export function PreorderPickup({ order, storeId, children }: {
             {error && <p role="alert" className="mt-2 rounded-lg bg-destructive/10 p-2 text-xs font-medium text-destructive">{error}</p>}
             {open.length === 0 || open.every((x) => x.seats_left === 0)
               ? <p role="status" className="mt-2 text-xs font-medium text-amber-800 dark:text-amber-300">No seats left in any session right now. Use Request reschedule above or chat with the shop.</p>
-              : (() => {
-                  // One week at a time (‹ › to move), then only the chosen day's times: short even with many sessions
-                  const days = [...new Set(open.map((x) => x.day))].sort()
-                  const hasSeats = (d: string) => open.some((x) => x.day === d && x.seats_left > 0)
-                  const current = pickDay && days.includes(pickDay) ? pickDay : days.find(hasSeats) ?? days[0]
-                  const times = open.filter((x) => x.day === current).sort((a, b) => a.starts.localeCompare(b.starts))
-                  const utc = (d: string) => new Date(`${d}T00:00:00Z`)
-                  const addDays = (d: string, n: number) => new Date(utc(d).getTime() + n * 86_400_000).toISOString().slice(0, 10)
-                  const monday = (d: string) => addDays(d, -((utc(d).getUTCDay() + 6) % 7))
-                  const weeks = [...new Set(days.map(monday))]
-                  const week = monday(current)
-                  const wi = weeks.indexOf(week)
-                  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(week, i))
-                  const fmt = (d: string, o: Intl.DateTimeFormatOptions) => utc(d).toLocaleDateString(undefined, { ...o, timeZone: "UTC" })
-                  const goWeek = (to: string) => setPickDay(days.find((d) => monday(d) === to && hasSeats(d)) ?? days.find((d) => monday(d) === to) ?? current)
-                  const openDays = weekDays.filter(hasSeats).length
-                  return (
-                    <>
-                      <div className="mt-3 flex items-center justify-between gap-2">
-                        <Button type="button" size="icon" variant="outline" className="size-8" disabled={wi <= 0} onClick={() => goWeek(weeks[wi - 1])} aria-label="Earlier week"><ChevronLeft className="size-4" /></Button>
-                        <p className="text-center text-xs">
-                          <span className="font-semibold">{fmt(week, { month: "short", day: "numeric" })} – {fmt(addDays(week, 6), { month: "short", day: "numeric" })}</span>
-                          <span className="block text-muted-foreground">{openDays} day{openDays === 1 ? "" : "s"} with seats this week{weeks.length > 1 ? ` · week ${wi + 1} of ${weeks.length}` : ""}</span>
-                        </p>
-                        <Button type="button" size="icon" variant="outline" className="size-8" disabled={wi >= weeks.length - 1} onClick={() => goWeek(weeks[wi + 1])} aria-label="Later week"><ChevronRight className="size-4" /></Button>
-                      </div>
-                      <div role="radiogroup" aria-label="Pick-up day" className="mt-2 grid grid-cols-7 gap-1">
-                        {weekDays.map((d) => {
-                          const has = days.includes(d), on = d === current, seats = hasSeats(d)
-                          const label = <><span className="font-semibold">{fmt(d, { weekday: "short" })}</span><span>{fmt(d, { day: "numeric" })}</span></>
-                          if (!has) return <span key={d} aria-hidden className="flex flex-col items-center rounded-lg px-1 py-1.5 text-xs text-muted-foreground/50">{label}</span>
-                          return (
-                            <button key={d} type="button" role="radio" aria-checked={on} aria-label={`${fmt(d, { weekday: "long", month: "long", day: "numeric" })}${seats ? "" : ", full"}`} onClick={() => setPickDay(d)}
-                              className={cn("flex flex-col items-center rounded-lg border px-1 py-1.5 text-xs transition",
-                                on ? "border-emerald-600 bg-emerald-600 text-white" : seats ? "border-emerald-300 bg-card hover:bg-emerald-50 dark:border-emerald-500/30 dark:hover:bg-emerald-500/10" : "border-border bg-muted/50 text-muted-foreground line-through")}>
-                              {label}
-                            </button>
-                          )
-                        })}
-                      </div>
-                      <p className="mt-2 text-xs font-medium text-foreground">{fmt(current, { weekday: "long", month: "long", day: "numeric" })}</p>
-                      <ul className="mt-2 space-y-1.5" aria-label="Pick-up times">
-                        {times.map((x) => (
-                          <li key={x.id}>
-                            <button type="button" disabled={pending || x.seats_left === 0} onClick={() => book(x.id)}
-                              className={cn("flex w-full items-center gap-2 rounded-lg border px-3 py-2.5 text-left transition",
-                                x.seats_left === 0 ? "cursor-not-allowed border-border bg-muted/50 opacity-60" : "border-emerald-300 bg-card hover:bg-emerald-50 dark:border-emerald-500/30 dark:hover:bg-emerald-500/10")}>
-                              <Clock className="size-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
-                              <span className="min-w-0 flex-1">
-                                <span className="block text-sm font-semibold">{timeLabel(x.starts)} – {timeLabel(x.ends)}</span>
-                                {x.location && <span className="flex items-center gap-1 truncate text-xs text-muted-foreground"><MapPin className="size-3 shrink-0" />{x.location}</span>}
-                              </span>
-                              <span className={cn("flex shrink-0 items-center gap-1 text-xs font-semibold", x.seats_left === 0 ? "text-destructive" : x.seats_left <= 10 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-400")}>
-                                <Users className="size-3" />{x.seats_left === 0 ? "Full" : `${x.seats_left} left`}
-                              </span>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </>
-                  )
-                })()}
+              : <div className="mt-3"><SessionPicker sessions={open} onSelect={book} disabled={pending} /></div>}
             {changing && <Button size="sm" variant="ghost" className="mt-2" onClick={() => setChanging(false)}>Keep my session</Button>}
             {pending && <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground"><Loader2 className="size-3 animate-spin" />Booking…</p>}
           </>

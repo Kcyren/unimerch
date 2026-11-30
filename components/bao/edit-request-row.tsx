@@ -16,8 +16,19 @@ export type EditRequestView = {
   createdAt: string
   /** What changes: field label, current value → requested value */
   diff: { label: string; before: string; after: string }[]
-  /** Variant changes, already described ("Added XL", "Removed S / Red", "M: ₱250 → ₱280") */
-  variantNotes: string[]
+  /** Variant changes, grouped: new, renamed, price, SKU, removed */
+  variantGroups: VariantGroup[]
+}
+
+export type VariantGroup = { kind: "add" | "rename" | "price" | "sku" | "remove" | "other"; label: string; note?: string; items: string[] }
+
+const TONE: Record<VariantGroup["kind"], string> = {
+  add: "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200",
+  rename: "border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200",
+  price: "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200",
+  sku: "border-border bg-muted/60 text-foreground",
+  remove: "border-destructive/30 bg-destructive/5 text-destructive line-through decoration-destructive/40",
+  other: "border-border bg-muted/60 text-foreground",
 }
 
 /** One live-product edit request on BAO's Product Approvals page: reason, field-by-field changes, approve / decline. */
@@ -57,7 +68,7 @@ export function EditRequestRow({ request }: { request: EditRequestView }) {
         </div>
       </div>
 
-      {(request.diff.length > 0 || request.variantNotes.length > 0) && (
+      {(request.diff.length > 0 || request.variantGroups.length > 0) && (
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="text-left text-muted-foreground">
@@ -71,10 +82,21 @@ export function EditRequestRow({ request }: { request: EditRequestView }) {
                   <td className="py-1.5 font-semibold text-foreground">{d.after || "—"}</td>
                 </tr>
               ))}
-              {request.variantNotes.length > 0 && (
+              {request.variantGroups.length > 0 && (
                 <tr className="border-t border-border align-top">
                   <td className="py-1.5 pr-3 font-medium">Variants</td>
-                  <td colSpan={2} className="py-1.5"><ul className="list-disc space-y-0.5 pl-4">{request.variantNotes.map((n) => <li key={n}>{n}</li>)}</ul></td>
+                  <td colSpan={2} className="py-1.5">
+                    <div className="space-y-2">
+                      {request.variantGroups.map((g) => (
+                        <div key={g.kind}>
+                          <p className="font-semibold">{g.label}{g.note && <span className="font-normal text-muted-foreground"> · {g.note}</span>}</p>
+                          <ul className="mt-1 flex flex-wrap gap-1.5">
+                            {g.items.map((n) => <li key={n} className={`rounded-md border px-2 py-0.5 ${TONE[g.kind]}`}>{n}</li>)}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  </td>
                 </tr>
               )}
             </tbody>

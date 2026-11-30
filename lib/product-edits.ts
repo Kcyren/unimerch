@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
-import type { EditRequestView } from "@/components/bao/edit-request-row"
+import type { EditRequestView, VariantGroup } from "@/components/bao/edit-request-row"
 import { storeNames } from "@/lib/analytics"
 
 const FIELD_LABELS: Record<string, string> = {
@@ -38,27 +38,44 @@ export async function loadEditRequestsForBao(supabase: SupabaseClient): Promise<
     const p = productById.get(r.product_id as string) ?? {}
     const changes = (r.changes ?? {}) as Record<string, unknown>
     const diff = Object.entries(changes).map(([f, after]) => ({ label: FIELD_LABELS[f] ?? f, before: show(f, p[f]), after: show(f, after) }))
-    const variantNotes: string[] = []
+    let variantGroups: VariantGroup[] = []
     if (Array.isArray(r.variants)) {
       const current = (variants ?? []).filter((v) => v.product_id === r.product_id)
       const byId = new Map(current.map((v) => [v.id as string, v]))
       const next = r.variants as VariantPayload[]
       const kept = new Set(next.map((v) => v.id).filter(Boolean))
+      // New options grouped by the first part of the name and price: "Black: S, M, L · ₱220"
+      const added = new Map<string, { head: string; price: number; tails: string[] }>()
+      const renamed: string[] = [], prices: string[] = [], skus: string[] = [], removed: string[] = []
       for (const v of next) {
         const c = v.id ? byId.get(v.id) : undefined
-        if (!c) { variantNotes.push(`Add ${v.name} (₱${v.price}, starts at 0 stock)`); continue }
-        if (c.name !== v.name) variantNotes.push(`Rename ${c.name} → ${v.name}`)
-        if (Number(c.price) !== Number(v.price)) variantNotes.push(`${v.name}: ₱${Number(c.price)} → ₱${v.price}`)
-        if ((c.sku ?? null) !== (v.sku ?? null)) variantNotes.push(`${v.name} SKU: ${c.sku ?? "—"} → ${v.sku ?? "—"}`)
+        if (!c) {
+          const parts = v.name.split(" / "), head = parts.length > 1 ? parts.slice(0, -1).join(" / ") : "", tail = parts[parts.length - 1]
+          const key = `${head}|${v.price}`
+          const g = added.get(key) ?? { head, price: Number(v.price), tails: [] }
+          g.tails.push(tail); added.set(key, g)
+          continue
+        }
+        if (c.name !== v.name) renamed.push(`${c.name} → ${v.name}`)
+        if (Number(c.price) !== Number(v.price)) prices.push(`${v.name}: ₱${Number(c.price)} → ₱${v.price}`)
+        if ((c.sku ?? null) !== (v.sku ?? null)) skus.push(`${v.name}: ${c.sku ?? "—"} → ${v.sku ?? "—"}`)
       }
-      for (const c of current) if (!kept.has(c.id as string)) variantNotes.push(`Remove ${c.name}`)
-      if (variantNotes.length === 0) variantNotes.push("Option or order changes")
+      for (const c of current) if (!kept.has(c.id as string)) removed.push(c.name as string)
+      const newCount = [...added.values()].reduce((n, g) => n + g.tails.length, 0)
+      variantGroups = [
+        { kind: "add", label: `New options (${newCount})`, note: "Start at 0 stock", items: [...added.values()].map((g) => `${g.head ? `${g.head}: ` : ""}${g.tails.join(", ")} · ₱${g.price}`) },
+        { kind: "rename", label: `Renamed (${renamed.length})`, items: renamed },
+        { kind: "price", label: "Price", items: prices },
+        { kind: "sku", label: "SKU", items: skus },
+        { kind: "remove", label: `Removed (${removed.length})`, items: removed },
+      ].filter((g) => g.items.length > 0) as VariantGroup[]
+      if (variantGroups.length === 0) variantGroups = [{ kind: "other", label: "Options", items: ["Option or order changes"] }]
     }
     return {
       id: r.id as string, productId: r.product_id as string,
       productName: (p.name as string) ?? "Deleted product", image: (p.image_url as string | null) ?? null,
       storeName: stores.get(r.store_id as string) ?? "Unknown store",
-      reason: r.reason as string, createdAt: r.created_at as string, diff, variantNotes,
+      reason: r.reason as string, createdAt: r.created_at as string, diff, variantGroups,
     }
   })
 }
