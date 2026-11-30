@@ -72,12 +72,15 @@ test("the store adds a size guide and buyers see it on the product page", async 
     await expect(seller.getByText(name).first()).toBeVisible({ timeout: 15_000 })
     await seller.getByRole("button", { name: /size guide/i }).first().click()
     const dialog = seller.getByRole("dialog", { name: "Size guide" })
+    // First: what kind of item (a shirt is a Top: chest, length, shoulder, sleeve)
+    await dialog.getByRole("radio", { name: /^Top/ }).click()
     await dialog.getByRole("textbox", { name: "Chest for M", exact: true }).fill("40")
     await dialog.getByRole("textbox", { name: "Length for M", exact: true }).fill("28")
     await dialog.getByRole("button", { name: /^save$/i }).click()
     await expect.poll(async () => (await db(`products?id=eq.${P()}&select=size_guide`))[0].size_guide?.rows?.length, { timeout: 15_000 }).toBe(1)
     const saved = (await db(`products?id=eq.${P()}&select=size_guide`))[0].size_guide
-    expect(saved.rows[0]).toMatchObject({ size: "M", chest: "40", length: "28" })
+    expect(saved).toMatchObject({ kind: "top" })
+    expect(saved.rows[0]).toMatchObject({ size: "M", values: { chest: "40", length: "28" } })
 
     const buyer = await browser.newPage()
     await buyer.goto(`/marketplace/product/${P()}`)

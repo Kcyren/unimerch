@@ -148,15 +148,17 @@ async function restrictedOrderIdsImpl(module: ModuleKey, orderIds: string[]): Pr
   // order line to products instead took ~14 s for a store with many orders, and held up the buyer names.
   const { data: restricted, error } = await supabase.from("products").select("id").eq("seller_id", storeId ?? "").eq("is_restricted", true)
   if (error) throw new Error(error.message)
-  const productIds = (restricted ?? []).map((p) => p.id as string)
-  if (productIds.length === 0) return []
-  const rows = await inBatches<{ order_id: string }>(orderIds, (batch) => supabase
+  const restrictedIds = new Set((restricted ?? []).map((p) => p.id as string))
+  if (restrictedIds.size === 0) return []
+  // This store's lines of those orders, matched to the restricted products here. Putting every
+  // restricted product id into each request made it huge and slow (~10 s with a few hundred products).
+  // Staff access to this store is checked above and only its own lines are read.
+  const rows = await inBatches<{ order_id: string; product_id: string | null }>(orderIds, (batch) => serviceClient()
     .from("order_items")
-    .select("order_id")
+    .select("order_id, product_id")
     .eq("seller_id", storeId ?? "")
-    .in("product_id", productIds)
     .in("order_id", batch))
-  return [...new Set(rows.map((r) => r.order_id))]
+  return [...new Set(rows.filter((r) => r.product_id && restrictedIds.has(r.product_id)).map((r) => r.order_id))]
 }
 
 export type OrderBuyer = { name: string | null; contact: string | null; verified: boolean; accountStatus: string }
@@ -167,10 +169,12 @@ export type OrderBuyer = { name: string | null; contact: string | null; verified
  */
 async function getOrderBuyersImpl(module: ModuleKey, orderIds: string[]): Promise<Record<string, OrderBuyer>> {
   if (!STORE_MODULES.includes(module) || orderIds.length === 0) return {}
-  const { supabase, storeId } = await assertDashboard(module, "orders")
-  // This store's lines of those orders, with each order's buyer (one request per batch)
+  const { storeId } = await assertDashboard(module, "orders")
+  if (!storeId) return {}
+  // This store's lines of those orders, with each order's buyer (one request per batch). Access to the
+  // store is checked above and only its own lines are read, so the per-row order checks are skipped.
   type Line = { order_id: string; orders: { buyer_id: string } | { buyer_id: string }[] | null }
-  const lines = await inBatches<Line>(orderIds, (batch) => supabase
+  const lines = await inBatches<Line>(orderIds, (batch) => serviceClient()
     .from("order_items").select("order_id, orders!inner(buyer_id)").eq("seller_id", storeId ?? "").in("order_id", batch))
   const buyerOf = new Map<string, string>()
   for (const l of lines) {

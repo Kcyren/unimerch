@@ -151,7 +151,7 @@ test("GCash: receipts are read, the GCash history marks only the exact payment p
     const dialog = seller.getByRole("dialog")
     await dialog.locator('input[type=file]').setInputFiles({ name: "gcash-history.pdf", mimeType: "application/pdf",
       buffer: await historyPdf(browser, ymd, [{ ref: refExact, time: "05:53 PM", amount: 100 }, { ref: refShort, time: "06:10 PM", amount: 50 }]) })
-    await dialog.getByPlaceholder(/last name \+ last 4 digits/).fill("delacruz0001")
+    await dialog.getByPlaceholder(/last name \+ /).fill("delacruz0001")
     await dialog.getByRole("button", { name: /open and read the file/i }).click()
     await expect(dialog.getByText(/File read completely; every balance adds up/)).toBeVisible({ timeout: 30_000 })
     await expect(dialog.getByText(/2 payments from buyers \(₱150\.00\)/)).toBeVisible()

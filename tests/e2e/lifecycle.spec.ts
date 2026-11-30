@@ -147,13 +147,16 @@ test("buyer pays by GCash with a receipt; the shop confirms, prepares and hands 
   await buyer.getByText("GCash (QR Code)").first().click()
   await buyer.locator('input[type=file][accept="image/*"]').first().setInputFiles(testPhoto("receipt.png"))
   await expect(buyer.getByText("Receipt uploaded").first()).toBeVisible()
-  await buyer.getByRole("button", { name: /mark as paid & place order|pay & order/i }).filter({ visible: true }).first().click()
+  await buyer.getByRole("button", { name: /send receipt & place order|mark as paid & place order|pay & order/i }).filter({ visible: true }).first().click()
   await buyer.waitForURL(/order-success\?orders=/, { timeout: 30_000 })
   const orderId = new URL(buyer.url()).searchParams.get("orders")!.split(",")[0]
 
   let card = await orderCard(seller, orderId)
   await expect(card.getByRole("button", { name: /^receipt$/i })).toBeVisible()
   await card.getByRole("button", { name: /^payment received$/i }).click()
+  // The test receipt is a blank picture, so the GCash check flags it: the store is asked to confirm
+  const check = seller.getByRole("alertdialog")
+  if (await check.waitFor({ timeout: 3_000 }).then(() => true, () => false)) await confirmPopup(seller)
   await saved(orderId, "paid")
   card = await orderCard(seller, orderId)
   await card.getByRole("button", { name: /mark ready for pick up/i }).click()
@@ -257,6 +260,9 @@ test("a guest sends a verification; the admin declines it and the guest sees why
       const select = guest.locator(`select[id$="-${field}"]`).first()
       if (await select.count() && await select.isEnabled()) await select.selectOption({ index: 1 })
     }
+    // Students are asked whether they're in first year (first-years may send the COR only)
+    const notFirstYear = guest.getByRole("radiogroup", { name: "First-year student" }).getByRole("radio", { name: "No", exact: true })
+    if (await notFirstYear.count()) await notFirstYear.click()
     for (const input of await guest.locator("input[type=file]").all()) await input.setInputFiles(testPhoto("document.png"))
     await guest.getByRole("checkbox", { name: /information above is true/i }).check()
     await guest.getByRole("button", { name: /submit for verification/i }).click()
