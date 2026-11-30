@@ -21,8 +21,9 @@ function Strip({ id, title, icon, note, href, products, accent }: {
           See all<span className="sr-only"> {title}</span><ChevronRight className="size-4" aria-hidden />
         </Link>
       </div>
-      <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
-        {products.map((p) => <li key={p.id} className="w-44 shrink-0 snap-start sm:w-52"><ProductCard product={p} /></li>)}
+      {/* scroll-px keeps the page's side space when a card snaps into place; each card fills its slot so the row lines up */}
+      <ul className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:scroll-px-0 sm:px-0">
+        {products.map((p) => <li key={p.id} className="flex w-44 shrink-0 snap-start sm:w-52 [&>*]:w-full"><ProductCard product={p} /></li>)}
       </ul>
     </section>
   )
