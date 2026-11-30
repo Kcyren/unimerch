@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { ChevronDown, LifeBuoy, LogOut, Moon, Plus, Repeat, Settings, Sun, UserRound } from "lucide-react"
 import { ThemeSwitch, useTheme } from "@/components/theme-select"
-import { getSavedAccounts, leaveCurrentAccount, saveAccount, signInWithSaved, signOutToLogin, updateSavedSession, useSavedAccounts, type SavedAccount } from "@/lib/saved-accounts"
+import { getSavedAccounts, leaveCurrentAccount, signInWithSaved, signOutToLogin, updateSavedSession, useSavedAccounts, type SavedAccount } from "@/lib/saved-accounts"
 import { SavedAccountRow } from "@/components/account/saved-account-row"
 import Image from "@/components/ui/smart-image"
 import { createClient } from "@/lib/supabase/client"
@@ -57,8 +57,8 @@ export function ProfileMenu({ name, email, subtitle, avatarUrl, initials, items,
       const { data, error } = await supabase.auth.getSession()
       if (error) throw error
       const me = email ? getSavedAccounts().find((a) => a.email.toLowerCase() === email.toLowerCase()) : undefined
+      // Only accounts the person chose to save are kept; switching never adds the current one
       if (data.session && me?.session) updateSavedSession(data.session)
-      else if (email) saveAccount({ email: email.toLowerCase(), name: name ?? "", avatarUrl, session: null })
 
       if (target?.session) {
         if (!me?.session) {

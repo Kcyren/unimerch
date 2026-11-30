@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 
 /**
  * "Save your login info?" after signing in (password or Google). Yes keeps a sign-in session on this
- * device for one-tap switching; Maybe later only lists the account. The password is never saved.
+ * device for one-tap switching; Maybe later saves nothing. The password is never saved.
  * Asked again on another device, or after the account was removed from this one.
  */
 export function SaveLoginPrompt({ account, onDone, viaGoogle = false }: { account: SavedAccount; onDone: () => void; viaGoogle?: boolean }) {
@@ -16,9 +16,12 @@ export function SaveLoginPrompt({ account, onDone, viaGoogle = false }: { accoun
   async function remember(yes: boolean) {
     setBusy(true)
     try {
-      const session = yes ? await currentSession() : null
-      if (yes && !session) throw new Error("Your session is unavailable. Please sign in again.")
-      saveAccount({ ...account, session })
+      // Maybe later saves nothing: the account appears on the sign-in page only after "Yes, save"
+      if (yes) {
+        const session = await currentSession()
+        if (!session) throw new Error("Your session is unavailable. Please sign in again.")
+        saveAccount({ ...account, session })
+      }
       onDone()
     } catch (e) {
       console.error("Could not save account", e)

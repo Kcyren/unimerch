@@ -5,6 +5,8 @@ import { signIn } from "./helpers"
 // password sign-in, asked again while the account isn't saved on this device.
 test("the save-login question is asked after a sign-in that skipped it", async ({ page }) => {
   await signIn(page, "BUYER") // answers "Maybe later"
+  // "Maybe later" saves nothing: the account isn't added to the sign-in page
+  expect(await page.evaluate(() => localStorage.getItem("unimerch-saved-accounts") ?? "[]")).toBe("[]")
   await page.goto("/auth/save-login")
   const prompt = page.getByRole("dialog", { name: "Save login info" })
   await expect(prompt).toBeVisible({ timeout: 15_000 })
@@ -23,4 +25,14 @@ test("the save-login question is asked after a sign-in that skipped it", async (
 test("signed-out visitors are sent to sign in", async ({ page }) => {
   await page.goto("/auth/save-login")
   await page.waitForURL(/\/auth\/login/, { timeout: 20_000 })
+})
+
+test("switching away from an unsaved account doesn't add it to the sign-in page", async ({ page }) => {
+  await signIn(page, "BUYER") // answers "Maybe later"
+  await page.goto("/marketplace/orders")
+  await page.getByRole("button", { name: /account menu/i }).filter({ visible: true }).first().click()
+  await page.getByRole("menuitem", { name: /switch account/i }).click()
+  await page.getByRole("menuitem", { name: /use another account/i }).click()
+  await page.waitForURL(/\/auth\/login/, { timeout: 30_000 })
+  await expect(page.getByText(/no saved accounts on this browser yet/i)).toBeVisible({ timeout: 15_000 })
 })
