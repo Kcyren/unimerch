@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button"
 import { PagedRows } from "@/components/ui/paged-rows"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
-import { ShoppingCart, Package, Receipt, Check, Loader2, AlertTriangle, Bell, BadgeCheck, MessageCircle, Banknote, Search, CalendarClock, RotateCcw, FileSpreadsheet, QrCode, ArrowRight, ChevronDown, X } from "lucide-react"
+import { ShoppingCart, Package, Receipt, Check, Loader2, AlertTriangle, BadgeCheck, MessageCircle, Banknote, Search, CalendarClock, RotateCcw, FileSpreadsheet, QrCode, ArrowRight, ChevronDown, X } from "lucide-react"
 import { OrderChat } from "@/components/orders/order-chat"
 import { PreorderIdReview } from "@/components/store/preorder-id-review"
 import { StorePenalties } from "@/components/store/store-penalties"
@@ -29,6 +29,7 @@ import { toast } from "@/components/ui/toaster"
 import { downloadOrdersExcel } from "@/components/store/orders-export"
 import { BalancePaymentReview, type PendingBalancePayment } from "@/components/store/balance-payment-review"
 import { halfOf } from "@/lib/gcash-match"
+import { noop } from "@/lib/noop"
 
 /** One product line of an order, with the photo and price saved at checkout */
 type OrderLine = { name: string; variant: string | null; quantity: number; unitPrice: number; image: string | null }
@@ -441,12 +442,12 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
     const paidIds = [...map.values()].filter((o) => (o.amount_paid ?? 0) > 0).map((o) => o.id).slice(0, 300)
     if (paidIds.length) {
       supabase.from("orders").select("id, refunded_amount").in("id", paidIds).gt("refunded_amount", 0)
-        .then(({ data, error: err }) => { if (!err) setRefunded(Object.fromEntries(((data ?? []) as { id: string; refunded_amount: number }[]).map((r) => [r.id, Number(r.refunded_amount)]))) }, () => {})
+        .then(({ data, error: err }) => { if (!err) setRefunded(Object.fromEntries(((data ?? []) as { id: string; refunded_amount: number }[]).map((r) => [r.id, Number(r.refunded_amount)]))) }, noop)
     } else setRefunded({})
     const waitingPre = [...map.values()].filter((o) => o.is_preorder && (o.status === "paid" || o.status === "partially_paid")).map((o) => o.id)
     if (waitingPre.length) {
       supabase.from("preorder_offers").select("order_id, lines").eq("status", "pending").in("order_id", waitingPre.slice(0, 300))
-        .then(({ data }) => setHeld(Object.fromEntries(((data ?? []) as { order_id: string; lines: { take: number }[] }[]).map((r) => [r.order_id, r.lines.reduce((n, l) => n + l.take, 0)]))), () => {})
+        .then(({ data }) => setHeld(Object.fromEntries(((data ?? []) as { order_id: string; lines: { take: number }[] }[]).map((r) => [r.order_id, r.lines.reduce((n, l) => n + l.take, 0)]))), noop)
     } else setHeld({})
     const chatParam = new URLSearchParams(window.location.search).get("chat")
     const chatOrder = chatParam && !chatParamHandled.current ? map.get(chatParam) : undefined
@@ -672,7 +673,6 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
         ) : (
           <PagedRows variant="plain" sizes pageSize={10} items={filteredOrders.map((o) => {
             const buyer = buyers[o.id]
-            const itemCount = o.items.reduce((n, l) => n + l.quantity, 0)
             const balance = balanceOf(o)
             const partlyPaid = (o.amount_paid ?? 0) > 0 && balance > 0
             const editRef = tab === "active" && o.payment_method !== "cash"

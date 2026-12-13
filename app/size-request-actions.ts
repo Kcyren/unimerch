@@ -30,5 +30,5 @@ async function getSizeRequestBuyersImpl(module: ModuleKey, requestIds: string[])
 }
 
 export async function getSizeRequestBuyers(...args: Parameters<typeof getSizeRequestBuyersImpl>) {
-  return attempt(() => getSizeRequestBuyersImpl(...args))
+  return await attempt(() => getSizeRequestBuyersImpl(...args))
 }

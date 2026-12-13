@@ -156,12 +156,12 @@ async function salesExportImpl(input: { module: ModuleKey; from: string; to: str
 }
 
 export async function getSalesExport(...args: Parameters<typeof salesExportImpl>) {
-  return attempt(() => salesExportImpl(...args))
+  return await attempt(() => salesExportImpl(...args))
 }
 
 /** BAO's store picker */
 export async function getExportStores() {
-  return attempt(async () => {
+  return await attempt(async () => {
     const { supabase } = await assertDashboard("bao", "reports")
     const { data, error } = await supabase.from("seller_profiles").select("id, org_name, campus").order("org_name")
     if (error) throw new Error(error.message)

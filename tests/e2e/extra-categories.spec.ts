@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { needs, runId, signIn, testPhoto } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * "Also show in" (scripts/95): a product listed under Merch & Souvenirs that also shows in Shirts &
@@ -81,6 +81,6 @@ test("a product shows in its main category and the ones it also shows in", async
     expect(moved.extra_categories).toEqual(["Accessories"])
     await visitor.close()
   } finally {
-    if (id) await db(`products?id=eq.${id}`, { method: "DELETE" }).catch(() => {})
+    if (id) await db(`products?id=eq.${id}`, { method: "DELETE" }).catch(noop)
   }
 })

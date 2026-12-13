@@ -2,7 +2,7 @@ import {
   BadgePercent,
   LayoutDashboard, ShieldCheck, Users, AlertOctagon, Store, ClipboardList, Building2,
   CheckSquare, BarChart2, FileText, Settings, Boxes, ShoppingCart, Package,
-  Tag, CreditCard, MessageCircle, MessagesSquare, Megaphone, Wallet, Globe, UserCog, Flag, Coins, ReceiptText, HandCoins, ClipboardCheck, Warehouse, Truck, QrCode, RotateCcw, Star, Trash2, Ruler, type LucideIcon,
+  Tag, CreditCard, MessageCircle, MessagesSquare, Megaphone, Wallet, Globe, UserCog, Flag, Coins, ReceiptText, HandCoins, Warehouse, Truck, QrCode, RotateCcw, Star, Trash2, Ruler, type LucideIcon,
 } from "lucide-react"
 
 /**

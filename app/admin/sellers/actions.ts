@@ -121,7 +121,7 @@ async function insertOrganization(formData: FormData) {
 }
 
 export async function updateSellerClassification(formData: FormData) {
-  return attempt(async () => {
+  return await attempt(async () => {
     const { supabase, userId } = await assertDashboard("verification", "organizations")
     const storeId = String(formData.get("store_id") ?? "")
     const campus = String(formData.get("campus") ?? "")

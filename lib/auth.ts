@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server"
 import type { UserRole } from "@/lib/roles"
 import type { Profile } from "@/lib/profile"
 import { profileFromUser } from "@/lib/profile"
+import { noop } from "@/lib/noop"
 
 export type { Profile } from "@/lib/profile"
 
@@ -100,7 +101,7 @@ export async function requireUser(): Promise<SessionUser> {
       verification_status: profile.verification_status,
       is_identity_verified: profile.is_identity_verified,
       campus: profile.campus,
-    }, { onConflict: "id" }).then(() => {}, () => {})
+    }, { onConflict: "id" }).then(noop, noop)
   }
 
   return { id: user.id, email: user.email ?? "", profile }

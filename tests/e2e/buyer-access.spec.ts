@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test"
 import { confirmPopup, needs, runId, signIn } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * One "Buyer account: Yes / No" setting per person on a dashboard (scripts/72).
@@ -53,7 +53,7 @@ async function signInAs(page: Page, email: string, password: string) {
   await page.locator("#password").fill(password)
   await page.locator("form button[type=submit]").first().click()
   const later = page.getByRole("button", { name: /maybe later/i })
-  await later.waitFor({ timeout: 30_000 }).then(() => later.click()).catch(() => {})
+  await later.waitFor({ timeout: 30_000 }).then(() => later.click()).catch(noop)
   if (await page.waitForURL(/accept-terms/, { timeout: 5_000 }).then(() => true, () => false)) {
     await page.locator("input[type=checkbox]").check()
     await page.getByRole("button", { name: /agree and continue/i }).click()

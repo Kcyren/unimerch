@@ -16,7 +16,7 @@ const lastStateKey = (userId: string) => `unimerch-verify-state-${userId}`
 const BUYING = /^\/marketplace\/(cart|checkout|order-success)(\/|$)/
 
 const read = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
-const write = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch {} }
+const write = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* storage is blocked (private window): carry on without it */ } }
 
 /**
  * For buyers who haven't applied for verification: a non-blocking side card inviting them to verify

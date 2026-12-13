@@ -3,7 +3,7 @@
 import { useState, useSyncExternalStore } from "react"
 import { CheckCircle2, Download, Share, SquarePlus } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { getInstallState, promptInstall, subscribeInstall, type InstallState } from "@/lib/pwa"
+import { getInstallState, promptInstall, subscribeInstall } from "@/lib/pwa"
 import { cn } from "@/lib/utils"
 
 function useInstallState() {

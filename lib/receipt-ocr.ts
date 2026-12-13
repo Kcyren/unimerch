@@ -17,7 +17,7 @@ async function getWorker(): Promise<Worker> {
       return (await createWorker("eng")) as unknown as Worker
     })().catch((e) => { workerPromise = null; throw e })
   }
-  return workerPromise
+  return await workerPromise
 }
 
 /** Larger text reads better: small screenshots (e.g. sent through Messenger) are scaled up */

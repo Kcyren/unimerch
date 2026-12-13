@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { asBao, needs, runId, signIn } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { noop, safeFetch } from "../support/safe.cjs"
 
 /** Service-key access to the TEST database, only to set up and clean up the example */
 async function db(path: string, init: RequestInit = {}) {
@@ -59,7 +59,7 @@ test("buyers find interest checks in one place and say they're interested", asyn
     await page.goto("/marketplace/interest-checks")
     await expect(page.getByText(name)).toHaveCount(0)
   } finally {
-    await asBao(`products?id=eq.${check.id}`, { method: "PATCH", body: JSON.stringify({ stock: 0 }) }).catch(() => {})
+    await asBao(`products?id=eq.${check.id}`, { method: "PATCH", body: JSON.stringify({ stock: 0 }) }).catch(noop)
     await db(`products?id=eq.${check.id}`, { method: "DELETE" })
   }
 })

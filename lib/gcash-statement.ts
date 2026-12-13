@@ -162,7 +162,7 @@ export function parseStatementItems(all: PdfTextItem[]): Statement {
       if (row.balance != null && !near(bal, row.balance) && oneSide) {
         const swapped = Math.round((before + (row.debit ?? 0) - (row.credit ?? 0)) * 100) / 100
         if (near(swapped, row.balance)) {
-          ;[row.debit, row.credit] = [row.credit, row.debit]
+          [row.debit, row.credit] = [row.credit, row.debit]
           bal = swapped
           corrections.push(`₱${(row.credit ?? row.debit ?? 0).toFixed(2)} (Ref. ${row.ref || row.at}) was fixed: it is money ${row.credit ? "received" : "sent out"}, as the GCash balance shows.`)
         }

@@ -2,6 +2,7 @@ import { writeFileSync, mkdirSync } from "node:fs"
 import AxeBuilder from "@axe-core/playwright"
 import { expect, test, type Page } from "@playwright/test"
 import { needs, signIn } from "./helpers"
+import { noop } from "../support/safe.cjs"
 
 /**
  * Accessibility scan (axe, WCAG 2.1 A + AA) of the main pages each kind of user sees: contrast,
@@ -15,7 +16,7 @@ test.setTimeout(3 * 60_000)
 
 async function scan(page: Page, path: string, out: Finding[]) {
   await page.goto(path)
-  await page.waitForLoadState("networkidle").catch(() => {})
+  await page.waitForLoadState("networkidle").catch(noop)
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()
   for (const v of result.violations) {
     out.push({ page: path, rule: v.id, impact: v.impact ?? "minor", help: v.help, count: v.nodes.length, example: v.nodes[0]?.target.join(" ") ?? "" })

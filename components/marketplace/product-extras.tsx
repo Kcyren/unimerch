@@ -8,6 +8,7 @@ import { toast } from "@/components/ui/toaster"
 import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
 import { kindLabel, readSizeGuide, shownColumns } from "@/lib/size-guide"
+import { noop } from "@/lib/noop"
 
 /** As stored (new or older shape); read it with readSizeGuide (lib/size-guide.ts) */
 export type SizeGuide = unknown
@@ -19,7 +20,7 @@ export function SaveProductButton({ productId, signedIn, className }: { productI
   useEffect(() => {
     if (!signedIn) return
     createClient().from("saved_products").select("product_id").eq("product_id", productId).maybeSingle()
-      .then(({ data, error }) => setSaved(error ? null : !!data), () => {})
+      .then(({ data, error }) => setSaved(error ? null : !!data), noop)
   }, [productId, signedIn])
   if (signedIn && saved === null) return null // before scripts/84, or still loading
   if (!signedIn) {
@@ -52,7 +53,7 @@ export function BackInStockButton({ productId, signedIn }: { productId: string; 
   useEffect(() => {
     if (!signedIn) return
     createClient().from("stock_alerts").select("id").eq("product_id", productId).maybeSingle()
-      .then(({ data, error }) => setOn(error ? null : !!data), () => {})
+      .then(({ data, error }) => setOn(error ? null : !!data), noop)
   }, [productId, signedIn])
   if (!signedIn) {
     return (

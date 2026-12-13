@@ -8,7 +8,7 @@ import { findDuplicateGroups, formatDateTime } from "@/lib/admin"
 import { AFFILIATION_LABELS, type Affiliation } from "@/lib/roles"
 import { cn } from "@/lib/utils"
 import { PagedRows } from "@/components/ui/paged-rows"
-import { collegeLabel, describeAllowed, programLabel } from "@/lib/campus-catalog"
+import { collegeLabel } from "@/lib/campus-catalog"
 
 const TABS = [
   { key: "pending",  label: "Pending",  statuses: ["pending", "under_review"] },

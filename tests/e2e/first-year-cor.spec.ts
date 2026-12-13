@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { needs, testPhoto } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * First-year students without a school I.D. yet verify with their COR only. Once approved they see
@@ -22,7 +22,7 @@ async function logIn(page: Page, email: string, password: string) {
   await Promise.race([
     later.waitFor({ state: "visible", timeout: 30_000 }).then(() => later.click()),
     page.waitForURL((u) => !u.pathname.startsWith("/auth/login"), { timeout: 30_000 }),
-  ]).catch(() => {})
+  ]).catch(noop)
   await page.waitForURL((u) => !u.pathname.startsWith("/auth/login"), { timeout: 30_000 })
   if (page.url().includes("/auth/accept-terms")) {
     await page.locator("input[type=checkbox]").check()
@@ -93,7 +93,7 @@ test("a first-year verifies with the COR only, then adds the I.D. later", async 
     expect(rows[0]).toMatchObject({ document_type: "school_id", status: "pending", cor_url: request.cor_url })
     expect(rows[0].document_url).toBeTruthy()
   } finally {
-    await admin(`/rest/v1/verification_requests?user_id=eq.${id}`, { method: "DELETE" }).catch(() => {})
-    await admin(`/auth/v1/admin/users/${id}`, { method: "DELETE" }).catch(() => {})
+    await admin(`/rest/v1/verification_requests?user_id=eq.${id}`, { method: "DELETE" }).catch(noop)
+    await admin(`/auth/v1/admin/users/${id}`, { method: "DELETE" }).catch(noop)
   }
 })

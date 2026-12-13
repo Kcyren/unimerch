@@ -23,6 +23,7 @@ import {
 import { Loader2, Eye, EyeOff, AlertCircle } from "lucide-react"
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button"
 import { termsAcceptance } from "@/lib/legal"
+import { noop } from "@/lib/noop"
 
 const AFFILIATIONS = Object.entries(AFFILIATION_LABELS) as [Affiliation, string][]
 
@@ -150,7 +151,7 @@ export function SignUpForm() {
         department: isUniversityMember ? place.college || null : null,
         course: isUniversityMember ? place.program || null : null,
         campus: isUniversityMember ? place.campus || null : null,
-      }, { onConflict: "id" }).then(() => {}, () => {})
+      }, { onConflict: "id" }).then(noop, noop)
       router.push("/dashboard")
       return
     }

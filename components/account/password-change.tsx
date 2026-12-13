@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label"
 import { createClient } from "@/lib/supabase/client"
 import { toast } from "@/components/ui/toaster"
 import { cn } from "@/lib/utils"
+import { noop } from "@/lib/noop"
 
 /**
  * New password + confirmation. Saving signs the account out everywhere else (a changed password
@@ -28,7 +29,7 @@ export function PasswordChange({ afterSave }: { afterSave?: string }) {
     setBusy(true)
     const supabase = createClient()
     const { error } = await supabase.auth.updateUser({ password })
-    if (!error) await supabase.auth.signOut({ scope: "others" }).catch(() => {})
+    if (!error) await supabase.auth.signOut({ scope: "others" }).catch(noop)
     setBusy(false)
     if (error) {
       setMsg({ ok: false, text: /different from the old|same password/i.test(error.message) ? "Choose a password you haven't used before." : error.message })

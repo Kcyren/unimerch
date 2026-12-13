@@ -17,7 +17,6 @@ import { cn } from "@/lib/utils"
 import { useBadges } from "@/components/navigation/use-badges"
 import { getBuyerBadges } from "@/app/nav-badge-actions"
 import { HistoryButtons } from "@/components/navigation/history-nav"
-import type { VerificationState } from "@/components/verify/verification-nav"
 
 export function MarketplaceHeader({
   dashboards = [],
@@ -26,7 +25,6 @@ export function MarketplaceHeader({
   avatarUrl,
   isVerified = false,
   affiliation,
-  verification = "verified",
 }: {
   dashboards?: DashboardSummary[]
   fullName?: string | null
@@ -34,7 +32,6 @@ export function MarketplaceHeader({
   avatarUrl?: string | null
   isVerified?: boolean
   affiliation?: string | null
-  verification?: VerificationState
 }) {
   const pathname = usePathname()
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -145,7 +142,7 @@ export function MarketplaceHeader({
         <div className="h-0.5 w-full bg-gold/70" />
       </header>
 
-      <BurgerDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} dashboards={dashboards} verification={verification} />
+      <BurgerDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} dashboards={dashboards} />
     </>
   )
 }

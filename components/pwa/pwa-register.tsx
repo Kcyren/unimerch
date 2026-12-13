@@ -2,6 +2,7 @@
 
 import { useEffect } from "react"
 import { captureInstallPrompt } from "@/lib/pwa"
+import { noop } from "@/lib/noop"
 
 /**
  * Registers the service worker (public/sw.js) in production and remembers the browser's install
@@ -14,7 +15,7 @@ export function PwaRegister() {
     if (!("serviceWorker" in navigator)) return stop
 
     if (process.env.NODE_ENV === "production") {
-      navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => {})
+      navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(noop)
     } else {
       void navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => { void r.unregister() }))
     }

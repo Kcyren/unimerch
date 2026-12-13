@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { needs, placeWalkInOrder, signIn } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * Refunds (scripts/81): the buyer asks for one on an in-stock order they picked up; the store refunds
@@ -142,8 +142,8 @@ test("royalty already remitted becomes a credit taken off the next remittance", 
     expect(Number(credits[0].amount)).toBeCloseTo(5 * line.quantity, 2)
     expect(credits[0].applied_remittance_id).toBeNull()
   } finally {
-    await db(`royalty_credits?order_id=eq.${id}`, { method: "DELETE" }).catch(() => {})
-    await db(`order_items?id=eq.${line.id}`, { method: "PATCH", body: JSON.stringify({ remittance_id: null }) }).catch(() => {})
-    await db(`royalty_remittances?id=eq.${rem.id}`, { method: "DELETE" }).catch(() => {})
+    await db(`royalty_credits?order_id=eq.${id}`, { method: "DELETE" }).catch(noop)
+    await db(`order_items?id=eq.${line.id}`, { method: "PATCH", body: JSON.stringify({ remittance_id: null }) }).catch(noop)
+    await db(`royalty_remittances?id=eq.${rem.id}`, { method: "DELETE" }).catch(noop)
   }
 })

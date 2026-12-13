@@ -45,7 +45,7 @@ export const findShopProducts = shared("products", (f: ProductFilters) => findPr
  */
 export async function findShopNewArrivals(limit = 12): Promise<Product[]> {
   const since = new Date(newSinceMs()).toISOString()
-  return findShopProductsFor({ listed: true, listedSince: since, limit })
+  return await findShopProductsFor({ listed: true, listedSince: since, limit })
 }
 
 /**

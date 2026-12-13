@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { needs, runId, signIn } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * scripts/84: saved items, back-in-stock alerts, size guides, the store's low-stock level, Buy again,
@@ -57,9 +57,9 @@ test("Notify me when back in stock: one notification when the store restocks", a
     expect(notes[0].title).toContain("Back in stock")
     expect((await db(`stock_alerts?product_id=eq.${p.id}&select=id`)).length).toBe(0)
   } finally {
-    await db(`notifications?href=eq.${encodeURIComponent(`/marketplace/product/${p.id}`)}`, { method: "DELETE" }).catch(() => {})
-    await db(`products?id=eq.${p.id}`, { method: "PATCH", body: JSON.stringify({ stock: 0 }) }).catch(() => {})
-    await db(`products?id=eq.${p.id}`, { method: "DELETE" }).catch(() => {})
+    await db(`notifications?href=eq.${encodeURIComponent(`/marketplace/product/${p.id}`)}`, { method: "DELETE" }).catch(noop)
+    await db(`products?id=eq.${p.id}`, { method: "PATCH", body: JSON.stringify({ stock: 0 }) }).catch(noop)
+    await db(`products?id=eq.${p.id}`, { method: "DELETE" }).catch(noop)
   }
 })
 
@@ -88,7 +88,7 @@ test("the store adds a size guide and buyers see it on the product page", async 
     await buyer.locator("summary", { hasText: "Size guide" }).click()
     await expect(buyer.getByRole("cell", { name: "40" })).toBeVisible()
   } finally {
-    await db(`products?id=eq.${P()}`, { method: "PATCH", body: JSON.stringify({ size_guide: null }) }).catch(() => {})
+    await db(`products?id=eq.${P()}`, { method: "PATCH", body: JSON.stringify({ size_guide: null }) }).catch(noop)
   }
 })
 
@@ -102,7 +102,7 @@ test("the store sets its own low-stock level on Inventory", async ({ page }) => 
     await expect.poll(async () => (await db(`seller_profiles?id=eq.${store}&select=low_stock_at`))[0].low_stock_at, { timeout: 15_000 }).toBe(7)
     await expect(page.getByText("7 or fewer left").first()).toBeVisible()
   } finally {
-    await db(`seller_profiles?id=eq.${store}`, { method: "PATCH", body: JSON.stringify({ low_stock_at: 3 }) }).catch(() => {})
+    await db(`seller_profiles?id=eq.${store}`, { method: "PATCH", body: JSON.stringify({ low_stock_at: 3 }) }).catch(noop)
   }
 })
 

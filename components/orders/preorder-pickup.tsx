@@ -10,6 +10,7 @@ import { fullyBusy, periodLabel, type BusyPeriod } from "@/lib/busy-periods"
 import { peso } from "@/lib/order-status"
 import { loadSessions, sessionWhen, type PickupSession } from "@/lib/pickup-sessions"
 import { SessionPicker } from "@/components/orders/session-picker"
+import { noop } from "@/lib/noop"
 
 /** Today / a deadline's day as YYYY-MM-DD in Philippine time */
 const manilaDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })
@@ -44,7 +45,7 @@ export function PreorderPickup({ order, storeId, children }: {
   useEffect(() => {
     if (!storeId) return
     createClient().rpc("full_pickup_days", { p_store: storeId })
-      .then(({ data, error: err }) => { if (!err) setFullDays(((data ?? []) as unknown[]).map((d) => String(d))) }, () => {})
+      .then(({ data, error: err }) => { if (!err) setFullDays(((data ?? []) as unknown[]).map((d) => String(d))) }, noop)
   }, [storeId])
 
   // Pick-up sessions (scripts/80): when the shop uses them, the buyer books a seat instead of a day
@@ -53,16 +54,16 @@ export function PreorderPickup({ order, storeId, children }: {
   const [changing, setChanging] = useState(false)
   useEffect(() => {
     if (!storeId || order.status !== "ready_for_pickup") return
-    loadSessions(storeId).then(setSessions, () => {})
+    loadSessions(storeId).then(setSessions, noop)
     createClient().from("orders").select("pickup_session_id, pickup_sessions(id, day, starts, ends, location)").eq("id", order.id).maybeSingle()
-      .then(({ data }) => setMine(((data as { pickup_sessions?: unknown } | null)?.pickup_sessions as typeof mine) ?? null), () => {})
+      .then(({ data }) => setMine(((data as { pickup_sessions?: unknown } | null)?.pickup_sessions as typeof mine) ?? null), noop)
   }, [storeId, order.id, order.status, order.pickupDate])
 
   function book(sessionId: string) {
     setError(null)
     startTransition(async () => {
       const { error: err } = await createClient().rpc("book_pickup_session", { p_order: order.id, p_session: sessionId })
-      if (err) { setError(err.message); if (storeId) loadSessions(storeId).then(setSessions, () => {}); return }
+      if (err) { setError(err.message); if (storeId) loadSessions(storeId).then(setSessions, noop); return }
       setChanging(false)
       router.refresh()
     })

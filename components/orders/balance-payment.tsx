@@ -8,6 +8,7 @@ import { uploadPaymentReceipt } from "@/lib/payment-receipt"
 import { Button } from "@/components/ui/button"
 import { ReceiptScan, type ScannedReceipt } from "@/components/payments/receipt-scan"
 import { cn } from "@/lib/utils"
+import { noop } from "@/lib/noop"
 
 const peso = (n: number) => `₱${n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 type Payment = { id: string; amount: number; status: "pending_review" | "approved" | "rejected"; review_note: string | null; created_at: string }
@@ -70,7 +71,7 @@ export function BalancePayment({ orderId, storeId, total, paid, status, pickupLo
       setAccount(a ? { id: a.id, account_name: a.account_name, number: a.number } : null)
       setQr(a?.qr_url ?? storeQr)
       if (!(a?.qr_url ?? storeQr)) setMethod("cash") // no GCash QR at all: pay at the counter
-    }, () => {})
+    }, noop)
     return () => { cancelled = true }
   }, [wantsAccount, storeId, left, storeQr])
 
@@ -89,7 +90,7 @@ export function BalancePayment({ orderId, storeId, total, paid, status, pickupLo
       const receipt = { accountId: account?.id ?? null, ...(scanned ?? {}) }
       let { error: err } = await supabase.rpc("submit_balance_payment", { p_order: orderId, p_receipt_url: url, p_reference: scanned?.ref ?? null, p_receipt: receipt })
       if (err && (err.code === "PGRST202" || /p_receipt/.test(err.message))) {
-        ;({ error: err } = await supabase.rpc("submit_balance_payment", { p_order: orderId, p_receipt_url: url, p_reference: scanned?.ref ?? null }))
+        ({ error: err } = await supabase.rpc("submit_balance_payment", { p_order: orderId, p_receipt_url: url, p_reference: scanned?.ref ?? null }))
       }
       if (err) throw new Error(err.message)
       setFile(null); setScanned(null)

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
+import { noop } from "@/lib/noop"
 
 /**
  * Pre-order I.D. photos (private "preorder-ids" bucket, scripts/29 + 50).
@@ -36,14 +37,14 @@ export async function saveIdToProfile(supabase: SupabaseClient, userId: string, 
   if (profileError) {
     throw new Error(/saved_id_path/.test(profileError.message) ? "Saving an I.D. needs scripts/50_saved_id_and_id_fixes.sql. Ask the admin to run it." : profileError.message)
   }
-  if (oldPath && oldPath !== path) await supabase.storage.from(BUCKET).remove([oldPath]).then(() => {}, () => {})
+  if (oldPath && oldPath !== path) await supabase.storage.from(BUCKET).remove([oldPath]).then(noop, noop)
   return path
 }
 
 export async function removeSavedId(supabase: SupabaseClient, userId: string, path: string | null) {
   const { error } = await supabase.from("profiles").update({ saved_id_path: null }).eq("id", userId)
   if (error) throw new Error(error.message)
-  if (path) await supabase.storage.from(BUCKET).remove([path]).then(() => {}, () => {})
+  if (path) await supabase.storage.from(BUCKET).remove([path]).then(noop, noop)
 }
 
 /** Copies the saved I.D. into a shop's folder (the shop can't open saved/…) */

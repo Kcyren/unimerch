@@ -18,11 +18,11 @@ const BEAT_MS = 15 * 1000
 export function SessionGuard() {
   useEffect(() => {
     const beat = () => {
-      try { localStorage.setItem(KEY, String(Date.now())) } catch {}
+      try { localStorage.setItem(KEY, String(Date.now())) } catch { /* storage is blocked (private window): carry on without it */ }
     }
 
     let last = 0
-    try { last = Number(localStorage.getItem(KEY)) || 0 } catch {}
+    try { last = Number(localStorage.getItem(KEY)) || 0 } catch { /* storage is blocked (private window): carry on without it */ }
 
     const supabase = createClient()
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {

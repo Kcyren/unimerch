@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { noSideScroll, signIn, signInAs } from "./helpers"
+import { noop } from "../support/safe.cjs"
 
 /**
  * Every main page of every account, with the test database's real volume of data (dozens of
@@ -33,7 +34,7 @@ async function check(page: Page, path: string) {
   expect(res?.status() ?? 200, `${path} answered ${res?.status()}`).toBeLessThan(400)
   await expect(page.locator("h1").first(), `${path} has a heading`).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText(/something went wrong|application error|unhandled runtime error/i), `${path} shows an error`).toHaveCount(0)
-  await page.waitForLoadState("networkidle").catch(() => {})
+  await page.waitForLoadState("networkidle").catch(noop)
   await noSideScroll(page, path)
   if (REVIEW) {
     const slug = path.replace(/^\//, "").replace(/[^a-z0-9]+/gi, "-") || "home"

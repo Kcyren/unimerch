@@ -56,5 +56,5 @@ async function changeLoginEmailImpl(formData: FormData): Promise<{ mode: "instan
 }
 
 export async function changeLoginEmail(...args: Parameters<typeof changeLoginEmailImpl>) {
-  return attempt(() => changeLoginEmailImpl(...args))
+  return await attempt(() => changeLoginEmailImpl(...args))
 }

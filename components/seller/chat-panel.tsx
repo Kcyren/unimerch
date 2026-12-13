@@ -6,6 +6,7 @@ import { MessageCircle, Package, Send, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { createClient } from "@/lib/supabase/client"
+import { noop } from "@/lib/noop"
 
 type Product = { id: string; name: string; status: string; image_url: string | null }
 type Message = { id: string; sender_id: string; message: string; created_at: string }
@@ -38,7 +39,7 @@ export function SellerChatPanel({ products, storeId, teamIds }: { products: Prod
   useEffect(() => {
     if (!selectedProduct) return
     const supabase = createClient()
-    const markRead = () => supabase.rpc("mark_bao_messages_read", { p_product: selectedProduct.id }).then(() => {}, () => {})
+    const markRead = () => supabase.rpc("mark_bao_messages_read", { p_product: selectedProduct.id }).then(noop, noop)
     markRead()
 
     async function loadMessages() {

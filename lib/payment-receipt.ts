@@ -7,7 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 export async function joinScreenshots(files: File[]): Promise<File> {
   if (files.length < 2) return files[0]
   // A picture the browser can't open (unusual format) never blocks the order: the first one is sent
-  return joinOrThrow(files).catch(() => files[0])
+  return await joinOrThrow(files).catch(() => files[0])
 }
 
 async function joinOrThrow(files: File[]): Promise<File> {

@@ -20,6 +20,7 @@ import {
   MODULES, MEMBERS_PAGE, canUse, dashboardHref, membersHref,
   type DashboardCtx, type ModuleKey, type ModulePage,
 } from "@/lib/modules"
+import { noop } from "@/lib/noop"
 
 /** A dashboard name that only repeats its role ("BAO" for the Business Affairs Office) isn't shown twice */
 const ABBREVIATIONS: Record<string, string> = { bao: "business affairs office" }
@@ -94,8 +95,8 @@ export function ManagementShell({
     apply()
     const t = setTimeout(apply, 300) // after Next.js sets the new page's title
     const device = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> }
-    if (total > 0) device.setAppBadge?.(total).catch(() => {})
-    else device.clearAppBadge?.().catch(() => {})
+    if (total > 0) device.setAppBadge?.(total).catch(noop)
+    else device.clearAppBadge?.().catch(noop)
     return () => clearTimeout(t)
   }, [total, pathname])
 

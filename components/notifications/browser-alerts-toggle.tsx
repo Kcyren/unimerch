@@ -21,13 +21,13 @@ export function BrowserAlertsToggle() {
 
   async function toggle(on: boolean) {
     if (!on) {
-      try { localStorage.setItem(BROWSER_ALERTS_KEY, "off") } catch {}
+      try { localStorage.setItem(BROWSER_ALERTS_KEY, "off") } catch { /* storage is blocked (private window): carry on without it */ }
       setState("off")
       return
     }
     const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission()
     if (permission !== "granted") { setState(permission === "denied" ? "denied" : "off"); return }
-    try { localStorage.setItem(BROWSER_ALERTS_KEY, "on") } catch {}
+    try { localStorage.setItem(BROWSER_ALERTS_KEY, "on") } catch { /* storage is blocked (private window): carry on without it */ }
     setState("on")
     void showSystemNotification("Browser alerts are on", "You'll see order and message alerts here while UniMerch is open.", null)
   }

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { createClient } from "@/lib/supabase/client"
 import { takePreorderOffer } from "@/app/preorder-offer-actions"
 import { unwrap } from "@/lib/action-result"
+import { noop } from "@/lib/noop"
 
 type Line = { name: string; take: number; ordered: number }
 type Offer = { id: string; status: string; lines: Line[]; expires_at: string; new_order: string | null }
@@ -33,9 +34,9 @@ export function PreorderOffer({ orderId, status }: { orderId: string; status: st
     supabase.rpc("expire_preorder_offers").then(() =>
       supabase.from("preorder_offers").select("id, status, lines, expires_at, new_order").eq("order_id", orderId)
         .order("created_at", { ascending: false }).limit(1).maybeSingle()
-        .then(({ data }) => setOffer((data) ?? null)), () => {})
+        .then(({ data }) => setOffer((data) ?? null)), noop)
     if (waitingInLine) {
-      supabase.rpc("preorder_queue_position", { p_order: orderId }).then(({ data }) => setPlaces((data ?? []) as Place[]), () => {})
+      supabase.rpc("preorder_queue_position", { p_order: orderId }).then(({ data }) => setPlaces((data ?? []) as Place[]), noop)
     }
   }, [orderId, waitingInLine])
 

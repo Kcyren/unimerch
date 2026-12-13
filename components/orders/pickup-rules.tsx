@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { CalendarClock } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
+import { noop } from "@/lib/noop"
 
 type Rules = { days: number; penalty: number; shop: string }
 
@@ -36,7 +37,7 @@ export function StorePickupRules({ storeId, open = false }: { storeId: string; o
       .then(({ data }) => {
         const r = data as { org_name: string | null; claim_window_days?: number | null; preorder_penalty?: number | null } | null
         setRules({ shop: r?.org_name ?? "This shop", days: Math.min(7, Math.max(3, r?.claim_window_days ?? 7)), penalty: Number(r?.preorder_penalty ?? 10) })
-      }, () => {})
+      }, noop)
   }, [storeId])
   return rules ? <PickupRulesBox rules={rules} open={open} /> : null
 }

@@ -15,6 +15,7 @@ import { createClient } from "@/lib/supabase/client"
 import { unwrap } from "@/lib/action-result"
 import { cn } from "@/lib/utils"
 import type { DashboardCtx } from "@/lib/modules"
+import { noop } from "@/lib/noop"
 
 type Req = {
   id: string; order_id: string; reason: string; details: string | null; photo_path: string | null; created_at: string
@@ -77,7 +78,7 @@ export function RefundsPage({ ctx }: { ctx: DashboardCtx }) {
     const gave = ((g.data ?? []) as Given[]).map((x) => ({ ...x, amount: Number(x.amount) }))
     setReqs(rows); setGiven(gave)
     const ids = [...new Set([...rows.map((x) => x.order_id), ...gave.map((x) => x.order_id)])]
-    getOrderBuyers(ctx.module, ids).then(unwrap).then(setBuyers).catch(() => {})
+    getOrderBuyers(ctx.module, ids).then(unwrap).then(setBuyers).catch(noop)
     const withPhoto = rows.filter((x) => x.photo_path && x.status === "pending")
     const urls = await Promise.all(withPhoto.map(async (x) =>
       [x.id, (await supabase.storage.from("preorder-ids").createSignedUrl(x.photo_path!, 600)).data?.signedUrl ?? ""] as const))
@@ -132,7 +133,7 @@ export function RefundsPage({ ctx }: { ctx: DashboardCtx }) {
     const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }))
     const a = document.createElement("a")
     a.href = url
-    a.download = `${ctx.dashboardName} - Refunds - ${new Date().toISOString().slice(0, 10)}.xlsx`.replace(/[\/:*?"<>|]/g, "-")
+    a.download = `${ctx.dashboardName} - Refunds - ${new Date().toISOString().slice(0, 10)}.xlsx`.replace(/[/:*?"<>|]/g, "-")
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 2000)
   }

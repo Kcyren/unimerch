@@ -4,6 +4,7 @@ import { startTransition, useEffect, useState } from "react"
 import Link from "next/link"
 import { ArrowRight, RotateCcw } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
+import { noop } from "@/lib/noop"
 
 export const REFUND_REASONS: Record<string, string> = {
   not_liking: "Not to my liking", wrong_size: "Wrong size", defective: "Defective", changed_mind: "Changed my mind", other: "Other",
@@ -19,7 +20,7 @@ export function RefundRequestsNotice({ storeId, href, refreshKey }: { storeId: s
     startTransition(() => {
       createClient().from("refund_requests").select("id, orders!inner(seller_id)", { count: "exact", head: true })
         .eq("status", "pending").eq("orders.seller_id", storeId)
-        .then(({ count: n, error }) => setCount(error ? 0 : n ?? 0), () => {})
+        .then(({ count: n, error }) => setCount(error ? 0 : n ?? 0), noop)
     })
   }, [storeId, refreshKey])
   if (count === 0) return null

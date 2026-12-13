@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { needs, placeWalkInOrder, runId, signIn } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * Orders and products, organized: store order step tabs (Available / Pre-Orders kept apart), buyer
@@ -89,8 +89,8 @@ test("Products: the type switch narrows the list; an ended product can be sold a
     await expect.poll(async () => (await db(`products?id=eq.${p.id}&select=sell_until,status,badge`))[0], { timeout: 15_000 })
       .toMatchObject({ sell_until: null, status: "pending", badge: "Available" })
   } finally {
-    await db(`products?id=eq.${p.id}`, { method: "PATCH", body: JSON.stringify({ stock: 0 }) }).catch(() => {})
-    await db(`products?id=eq.${p.id}`, { method: "DELETE" }).catch(() => {})
+    await db(`products?id=eq.${p.id}`, { method: "PATCH", body: JSON.stringify({ stock: 0 }) }).catch(noop)
+    await db(`products?id=eq.${p.id}`, { method: "DELETE" }).catch(noop)
   }
 })
 
@@ -146,7 +146,7 @@ test("a buyer asks for a special size; the store accepts and only that buyer get
     await buyer.reload()
     await expect(buyer.getByText(/₱450 each/)).toBeVisible({ timeout: 15_000 })
   } finally {
-    await db(`special_size_requests?product_id=eq.${p.id}`, { method: "DELETE" }).catch(() => {})
-    await db(`products?id=eq.${p.id}`, { method: "DELETE" }).catch(() => {})
+    await db(`special_size_requests?product_id=eq.${p.id}`, { method: "DELETE" }).catch(noop)
+    await db(`products?id=eq.${p.id}`, { method: "DELETE" }).catch(noop)
   }
 })

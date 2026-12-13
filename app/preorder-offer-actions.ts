@@ -32,5 +32,5 @@ async function takePreorderOfferImpl(offerId: string): Promise<string> {
 }
 
 export async function takePreorderOffer(offerId: string) {
-  return attempt(() => takePreorderOfferImpl(offerId))
+  return await attempt(() => takePreorderOfferImpl(offerId))
 }

@@ -200,7 +200,7 @@ export function VerifyForm({
     if (!hasProfile) await supabase.from("profiles").upsert({ id: userId }, { onConflict: "id", ignoreDuplicates: true })
     let { error: insertError } = await supabase.from("verification_requests").insert(previous ? { ...row, previous_request: previous.id } : row)
     if (insertError && /previous_request/.test(insertError.message)) {
-      ;({ error: insertError } = await supabase.from("verification_requests").insert(row)) // before scripts/49
+      ({ error: insertError } = await supabase.from("verification_requests").insert(row)) // before scripts/49
     }
 
     if (insertError) {

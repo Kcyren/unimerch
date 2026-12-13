@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { Camera, Flashlight, Keyboard, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { noop } from "@/lib/noop"
 
 /** Minimal typing for the browser's built-in QR reader (Chrome on Android, Samsung Internet, some others) */
 type Detector = { detect: (source: CanvasImageSource) => Promise<{ rawValue: string }[]> }
@@ -58,7 +59,7 @@ export function QrScanner({ onResult, onClose }: { onResult: (text: string) => v
       })
       let reader: Awaited<ReturnType<typeof getReader>>
       try {
-        ;[stream, reader] = await Promise.all([camera, getReader()])
+        [stream, reader] = await Promise.all([camera, getReader()])
       } catch {
         setError("Camera blocked. Allow the camera for this site, or type the order number instead.")
         return
@@ -67,13 +68,13 @@ export function QrScanner({ onResult, onClose }: { onResult: (text: string) => v
       const v = video.current
       if (!v) return
       v.srcObject = stream
-      await v.play().catch(() => {})
+      await v.play().catch(noop)
 
       // Sharper reads: continuous focus where supported; show the light button if there is a torch
       const t = stream.getVideoTracks()[0]
       track.current = t ?? null
       const caps = (t?.getCapabilities?.() ?? {}) as { focusMode?: string[]; torch?: boolean }
-      if (caps.focusMode?.includes("continuous")) t.applyConstraints({ advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet] }).catch(() => {})
+      if (caps.focusMode?.includes("continuous")) t.applyConstraints({ advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet] }).catch(noop)
       if (caps.torch) setTorch(false)
 
       const tick = async () => {

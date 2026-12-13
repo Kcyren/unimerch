@@ -23,6 +23,7 @@ import { ReviewForm } from "@/components/reviews/review-form"
 import { Button } from "@/components/ui/button"
 import { peso } from "@/lib/order-status"
 import { BackLink } from "@/components/navigation/history-nav"
+import { noop } from "@/lib/noop"
 
 const PAYMENT_LABELS: Record<string, string> = { gcash: "GCash", cash: "Cash (walk-in)", bank: "Bank transfer" }
 const REFUND_METHODS: Record<string, string> = { gcash: "GCash", cash: "cash", bank: "bank transfer" }
@@ -85,7 +86,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   let idFix: { reason: string | null; savedIdPath: string | null; docs: "id" | "cor" | "both"; askedAt: string | null } | null = null
   // Any open order whose shop asked for an I.D. and/or COR (scripts/50, 67, 70)
   if (!isPast && order.store?.id) {
-    await supabase.rpc("expire_document_requests").then(() => {}, () => {}) // scripts/70; ignored until it is run
+    await supabase.rpc("expire_document_requests").then(noop, noop) // scripts/70; ignored until it is run
     const { data: idRow } = await supabase.from("orders").select("id_status, id_reject_reason, id_rejected_at").eq("id", order.id).maybeSingle()
     if (idRow?.id_status === "rejected") {
       const [{ data: saved }, { data: docRow }] = await Promise.all([

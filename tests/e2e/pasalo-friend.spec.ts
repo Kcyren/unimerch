@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { db, needs, placeWalkInOrder, signIn } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * Pasalo with a verified friend (scripts/105): the buyer confirms whose I.D. number it is (partly
@@ -72,9 +72,9 @@ test("pasalo to a verified friend: confirm who it is, the friend sees the PIN an
       .toMatch(/Pasalo: Ready!.*\|.*Pasalo: pick-up|Pasalo: pick-up.*\|.*Pasalo: Ready!/)
   } finally {
     if (orderId) {
-      await db(`pickup_proxies?order_id=eq.${orderId}`, { method: "PATCH", body: JSON.stringify({ status: "revoked" }) }).catch(() => {})
-      await db(`orders?id=eq.${orderId}`, { method: "PATCH", body: JSON.stringify({ status: "cancelled" }) }).catch(() => {})
+      await db(`pickup_proxies?order_id=eq.${orderId}`, { method: "PATCH", body: JSON.stringify({ status: "revoked" }) }).catch(noop)
+      await db(`orders?id=eq.${orderId}`, { method: "PATCH", body: JSON.stringify({ status: "cancelled" }) }).catch(noop)
     }
-    await db(`profiles?id=eq.${friendId}`, { method: "PATCH", body: JSON.stringify({ student_employee_id: before.student_employee_id, is_identity_verified: before.is_identity_verified, department: before.department }) }).catch(() => {})
+    await db(`profiles?id=eq.${friendId}`, { method: "PATCH", body: JSON.stringify({ student_employee_id: before.student_employee_id, is_identity_verified: before.is_identity_verified, department: before.department }) }).catch(noop)
   }
 })

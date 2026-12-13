@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
 import { SessionPicker } from "@/components/orders/session-picker"
 import { loadSessions, sessionText, type PickupSession } from "@/lib/pickup-sessions"
+import { noop } from "@/lib/noop"
 
 type Req = { id: string; requested_date: string; status: "pending" | "approved" | "declined"; seller_note: string | null; created_at: string }
 const REASONS = ["Sick", "Class / exam", "Travelling / out of town", "Family emergency"]
@@ -37,7 +38,7 @@ export function RescheduleRequest({ orderId, storeId, userId, canAsk }: { orderI
   // Shops with pick-up sessions (scripts/80): ask for a session, not a day
   const [sessions, setSessions] = useState<PickupSession[] | null>(null)
   const [sessionId, setSessionId] = useState("")
-  useEffect(() => { loadSessions(storeId).then(setSessions, () => {}) }, [storeId])
+  useEffect(() => { loadSessions(storeId).then(setSessions, noop) }, [storeId])
   const useSessions = !!sessions && sessions.length > 0
 
   useEffect(() => {

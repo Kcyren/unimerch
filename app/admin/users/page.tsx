@@ -8,7 +8,7 @@ import { DeleteUserButton } from "@/components/admin/delete-user-button"
 import { ChevronRight, Search } from "lucide-react"
 import { PROFILE_COLUMNS, type AdminProfile } from "@/lib/admin"
 import { cn } from "@/lib/utils"
-import { collegeLabel, describeAllowed, programLabel } from "@/lib/campus-catalog"
+import { collegeLabel } from "@/lib/campus-catalog"
 
 const FILTERS = [
   { key: "all",        label: "All" },

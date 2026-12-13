@@ -161,17 +161,17 @@ async function appointMainAdminImpl(formData: FormData) {
 
 // ── Exported actions: return ActionResult (lib/action-result.ts) instead of throwing ──
 export async function addMember(...args: Parameters<typeof addMemberImpl>) {
-  return attempt(() => addMemberImpl(...args))
+  return await attempt(() => addMemberImpl(...args))
 }
 export async function updateMemberPermissions(...args: Parameters<typeof updateMemberPermissionsImpl>) {
-  return attempt(() => updateMemberPermissionsImpl(...args))
+  return await attempt(() => updateMemberPermissionsImpl(...args))
 }
 export async function removeMember(...args: Parameters<typeof removeMemberImpl>) {
-  return attempt(() => removeMemberImpl(...args))
+  return await attempt(() => removeMemberImpl(...args))
 }
 export async function transferMainAdmin(...args: Parameters<typeof transferMainAdminImpl>) {
-  return attempt(() => transferMainAdminImpl(...args))
+  return await attempt(() => transferMainAdminImpl(...args))
 }
 export async function appointMainAdmin(...args: Parameters<typeof appointMainAdminImpl>) {
-  return attempt(() => appointMainAdminImpl(...args))
+  return await attempt(() => appointMainAdminImpl(...args))
 }

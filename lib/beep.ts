@@ -1,3 +1,5 @@
+import { noop } from "@/lib/noop"
+
 /**
  * Short sounds for a noisy counter: one high beep when a scan is accepted, two low beeps when it is
  * turned down. Browsers only allow sound after a tap, so `unlockBeep()` is called from the "Scan QR"
@@ -10,7 +12,7 @@ export function unlockBeep() {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!AC) return
     ctx ??= new AC()
-    if (ctx.state === "suspended") ctx.resume().catch(() => {})
+    if (ctx.state === "suspended") ctx.resume().catch(noop)
   } catch { /* no sound on this device */ }
 }
 

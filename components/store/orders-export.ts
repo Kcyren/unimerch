@@ -120,7 +120,7 @@ export async function downloadPickupListExcel(rows: PickupExportRow[], { store, 
   const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }))
   const a = document.createElement("a")
   a.href = url
-  a.download = `${store} - Pick-ups - ${view} - ${new Date().toISOString().slice(0, 10)}.xlsx`.replace(/[\/:*?"<>|]/g, "-")
+  a.download = `${store} - Pick-ups - ${view} - ${new Date().toISOString().slice(0, 10)}.xlsx`.replace(/[/:*?"<>|]/g, "-")
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 2000)
 }

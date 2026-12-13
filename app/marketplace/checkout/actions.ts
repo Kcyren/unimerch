@@ -10,6 +10,7 @@ import { canShopAsMember } from "@/lib/member-shopping"
 import { getBuyerAccess } from "@/lib/member-shopping-server"
 import { loadRunningSales, saleUnitsUsed } from "@/lib/sales-data"
 import { saleBlock, salePieces, salePrice } from "@/lib/sales"
+import { omit } from "@/lib/omit"
 
 type OrderItem = {
   id: string
@@ -80,7 +81,7 @@ async function submitOrderImpl(args: {
   // payment_modes arrives with scripts/27
   let { data: products, error: productsError } = await loadProducts(`${baseColumns}, payment_modes`)
   if (productsError && /payment_modes/.test(productsError.message)) {
-    ;({ data: products, error: productsError } = await loadProducts(baseColumns))
+    ({ data: products, error: productsError } = await loadProducts(baseColumns))
   }
 
   if (productsError || !products || products.length !== new Set(productIds).size) {
@@ -258,7 +259,7 @@ async function submitOrderImpl(args: {
   const { data: placed, error: placeError } = await supabase.rpc("place_orders", {
     p_orders: [...byStore].map(([storeId, storeItems]) => ({
       order: orderRow(storeId, storeItems),
-      items: storeItems.map(({ pre_order: _p, ...item }) => item),
+      items: storeItems.map((item) => omit(item, "pre_order")),
     })),
   })
   if (!placeError) return { orderIds: (placed ?? []) as string[] }
@@ -285,7 +286,7 @@ async function submitOrderImpl(args: {
     let order: { id: string } | null = null
     let orderError: { message: string } | null = null
     for (const row of attempts) {
-      ;({ data: order, error: orderError } = await supabase.from("orders").insert(row).select("id").single())
+      ({ data: order, error: orderError } = await supabase.from("orders").insert(row).select("id").single())
       if (!orderError?.message.includes("column")) break
     }
     if (orderError || !order) {
@@ -298,11 +299,11 @@ async function submitOrderImpl(args: {
       throw new Error(msg)
     }
 
-    let rows: Record<string, unknown>[] = storeItems.map(({ pre_order: _p, ...item }) => ({ ...item, order_id: order.id }))
+    let rows: Record<string, unknown>[] = storeItems.map((item) => ({ ...omit(item, "pre_order"), order_id: order.id }))
     let { error: itemsError } = await supabase.from("order_items").insert(rows)
     if (itemsError && /original_price|royalty_amount/.test(itemsError.message)) {
       // Older database without these columns (scripts 13 / 15 not run yet)
-      rows = rows.map(({ original_price: _o, royalty_amount: _r, ...rest }) => rest)
+      rows = rows.map((item) => omit(item, "original_price", "royalty_amount"))
       ;({ error: itemsError } = await supabase.from("order_items").insert(rows))
     }
     if (itemsError) {
@@ -318,5 +319,5 @@ async function submitOrderImpl(args: {
 
 // ── Exported actions: return ActionResult (lib/action-result.ts) instead of throwing ──
 export async function submitOrder(...args: Parameters<typeof submitOrderImpl>) {
-  return attempt(() => submitOrderImpl(...args))
+  return await attempt(() => submitOrderImpl(...args))
 }

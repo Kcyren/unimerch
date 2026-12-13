@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test"
 import { db, dismissVerifyPrompt, needs, runId, signIn, signInAs, testPhoto } from "./helpers"
+import { noop } from "../support/safe.cjs"
 
 /**
  * Who sees and buys restricted products, with several accounts working at the same time:
@@ -65,7 +66,7 @@ async function sees(page: Page, product: { id: string; name: string }) {
   const res = await page.goto(`/marketplace/product/${product.id}`)
   const onPage = (res?.status() ?? 200) < 400 && (await page.getByRole("heading", { name: product.name }).count()) > 0
   await page.goto(`/marketplace/search?q=${encodeURIComponent(product.name)}`)
-  await page.waitForLoadState("networkidle").catch(() => {})
+  await page.waitForLoadState("networkidle").catch(noop)
   const inSearch = (await page.locator(`a[href="/marketplace/product/${product.id}"]`).count()) > 0
   expect(inSearch, `${product.name}: search and product page agree`).toBe(onPage)
   return onPage
@@ -167,7 +168,7 @@ test("each role sees only the products meant for it, with many accounts at once"
       { key: "guest", id: guestProduct.id, name: names.guest },
     ] as const
     const viewers = [
-      { who: "visitor (not signed in)", sign: async (_p: Page) => {}, expected: [] as string[] },
+      { who: "visitor (not signed in)", sign: () => Promise.resolve(), expected: [] as string[] },
       { who: "guest (not verified)", sign: (p: Page) => signInAs(p, guest.email, PASSWORD).then(() => dismissVerifyPrompt(p)), expected: ["guest"] },
       { who: "verified student", sign: (p: Page) => signInAs(p, student.email, PASSWORD), expected: ["student"] },
       { who: "verified faculty", sign: (p: Page) => signInAs(p, faculty.email, PASSWORD), expected: ["faculty"] },
@@ -199,13 +200,13 @@ test("each role sees only the products meant for it, with many accounts at once"
     await expect(supply.getByText(names.student).first()).toBeVisible({ timeout: 20_000 })
   } finally {
     for (const id of products) {
-      await db(`order_items?product_id=eq.${id}`, { method: "DELETE" }).catch(() => {})
-      await db(`products?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ stock: 0 }) }).catch(() => {})
-      await db(`products?id=eq.${id}`, { method: "DELETE" }).catch(() => {})
+      await db(`order_items?product_id=eq.${id}`, { method: "DELETE" }).catch(noop)
+      await db(`products?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ stock: 0 }) }).catch(noop)
+      await db(`products?id=eq.${id}`, { method: "DELETE" }).catch(noop)
     }
     for (const p of people) {
-      await db(`verification_requests?user_id=eq.${p.id}`, { method: "DELETE" }).catch(() => {})
-      await db(`auth/v1/admin/users/${p.id}`, { method: "DELETE" }).catch(() => {})
+      await db(`verification_requests?user_id=eq.${p.id}`, { method: "DELETE" }).catch(noop)
+      await db(`auth/v1/admin/users/${p.id}`, { method: "DELETE" }).catch(noop)
     }
   }
 })

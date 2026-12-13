@@ -11,7 +11,7 @@ import { notifyUserFromServer } from "@/lib/notify-server"
  */
 const NOT_SET_UP = "Asking for newer documents needs scripts/73_admin_document_requests.sql. Ask the database administrator to run it in Supabase."
 const missingScript = (m: string) => /verification_doc_requests|schema cache/.test(m)
-export const describeItems = async (items: string[]) =>
+const describeItems = (items: string[]) =>
   items.includes("id") && items.includes("cor") ? "I.D. and COR" : items.includes("cor") ? "COR" : "I.D."
 
 async function requestNewerDocumentsImpl(formData: FormData) {
@@ -34,7 +34,7 @@ async function requestNewerDocumentsImpl(formData: FormData) {
     throw new Error(missingScript(error.message) ? NOT_SET_UP : error.message)
   }
 
-  const what = await describeItems(items)
+  const what = describeItems(items)
   await logAudit(supabase, actorId, { userId, action: "documents_requested", reason: `${what}: ${reason}` })
   await notifyUserFromServer(userId, `Please send a newer ${what}`,
     `The Verification Admin asks: ${reason} You stay verified meanwhile. Open your Verify page to send it.`,
@@ -61,8 +61,8 @@ async function cancelDocumentRequestImpl(formData: FormData) {
 }
 
 export async function requestNewerDocuments(...args: Parameters<typeof requestNewerDocumentsImpl>) {
-  return attempt(() => requestNewerDocumentsImpl(...args))
+  return await attempt(() => requestNewerDocumentsImpl(...args))
 }
 export async function cancelDocumentRequest(...args: Parameters<typeof cancelDocumentRequestImpl>) {
-  return attempt(() => cancelDocumentRequestImpl(...args))
+  return await attempt(() => cancelDocumentRequestImpl(...args))
 }

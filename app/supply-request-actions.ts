@@ -5,6 +5,7 @@ import { createClient as createServiceClient } from "@supabase/supabase-js"
 import { attempt } from "@/lib/action-result"
 import { assertDashboard } from "@/lib/dashboards"
 import { MODULES, type ModuleKey } from "@/lib/modules"
+import { noop } from "@/lib/noop"
 
 /**
  * Supply requests (scripts/31): organizations and Supply Office branches order from the Main Supply
@@ -49,7 +50,7 @@ async function submitImpl(args: { module: ModuleKey; payload: SupplyPayload; req
     if (url && key) {
       const service = createServiceClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } })
       await service.from("supply_requests").update({ kind: args.payload.request_kind }).eq("id", data as string).eq("requester_store_id", storeId)
-        .then(() => {}, () => {}) // before scripts/92 there's no kind: the request is still sent
+        .then(noop, noop) // before scripts/92 there's no kind: the request is still sent
     }
   }
   refresh(data as string)
@@ -94,8 +95,8 @@ async function advanceImpl(args: { id: string; step: "paid" | "reject_payment" |
   if (args.step === "completed") for (const m of REQUESTERS) { revalidatePath(`${MODULES[m].basePath}/products`); revalidatePath(`${MODULES[m].basePath}/inventory`) }
 }
 
-export async function submitSupplyRequest(...args: Parameters<typeof submitImpl>) { return attempt(() => submitImpl(...args)) }
-export async function cancelSupplyRequest(...args: Parameters<typeof cancelImpl>) { return attempt(() => cancelImpl(...args)) }
-export async function paySupplyRequest(...args: Parameters<typeof payImpl>) { return attempt(() => payImpl(...args)) }
-export async function reviewSupplyRequest(...args: Parameters<typeof reviewImpl>) { return attempt(() => reviewImpl(...args)) }
-export async function advanceSupplyRequest(...args: Parameters<typeof advanceImpl>) { return attempt(() => advanceImpl(...args)) }
+export async function submitSupplyRequest(...args: Parameters<typeof submitImpl>) { return await attempt(() => submitImpl(...args)) }
+export async function cancelSupplyRequest(...args: Parameters<typeof cancelImpl>) { return await attempt(() => cancelImpl(...args)) }
+export async function paySupplyRequest(...args: Parameters<typeof payImpl>) { return await attempt(() => payImpl(...args)) }
+export async function reviewSupplyRequest(...args: Parameters<typeof reviewImpl>) { return await attempt(() => reviewImpl(...args)) }
+export async function advanceSupplyRequest(...args: Parameters<typeof advanceImpl>) { return await attempt(() => advanceImpl(...args)) }

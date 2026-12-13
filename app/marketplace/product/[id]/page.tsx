@@ -133,7 +133,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
         interest={product.badge === "Interest Check" ? <>{estimate && <p className="mb-2"><PriceEstimateTag estimate={estimate} /></p>}<InterestButton productId={product.id} signedIn={!!user} initialInterest={!!interestResult?.data} count={interestCount} /></> : undefined}
         header={
           <div>
-            <span className={cn("inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", BADGE_STYLES[product.badge] ?? BADGE_STYLES["Available"])}>
+            <span className={cn("inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", BADGE_STYLES[product.badge] ?? BADGE_STYLES.Available)}>
               {product.badge}
             </span>
             <h1 className="mt-2 font-serif text-2xl font-semibold tracking-tight text-foreground">{product.name}</h1>

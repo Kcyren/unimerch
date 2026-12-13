@@ -94,11 +94,11 @@ async function supportNamesImpl(userIds: string[]): Promise<Record<string, strin
 }
 
 export async function getSupportNames(...args: Parameters<typeof supportNamesImpl>) {
-  return attempt(() => supportNamesImpl(...args))
+  return await attempt(() => supportNamesImpl(...args))
 }
 
 export async function getSupportUser(...args: Parameters<typeof supportUserImpl>) {
-  return attempt(() => supportUserImpl(...args))
+  return await attempt(() => supportUserImpl(...args))
 }
 
 export type SupportOrder = { id: string; status: string; total: number; createdAt: string; store: string | null; items: string[] }
@@ -121,5 +121,5 @@ async function supportOrderImpl(orderId: string): Promise<SupportOrder | null> {
 }
 
 export async function getSupportOrder(...args: Parameters<typeof supportOrderImpl>) {
-  return attempt(() => supportOrderImpl(...args))
+  return await attempt(() => supportOrderImpl(...args))
 }

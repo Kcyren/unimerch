@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
 import { assertDashboard } from "@/lib/dashboards"
+import { noop } from "@/lib/noop"
 
 type Supabase = Awaited<ReturnType<typeof createClient>>
 
@@ -21,7 +22,7 @@ export async function logAudit(
     actor_id: actorId,
     action: entry.action,
     reason: entry.reason ?? null,
-  }).then(() => {}, () => {})
+  }).then(noop, noop)
 }
 
 export const ACTION_LABELS: Record<string, string> = {

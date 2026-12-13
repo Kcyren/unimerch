@@ -17,6 +17,7 @@ import { STORE_CAMPUSES, collegesFor } from "@/lib/campus-catalog"
 import { SALE_BUYER_TYPES, salePrice, saleStatus, type StoreSale } from "@/lib/sales"
 import { saleAudience, saleUnitsUsed } from "@/lib/sales-data"
 import { confirmAction } from "@/components/ui/confirm"
+import { noop } from "@/lib/noop"
 
 type Product = { id: string; name: string; image_url: string | null; price: number; price_max: number | null; badge: string }
 type Sale = StoreSale & { product_ids: string[]; used?: number }
@@ -161,7 +162,7 @@ export function StoreSales({ ctx }: { ctx: DashboardCtx }) {
       }
       await supabase.rpc("announce_store_sale", { p_sale: id, p_changed: !!draft.id })
       // A sale that starts now alerts the shop's followers straight away (scripts/54; ignored until it runs)
-      await supabase.rpc("notify_sale_followers").then(() => {}, () => {})
+      await supabase.rpc("notify_sale_followers").then(noop, noop)
       setNotice(draft.id ? "Sale updated. BAO was notified." : "Sale saved. BAO was notified, and buyers see it once it starts.")
       setDraft(null)
       void load()

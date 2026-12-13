@@ -119,11 +119,11 @@ async function requestBuyerAccessChangeImpl(formData: FormData) {
 }
 
 export async function setBuyerAccess(...args: Parameters<typeof setBuyerAccessImpl>) {
-  return attempt(() => setBuyerAccessImpl(...args))
+  return await attempt(() => setBuyerAccessImpl(...args))
 }
 export async function decideBuyerAccessRequest(...args: Parameters<typeof decideBuyerAccessRequestImpl>) {
-  return attempt(() => decideBuyerAccessRequestImpl(...args))
+  return await attempt(() => decideBuyerAccessRequestImpl(...args))
 }
 export async function requestBuyerAccessChange(...args: Parameters<typeof requestBuyerAccessChangeImpl>) {
-  return attempt(() => requestBuyerAccessChangeImpl(...args))
+  return await attempt(() => requestBuyerAccessChangeImpl(...args))
 }

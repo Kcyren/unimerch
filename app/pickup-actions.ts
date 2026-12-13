@@ -5,6 +5,7 @@ import { attempt } from "@/lib/action-result"
 import { assertDashboard } from "@/lib/dashboards"
 import { notifyUserFromServer } from "@/lib/notify-server"
 import type { ModuleKey } from "@/lib/modules"
+import { noop } from "@/lib/noop"
 
 /**
  * Walk-in pick-ups (scripts/74): the store's list of orders to hand over, the QR lookup and
@@ -182,8 +183,8 @@ async function getPickupListImpl(module: ModuleKey): Promise<PickupRow[]> {
   // Housekeeping while the list loads (no scheduler needed; each is ignored before its script is run):
   // day-before reminders (scripts/79) and forgetting order I.D. photos of orders closed 30+ days ago
   await Promise.all([
-    supabase.rpc("notify_pickup_reminders").then(() => {}, () => {}),
-    forgetClosedOrderDocuments(service, storeId).catch(() => {}),
+    supabase.rpc("notify_pickup_reminders").then(noop, noop),
+    forgetClosedOrderDocuments(service, storeId).catch(noop),
   ])
   const [ready, claimed] = await Promise.all([
     service.from("orders").select(ORDER_COLUMNS).eq("seller_id", storeId).eq("status", "ready_for_pickup")
@@ -331,10 +332,10 @@ async function decideRescheduleImpl(module: ModuleKey, id: string, approve: bool
 }
 
 export async function getRescheduleRequests(module: ModuleKey) {
-  return attempt(() => getRescheduleRequestsImpl(module))
+  return await attempt(() => getRescheduleRequestsImpl(module))
 }
 export async function decideReschedule(module: ModuleKey, id: string, approve: boolean, note = "") {
-  return attempt(() => decideRescheduleImpl(module, id, approve, note))
+  return await attempt(() => decideRescheduleImpl(module, id, approve, note))
 }
 
 // ── Pasalo at the counter (scripts/76) ───────────────────────────────────────
@@ -355,7 +356,7 @@ async function claimByProxyImpl(module: ModuleKey, orderId: string, pin: string,
 }
 
 export async function claimByProxy(module: ModuleKey, orderId: string, pin: string, collected = false) {
-  return attempt(() => claimByProxyImpl(module, orderId, pin, collected))
+  return await attempt(() => claimByProxyImpl(module, orderId, pin, collected))
 }
 
 // ── Pick-up report (scripts/79) ──────────────────────────────────────────────
@@ -374,15 +375,15 @@ async function getPickupReportImpl(module: ModuleKey, from: string, to: string):
 }
 
 export async function getPickupReport(module: ModuleKey, from: string, to: string) {
-  return attempt(() => getPickupReportImpl(module, from, to))
+  return await attempt(() => getPickupReportImpl(module, from, to))
 }
 
 export async function getPickupList(module: ModuleKey) {
-  return attempt(() => getPickupListImpl(module))
+  return await attempt(() => getPickupListImpl(module))
 }
 export async function lookupPickup(module: ModuleKey, input: string) {
-  return attempt(() => lookupPickupImpl(module, input))
+  return await attempt(() => lookupPickupImpl(module, input))
 }
 export async function markPickedUp(module: ModuleKey, orderId: string, collected = false) {
-  return attempt(() => markPickedUpImpl(module, orderId, collected))
+  return await attempt(() => markPickedUpImpl(module, orderId, collected))
 }

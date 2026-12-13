@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { confirmPopup, needs, placeWalkInOrder, signIn } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * Pick-up sessions (scripts/80): the shop opens a time and place for N people; "Notify" marks the first
@@ -101,9 +101,9 @@ test("Notify splits the first buyers in line into a morning and an afternoon ses
     await expect.poll(async () => (await db(`pickup_sessions?id=eq.${afternoon.id}&select=cancelled_at`))[0].cancelled_at, { timeout: 20_000 }).toBeTruthy()
     expect((await order(orders[1])).pickup_session_id).toBeNull()
   } finally {
-    for (const id of busy) await db(`seller_busy_dates?id=eq.${id}`, { method: "DELETE" }).catch(() => {})
-    for (const id of made) await db(`pickup_sessions?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ cancelled_at: new Date().toISOString() }) }).catch(() => {})
-    for (const id of orders) await db(`orders?id=eq.${id}&status=neq.completed`, { method: "PATCH", body: JSON.stringify({ status: "cancelled", pickup_session_id: null }) }).catch(() => {})
+    for (const id of busy) await db(`seller_busy_dates?id=eq.${id}`, { method: "DELETE" }).catch(noop)
+    for (const id of made) await db(`pickup_sessions?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ cancelled_at: new Date().toISOString() }) }).catch(noop)
+    for (const id of orders) await db(`orders?id=eq.${id}&status=neq.completed`, { method: "PATCH", body: JSON.stringify({ status: "cancelled", pickup_session_id: null }) }).catch(noop)
   }
 })
 

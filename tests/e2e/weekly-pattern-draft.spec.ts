@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { db, needs, signIn } from "./helpers"
+import { noop } from "../support/safe.cjs"
 
 /**
  * Pick-ups → Weekly pattern: a day chosen in the form but not added is a draft. "Create sessions"
@@ -12,7 +13,6 @@ test("Create sessions asks before leaving out a day that was chosen but not adde
   const store = (await db(`products?id=eq.${process.env.TEST_PRODUCT_ID}&select=seller_id`))[0].seller_id as string
   const ready = await db("pickup_weekly_pattern?select=id&limit=1").then(() => true, () => false)
   test.skip(!ready, "Run scripts/97_pickup_schedule.sql on the test database first")
-  const start = new Date().toISOString()
   const before = (await db(`pickup_weekly_pattern?store_id=eq.${store}&select=id`)).map((r: { id: string }) => r.id)
   // A saved Monday, like the store in the report
   const [mon] = await db("pickup_weekly_pattern", { method: "POST", body: JSON.stringify({ store_id: store, weekday: 1, starts: "07:00", ends: "07:30", capacity: 2, location: "Social Hall" }) })
@@ -49,10 +49,10 @@ test("Create sessions asks before leaving out a day that was chosen but not adde
     await expect(page.getByText(/not added yet/i)).toHaveCount(0)
   } finally {
     const rows = await db(`pickup_weekly_pattern?store_id=eq.${store}&select=id`).catch(() => [])
-    for (const r of rows as { id: string }[]) if (!before.includes(r.id)) await db(`pickup_weekly_pattern?id=eq.${r.id}`, { method: "DELETE" }).catch(() => {})
-    if (mon) await db(`pickup_weekly_pattern?id=eq.${mon.id}`, { method: "DELETE" }).catch(() => {})
+    for (const r of rows as { id: string }[]) if (!before.includes(r.id)) await db(`pickup_weekly_pattern?id=eq.${r.id}`, { method: "DELETE" }).catch(noop)
+    if (mon) await db(`pickup_weekly_pattern?id=eq.${mon.id}`, { method: "DELETE" }).catch(noop)
     // Every 7:00–7:30 session (this test's hour), even from a run that stopped halfway: left over, they give
     // buyers free seats and other tests expect none
-    await db(`pickup_sessions?store_id=eq.${store}&starts=eq.07:00:00&ends=eq.07:30:00`, { method: "DELETE" }).catch(() => {})
+    await db(`pickup_sessions?store_id=eq.${store}&starts=eq.07:00:00&ends=eq.07:30:00`, { method: "DELETE" }).catch(noop)
   }
 })

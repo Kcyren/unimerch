@@ -13,7 +13,7 @@ export function SubmitReportForm({ module, from, to, summary }: {
   summary: string
 }) {
   const [state, action, pending] = useActionState(
-    async (_previous: ActionResult<void> | null, formData: FormData) => submitSalesReport(formData),
+    async (_previous: ActionResult<void> | null, formData: FormData) => await submitSalesReport(formData),
     null,
   )
 

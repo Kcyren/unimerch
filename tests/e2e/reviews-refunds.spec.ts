@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { needs, placeWalkInOrder, runId, signIn, testPhoto } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * scripts/82: rating a picked-up order makes it final (Request refund goes away); a waiting refund
@@ -84,7 +84,7 @@ test("rating with a photo closes refunds; the store replies and the reply shows 
     const notes = await db(`notifications?title=ilike.*replied to your review*&order=created_at.desc&limit=1&select=title`)
     expect(notes.length).toBe(1)
   } finally {
-    await db(`product_reviews?order_id=eq.${id}`, { method: "DELETE" }).catch(() => {})
+    await db(`product_reviews?order_id=eq.${id}`, { method: "DELETE" }).catch(noop)
   }
 })
 
@@ -175,7 +175,7 @@ test("product status tabs: a draft and an ended sale each show under their own t
     await tabs.getByRole("link", { name: /^live \(/i }).click()
     await expect(page.getByText(`E2E ended ${tag}`)).toHaveCount(0)
   } finally {
-    await db(`products?id=in.(${draft.id},${ended.id})`, { method: "DELETE" }).catch(() => {})
+    await db(`products?id=in.(${draft.id},${ended.id})`, { method: "DELETE" }).catch(noop)
   }
 })
 
@@ -209,6 +209,6 @@ test("BAO narrows Approvals and Browse to one store", async ({ page }) => {
     expect(names.length).toBeGreaterThan(0)
     expect(names.every((t) => t.includes(shop.org_name))).toBe(true)
   } finally {
-    await db(`products?id=eq.${pending.id}`, { method: "DELETE" }).catch(() => {})
+    await db(`products?id=eq.${pending.id}`, { method: "DELETE" }).catch(noop)
   }
 })

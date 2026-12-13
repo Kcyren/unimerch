@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 
 export async function setProductInterest(productId: string, interested: boolean) {
-  return attempt(async () => {
+  return await attempt(async () => {
     const supabase = await createClient()
     const { data: { user }, error: authError } = await supabase.auth.getUser()
     if (authError || !user) throw new Error("Please sign in to express interest.")

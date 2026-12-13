@@ -80,4 +80,9 @@ const sandboxRequire = (standIns) => (name) => {
 /** A random number from 0 up to (not including) 1, like Math.random but from node:crypto */
 const random = () => randomInt(0, 2 ** 32) / 2 ** 32
 
-module.exports = { readProjectFile, readEnvFile, safeFetch, sandboxRequire, random }
+/** Does nothing, on purpose: for clean-up that may fail */
+function noop() {
+  // Nothing to do
+}
+
+module.exports = { readProjectFile, readEnvFile, safeFetch, sandboxRequire, random, noop }

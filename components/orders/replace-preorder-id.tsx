@@ -62,7 +62,7 @@ export function ReplacePreorderId({ orderId, storeId, userId, reason, savedIdPat
       let { error: err } = await supabase.rpc("send_requested_documents", { p_order: orderId, p_id_path: idPath, p_cor_path: corPath })
       // Before scripts/70 only an I.D. can be asked for
       if (err && (err.code === "PGRST202" || /send_requested_documents/.test(err.message)) && idPath) {
-        ;({ error: err } = await supabase.rpc("replace_preorder_id", { p_order: orderId, p_path: idPath }))
+        ({ error: err } = await supabase.rpc("replace_preorder_id", { p_order: orderId, p_path: idPath }))
       }
       if (err) throw new Error(err.message)
       if (idFile && saveForNext) await saveIdToProfile(supabase, userId, idFile, idFile.name, savedIdPath).catch(() => null)

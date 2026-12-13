@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { needs, runId, signIn } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * Holding up under load: the cart warns about sold-out items before checkout, checkout saves all
@@ -25,8 +25,8 @@ async function newItem(stock: number) {
   return p as { id: string; name: string; seller_id: string }
 }
 async function dropItem(id: string) {
-  await db(`products?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ stock: 0 }) }).catch(() => {})
-  await db(`products?id=eq.${id}`, { method: "DELETE" }).catch(() => {})
+  await db(`products?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ stock: 0 }) }).catch(noop)
+  await db(`products?id=eq.${id}`, { method: "DELETE" }).catch(noop)
 }
 
 test.beforeEach(() => needs("TEST_PRODUCT_ID", "SUPABASE_SERVICE_ROLE_KEY"))
@@ -95,7 +95,7 @@ test("checkout saves all of it or nothing: a sold-out item leaves no order behin
     expect((await db(`order_items?order_id=eq.${orderId}&select=product_id,quantity`))).toEqual([{ product_id: good.id, quantity: 1 }])
     expect((await db(`products?id=eq.${good.id}&select=stock`))[0].stock).toBe(4)
     await db(`order_items?order_id=eq.${orderId}`, { method: "DELETE" })
-    await db(`inventory_movements?order_id=eq.${orderId}`, { method: "DELETE" }).catch(() => {})
+    await db(`inventory_movements?order_id=eq.${orderId}`, { method: "DELETE" }).catch(noop)
     await db(`orders?id=eq.${orderId}`, { method: "DELETE" })
   } finally {
     await dropItem(good.id)

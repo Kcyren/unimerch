@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { confirmPopup, needs, placeWalkInOrder, runId, signIn, testPhoto } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * Pick-up tools (scripts/79): day-before reminders, "Orders by product" (mark all ready, message all
@@ -19,7 +19,7 @@ async function db(path: string, init: RequestInit = {}) {
 const order = async (id: string) => (await db(`orders?id=eq.${id}&select=*`))[0]
 const manilaDay = (offset = 0) => new Date(Date.now() + 8 * 3_600_000 + offset * 86_400_000).toISOString().slice(0, 10)
 const tidy = async (...ids: string[]) => {
-  for (const id of ids) await db(`orders?id=eq.${id}&status=neq.completed`, { method: "PATCH", body: JSON.stringify({ status: "cancelled" }) }).catch(() => {})
+  for (const id of ids) await db(`orders?id=eq.${id}&status=neq.completed`, { method: "PATCH", body: JSON.stringify({ status: "cancelled" }) }).catch(noop)
 }
 
 test.beforeEach(async () => {
@@ -83,7 +83,7 @@ test("Orders by product: mark every paid in-stock order ready, then message all 
     await dialog.getByRole("button", { name: /^send$/i }).click()
     await expect(dialog.getByRole("alert")).toContainText(/wait 10 minutes/i, { timeout: 15_000 })
   } finally {
-    await db(`product_announcements?product_id=eq.${product.id}`, { method: "DELETE" }).catch(() => {})
+    await db(`product_announcements?product_id=eq.${product.id}`, { method: "DELETE" }).catch(noop)
     await tidy(id)
   }
 })

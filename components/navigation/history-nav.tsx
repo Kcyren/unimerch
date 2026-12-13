@@ -29,10 +29,10 @@ function load() {
       const t = JSON.parse(raw) as Trail
       if (Array.isArray(t.entries) && typeof t.pos === "number") trail = t
     }
-  } catch {}
+  } catch { /* storage is blocked (private window): carry on without it */ }
 }
 function save() {
-  try { sessionStorage.setItem(KEY, JSON.stringify(trail)) } catch {}
+  try { sessionStorage.setItem(KEY, JSON.stringify(trail)) } catch { /* storage is blocked (private window): carry on without it */ }
 }
 function emit() {
   snapshot = { canGoBack: trail.pos > 0, canGoForward: trail.pos >= 0 && trail.pos < trail.entries.length - 1 }

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { db, needs, placeWalkInOrder, signIn } from "./helpers"
+import { noop } from "../support/safe.cjs"
 
 /**
  * Orders by product (scripts/104): the orders per size, choosing who gets a message (with the
@@ -102,6 +103,6 @@ test("Orders by product: sizes, message one group with a ready-made reminder, do
     ])
     expect(file.suggestedFilename()).toMatch(/_buyers\.xlsx$/)
   } finally {
-    for (const id of [readyId, unpaidId]) await db(`orders?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ status: "cancelled" }) }).catch(() => {})
+    for (const id of [readyId, unpaidId]) await db(`orders?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ status: "cancelled" }) }).catch(noop)
   }
 })

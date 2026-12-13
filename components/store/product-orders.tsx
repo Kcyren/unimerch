@@ -13,6 +13,7 @@ import { loadSessions, partOfDay, sessionText, sessionWhen, type PickupSession }
 import { NewSessionForm } from "@/components/store/pickup-sessions"
 import { AUDIENCE, DownloadProductList, SizeLine, audienceCounts, audienceOrders, templates, whoText, type Audience, type BuyerLine, type SizeRow } from "@/components/store/product-orders-tools"
 import { cn } from "@/lib/utils"
+import { noop } from "@/lib/noop"
 
 type Row = { product_id: string; product_name: string; ready_to_mark: number; open_buyers: number }
 type InLine = { order_id: string; buyer_name: string | null; id_number: string | null; ordered_at: string; quantity: number }
@@ -61,7 +62,7 @@ export function ProductOrders({ storeId, onDone }: { storeId: string; onDone: ()
     if (!open) return
     startTransition(() => { void load(); void loadSess() })
     createClient().from("seller_profiles").select("pickup_location, org_name").eq("id", storeId).maybeSingle()
-      .then(({ data }) => { setPlace((data?.pickup_location as string | null) ?? null); setStore((data?.org_name as string | null) ?? "") }, () => {})
+      .then(({ data }) => { setPlace((data?.pickup_location as string | null) ?? null); setStore((data?.org_name as string | null) ?? "") }, noop)
   }, [open, load, loadSess, storeId])
 
   // The chosen product's sizes and buyers
@@ -103,7 +104,7 @@ export function ProductOrders({ storeId, onDone }: { storeId: string; onDone: ()
     if (!open || !product || mode !== "sessions" || !total) { startTransition(() => setQueue([])); return }
     let off = false
     createClient().rpc("ready_queue", { p_product: product, p_limit: Math.min(total + 5, 2000) })
-      .then(({ data }) => { if (!off) setQueue((data ?? []) as InLine[]) }, () => {})
+      .then(({ data }) => { if (!off) setQueue((data ?? []) as InLine[]) }, noop)
     return () => { off = true }
   }, [open, product, mode, total])
 

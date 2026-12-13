@@ -10,6 +10,8 @@ import { parsePaymentModes } from "@/lib/product-pricing"
 import { loadVariants, parseVariantInputs, variantName, variantRow } from "@/lib/variants"
 import { parseAllowed } from "@/lib/campus-catalog"
 import { CATEGORIES, MAX_EXTRA_CATEGORIES } from "@/lib/categories"
+import { noop } from "@/lib/noop"
+import { omit } from "@/lib/omit"
 
 const NEEDS_SCRIPT_28 = "Sizes with their own price and stock need scripts/28_product_variants.sql. Ask the admin to run it in Supabase."
 
@@ -268,7 +270,7 @@ type Supa = Awaited<ReturnType<typeof storeContext>>["supabase"]
 
 /** Tells BAO a live product changed (price, photos, stock). Ignored until scripts/47 is run. */
 async function notifyBao(supabase: Supa, productId: string, what: string) {
-  await supabase.rpc("notify_bao_product_change", { p_product: productId, p_what: what.slice(0, 200) }).then(() => {}, () => {})
+  await supabase.rpc("notify_bao_product_change", { p_product: productId, p_what: what.slice(0, 200) }).then(noop, noop)
 }
 
 async function insertChangeRequest(supabase: Supa, productId: string, storeId: string, reason: string, changes: Record<string, unknown>, variants: unknown[] | null) {
@@ -447,14 +449,13 @@ async function updateProductImpl(formData: FormData) {
 
   let { error } = await supabase.from("products").update({ ...row, payment_modes: paymentModes }).eq("id", productId).eq("seller_id", storeId)
   if (error && /payment_modes/.test(error.message)) {
-    ;({ error } = await supabase.from("products").update(row).eq("id", productId).eq("seller_id", storeId)) // database without scripts/27 yet
+    ({ error } = await supabase.from("products").update(row).eq("id", productId).eq("seller_id", storeId)) // database without scripts/27 yet
   }
   if (error && /supply_office_collab/.test(error.message)) {
     throw new Error("Supply Office collaborations are unavailable. Ask the database administrator to check the setup; do not rerun old setup scripts on a live database.")
   }
   if (error && /updated_at/.test(error.message)) {
-    const { updated_at: _u, ...withoutStamp } = row
-    ;({ error } = await supabase.from("products").update(withoutStamp).eq("id", productId).eq("seller_id", storeId))
+    ({ error } = await supabase.from("products").update(omit(row, "updated_at")).eq("id", productId).eq("seller_id", storeId))
   }
   if (error) throw new Error(/This product is live/.test(error.message) && liveInterest ? "Editing a live interest check needs scripts/68_interest_checks_skip_review.sql. Ask the admin to run it in Supabase." : error.message)
   revalidatePath(path)
@@ -569,26 +570,26 @@ async function sellAgainImpl(productId: string, module: ModuleKey, badge: string
 
 // ── Exported actions: return ActionResult (lib/action-result.ts) instead of throwing ──
 export async function sellAgain(...args: Parameters<typeof sellAgainImpl>) {
-  return attempt(() => sellAgainImpl(...args))
+  return await attempt(() => sellAgainImpl(...args))
 }
 export async function addProduct(...args: Parameters<typeof addProductImpl>) {
-  return attempt(() => addProductImpl(...args))
+  return await attempt(() => addProductImpl(...args))
 }
 export async function updateProduct(...args: Parameters<typeof updateProductImpl>) {
-  return attempt(() => updateProductImpl(...args))
+  return await attempt(() => updateProductImpl(...args))
 }
 export async function deleteProduct(...args: Parameters<typeof deleteProductImpl>) {
-  return attempt(() => deleteProductImpl(...args))
+  return await attempt(() => deleteProductImpl(...args))
 }
 export async function requestProductDeletion(...args: Parameters<typeof requestProductDeletionImpl>) {
-  return attempt(() => requestProductDeletionImpl(...args))
+  return await attempt(() => requestProductDeletionImpl(...args))
 }
 export async function publishDraft(...args: Parameters<typeof publishDraftImpl>) {
-  return attempt(() => publishDraftImpl(...args))
+  return await attempt(() => publishDraftImpl(...args))
 }
 export async function cancelProductEdit(...args: Parameters<typeof cancelProductEditImpl>) {
-  return attempt(() => cancelProductEditImpl(...args))
+  return await attempt(() => cancelProductEditImpl(...args))
 }
 export async function saveVariants(...args: Parameters<typeof saveVariantsImpl>) {
-  return attempt(() => saveVariantsImpl(...args))
+  return await attempt(() => saveVariantsImpl(...args))
 }

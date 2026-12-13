@@ -34,5 +34,5 @@ async function getReviewerNamesImpl(module: ModuleKey, reviewIds: string[]): Pro
 }
 
 export async function getReviewerNames(...args: Parameters<typeof getReviewerNamesImpl>) {
-  return attempt(() => getReviewerNamesImpl(...args))
+  return await attempt(() => getReviewerNamesImpl(...args))
 }

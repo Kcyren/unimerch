@@ -114,10 +114,10 @@ async function searchImpl(module: ModuleKey, query: string) {
   return (data ?? []).map((p) => ({ id: p.id as string, name: p.name as string, image: (p.image_url as string | null) ?? null, status: p.status as string, category: p.category as string }))
 }
 
-export async function createStoreCollection(...a: Parameters<typeof createImpl>) { return attempt(() => createImpl(...a)) }
-export async function renameStoreCollection(...a: Parameters<typeof renameImpl>) { return attempt(() => renameImpl(...a)) }
-export async function deleteStoreCollection(...a: Parameters<typeof deleteImpl>) { return attempt(() => deleteImpl(...a)) }
-export async function moveStoreCollection(...a: Parameters<typeof moveImpl>) { return attempt(() => moveImpl(...a)) }
-export async function addStoreCollectionItems(...a: Parameters<typeof addItemsImpl>) { return attempt(() => addItemsImpl(...a)) }
-export async function removeStoreCollectionItem(...a: Parameters<typeof removeItemImpl>) { return attempt(() => removeItemImpl(...a)) }
-export async function searchStoreProducts(...a: Parameters<typeof searchImpl>) { return attempt(() => searchImpl(...a)) }
+export async function createStoreCollection(...a: Parameters<typeof createImpl>) { return await attempt(() => createImpl(...a)) }
+export async function renameStoreCollection(...a: Parameters<typeof renameImpl>) { return await attempt(() => renameImpl(...a)) }
+export async function deleteStoreCollection(...a: Parameters<typeof deleteImpl>) { return await attempt(() => deleteImpl(...a)) }
+export async function moveStoreCollection(...a: Parameters<typeof moveImpl>) { return await attempt(() => moveImpl(...a)) }
+export async function addStoreCollectionItems(...a: Parameters<typeof addItemsImpl>) { return await attempt(() => addItemsImpl(...a)) }
+export async function removeStoreCollectionItem(...a: Parameters<typeof removeItemImpl>) { return await attempt(() => removeItemImpl(...a)) }
+export async function searchStoreProducts(...a: Parameters<typeof searchImpl>) { return await attempt(() => searchImpl(...a)) }

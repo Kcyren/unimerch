@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { confirmPopup, needs, placeWalkInOrder, signIn, testPhoto, openDetails } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * Documents (scripts/70): a shop can ask any buyer (verified too) for their I.D., COR or both on an
@@ -116,7 +116,7 @@ test("a verified buyer sees their I.D. and COR; a declined update keeps them ver
     await buyer.goto("/verify")
     await expect(buyer.getByText("You're verified")).toBeVisible()
   } finally {
-    await db(`verification_requests?id=eq.${request.id}`, { method: "DELETE" }).catch(() => {})
-    await db(`profiles?id=eq.${me.id}`, { method: "PATCH", body: JSON.stringify({ is_identity_verified: true, verification_status: me.verification_status }) }).catch(() => {})
+    await db(`verification_requests?id=eq.${request.id}`, { method: "DELETE" }).catch(noop)
+    await db(`profiles?id=eq.${me.id}`, { method: "PATCH", body: JSON.stringify({ is_identity_verified: true, verification_status: me.verification_status }) }).catch(noop)
   }
 })

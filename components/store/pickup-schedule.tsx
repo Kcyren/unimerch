@@ -224,7 +224,7 @@ export async function confirmUnusual(starts: string, ends: string, capacity: num
     sh >= 1 && sh < 6 && `It starts at ${show12(starts)}, in the middle of the night. Did you mean ${show12(`${String(sh + 12).padStart(2, "0")}:${String(sm).padStart(2, "0")}`)}?`,
   ].filter(Boolean)
   if (!notes.length) return true
-  return confirmAction({ title: "Is this right?", message: `${notes.join(" ")} Buyers can book up to that many seats at once, so check for a typo before saving.`, confirmLabel: "Yes, it's right", cancelLabel: "Fix it" })
+  return await confirmAction({ title: "Is this right?", message: `${notes.join(" ")} Buyers can book up to that many seats at once, so check for a typo before saving.`, confirmLabel: "Yes, it's right", cancelLabel: "Fix it" })
 }
 
 /**

@@ -9,7 +9,7 @@ import { resolveAccountReport } from "../verification-actions"
 import { formatDateTime, profilesById } from "@/lib/admin"
 import { cn } from "@/lib/utils"
 import { ActionForm } from "@/components/ui/action-form"
-import { collegeLabel, describeAllowed, programLabel } from "@/lib/campus-catalog"
+import { collegeLabel } from "@/lib/campus-catalog"
 import { PagedRows } from "@/components/ui/paged-rows"
 import { ConfirmSubmit } from "@/components/ui/confirm"
 

@@ -74,6 +74,7 @@ function checkout(variants, { preorder = false, downpayment = 100, oneStep = tru
   const { submitOrder } = load("app/marketplace/checkout/actions.ts", {
     "@/lib/action-result": { attempt: async (fn) => { try { return { ok: true, data: await fn() } } catch (error) { return { ok: false, error: error.message } } } },
     "@/lib/supabase/server": { createClient: async () => db },
+    "@/lib/omit": load("lib/omit.ts", {}),
     "@/lib/profile-rules": { validateFullName: () => null },
     "@/lib/product-pricing": { PAYMENT_METHOD_MODE: { cash: "walk_in", gcash: "online" }, parsePaymentModes: () => ["walk_in", "online"] },
     "@/lib/variants": { loadVariants: async () => variants },

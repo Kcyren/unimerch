@@ -10,6 +10,7 @@ import { peso, showDateTime } from "@/lib/gcash-receipt"
 import { importNotes, type CheckItem, type Note, type OrderInfo, type UnclaimedRow } from "@/lib/gcash-import-notes"
 import { AlertTriangle, CheckCircle2, Clock, FileText, HelpCircle, Info, Loader2, Lock, ShieldAlert, Upload, Wallet } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { noop } from "@/lib/noop"
 
 type Account = { id: string; number: string; account_name: string | null; position: number }
 type Paid = { kind: string; orderId: string; code: string; buyer: string; amount: number; plan: string }
@@ -139,7 +140,7 @@ export function GcashImport({ storeId, onDone }: { storeId: string; onDone: () =
       setResult(total)
       setTab(total.checkCount ? "check" : total.paidCount ? "paid" : "unclaimed")
       onDone()
-      void loadDetails(total, statement.to).catch(() => {}) // only adds notes: the result is already shown
+      void loadDetails(total, statement.to).catch(noop) // only adds notes: the result is already shown
     } catch (e) {
       const why = e instanceof Error ? e.message : "The import failed."
       setError(partsSaved > 0

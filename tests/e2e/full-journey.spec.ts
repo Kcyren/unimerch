@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { needs, placeWalkInOrder, runId, signIn, testPhoto, openDetails } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * The whole life of a new seller, everything created through the app like a real person would:
@@ -51,7 +51,7 @@ async function signInAs(page: Page, email: string, password: string) {
   await Promise.race([
     later.waitFor({ state: "visible", timeout: 30_000 }).then(() => later.click()),
     page.waitForURL((url) => !url.pathname.startsWith("/auth/login"), { timeout: 30_000 }),
-  ]).catch(() => {})
+  ]).catch(noop)
   await page.waitForURL((url) => !url.pathname.startsWith("/auth/login"), { timeout: 30_000 })
   if (page.url().includes("/auth/accept-terms")) {
     await page.locator("input[type=checkbox]").check()

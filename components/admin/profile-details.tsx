@@ -4,7 +4,7 @@ import { AFFILIATION_LABELS, CAMPUS_LABELS, type Affiliation, type Campus } from
 import { type AdminProfile, formatDateTime } from "@/lib/admin"
 import { Download, FileText } from "lucide-react"
 import { DocumentViewer } from "@/components/admin/document-viewer"
-import { collegeLabel, describeAllowed, programLabel } from "@/lib/campus-catalog"
+import { collegeLabel, programLabel } from "@/lib/campus-catalog"
 
 /** Full profile information card used on the queue and user detail pages. */
 export function ProfileDetails({ profile, email }: { profile: AdminProfile; email?: string | null }) {

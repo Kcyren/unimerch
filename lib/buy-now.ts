@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react"
 import type { CartItem } from "@/lib/cart-context"
+import { noop } from "@/lib/noop"
 
 /**
  * "Buy" / "Buy Now": checks out ONE product without touching the cart. The item is held for this
@@ -9,7 +10,7 @@ const KEY = "unimerch_buy_now"
 export const BUY_NOW_CHECKOUT = "/marketplace/checkout?buy=1"
 
 export function setBuyNowItem(item: CartItem) {
-  try { sessionStorage.setItem(KEY, JSON.stringify({ ...item, selected: true })) } catch {}
+  try { sessionStorage.setItem(KEY, JSON.stringify({ ...item, selected: true })) } catch { /* storage is blocked (private window): carry on without it */ }
 }
 
 export function readBuyNowItem(): CartItem | null {
@@ -26,11 +27,11 @@ export function readBuyNowItem(): CartItem | null {
 let snapshot: { raw: string | null; item: CartItem | null } | null = null
 function readSnapshot(): CartItem | null {
   let raw: string | null = null
-  try { raw = sessionStorage.getItem(KEY) } catch {}
+  try { raw = sessionStorage.getItem(KEY) } catch { /* storage is blocked (private window): carry on without it */ }
   if (!snapshot || snapshot.raw !== raw) snapshot = { raw, item: readBuyNowItem() }
   return snapshot.item
 }
-const noSubscribe = () => () => {}
+const noSubscribe = () => noop
 
 /** The held item: undefined until the browser has read it (and on the server), then the item or null */
 export function useBuyNowItem(): CartItem | null | undefined {
@@ -38,7 +39,7 @@ export function useBuyNowItem(): CartItem | null | undefined {
 }
 
 export function clearBuyNowItem() {
-  try { sessionStorage.removeItem(KEY) } catch {}
+  try { sessionStorage.removeItem(KEY) } catch { /* storage is blocked (private window): carry on without it */ }
 }
 
 /** Items from different shops can't share one checkout: one shop, one payment. */

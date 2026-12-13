@@ -12,6 +12,7 @@ import { createClient } from "@/lib/supabase/client"
 import { loadSessions, sessionWhen, type PickupSession } from "@/lib/pickup-sessions"
 import { timeLabel } from "@/lib/busy-periods"
 import { cn } from "@/lib/utils"
+import { noop } from "@/lib/noop"
 
 const utc = (d: string) => new Date(`${d}T00:00:00Z`)
 const plusDays = (d: string, n: number) => new Date(utc(d).getTime() + n * 86_400_000).toISOString().slice(0, 10)
@@ -100,7 +101,7 @@ export function PickupSessions({ storeId, onChanged }: { storeId: string; onChan
   useEffect(() => {
     startTransition(() => { void load() })
     createClient().from("seller_profiles").select("pickup_location").eq("id", storeId).maybeSingle()
-      .then(({ data }) => setPlace((data?.pickup_location as string | null) ?? null), () => {})
+      .then(({ data }) => setPlace((data?.pickup_location as string | null) ?? null), noop)
   }, [load, storeId])
 
   async function cancel(s: PickupSession) {

@@ -8,6 +8,7 @@ import { Dialog } from "@/components/ui/dialog"
 import { toast } from "@/components/ui/toaster"
 import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
+import { noop } from "@/lib/noop"
 
 type Item = { id: string; product_name: string; variant: string | null; quantity: number; unit_price: number }
 type Refund = { id: string; amount: number; method: string; reason: string; created_at: string; items: { order_item_id: string; qty: number }[] }
@@ -102,7 +103,7 @@ export function RefundDialog({ orderId, open, onClose, onDone, prefill }: {
       p_reference: reference.trim() || null, p_receipt: receipt, p_items: given, p_restock: came !== "damaged", p_request: prefill?.requestId ?? null,
     })
     if (!err && came !== "none" && refundId) {
-      await supabase.rpc("set_refund_condition", { p_refund: refundId, p_condition: came }).then(() => {}, () => {}) // before scripts/83: skipped
+      await supabase.rpc("set_refund_condition", { p_refund: refundId, p_condition: came }).then(noop, noop) // before scripts/83: skipped
     }
     setBusy(false)
     if (err) { setError(err.message); return }

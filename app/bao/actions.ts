@@ -101,17 +101,17 @@ async function reviewRoyaltyRemittanceImpl(formData: FormData) {
 
 // ── Exported actions: return ActionResult (lib/action-result.ts) instead of throwing ──
 export async function pullProduct(...args: Parameters<typeof pullProductImpl>) {
-  return attempt(() => pullProductImpl(...args))
+  return await attempt(() => pullProductImpl(...args))
 }
 export async function restoreProduct(...args: Parameters<typeof restoreProductImpl>) {
-  return attempt(() => restoreProductImpl(...args))
+  return await attempt(() => restoreProductImpl(...args))
 }
 export async function flagStoreViolation(...args: Parameters<typeof flagStoreViolationImpl>) {
-  return attempt(() => flagStoreViolationImpl(...args))
+  return await attempt(() => flagStoreViolationImpl(...args))
 }
 export async function reviewSalesReport(...args: Parameters<typeof reviewSalesReportImpl>) {
-  return attempt(() => reviewSalesReportImpl(...args))
+  return await attempt(() => reviewSalesReportImpl(...args))
 }
 export async function reviewRoyaltyRemittance(...args: Parameters<typeof reviewRoyaltyRemittanceImpl>) {
-  return attempt(() => reviewRoyaltyRemittanceImpl(...args))
+  return await attempt(() => reviewRoyaltyRemittanceImpl(...args))
 }

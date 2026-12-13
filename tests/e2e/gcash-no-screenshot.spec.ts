@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { db, gcashAmountDue, needs, signIn } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * GCash at checkout without a screenshot (paid at a store, couldn't save it): the buyer types the
@@ -83,9 +83,9 @@ test("typed Reference No. and amount instead of a screenshot; a used reference i
     expect(two.receipt_url, "the two screenshots are saved as one receipt").toMatch(/\.jpg$/)
   } finally {
     for (const id of orders) {
-      await db(`order_items?order_id=eq.${id}`, { method: "DELETE" }).catch(() => {})
-      await db(`orders?id=eq.${id}`, { method: "DELETE" }).catch(() => {})
+      await db(`order_items?order_id=eq.${id}`, { method: "DELETE" }).catch(noop)
+      await db(`orders?id=eq.${id}`, { method: "DELETE" }).catch(noop)
     }
-    await db(`store_gcash_accounts?store_id=eq.${product.seller_id}`, { method: "DELETE" }).catch(() => {})
+    await db(`store_gcash_accounts?store_id=eq.${product.seller_id}`, { method: "DELETE" }).catch(noop)
   }
 })

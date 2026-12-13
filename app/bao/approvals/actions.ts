@@ -86,23 +86,23 @@ async function declineProductEditImpl(requestId: string, comment: string) {
 
 // ── Exported actions: return ActionResult (lib/action-result.ts) instead of throwing ──
 export async function approveProductEdit(...args: Parameters<typeof approveProductEditImpl>) {
-  return attempt(() => approveProductEditImpl(...args))
+  return await attempt(() => approveProductEditImpl(...args))
 }
 export async function declineProductEdit(...args: Parameters<typeof declineProductEditImpl>) {
-  return attempt(() => declineProductEditImpl(...args))
+  return await attempt(() => declineProductEditImpl(...args))
 }
 export async function confirmProductDeletion(...args: Parameters<typeof confirmProductDeletionImpl>) {
-  return attempt(() => confirmProductDeletionImpl(...args))
+  return await attempt(() => confirmProductDeletionImpl(...args))
 }
 export async function declineProductDeletion(...args: Parameters<typeof declineProductDeletionImpl>) {
-  return attempt(() => declineProductDeletionImpl(...args))
+  return await attempt(() => declineProductDeletionImpl(...args))
 }
 export async function approveProduct(...args: Parameters<typeof approveProductImpl>) {
-  return attempt(() => approveProductImpl(...args))
+  return await attempt(() => approveProductImpl(...args))
 }
 export async function rejectProduct(...args: Parameters<typeof rejectProductImpl>) {
-  return attempt(() => rejectProductImpl(...args))
+  return await attempt(() => rejectProductImpl(...args))
 }
 export async function sendBaoMessage(...args: Parameters<typeof sendBaoMessageImpl>) {
-  return attempt(() => sendBaoMessageImpl(...args))
+  return await attempt(() => sendBaoMessageImpl(...args))
 }

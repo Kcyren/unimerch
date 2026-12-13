@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { db, needs, runId } from "./helpers"
+import { noop } from "../support/safe.cjs"
 
 /**
  * A product just listed shows in "New arrivals" with a "New" tag, and a pre-order without stock
@@ -29,6 +30,6 @@ test("a new pre-order without stock is in New arrivals (tagged New), the home gr
     await page.goto("/marketplace/categories/merchandise")
     await expect(page.locator(`a[href="/marketplace/product/${product.id}"]`).first()).toBeVisible({ timeout: 30_000 })
   } finally {
-    await db(`products?id=eq.${product.id}`, { method: "DELETE" }).catch(() => {})
+    await db(`products?id=eq.${product.id}`, { method: "DELETE" }).catch(noop)
   }
 })

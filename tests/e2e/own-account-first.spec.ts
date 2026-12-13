@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { needs, runId } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { noop, safeFetch } from "../support/safe.cjs"
 
 // A Gmail account that also works on a store dashboard lands on its own buyer account first;
 // its dashboard is under "My work". (Created straight in the TEST database: no email is sent.)
@@ -25,7 +25,7 @@ test("a Gmail account with a store job opens its buyer account first", async ({ 
     await page.locator("#password").fill(password)
     await page.locator("form button[type=submit]").first().click()
     const later = page.getByRole("button", { name: /maybe later/i })
-    await later.waitFor({ timeout: 30_000 }).then(() => later.click()).catch(() => {})
+    await later.waitFor({ timeout: 30_000 }).then(() => later.click()).catch(noop)
     if (await page.waitForURL(/accept-terms/, { timeout: 5_000 }).then(() => true, () => false)) {
       await page.locator("input[type=checkbox]").check()
       await page.getByRole("button", { name: /agree and continue/i }).click()
@@ -61,7 +61,7 @@ test("a store login stays on its dashboard and can't open the marketplace", asyn
     await page.locator("#password").fill(password)
     await page.locator("form button[type=submit]").first().click()
     const later = page.getByRole("button", { name: /maybe later/i })
-    await later.waitFor({ timeout: 30_000 }).then(() => later.click()).catch(() => {})
+    await later.waitFor({ timeout: 30_000 }).then(() => later.click()).catch(noop)
     if (await page.waitForURL(/accept-terms/, { timeout: 5_000 }).then(() => true, () => false)) {
       await page.locator("input[type=checkbox]").check()
       await page.getByRole("button", { name: /agree and continue/i }).click()

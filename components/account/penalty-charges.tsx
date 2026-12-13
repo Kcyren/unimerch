@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { createClient, currentUserId } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
+import { noop } from "@/lib/noop"
 
 type Penalty = {
   id: string; order_id: string | null; amount: number; reason: string; status: "unpaid" | "pending_review" | "paid" | "waived"
@@ -34,7 +35,7 @@ export function PenaltyCharges() {
     const supabase = createClient()
     // Overdue pre-orders are discarded (and charged) first, so the list is current
     const [, userId] = await Promise.all([
-      supabase.rpc("expire_overdue_preorders").then(() => {}, () => {}),
+      supabase.rpc("expire_overdue_preorders").then(noop, noop),
       currentUserId(),
     ])
     if (!userId) return null

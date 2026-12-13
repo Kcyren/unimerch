@@ -24,7 +24,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
-import { lineKey, useCart, type CartItem } from "@/lib/cart-context"
+import { lineKey, useCart } from "@/lib/cart-context"
 import { clearBuyNowItem, shopKey, useBuyNowItem } from "@/lib/buy-now"
 import { PAYMENT_METHOD_MODE, PAYMENT_MODES, commonPaymentModes, parsePaymentModes, type PaymentMode } from "@/lib/product-pricing"
 import { submitOrder } from "./actions"
@@ -33,7 +33,7 @@ import { LinePrice, SavingsRow } from "@/components/marketplace/sale-price"
 import { validateFullName } from "@/lib/profile-rules"
 import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
 import { unwrap } from "@/lib/action-result"
-import { collegeLabel, describeAllowed, programLabel } from "@/lib/campus-catalog"
+import { collegeLabel, programLabel } from "@/lib/campus-catalog"
 import { joinScreenshots, uploadPaymentReceipt } from "@/lib/payment-receipt"
 import { typedReceipt } from "@/lib/gcash-receipt"
 import { halfOf } from "@/lib/gcash-match"
@@ -499,7 +499,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
                     <p className="text-xs text-muted-foreground">{item.seller}</p>
                     <p className="text-xs text-muted-foreground">{item.variant} · Qty: {item.quantity}</p>
                     <div className="mt-1 flex items-center justify-between">
-                      <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", BADGE_STYLES[item.badge] ?? BADGE_STYLES["Available"])}>
+                      <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", BADGE_STYLES[item.badge] ?? BADGE_STYLES.Available)}>
                         {item.badge}
                       </span>
                       {quotes[index] ? <LinePrice quote={quotes[index]} quantity={item.quantity} className="text-sm" /> : <span className="text-sm font-bold text-gold">₱{(item.price * item.quantity).toLocaleString()}</span>}

@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils"
 import { compressImage } from "@/lib/image-compress"
 import { Stars } from "./stars"
 import { ReviewPhotos } from "./review-photos"
+import { noop } from "@/lib/noop"
 
 const LABELS = ["", "Poor", "Fair", "Good", "Very good", "Excellent"]
 const MAX_PHOTOS = 3
@@ -47,7 +48,7 @@ export function ReviewForm({ orderId, productId, sellerId, productName, refundPe
       setExisting(data)
       // Hidden by the admin (scripts/83): the buyer is told why
       if (data) supabase.from("product_reviews").select("hidden_at, hidden_reason").eq("id", data.id).maybeSingle()
-        .then(({ data: h }) => { if (h?.hidden_at) setExisting((cur) => cur && { ...cur, hidden_at: h.hidden_at as string, hidden_reason: (h.hidden_reason as string | null) ?? null }) }, () => {})
+        .then(({ data: h }) => { if (h?.hidden_at) setExisting((cur) => cur && { ...cur, hidden_at: h.hidden_at as string, hidden_reason: (h.hidden_reason as string | null) ?? null }) }, noop)
       if (data) { setRating(data.rating); setComment(data.comment ?? ""); setPhotos(data.images ?? []) }
     })
   }, [orderId, productId])

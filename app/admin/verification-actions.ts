@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { createClient as createServiceClient } from "@supabase/supabase-js"
 import { requireAdminActor, logAudit } from "@/lib/admin"
+import { noop } from "@/lib/noop"
 
 /**
  * Changes someone's profile and confirms it really changed. The database answers "OK, 0 rows" (no
@@ -78,7 +79,7 @@ async function decideVerificationImpl(formData: FormData) {
   const update = { status: decision, reviewed_by: actorId, review_reason: reason, updated_at: new Date().toISOString() }
   let { error } = await supabase.from("verification_requests").update({ ...update, fix_items: fixItems }).eq("id", requestId)
   if (error && /fix_items/.test(error.message)) {
-    ;({ error } = await supabase.from("verification_requests").update(update).eq("id", requestId)) // before scripts/49
+    ({ error } = await supabase.from("verification_requests").update(update).eq("id", requestId)) // before scripts/49
   }
   if (error) throw new Error(error.message)
 
@@ -189,19 +190,19 @@ async function resolveAccountReportImpl(formData: FormData) {
 
 // ── Exported actions: return ActionResult (lib/action-result.ts) instead of throwing ──
 export async function decideVerification(...args: Parameters<typeof decideVerificationImpl>) {
-  return attempt(() => decideVerificationImpl(...args))
+  return await attempt(() => decideVerificationImpl(...args))
 }
 export async function updateAccountStatus(...args: Parameters<typeof updateAccountStatusImpl>) {
-  return attempt(() => updateAccountStatusImpl(...args))
+  return await attempt(() => updateAccountStatusImpl(...args))
 }
 export async function deleteUser(...args: Parameters<typeof deleteUserImpl>) {
-  return attempt(() => deleteUserImpl(...args))
+  return await attempt(() => deleteUserImpl(...args))
 }
 export async function updateSellerStatus(...args: Parameters<typeof updateSellerStatusImpl>) {
-  return attempt(() => updateSellerStatusImpl(...args))
+  return await attempt(() => updateSellerStatusImpl(...args))
 }
 export async function resolveAccountReport(...args: Parameters<typeof resolveAccountReportImpl>) {
-  return attempt(() => resolveAccountReportImpl(...args))
+  return await attempt(() => resolveAccountReportImpl(...args))
 }
 
 /**
@@ -223,10 +224,10 @@ async function createMissingProfileImpl(formData: FormData) {
   const avatarUrl = (typeof meta.avatar_url === "string" && meta.avatar_url) || (typeof meta.picture === "string" && meta.picture) || null
   const { error } = await service.from("profiles").upsert({ id: userId, full_name: fullName, avatar_url: avatarUrl }, { onConflict: "id", ignoreDuplicates: true })
   if (error) throw new Error(error.message)
-  await logAudit(service, actorId, { userId, action: "profile_created", reason: "Created a missing profile" }).catch(() => {})
+  await logAudit(service, actorId, { userId, action: "profile_created", reason: "Created a missing profile" }).catch(noop)
   revalidatePath(`/admin/users/${userId}`)
 }
 
 export async function createMissingProfile(...args: Parameters<typeof createMissingProfileImpl>) {
-  return attempt(() => createMissingProfileImpl(...args))
+  return await attempt(() => createMissingProfileImpl(...args))
 }

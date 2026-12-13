@@ -48,6 +48,7 @@ async function submit(variantRows, basePrice = 0) {
     "@/lib/campus-catalog": {},
     "@/lib/categories": load("lib/categories.ts", () => ({})), // "Also show in" (scripts/95)
     "@/lib/sell-until": load("lib/sell-until.ts", () => ({})),
+    "@/lib/omit": load("lib/omit.ts", () => ({})),
   }
   const actions = load("app\\seller\\products\\actions.ts", (name) => {
     if (!(name in modules)) throw new Error(`Unexpected import: ${name}`)

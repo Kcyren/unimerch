@@ -18,7 +18,7 @@ export function getTheme(): ThemeChoice {
 }
 
 export function setTheme(choice: ThemeChoice) {
-  try { localStorage.setItem(THEME_STORAGE_KEY, choice) } catch {}
+  try { localStorage.setItem(THEME_STORAGE_KEY, choice) } catch { /* storage is blocked (private window): carry on without it */ }
   const root = document.documentElement
   root.classList.toggle("dark", choice === "dark")
   root.classList.toggle("light", choice !== "dark")
@@ -32,7 +32,7 @@ export function setTheme(choice: ThemeChoice) {
  */
 export function resetTheme(opts?: { nextPage?: boolean }) {
   if (opts?.nextPage) {
-    try { localStorage.setItem(THEME_STORAGE_KEY, "light") } catch {}
+    try { localStorage.setItem(THEME_STORAGE_KEY, "light") } catch { /* storage is blocked (private window): carry on without it */ }
     return
   }
   setTheme("light")

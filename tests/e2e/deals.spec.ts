@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { needs, runId } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * Hot Deals and Best sellers on the marketplace Home page, the pick-up & penalty rules shown before
@@ -34,8 +34,8 @@ test("a running store sale shows in Hot Deals on Home and on the Deals page", as
     await expect(page).toHaveURL(/\/marketplace\/deals/)
     await expect(page.getByText(product.name).first()).toBeVisible()
   } finally {
-    await db(`store_sale_products?sale_id=eq.${sale.id}`, { method: "DELETE" }).catch(() => {})
-    await db(`store_sales?id=eq.${sale.id}`, { method: "DELETE" }).catch(() => {})
+    await db(`store_sale_products?sale_id=eq.${sale.id}`, { method: "DELETE" }).catch(noop)
+    await db(`store_sales?id=eq.${sale.id}`, { method: "DELETE" }).catch(noop)
   }
 })
 
@@ -76,6 +76,6 @@ test("an Interest Check shows its estimated price range and the note, never a Bu
     await expect(page.getByRole("tooltip")).toContainText(/depends on the supplier/i)
     await expect(page.getByRole("button", { name: /add to cart|buy now/i })).toHaveCount(0)
   } finally {
-    await db(`products?id=eq.${p.id}`, { method: "DELETE" }).catch(() => {})
+    await db(`products?id=eq.${p.id}`, { method: "DELETE" }).catch(noop)
   }
 })

@@ -109,20 +109,20 @@ async function adjustCollabStockImpl(formData: FormData): Promise<{ before: numb
 }
 
 export async function sendCollabStockOrder(...args: Parameters<typeof sendCollabStockOrderImpl>) {
-  return attempt(() => sendCollabStockOrderImpl(...args))
+  return await attempt(() => sendCollabStockOrderImpl(...args))
 }
 export async function adjustCollabStock(...args: Parameters<typeof adjustCollabStockImpl>) {
-  return attempt(() => adjustCollabStockImpl(...args))
+  return await attempt(() => adjustCollabStockImpl(...args))
 }
 export async function sendBranchRequest(...args: Parameters<typeof sendRequestImpl>) {
-  return attempt(() => sendRequestImpl(...args))
+  return await attempt(() => sendRequestImpl(...args))
 }
 export async function withdrawBranchRequest(...args: Parameters<typeof withdrawRequestImpl>) {
-  return attempt(() => withdrawRequestImpl(...args))
+  return await attempt(() => withdrawRequestImpl(...args))
 }
 export async function reviewBranchRequest(...args: Parameters<typeof reviewRequestImpl>) {
-  return attempt(() => reviewRequestImpl(...args))
+  return await attempt(() => reviewRequestImpl(...args))
 }
 export async function adjustBranchStock(...args: Parameters<typeof adjustBranchStockImpl>) {
-  return attempt(() => adjustBranchStockImpl(...args))
+  return await attempt(() => adjustBranchStockImpl(...args))
 }

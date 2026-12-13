@@ -11,7 +11,7 @@ import { findDuplicateGroups, formatDateTime, profilesById, signedDocUrl, type A
 import { AFFILIATION_LABELS, type Affiliation } from "@/lib/roles"
 import { ActionForm } from "@/components/ui/action-form"
 import { BackLink } from "@/components/navigation/history-nav"
-import { collegeLabel, describeAllowed, programLabel } from "@/lib/campus-catalog"
+import { collegeLabel, programLabel } from "@/lib/campus-catalog"
 import { ConfirmSubmit } from "@/components/ui/confirm"
 
 export default async function VerificationRequestPage({ params }: { params: Promise<{ id: string }> }) {

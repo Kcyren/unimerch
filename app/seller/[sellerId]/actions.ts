@@ -31,5 +31,5 @@ async function toggleFollowSellerImpl(sellerId: string) {
 
 // ── Exported actions: return ActionResult (lib/action-result.ts) instead of throwing ──
 export async function toggleFollowSeller(...args: Parameters<typeof toggleFollowSellerImpl>) {
-  return attempt(() => toggleFollowSellerImpl(...args))
+  return await attempt(() => toggleFollowSellerImpl(...args))
 }

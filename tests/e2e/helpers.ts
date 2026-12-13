@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
-import { safeFetch } from "../support/safe.cjs"
+import { noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * Shared steps for the click-through tests. Accounts and data come from .env.test (docs/TESTING.md):
@@ -24,7 +24,7 @@ export async function signIn(page: Page, who: "BUYER" | "SELLER" | "ADMIN" | "BA
 export async function dismissVerifyPrompt(page: Page) {
   await page.goto("/marketplace")
   const later = page.getByRole("button", { name: "Remind me tomorrow", exact: true })
-  await later.waitFor({ state: "visible", timeout: 5_000 }).then(() => later.click()).catch(() => {})
+  await later.waitFor({ state: "visible", timeout: 5_000 }).then(() => later.click()).catch(noop)
 }
 
 /** Any account: test-supply@… and test-branch@… (docs/TESTING.md), or one a test made */
@@ -38,7 +38,7 @@ export async function signInAs(page: Page, email: string, password: string) {
   await Promise.race([
     later.waitFor({ state: "visible", timeout: 30_000 }).then(() => later.click()),
     page.waitForURL((url) => !url.pathname.startsWith("/auth/login"), { timeout: 30_000 }),
-  ]).catch(() => {})
+  ]).catch(noop)
   await page.waitForURL((url) => !url.pathname.startsWith("/auth/login"), { timeout: 30_000 })
   // A fresh test account may be asked to accept the terms once
   if (page.url().includes("/auth/accept-terms")) {

@@ -12,7 +12,6 @@ import { badgeText, useBadges } from "@/components/navigation/use-badges"
 import { getBuyerBadges } from "@/app/nav-badge-actions"
 import { signOutToLogin } from "@/lib/saved-accounts"
 import { MODULES, dashboardHref, type DashboardSummary } from "@/lib/modules"
-import type { VerificationState } from "@/components/verify/verification-nav"
 
 type NavItem = { href: string; label: string; icon: React.ElementType }
 
@@ -34,12 +33,10 @@ export function BurgerDrawer({
   open,
   onClose,
   dashboards = [],
-  verification = "verified",
 }: {
   open: boolean
   onClose: () => void
   dashboards?: DashboardSummary[]
-  verification?: VerificationState
 }) {
   const pathname = usePathname()
   // Number badges: orders to pick up, conversations with unread replies (scripts/32 §3e)

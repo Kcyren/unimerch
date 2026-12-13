@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { lineKey, type CartItem } from "@/lib/cart-context"
+import { noop } from "@/lib/noop"
 
 /** What's wrong with a cart line right now, if anything */
 export type LineStock =
@@ -26,7 +27,7 @@ export function useCartStock(items: CartItem[]) {
     const check = async () => {
       const lines = items.filter((i) => i.badge !== "Pre-Order" && i.badge !== "Interest Check")
       const supabase = createClient()
-      supabase.auth.getSession().then(({ data }) => { if (!cancelled) setSignedIn(!!data.session) }, () => {})
+      supabase.auth.getSession().then(({ data }) => { if (!cancelled) setSignedIn(!!data.session) }, noop)
       if (lines.length === 0) { if (!cancelled) setProblems(new Map()); return }
       const ids = [...new Set(lines.map((i) => i.id))]
       const variantIds = [...new Set(lines.map((i) => i.variantId).filter((v): v is string => !!v))]

@@ -60,5 +60,5 @@ async function updateDashboardDetailsImpl(formData: FormData) {
 }
 
 export async function updateDashboardDetails(formData: FormData) {
-  return attempt(() => updateDashboardDetailsImpl(formData))
+  return await attempt(() => updateDashboardDetailsImpl(formData))
 }

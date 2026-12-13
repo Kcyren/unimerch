@@ -70,7 +70,7 @@ export function shownColumns(g: SizeGuide): SizeGuideColumn[] {
 /** What the store filled in → what is saved, or the reason it can't be saved */
 export function cleanSizeGuide(g: SizeGuide): { guide: SizeGuide } | { error: string } {
   const columns = g.columns.slice(0, MAX_COLUMNS).map((c) => ({ key: c.key, label: c.label.trim().slice(0, 24) }))
-  if (g.kind === "other" && columns.some((c, i) => !c.label && g.rows.some((r) => (r.values[c.key] ?? "").trim())) ) {
+  if (g.kind === "other" && columns.some((c) => !c.label && g.rows.some((r) => (r.values[c.key] ?? "").trim())) ) {
     return { error: "Name each measurement you filled in (e.g. Head size, Width)." }
   }
   const named = columns.filter((c) => c.label)

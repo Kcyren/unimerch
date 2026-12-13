@@ -97,5 +97,5 @@ async function createCashierBranchImpl(formData: FormData) {
 
 // ── Exported actions: return ActionResult (lib/action-result.ts) instead of throwing ──
 export async function createCashierBranch(...args: Parameters<typeof createCashierBranchImpl>) {
-  return attempt(() => createCashierBranchImpl(...args))
+  return await attempt(() => createCashierBranchImpl(...args))
 }

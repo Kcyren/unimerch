@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache"
 import { assertDashboard } from "@/lib/dashboards"
 import { groupBy, loadSales, parseDay, totals } from "@/lib/analytics"
 import { MODULES, canUse, type ModuleKey } from "@/lib/modules"
+import { noop } from "@/lib/noop"
 
 const STORE_MODULES: ModuleKey[] = ["seller", "cashier", "supply_office"]
 
@@ -117,12 +118,12 @@ async function adjustStockImpl(formData: FormData): Promise<{ before: number; af
     store_id: storeId, product_id: productId, product_name: label,
     ...(variantId ? { variant_id: variantId } : {}),
     change: newStock - before, reason, note: recordedNote, created_by: userId,
-  }).then(() => {}, () => {}) // table arrives with scripts/15_bao_bi.sql
+  }).then(noop, noop) // table arrives with scripts/15_bao_bi.sql
 
   // Live products: BAO is told about every manual stock change (scripts/47; ignored before it)
   if (product.status === "approved") {
     const what = `stock ${variantId ? `${label.slice(product.name.length).trim()} ` : ""}${before} → ${newStock}${recordedNote ? ` (${recordedNote})` : ""}`
-    await supabase.rpc("notify_bao_product_change", { p_product: productId, p_what: what.slice(0, 200) }).then(() => {}, () => {})
+    await supabase.rpc("notify_bao_product_change", { p_product: productId, p_what: what.slice(0, 200) }).then(noop, noop)
   }
 
   revalidatePath(`${MODULES[mod].basePath}/inventory`)
@@ -131,8 +132,8 @@ async function adjustStockImpl(formData: FormData): Promise<{ before: number; af
 
 // ── Exported actions: return ActionResult (lib/action-result.ts) instead of throwing ──
 export async function submitSalesReport(...args: Parameters<typeof submitSalesReportImpl>) {
-  return attempt(() => submitSalesReportImpl(...args))
+  return await attempt(() => submitSalesReportImpl(...args))
 }
 export async function adjustStock(...args: Parameters<typeof adjustStockImpl>) {
-  return attempt(() => adjustStockImpl(...args))
+  return await attempt(() => adjustStockImpl(...args))
 }

@@ -10,6 +10,7 @@ import { ReorderButton } from "@/components/orders/reorder-button"
 import { formatOrderTime, peso } from "@/lib/order-status"
 import { cn } from "@/lib/utils"
 import { PagedRows } from "@/components/ui/paged-rows"
+import { noop } from "@/lib/noop"
 
 type Row = { status: string; pickupDate: string | null; isPreorder: boolean }
 /** One tab per step, in the order an order moves through them; an order moves on as soon as it's updated */
@@ -38,8 +39,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const user = await getCurrentUser()
   if (!user) redirect("/auth/login")
   await Promise.all([
-    supabase.rpc("notify_pickup_reminders").then(() => {}, () => {}), // scripts/48; ignored until it is run
-    supabase.rpc("notify_rating_reminders").then(() => {}, () => {}), // scripts/83: "How was your …? Rate it"
+    supabase.rpc("notify_pickup_reminders").then(noop, noop), // scripts/48; ignored until it is run
+    supabase.rpc("notify_rating_reminders").then(noop, noop), // scripts/83: "How was your …? Rate it"
   ])
   // Completed is the buyer's full purchase history, so load well past the usual page size
   const allOrders = await getBuyerOrders(supabase, { buyerId: user.id, limit: 500 })

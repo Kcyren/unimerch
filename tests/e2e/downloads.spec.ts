@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 import ExcelJS from "exceljs"
 import { asBao, needs, placeWalkInOrder, signIn } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { noop, safeFetch } from "../support/safe.cjs"
 
 /** Click a button that downloads an Excel file, then open the file and return its sheets as text rows */
 async function downloadXlsx(page: Page, click: () => Promise<void>) {
@@ -20,7 +20,7 @@ async function downloadXlsx(page: Page, click: () => Promise<void>) {
 
 async function service(path: string, init: RequestInit = {}) {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY!
-  return safeFetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...init.headers } })
+  return await safeFetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...init.headers } })
 }
 
 // Sellers: quick period + Excel with design/color/size columns + printable PDF
@@ -37,14 +37,14 @@ test("seller downloads this month's sales as Excel and PDF", async ({ browser })
   await expect(page.getByRole("group", { name: "Quick periods" }).getByRole("link", { name: "This month" })).toHaveAttribute("aria-current", "true")
 
   const file = await downloadXlsx(page, () => page.getByRole("button", { name: "Download Excel" }).click())
-  const rows = file.sheets["Sales"]
+  const rows = file.sheets.Sales
   const header = rows.find((r) => r.includes("Product"))!
   for (const col of ["Date", "Order #", "Product", "Design", "Color", "Size", "Qty", "Unit price", "Total", "Payment", "Status"]) expect(header).toContain(col)
   expect(rows.length).toBeGreaterThan(5)
   expect(rows[rows.length - 1][0]).toBe("Total")
 
   // Headless browsers "finish printing" at once; keep the print layout up to look at it
-  await page.evaluate(() => { window.print = () => {} })
+  await page.evaluate(() => { window.print = noop })
   await page.getByRole("button", { name: /print \/ save as pdf/i }).click()
   await expect(page.locator("#report-print")).toContainText("UniMerch sales report", { timeout: 15_000 })
 })
@@ -58,7 +58,7 @@ test("BAO downloads sales for one store and for all stores", async ({ page }) =>
 
   const all = await downloadXlsx(page, () => panel.getByRole("button", { name: "Download Excel" }).click())
   expect(all.name).toContain("All stores")
-  const header = all.sheets["Sales"].find((r) => r.includes("Product"))!
+  const header = all.sheets.Sales.find((r) => r.includes("Product"))!
   for (const col of ["Store", "Campus", "Design", "Color", "Size"]) expect(header).toContain(col)
   expect(all.sheets["By store"]?.length ?? 0).toBeGreaterThan(1)
 
@@ -68,9 +68,9 @@ test("BAO downloads sales for one store and for all stores", async ({ page }) =>
   await store.selectOption({ label: "CICT Student Council (Test)" })
   const one = await downloadXlsx(page, () => panel.getByRole("button", { name: "Download Excel" }).click())
   expect(one.name).toContain("CICT Student Council (Test)")
-  const headerAt = one.sheets["Sales"].findIndex((r) => r.includes("Store"))
-  const storeCol = one.sheets["Sales"][headerAt].indexOf("Store")
-  const lines = one.sheets["Sales"].slice(headerAt + 1, -1)
+  const headerAt = one.sheets.Sales.findIndex((r) => r.includes("Store"))
+  const storeCol = one.sheets.Sales[headerAt].indexOf("Store")
+  const lines = one.sheets.Sales.slice(headerAt + 1, -1)
   expect(lines.length).toBeGreaterThan(0)
   expect(lines.every((r) => r[storeCol] === "CICT Student Council (Test)")).toBe(true)
 
@@ -85,7 +85,7 @@ test("buyer prints a receipt for an order", async ({ page }) => {
   await signIn(page, "BUYER")
   const orderId = await placeWalkInOrder(page)
   await page.goto(`/marketplace/orders/${orderId}`)
-  await page.evaluate(() => { window.print = () => {} })
+  await page.evaluate(() => { window.print = noop })
   await page.getByRole("button", { name: /receipt \(pdf\)/i }).click()
   const receipt = page.locator("#report-print")
   await expect(receipt).toContainText(`Order #${orderId.slice(0, 8)}`, { timeout: 15_000 })
@@ -99,7 +99,7 @@ test("seller downloads the orders list with a To prepare sheet", async ({ page }
   const button = page.getByRole("button", { name: /download this list/i })
   await expect(button).toBeEnabled({ timeout: 15_000 })
   const file = await downloadXlsx(page, () => button.click())
-  const header = file.sheets["Orders"].find((r) => r.includes("Buyer"))!
+  const header = file.sheets.Orders.find((r) => r.includes("Buyer"))!
   for (const col of ["Order #", "Buyer", "Product", "Design / color / size", "Qty", "Balance", "Pick-up day"]) expect(header).toContain(col)
   expect(file.sheets["To prepare"].length).toBeGreaterThan(1)
 })

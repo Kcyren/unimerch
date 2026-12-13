@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { db, gcashAmountDue, needs, signIn } from "./helpers"
+import { noop } from "../support/safe.cjs"
 
 /**
  * GCash checkout stops a payment that doesn't match: a screenshot read clearly with the wrong amount,
@@ -81,9 +82,9 @@ test("a wrong amount stops the order (with a 'read wrong' override); a used refe
     await expect(placeButton(page)).toBeEnabled()
   } finally {
     for (const id of orders) {
-      await db(`order_items?order_id=eq.${id}`, { method: "DELETE" }).catch(() => {})
-      await db(`orders?id=eq.${id}`, { method: "DELETE" }).catch(() => {})
+      await db(`order_items?order_id=eq.${id}`, { method: "DELETE" }).catch(noop)
+      await db(`orders?id=eq.${id}`, { method: "DELETE" }).catch(noop)
     }
-    await db(`store_gcash_accounts?store_id=eq.${product.seller_id}`, { method: "DELETE" }).catch(() => {})
+    await db(`store_gcash_accounts?store_id=eq.${product.seller_id}`, { method: "DELETE" }).catch(noop)
   }
 })

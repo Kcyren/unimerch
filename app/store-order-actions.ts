@@ -232,14 +232,14 @@ async function reportBuyerImpl(input: { orderId: string; module: ModuleKey; reas
 
 // ── Exported actions: return ActionResult (lib/action-result.ts) instead of throwing ──
 export async function getBuyerIdentity(...args: Parameters<typeof getBuyerIdentityImpl>) {
-  return attempt(() => getBuyerIdentityImpl(...args))
+  return await attempt(() => getBuyerIdentityImpl(...args))
 }
 export async function restrictedOrderIds(...args: Parameters<typeof restrictedOrderIdsImpl>) {
-  return attempt(() => restrictedOrderIdsImpl(...args))
+  return await attempt(() => restrictedOrderIdsImpl(...args))
 }
 export async function getOrderBuyers(...args: Parameters<typeof getOrderBuyersImpl>) {
-  return attempt(() => getOrderBuyersImpl(...args))
+  return await attempt(() => getOrderBuyersImpl(...args))
 }
 export async function reportBuyer(...args: Parameters<typeof reportBuyerImpl>) {
-  return attempt(() => reportBuyerImpl(...args))
+  return await attempt(() => reportBuyerImpl(...args))
 }

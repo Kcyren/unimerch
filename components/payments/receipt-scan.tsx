@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { scanReceipt } from "@/lib/receipt-ocr"
 import { mergeReceipts, receiptProblems, peso, showDateTime, shownReceiver, type ReceiptFields } from "@/lib/gcash-receipt"
 import { AlertTriangle, CheckCircle2, Loader2, ScanText } from "lucide-react"
+import { omit } from "@/lib/omit"
 
 export type ScannedReceipt = ReceiptFields
 
@@ -35,7 +36,7 @@ export function ReceiptScan({ files, expected, onScanned, mismatchShownElsewhere
       setState({ status: "scanning" })
       report.current(null, true)
       try {
-        const read = await Promise.all(files.map(async (f) => { const { text: _t, ...fields } = await scanReceipt(f); return fields }))
+        const read = await Promise.all(files.map(async (f) => omit(await scanReceipt(f), "text")))
         const { fields, conflict } = mergeReceipts(read)
         if (!cancelled) { setState({ status: "done", fields, conflict }); report.current(fields, false) }
       } catch {

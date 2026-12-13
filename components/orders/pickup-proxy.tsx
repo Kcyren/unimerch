@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/client"
 import { confirmAction } from "@/components/ui/confirm"
 import { cn } from "@/lib/utils"
 import { getCollege } from "@/lib/campus-catalog"
+import { noop } from "@/lib/noop"
 
 type Proxy = { kind: "student" | "guest"; full_name: string; id_number: string; relation: string | null; status: string }
 const STATUS: Record<string, string> = {
@@ -150,7 +151,7 @@ export function PickupProxy({ orderId, code }: { orderId: string; code: string }
                         <Copy className="size-3.5" />{copied ? "Copied" : "Copy message"}
                       </Button>
                       {"share" in navigator && (
-                        <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => { void navigator.share({ text: message }).catch(() => {}) }}><Share2 className="size-3.5" />Share</Button>
+                        <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => { void navigator.share({ text: message }).catch(noop) }}><Share2 className="size-3.5" />Share</Button>
                       )}
                     </div>
                   )}

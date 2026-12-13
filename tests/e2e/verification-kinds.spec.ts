@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { db, needs, signIn } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * Two kinds of request in the Verification Queue:
@@ -43,8 +43,8 @@ for (const kind of ["not verified", "verified"] as const) {
       const after = (await db(`profiles?id=eq.${uid}&select=is_identity_verified`))[0]
       expect(after.is_identity_verified).toBe(kind === "verified")
     } finally {
-      await db(`verification_requests?id=eq.${req.id}`, { method: "DELETE" }).catch(() => {})
-      await db(`profiles?id=eq.${uid}`, { method: "PATCH", body: JSON.stringify({ is_identity_verified: before.is_identity_verified, verification_status: before.verification_status }) }).catch(() => {})
+      await db(`verification_requests?id=eq.${req.id}`, { method: "DELETE" }).catch(noop)
+      await db(`profiles?id=eq.${uid}`, { method: "PATCH", body: JSON.stringify({ is_identity_verified: before.is_identity_verified, verification_status: before.verification_status }) }).catch(noop)
     }
   })
 }

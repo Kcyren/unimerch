@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { confirmPopup, needs, runId, signIn, testPhoto, openDetails } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * Everything after "add": declining, fixing and resubmitting, deleting, paying online, guests buying,
@@ -281,7 +281,7 @@ test("a guest sends a verification; the admin declines it and the guest sees why
     await guest.goto("/verify")
     await expect(guest.getByText("The I.D. photo is blurry. Please send a clearer one.").first()).toBeVisible({ timeout: 15_000 })
   } finally {
-    await db(`verification_requests?user_id=eq.${guestProfile.id}`, { method: "DELETE" }).catch(() => {})
-    await db(`profiles?id=eq.${guestProfile.id}`, { method: "PATCH", body: JSON.stringify({ is_identity_verified: false, verification_status: "unverified", affiliation: guestProfile.affiliation, student_employee_id: guestProfile.student_employee_id, campus: guestProfile.campus, department: guestProfile.department, course: guestProfile.course }) }).catch(() => {})
+    await db(`verification_requests?user_id=eq.${guestProfile.id}`, { method: "DELETE" }).catch(noop)
+    await db(`profiles?id=eq.${guestProfile.id}`, { method: "PATCH", body: JSON.stringify({ is_identity_verified: false, verification_status: "unverified", affiliation: guestProfile.affiliation, student_employee_id: guestProfile.student_employee_id, campus: guestProfile.campus, department: guestProfile.department, course: guestProfile.course }) }).catch(noop)
   }
 })

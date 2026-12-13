@@ -14,6 +14,7 @@ import { createClient } from "@/lib/supabase/client"
 import { unwrap } from "@/lib/action-result"
 import { cn } from "@/lib/utils"
 import type { DashboardCtx } from "@/lib/modules"
+import { noop } from "@/lib/noop"
 
 type Review = {
   id: string; product_id: string; order_id: string; rating: number; comment: string | null; images: string[] | null
@@ -62,7 +63,7 @@ export function ReviewsPage({ ctx }: { ctx: DashboardCtx }) {
       const { data: ps } = await supabase.from("products").select("id, name, image_url").in("id", ids)
       setProducts(new Map(((ps ?? []) as Product[]).map((p) => [p.id, p])))
     }
-    getReviewerNames(ctx.module, rows.map((r) => r.id)).then(unwrap).then(setNames).catch(() => {})
+    getReviewerNames(ctx.module, rows.map((r) => r.id)).then(unwrap).then(setNames).catch(noop)
   }, [storeId, ctx.module])
   useEffect(() => { startTransition(() => { void load() }) }, [load])
 

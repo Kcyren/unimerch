@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client"
 import { confirmAction } from "@/components/ui/confirm"
 import { toast } from "@/components/ui/toaster"
 import { loadSessions, sessionText, type PickupSession } from "@/lib/pickup-sessions"
+import { noop } from "@/lib/noop"
 
 type QueueRow = { product_id: string; product_name: string; variant_id: string | null; variant_name: string | null; in_stock: number; waiting_qty: number; waiting_orders: number; ready_qty: number; held_qty: number }
 type Result = { ready: number; offers: number; waiting: number; arrived?: string; batch_id?: string }
@@ -33,7 +34,7 @@ export function BatchRelease({ storeId, onDone }: { storeId: string; onDone: () 
 
   const load = useCallback(async () => {
     const supabase = createClient()
-    loadSessions(storeId, 30).then(setSessions, () => {})
+    loadSessions(storeId, 30).then(setSessions, noop)
     const { data, error: err } = await supabase.rpc("preorder_queue", { p_store: storeId })
     if (err) { setError(/preorder_queue/.test(err.message) ? "Run scripts/77_preorder_batches.sql in Supabase to turn this on." : err.message); setQueue([]); return }
     setQueue((data ?? []) as QueueRow[])

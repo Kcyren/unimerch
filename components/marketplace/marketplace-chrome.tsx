@@ -14,6 +14,7 @@ import { SalesProvider } from "@/lib/sales-context"
 import { loadAllRunningSales } from "@/lib/sales-data"
 import { createClient } from "@/lib/supabase/server"
 import type { SaleBuyer } from "@/lib/sales"
+import { noop } from "@/lib/noop"
 
 /**
  * Buyer-facing chrome (header, user sidebar with "My dashboards", bottom tabs, cart).
@@ -32,7 +33,7 @@ export async function MarketplaceChrome({ children }: { children: React.ReactNod
   // Running store sales (scripts/53), so every price tag can show its discount
   const salesPromise = createClient().then(async (supabase) => {
     // Sale alerts for followers that are due (scripts/54). No scheduler, so signed-in page loads send them; ignored until it runs
-    if (user) await supabase.rpc("notify_sale_followers").then(() => {}, () => {})
+    if (user) await supabase.rpc("notify_sale_followers").then(noop, noop)
     return loadAllRunningSales(supabase, { upcomingHours: 24 })
   })
 
@@ -55,7 +56,7 @@ export async function MarketplaceChrome({ children }: { children: React.ReactNod
     <SalesProvider sales={sales} buyer={saleBuyer} live>
     <CartProvider>
       <div className="flex min-h-screen flex-col bg-background">
-        <MarketplaceHeader dashboards={dashboards} fullName={fullName} email={user?.email ?? null} avatarUrl={avatarUrl} isVerified={isVerified} affiliation={affiliation} verification={verification} />
+        <MarketplaceHeader dashboards={dashboards} fullName={fullName} email={user?.email ?? null} avatarUrl={avatarUrl} isVerified={isVerified} affiliation={affiliation} />
 
       <div className="flex flex-1">
         {/* Desktop left sidebar — user navigation + "My dashboards" */}

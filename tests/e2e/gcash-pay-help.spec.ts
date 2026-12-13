@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { needs, signIn, testPhoto } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { noop, safeFetch } from "../support/safe.cjs"
 
 const url = () => process.env.NEXT_PUBLIC_SUPABASE_URL!
 const key = () => process.env.SUPABASE_SERVICE_ROLE_KEY!
@@ -38,7 +38,7 @@ test("checkout's GCash QR can be downloaded and its number copied", async ({ pag
   // Pick the first size or option on offer, if the product has any
   for (const group of await page.getByRole("radiogroup").all()) {
     const option = group.getByRole("radio").filter({ visible: true }).first()
-    if (await option.isEnabled().catch(() => false)) await option.click().catch(() => {})
+    if (await option.isEnabled().catch(() => false)) await option.click().catch(noop)
   }
   await page.getByRole("button", { name: /buy now/i }).click()
   await expect(page).toHaveURL(/\/marketplace\/checkout/)
@@ -68,6 +68,6 @@ test("checkout's GCash QR can be downloaded and its number copied", async ({ pag
     await service(`/rest/v1/store_gcash_accounts?store_id=eq.${storeId}`, { method: "DELETE" })
     await safeFetch(`${url()}/storage/v1/object/product-images`, {
       method: "DELETE", headers: { apikey: key(), Authorization: `Bearer ${key()}`, "Content-Type": "application/json" }, body: JSON.stringify({ prefixes: [qrPath] }),
-    }).catch(() => {})
+    }).catch(noop)
   }
 })

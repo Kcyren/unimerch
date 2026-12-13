@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { confirmPopup, needs, placeWalkInOrder, runId, signIn } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * Walk-in pick-up (scripts/74–78): the buyer chooses a day and gets a QR; the store finds the buyer on
@@ -28,7 +28,7 @@ async function readyOrder(buyer: Page) {
   return id
 }
 const tidy = async (...ids: string[]) => {
-  for (const id of ids) await db(`orders?id=eq.${id}&status=neq.completed`, { method: "PATCH", body: JSON.stringify({ status: "cancelled" }) }).catch(() => {})
+  for (const id of ids) await db(`orders?id=eq.${id}&status=neq.completed`, { method: "PATCH", body: JSON.stringify({ status: "cancelled" }) }).catch(noop)
 }
 
 /** Store: Pick-ups page, searched to one order, its card opened */
@@ -214,7 +214,7 @@ test("pre-order stock arrives: the oldest paid order gets a partial offer; the b
     // Money moved, none lost
     expect(Number(ready.amount_paid) + Number(rest.amount_paid)).toBeCloseTo(Number(product.price) * want, 2)
   } finally {
-    await db(`preorder_offers?order_id=eq.${pre.id}&status=eq.pending`, { method: "PATCH", body: JSON.stringify({ status: "expired" }) }).catch(() => {})
+    await db(`preorder_offers?order_id=eq.${pre.id}&status=eq.pending`, { method: "PATCH", body: JSON.stringify({ status: "expired" }) }).catch(noop)
     await tidy(...ids)
   }
 })
@@ -261,6 +261,6 @@ test("pre-order stock arrives into a pick-up session: the first in line get its 
     expect(mine.filter((o: { pickup_session_id: string | null }) => !o.pickup_session_id).length).toBeGreaterThanOrEqual(1)
   } finally {
     await tidy(...ids)
-    await db(`pickup_sessions?id=eq.${session.id}`, { method: "DELETE" }).catch(() => {})
+    await db(`pickup_sessions?id=eq.${session.id}`, { method: "DELETE" }).catch(noop)
   }
 })

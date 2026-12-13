@@ -22,7 +22,7 @@ export default async function BaoBrowsePage({ searchParams }: { searchParams: Pr
   const supabase = await createClient()
   const { stores, storesInCampus, selectedStore, scopeIds } = await loadStoreScope(supabase, campus, store)
 
-  const cat = category.replace(/["\{}]/g, "")
+  const cat = category.replace(/["{}]/g, "")
   // The main category or an "Also show in" one (scripts/95); just the main one before that
   const build = (multiCategory: boolean) => {
   let query = supabase

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { confirmPopup, needs, runId, signIn } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * The Verification Admin asks a verified person for a newer COR (scripts/73): the person sees the
@@ -47,7 +47,7 @@ test("the Verification Admin asks a verified buyer for a newer COR, then cancels
       await them.locator("#password").fill(password)
       await them.locator("form button[type=submit]").first().click()
       const later = them.getByRole("button", { name: /maybe later/i })
-      await later.waitFor({ timeout: 30_000 }).then(() => later.click()).catch(() => {})
+      await later.waitFor({ timeout: 30_000 }).then(() => later.click()).catch(noop)
       if (await them.waitForURL(/accept-terms/, { timeout: 5_000 }).then(() => true, () => false)) {
         await them.locator("input[type=checkbox]").check()
         await them.getByRole("button", { name: /agree and continue/i }).click()

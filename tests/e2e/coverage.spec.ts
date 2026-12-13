@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { needs, placeWalkInOrder, runId, signIn, openDetails } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * More of each account, checked by what people SEE: photos open, stock moves between the Main
@@ -48,7 +48,7 @@ async function signInAs(page: Page, email: string, password: string) {
   await Promise.race([
     later.waitFor({ state: "visible", timeout: 30_000 }).then(() => later.click()),
     page.waitForURL((url) => !url.pathname.startsWith("/auth/login"), { timeout: 30_000 }),
-  ]).catch(() => {})
+  ]).catch(noop)
   await page.waitForURL((url) => !url.pathname.startsWith("/auth/login"), { timeout: 30_000 })
   if (page.url().includes("/auth/accept-terms")) {
     await page.locator("input[type=checkbox]").check()
@@ -191,9 +191,9 @@ test("branch requests a restock, the Main Supply Office sends it, and the branch
     await head.goto("/supply-branch/inventory")
     await expect(head.locator("li, tr, div.rounded-xl, div.rounded-2xl").filter({ hasText: name }).last()).toContainText("6")
   } finally {
-    await db(`branch_stock_requests?product_id=eq.${product.id}`, { method: "DELETE" }).catch(() => {})
-    await db(`products?id=eq.${product.id}`, { method: "PATCH", body: JSON.stringify({ stock: 0 }) }).catch(() => {})
-    await db(`products?id=eq.${product.id}`, { method: "DELETE" }).catch(() => {})
+    await db(`branch_stock_requests?product_id=eq.${product.id}`, { method: "DELETE" }).catch(noop)
+    await db(`products?id=eq.${product.id}`, { method: "PATCH", body: JSON.stringify({ stock: 0 }) }).catch(noop)
+    await db(`products?id=eq.${product.id}`, { method: "DELETE" }).catch(noop)
   }
 })
 
@@ -242,5 +242,5 @@ test("buyer and shop message each other on an order, and the buyer reviews it on
   await expect(buyer.getByRole("button", { name: /^edit$/i }).first()).toBeVisible({ timeout: 15_000 })
   await buyer.goto(`/marketplace/product/${process.env.TEST_PRODUCT_ID}`)
   await expect(buyer.getByText(comment)).toBeVisible({ timeout: 15_000 })
-  await db(`product_reviews?order_id=eq.${orderId}`, { method: "DELETE" }).catch(() => {})
+  await db(`product_reviews?order_id=eq.${orderId}`, { method: "DELETE" }).catch(noop)
 })

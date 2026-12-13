@@ -35,5 +35,5 @@ async function changeDisplayNameImpl(formData: FormData) {
 }
 
 export async function changeDisplayName(formData: FormData) {
-  return attempt(() => changeDisplayNameImpl(formData))
+  return await attempt(() => changeDisplayNameImpl(formData))
 }

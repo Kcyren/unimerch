@@ -46,5 +46,5 @@ async function deleteUnusedPhotosImpl() {
   return { deleted }
 }
 
-export async function previewUnusedPhotos() { return attempt(previewUnusedPhotosImpl) }
-export async function deleteUnusedPhotos() { return attempt(deleteUnusedPhotosImpl) }
+export async function previewUnusedPhotos() { return await attempt(previewUnusedPhotosImpl) }
+export async function deleteUnusedPhotos() { return await attempt(deleteUnusedPhotosImpl) }

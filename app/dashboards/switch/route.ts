@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   if (!target) return NextResponse.redirect(new URL("/marketplace", request.url))
 
   if (MULTI_INSTANCE.includes(target.module)) {
-    ;(await cookies()).set(activeDashboardCookie(target.module), target.id, { path: "/", httpOnly: true, sameSite: "lax", maxAge: 60 * 60 * 24 * 365 })
+    (await cookies()).set(activeDashboardCookie(target.module), target.id, { path: "/", httpOnly: true, sameSite: "lax", maxAge: 60 * 60 * 24 * 365 })
   }
   // Optional deep link inside the same dashboard (e.g. ?next=/seller/shop)
   const base = MODULES[target.module].basePath

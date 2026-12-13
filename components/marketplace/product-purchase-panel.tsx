@@ -104,7 +104,7 @@ export function ProductPurchasePanel({
       {/* Swipe or tap a thumbnail to change the photo. */}
       <div className="flex flex-col gap-2">
         <button type="button" disabled={!shownImage} aria-label={`View larger photo of ${product.name}`} className="relative aspect-square overflow-hidden rounded-2xl bg-muted disabled:cursor-default"
-          onClick={() => { if (swiped.current) { swiped.current = false; return }; setViewerIndex(viewerPhotos.findIndex((photo) => photo.src === shownImage)) }}
+          onClick={() => { if (swiped.current) { swiped.current = false; return } setViewerIndex(viewerPhotos.findIndex((photo) => photo.src === shownImage)) }}
           onTouchStart={(e) => { swiped.current = false; touchX.current = e.touches[0].clientX }}
           onTouchEnd={(e) => { if (touchX.current == null) return; const dx = e.changedTouches[0].clientX - touchX.current; touchX.current = null; if (Math.abs(dx) > 40) { swiped.current = true; step(dx < 0 ? 1 : -1) } }}>
           {shownImage ? (

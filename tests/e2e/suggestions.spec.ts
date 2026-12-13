@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { needs, placeWalkInOrder, runId, signIn } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * scripts/83: a store reports a review and the Verification Admin hides, restores or keeps it; one
@@ -80,7 +80,7 @@ test("a store reports a review; the admin hides it (gone from the product page),
     await buyer.goto(`/marketplace/product/${process.env.TEST_PRODUCT_ID}`)
     await expect(buyer.getByText(words)).toBeVisible({ timeout: 15_000 })
   } finally {
-    await db(`product_reviews?id=eq.${review.id}`, { method: "DELETE" }).catch(() => {})
+    await db(`product_reviews?id=eq.${review.id}`, { method: "DELETE" }).catch(noop)
   }
 })
 
@@ -101,7 +101,7 @@ test("Keep closes the report and the review stays up", async ({ browser }) => {
     await expect.poll(async () => (await db(`review_reports?review_id=eq.${review.id}&select=status`))[0].status, { timeout: 15_000 }).toBe("kept")
     expect((await db(`product_reviews?id=eq.${review.id}&select=hidden_at`))[0].hidden_at).toBeNull()
   } finally {
-    await db(`product_reviews?id=eq.${review.id}`, { method: "DELETE" }).catch(() => {})
+    await db(`product_reviews?id=eq.${review.id}`, { method: "DELETE" }).catch(noop)
   }
 })
 

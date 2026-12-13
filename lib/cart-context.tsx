@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useReducer, useEffect, useRef } from "react"
 import { createClient, currentUserId } from "@/lib/supabase/client"
+import { noop } from "@/lib/noop"
 
 export type CartItem = {
   id: string
@@ -153,12 +154,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const { data: row, error } = await supabase.from("user_carts").select("items").eq("user_id", userId).maybeSingle()
       if (error || cancelled) return // table not created yet: stay local-only
       let owner: string | null = null
-      try { owner = localStorage.getItem(OWNER_KEY) } catch {}
+      try { owner = localStorage.getItem(OWNER_KEY) } catch { /* storage is blocked (private window): carry on without it */ }
       // Never carry another account's leftover cart into this one. Use the cart as it is now, not as it
       // was when the page opened: an item removed in the meantime must not come back.
       const mine = owner && owner !== userId ? [] : latest.current
       const server = Array.isArray(row?.items) ? (row.items as CartItem[]) : []
-      try { localStorage.setItem(OWNER_KEY, userId) } catch {}
+      try { localStorage.setItem(OWNER_KEY, userId) } catch { /* storage is blocked (private window): carry on without it */ }
       syncUser.current = userId
       const removed = removedBeforeSync.current
       const saved = removed === "all" ? [] : server.filter((i) => !removed.has(lineKey(i)))
@@ -195,7 +196,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       createClient().from("user_carts")
         .upsert({ user_id: userId, items: state.items, device: deviceId(), updated_at: new Date().toISOString() })
-        .then(() => {})
+        .then(noop)
     }, PUSH_DELAY_MS)
     return () => clearTimeout(t)
   }, [state.items, state.loaded])

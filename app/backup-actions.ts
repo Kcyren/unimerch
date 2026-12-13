@@ -70,5 +70,5 @@ async function getBackupImpl(from: string, to: string): Promise<BackupData> {
 }
 
 export async function getBackup(...args: Parameters<typeof getBackupImpl>) {
-  return attempt(() => getBackupImpl(...args))
+  return await attempt(() => getBackupImpl(...args))
 }
