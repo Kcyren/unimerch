@@ -21,12 +21,9 @@
  * Then it checks: every exact payment paid exactly once and for exactly the price, nothing else paid,
  *   no GCash row used twice, stock = pieces sold. Everything it made is deleted at the end.
  */
-import { readFileSync } from "node:fs"
-import { random, safeFetch } from "../support/safe.cjs"
+import { random, readEnvFile, safeFetch } from "../support/safe.cjs"
 
-const envFile = (f) => { try { return readFileSync(f, "utf8") } catch { return "" } }
-const parse = (txt) => Object.fromEntries(txt.split(/\r?\n/).map((l) => /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2].replace(/^["']|["']$/g, "")]))
-const env = parse(envFile(".env.test")), real = parse(envFile(".env.local"))
+const env = readEnvFile(".env.test"), real = readEnvFile(".env.local")
 const URL_ = env.NEXT_PUBLIC_SUPABASE_URL, ANON = env.NEXT_PUBLIC_SUPABASE_ANON_KEY, SERVICE = env.SUPABASE_SERVICE_ROLE_KEY, PRODUCT = env.TEST_PRODUCT_ID
 if (!URL_ || !ANON || !SERVICE || !PRODUCT) throw new Error("Fill in .env.test first (see docs/TESTING.md)")
 if (real.NEXT_PUBLIC_SUPABASE_URL === URL_) throw new Error("Refusing to run: .env.test is the same database as .env.local (the real one)")
@@ -158,7 +155,7 @@ async function crowd(label, users, seconds, crew) {
   for (const [task, s] of stats) { s.times.sort((a, b) => a - b); rows.push({ Task: task, Done: s.times.length, "Typical (ms)": pct(s.times, 0.5), "Slowest 5% (ms)": pct(s.times, 0.95), Errors: [...s.errors.values()].reduce((a, b) => a + b, 0) }) }
   console.log(`\n${label}: ${testers.length} testers for ${seconds} s`)
   console.table(rows)
-  for (const [task, s] of stats) if (s.errors.size) console.log(`  ${task} errors:`, Object.fromEntries(s.errors))
+  for (const [task, s] of stats) if (s.errors.size) console.log("  %s errors:", task, Object.fromEntries(s.errors))
 }
 
 /** The store's GCash history for one account: its buyers' money + unrelated credits + money sent out */
@@ -187,7 +184,7 @@ const check = (ok, what) => { console.log(`${ok ? "PASS" : "FAIL"}  ${what}`); i
 try {
   // ── Phase 1: the rush ──
   await crowd("Phase 1, GCash rush", USERS, SECONDS, [[0.6, TASKS.gcash], [0.25, TASKS.shop], [0.15, TASKS.staff]])
-  console.log(`\n${placed.length} GCash orders placed:`, Object.fromEntries(KINDS.map(([k]) => [k, placed.filter((p) => p.kind === k).length])))
+  console.log("\n%d GCash orders placed:", placed.length, Object.fromEntries(KINDS.map(([k]) => [k, placed.filter((p) => p.kind === k).length])))
   const perAcc = ACC.map((a) => placed.filter((p) => p.accountId === a.id).length)
   console.log(`Account 1 (limit ₱1,000) got ${perAcc[0]} orders, account 2 got ${perAcc[1]}`)
 

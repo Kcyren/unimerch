@@ -65,7 +65,8 @@ export function PickupQr({ orderId, token, code, canRenew = true }: { orderId: s
     <div className="mt-3 rounded-xl border border-border bg-white p-3 text-center text-black dark:bg-white">
       <p className="flex items-center justify-center gap-1.5 text-sm font-semibold"><QrCode className="size-4" aria-hidden />Pick-up QR</p>
       {svg
-        ? <div role="img" aria-label={`Pick-up QR for order ${code}`} className="mx-auto mt-2 w-56 max-w-full [&>svg]:h-auto [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />
+        // eslint-disable-next-line @next/next/no-img-element -- drawn on this device, nothing to download or shrink
+        ? <img src={`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`} alt={`Pick-up QR for order ${code}`} className="mx-auto mt-2 h-auto w-56 max-w-full" />
         : !error && <div className="mx-auto mt-2 flex size-56 items-center justify-center"><Loader2 className="size-6 animate-spin text-neutral-400" /></div>}
       <p className="mt-1 font-mono text-base font-bold tracking-widest">#{code}</p>
       <p className="text-xs text-neutral-600">Show this QR and your school I.D. at the counter. Turn up your screen brightness.</p>

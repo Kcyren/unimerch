@@ -5,6 +5,14 @@ import { Check, Copy, Download } from "lucide-react"
 import { toast } from "@/components/ui/toaster"
 import { cn } from "@/lib/utils"
 
+/** The photo's address, only when it's on this website or in our own photo storage */
+function ownPhoto(address: string): URL {
+  const url = new URL(address, window.location.origin)
+  const ours = [window.location.origin, new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? window.location.origin).origin]
+  if (!ours.includes(url.origin)) throw new Error("This photo is kept on another website")
+  return url
+}
+
 /**
  * Under the store's GCash QR at checkout. Someone paying on the same phone can't scan their own
  * screen, so they save the QR and use GCash's "Upload QR", or copy the number and the amount.
@@ -17,7 +25,7 @@ export function GcashPayHelp({ qrUrl, number, amount, label }: { qrUrl: string; 
   async function download() {
     setSaving(true)
     try {
-      const blob = await fetch(qrUrl).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.blob() })
+      const blob = await fetch(ownPhoto(qrUrl)).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.blob() })
       const href = URL.createObjectURL(blob)
       const a = Object.assign(document.createElement("a"), { href, download: fileName })
       document.body.appendChild(a); a.click(); a.remove()

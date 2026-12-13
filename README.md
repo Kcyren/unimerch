@@ -14,7 +14,8 @@ Technology · Sorsogon State University – Bulan Campus.
 
 ## What it does
 
-**Buyers**
+### Buyers
+
 - Browse, search and filter by category, price, campus, college and stock; follow stores
 - Cart, checkout with GCash / bank receipt upload or walk-in cash payment
 - Pre-orders: pay half or full, pick a claim date when it's ready; ₱10 penalty if unclaimed
@@ -25,7 +26,8 @@ Technology · Sorsogon State University – Bulan Campus.
 - Removing a cart item is instant with "Undo"; important actions ask in a centred confirmation
 - Identity verification (COR / School ID) that unlocks restricted, role-based items
 
-**Sellers (student organizations)**
+### Sellers (student organizations)
+
 - Storefront with logo, cover, banners and a pickup location; busy / closed days
 - Guided 4-step Add Product with sizes, colors, designs, photos (crop / adjust) and limits per buyer
 - Orders, counter payments, inventory with history, Sales & Discounts (targeted sales with limits)
@@ -34,22 +36,26 @@ Technology · Sorsogon State University – Bulan Campus.
 - Download the Orders list as a packing / claim sheet; low-stock and sold-out alerts
 - Store categories shown to buyers with counts
 
-**Supply Office and its campus branches**
+### Supply Office and its campus branches
+
 - Counter payments with change, inventory, restricted-item registry with ID checks
 - Branch supply requests and returns, collaboration stock, special orders, sales reports
 - The Supply Office pays no logo royalty; only organizations do
 
-**Business Affairs Office (BAO)**
+### Business Affairs Office (BAO)
+
 - Product approval queue, product monitor (pull out / restore), seller monitoring
 - Download sales of all stores or one store / campus, with royalty, as Excel or PDF
 - BI analytics, royalty earnings, remittance review, sales report review, royalty rate setting
 
-**Verification Admin**
+### Verification Admin
+
 - Verification queue, duplicate I.D. detection, user management, reported accounts
 - Seller organizations, Supply Office branches, dashboard admins, activity logs, photo cleanup
 - Edit a dashboard's name, its store name and a branch's campus (fix mistakes)
 
-**Everywhere**
+### Everywhere
+
 - Light and dark mode, installable app (PWA), notification badges, phone push notifications
 - Optional email copies of notifications (Resend) and error alerts (Sentry)
 - Database-side checks: prices and sale discounts are recomputed by the database on every order
@@ -59,7 +65,7 @@ Technology · Sorsogon State University – Bulan Campus.
 ## Tech stack
 
 | Part | Used |
-|---|---|
+| --- | --- |
 | Frontend | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, shadcn/ui, Base UI |
 | Backend | Next.js Server Actions and Route Handlers, `proxy.ts` |
 | Database | Supabase PostgreSQL with Row Level Security, triggers and SQL functions |
@@ -72,10 +78,12 @@ Technology · Sorsogon State University – Bulan Campus.
 ## How to run it
 
 ### Requirements
+
 - Node.js 20 or newer, [pnpm](https://pnpm.io/), Git
 - A free [Supabase](https://supabase.com/) project
 
 ### 1. Get the code
+
 ```bash
 git clone https://github.com/Kcyren/unimerch.git
 cd unimerch
@@ -83,6 +91,7 @@ pnpm install
 ```
 
 ### 2. Set up the database
+
 In your Supabase project's **SQL Editor**, run these files **in order** (open, copy all, paste, Run):
 
 1. `scripts/setup/part-01.sql` up to `part-06.sql`: the whole database
@@ -94,10 +103,11 @@ Updating an existing database? Run only the numbered scripts that `check_setup.s
 `MISSING`, oldest first. Back up first (see `docs/OPERATIONS.md`).
 
 ### 3. Settings
+
 Copy `.env.example` to `.env.local` and fill it in. Only the first three are required:
 
 | Variable | What it is |
-|---|---|
+| --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase → Settings → API |
 | `SUPABASE_SERVICE_ROLE_KEY` | Same page; keep it secret |
 | `NEXT_PUBLIC_SITE_URL` | The site's address, e.g. `http://localhost:3000` |
@@ -108,6 +118,7 @@ Copy `.env.example` to `.env.local` and fill it in. Only the first three are req
 Never commit `.env.local`; it's git-ignored.
 
 ### 4. Run
+
 ```bash
 pnpm dev        # http://localhost:3000
 pnpm build      # production build
@@ -140,7 +151,7 @@ it up takes about 10 minutes: see [docs/TESTING.md](docs/TESTING.md).
 
 ## Folder guide
 
-```
+```text
 app/            Pages and server actions
   marketplace/    Buyer pages        seller/         Organization dashboard + storefronts
   supply-office/  Supply Office      supply-branch/  Supply Office branches
@@ -157,7 +168,7 @@ docs/           TESTING.md, OPERATIONS.md
 ## The team
 
 | Member | Role |
-|---|---|
+| --- | --- |
 | Loren G. Monzales | Project Leader |
 | Ralph James G. Gasid | System Analyst |
 | Kris Angela E. Bon | Software Engineer |

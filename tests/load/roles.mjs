@@ -22,13 +22,9 @@
  * At the end: 0 leaks; every organization product approved once; Supply Office products live; every
  * approved student now sees the student-only products; response times per job.
  */
-import { readFileSync } from "node:fs"
-import { random, safeFetch } from "../support/safe.cjs"
+import { loadTestEnv, random, safeFetch } from "../support/safe.cjs"
 
-for (const line of readFileSync(".env.test", "utf8").split(/\r?\n/)) {
-  const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line)
-  if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "")
-}
+loadTestEnv()
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY
 if (!URL_ || !ANON || !SERVICE) throw new Error("Fill in .env.test first (see docs/TESTING.md)")
 const ACCOUNTS = Number(process.env.LOAD_ACCOUNTS ?? 12), USERS = Number(process.env.LOAD_USERS ?? 150), SECONDS = Number(process.env.LOAD_SECONDS ?? 60)

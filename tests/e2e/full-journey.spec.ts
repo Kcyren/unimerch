@@ -229,7 +229,7 @@ test("a new account becomes an organization's Main Admin and sells its first pro
   } finally {
     // Remove everything this test made (each step on its own, so one failure doesn't stop the rest)
     const tidy = async (what: string, run: () => Promise<unknown>) => {
-      try { await run() } catch (e) { console.warn(`cleanup ${what}:`, e instanceof Error ? e.message : e) }
+      try { await run() } catch (e) { console.warn("cleanup %s:", what, e instanceof Error ? e.message : e) }
     }
     if (storeId) {
       const products = await db(`products?seller_id=eq.${storeId}&select=id`).catch(() => []) as { id: string }[]

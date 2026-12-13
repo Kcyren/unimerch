@@ -56,9 +56,9 @@ function splitOptions(options: Record<string, string> | null, size: string | nul
   if (options) {
     for (const [k, v] of Object.entries(options)) {
       const key = k.trim().toLowerCase()
-      if (/^design/.test(key)) out.design = v
+      if (key.startsWith("design")) out.design = v
       else if (/^colou?r/.test(key)) out.color = v
-      else if (/^size/.test(key)) out.size = v
+      else if (key.startsWith("size")) out.size = v
     }
   }
   if (!out.size && size) out.size = size

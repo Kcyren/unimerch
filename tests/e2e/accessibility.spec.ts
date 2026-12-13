@@ -1,8 +1,7 @@
-import { writeFileSync, mkdirSync } from "node:fs"
 import AxeBuilder from "@axe-core/playwright"
 import { expect, test, type Page } from "@playwright/test"
 import { needs, signIn } from "./helpers"
-import { noop } from "../support/safe.cjs"
+import { noop, saveResult } from "../support/safe.cjs"
 
 /**
  * Accessibility scan (axe, WCAG 2.1 A + AA) of the main pages each kind of user sees: contrast,
@@ -24,8 +23,7 @@ async function scan(page: Page, path: string, out: Finding[]) {
 }
 
 function report(who: string, findings: Finding[]) {
-  mkdirSync("test-results", { recursive: true })
-  writeFileSync(`test-results/accessibility-${who}.json`, JSON.stringify(findings, null, 2))
+  saveResult("test-results", `accessibility-${who}.json`, JSON.stringify(findings, null, 2))
   for (const f of findings) console.log(`[${who}] ${f.impact.padEnd(8)} ${f.rule} ×${f.count} on ${f.page} — ${f.help} (e.g. ${f.example})`)
   expect(findings.filter((f) => f.impact === "critical"), "critical accessibility problems").toEqual([])
 }

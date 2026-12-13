@@ -17,13 +17,9 @@
  *    8 admin      – verification queue, reported reviews
  * At the end it checks the load-test item: stock taken = pieces sold (nothing lost, nothing oversold).
  */
-import { readFileSync } from "node:fs"
-import { random, safeFetch } from "../support/safe.cjs"
+import { loadTestEnv, random, safeFetch } from "../support/safe.cjs"
 
-for (const line of readFileSync(".env.test", "utf8").split(/\r?\n/)) {
-  const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line)
-  if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "")
-}
+loadTestEnv()
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY, PRODUCT = process.env.TEST_PRODUCT_ID
 if (!URL_ || !ANON || !SERVICE || !PRODUCT) throw new Error("Fill in .env.test first (see docs/TESTING.md)")
@@ -159,7 +155,7 @@ async function run(label, think) {
   rows.push({ Task: "ALL TASKS", Done: all.length, "Typical (ms)": pct(all, 0.5), "Slowest 5% (ms)": pct(all, 0.95), Errors: errs })
   console.log(`\n${label}: ${testers.length} testers for ${SECONDS} s (${Math.round((all.length + errs) / SECONDS)} actions per second)`)
   console.table(rows)
-  for (const [task, s] of stats) if (s.errors.size) console.log(`  ${task} errors:`, Object.fromEntries(s.errors))
+  for (const [task, s] of stats) if (s.errors.size) console.log("  %s errors:", task, Object.fromEntries(s.errors))
 }
 
 console.log(`UniMerch mixed load test against ${URL_.replace(/^https:\/\/([a-z0-9]{6}).*/, "https://$1…")} (test database)`)

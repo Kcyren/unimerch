@@ -5,19 +5,14 @@
  *
  *   node tests/screens/manuscript-shots-v11.mjs [outDir]      (the test server must run on :3100)
  */
-import { readFileSync, mkdirSync, writeFileSync } from "node:fs"
 import { chromium } from "@playwright/test"
 import QRCode from "qrcode"
-import { safeFetch } from "../support/safe.cjs"
+import { loadTestEnv, safeFetch, saveResult } from "../support/safe.cjs"
 
-for (const line of readFileSync(".env.test", "utf8").split(/\r?\n/)) {
-  const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line)
-  if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "")
-}
+loadTestEnv()
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY
 const BASE = "http://localhost:3100"
 const OUT = process.argv[2] || "C:/Users/cyren/OneDrive/Documents/UniMerch_IMG/manuscript-v11"
-mkdirSync(OUT, { recursive: true })
 const START = new Date().toISOString()
 
 const LIVE_PHOTO = "https://lvdidgddbnseddgjwvth.supabase.co/storage/v1/object/public/product-images/85388b4f-2a5d-4a02-820e-74b4b9cf5856/"
@@ -149,7 +144,7 @@ async function compose(browser, file, parts, { columns = parts.length } = {}) {
   await page.setContent(`<html><body style="margin:0;background:#fff;font:600 30px Arial, sans-serif;color:#333">
     <div id="g" style="display:grid;grid-template-columns:repeat(${columns},auto);gap:36px;padding:32px;align-items:start;justify-content:start;width:max-content">${cells}</div>
     <style>figure{margin:0}img{display:block;max-height:1700px;border:2px solid #ddd;border-radius:12px}figcaption{margin-top:12px;text-align:center}</style></body></html>`)
-  writeFileSync(`${OUT}/${file}`, await page.locator("#g").screenshot({ type: "png" }))
+  saveResult(OUT, file, await page.locator("#g").screenshot({ type: "png" }))
   await page.close()
   console.log("saved", file)
 }
@@ -174,8 +169,7 @@ async function sampleReceipt(browser, amount) {
     </div></body>`)
   const buf = await page.screenshot({ type: "png" })
   await page.close()
-  const file = `${OUT}/sample-receipt.png`
-  writeFileSync(file, buf)
+  const file = saveResult(OUT, "sample-receipt.png", buf)
   return file
 }
 
@@ -324,7 +318,7 @@ try {
   if (shots.alsoShowIn || shots.newArrivals) await compose(browser, "fig-categories-new.png", [...P("alsoShowIn", "Also show in"), ...P("newArrivals", "New arrivals")], { columns: 1 })
   if (shots.productMonitor || shots.inventory) await compose(browser, "fig-monitor-inventory.png", [...P("productMonitor", "BAO Product Monitor"), ...P("inventory", "Store Inventory")], { columns: 1 })
   if (shots.firstYear) await compose(browser, "fig-first-year.png", P("firstYear", "Verification with the COR only"))
-  for (const [k, v] of Object.entries(shots)) writeFileSync(`${OUT}/raw-${k}.png`, Buffer.from(v, "base64"))
+  for (const [k, v] of Object.entries(shots)) saveResult(OUT, `raw-${k}.png`, Buffer.from(v, "base64"))
 } finally {
   await cleanup().catch((e) => console.log("cleanup:", e.message))
   await browser.close()

@@ -6,18 +6,13 @@
  *
  * Each figure becomes one PNG (its parts side by side) in OneDrive\Documents\UniMerch_IMG\manuscript-v9.
  */
-import { readFileSync, mkdirSync, writeFileSync } from "node:fs"
 import { chromium } from "@playwright/test"
-import { safeFetch } from "../support/safe.cjs"
+import { loadTestEnv, safeFetch, saveResult } from "../support/safe.cjs"
 
-for (const line of readFileSync(".env.test", "utf8").split(/\r?\n/)) {
-  const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line)
-  if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "")
-}
+loadTestEnv()
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY
 const BASE = "http://localhost:3100", LIVE = "https://sorsu.unimerch.app"
 const OUT = "C:/Users/cyren/OneDrive/Documents/UniMerch_IMG/manuscript-v9"
-mkdirSync(OUT, { recursive: true })
 
 // Photos of real products on the live site (public links, nothing on live is changed)
 const LIVE_PHOTO = "https://lvdidgddbnseddgjwvth.supabase.co/storage/v1/object/public/product-images/85388b4f-2a5d-4a02-820e-74b4b9cf5856/"
@@ -179,7 +174,7 @@ async function compose(browser, file, parts, { columns = parts.length } = {}) {
     <div id="g" style="display:grid;grid-template-columns:repeat(${columns},auto);gap:36px;padding:32px;align-items:start;justify-content:start;width:max-content">${cells}</div>
     <style>figure{margin:0}img{display:block;max-height:1700px;border:2px solid #ddd;border-radius:12px}figcaption{margin-top:12px;text-align:center}</style></body></html>`)
   const g = page.locator("#g")
-  writeFileSync(`${OUT}/${file}`, await g.screenshot({ type: "png" }))
+  saveResult(OUT, file, await g.screenshot({ type: "png" }))
   await page.close()
   console.log("saved", file)
 }
@@ -190,7 +185,7 @@ try {
   const buyerPage = await signIn(browser, "BUYER", true)
   const seller = await signIn(browser, "SELLER")
   const parts = {}
-  const tryShot = async (key, fn) => { try { parts[key] = await fn() } catch (e) { console.log(`skipped ${key}:`, e.message.split("\n")[0]) } }
+  const tryShot = async (key, fn) => { try { parts[key] = await fn() } catch (e) { console.log("skipped %s:", key, e.message.split("\n")[0]) } }
 
   // 5.25 buyer order page with pick-up day, QR and buttons
   await tryShot("orderReady", async () => { await fresh(buyerPage, `${BASE}/marketplace/orders/${d.ready.id}`); return tall(buyerPage, 1500) })

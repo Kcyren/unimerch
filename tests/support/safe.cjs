@@ -32,6 +32,27 @@ function readEnvFile(name) {
   return Object.fromEntries(lines.map((m) => [m[1], m[2].trim().replace(/^["']|["']$/g, "")]))
 }
 
+/** Copies the settings in .env.test to process.env; ones that are already set win */
+function loadTestEnv() {
+  for (const [name, value] of Object.entries(readEnvFile(".env.test"))) process.env[name] ??= value
+}
+
+/**
+ * Saves a result (a report or a screenshot) in a folder, which is made when it isn't there.
+ * The file name is cleaned first, and one that would leave the folder is refused.
+ * @param {string} folder
+ * @param {string} file
+ * @param {string | Uint8Array} data
+ */
+function saveResult(folder, file, data) {
+  const base = path.resolve(folder) + path.sep
+  const full = path.normalize(path.join(base, file))
+  if (!full.startsWith(base)) throw new Error(`Outside the folder: ${file}`)
+  fs.mkdirSync(path.dirname(full), { recursive: true })
+  fs.writeFileSync(full, data)
+  return full
+}
+
 /** @param {string | undefined} url */
 const originOf = (url) => { try { return new URL(url).origin } catch { return null } }
 
@@ -122,4 +143,4 @@ function must(value, what = "A needed value") {
  */
 const orderIdIn = (url) => must(new URL(url).searchParams.get("orders"), "The order number").split(",")[0]
 
-module.exports = { readProjectFile, readEnvFile, safeFetch, sandboxRequire, smallHelpers, random, noop, env, must, orderIdIn }
+module.exports = { readProjectFile, readEnvFile, loadTestEnv, saveResult, safeFetch, sandboxRequire, smallHelpers, random, noop, env, must, orderIdIn }

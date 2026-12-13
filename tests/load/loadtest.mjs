@@ -10,13 +10,9 @@
  * 3. rush   – 30 buyers try to buy the last 5 pieces of an item at the same moment. Exactly 5 orders
  *             should go through and the rest should be told it's out of stock. Its orders are deleted after.
  */
-import { readFileSync } from "node:fs"
-import { safeFetch } from "../support/safe.cjs"
+import { loadTestEnv, safeFetch } from "../support/safe.cjs"
 
-for (const line of readFileSync(".env.test", "utf8").split(/\r?\n/)) {
-  const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line)
-  if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "")
-}
+loadTestEnv()
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY, PRODUCT = process.env.TEST_PRODUCT_ID
 const BASE = process.env.TEST_BASE_URL ?? "http://localhost:3100"
@@ -61,7 +57,7 @@ function table(title, rows) {
   console.table(rows.map((r) => ({ "Shoppers at once": r.users, "Requests": r.requests, "Per second": r.perSecond,
     "Typical (ms)": r.median, "Slowest 5% (ms)": r.p95, "Worst (ms)": r.max,
     "Errors": Object.values(r.errors).reduce((a, b) => a + b, 0) })))
-  for (const r of rows) if (Object.keys(r.errors).length) console.log(`  errors at ${r.users}:`, r.errors)
+  for (const r of rows) if (Object.keys(r.errors).length) console.log("  errors at %d:", r.users, r.errors)
 }
 
 async function browse() {

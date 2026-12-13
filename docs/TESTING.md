@@ -22,19 +22,20 @@ The click-through tests place real orders, so they use a **separate test databas
    - It refuses to run on a database that has real orders, so it can't touch the real one.
 
    | Login | Name | Role |
-   |---|---|---|
-   | test-admin@example.com | Ana Liza Bautista | Verification Admin |
-   | test-bao@example.com | Ramon Jose Villanueva | BAO |
-   | test-supply@example.com | Carmen Rosa Aquino | Main Supply Office |
-   | test-branch@example.com | Pedro Luis Garcia | Supply Office Branch — Bulan |
-   | test-seller@example.com | Juan Miguel Reyes | Org seller: CICT Student Council (Test) |
-   | test-buyer@example.com | Maria Clara Santos | Verified student buyer |
-   | test-guest@example.com | Rosa Mae Fernandez | Guest buyer (not verified) |
+   | --- | --- | --- |
+   | <test-admin@example.com> | Ana Liza Bautista | Verification Admin |
+   | <test-bao@example.com> | Ramon Jose Villanueva | BAO |
+   | <test-supply@example.com> | Carmen Rosa Aquino | Main Supply Office |
+   | <test-branch@example.com> | Pedro Luis Garcia | Supply Office Branch — Bulan |
+   | <test-seller@example.com> | Juan Miguel Reyes | Org seller: CICT Student Council (Test) |
+   | <test-buyer@example.com> | Maria Clara Santos | Verified student buyer |
+   | <test-guest@example.com> | Rosa Mae Fernandez | Guest buyer (not verified) |
 
    Every password is `UniTest#2026`. You can also sign in with these yourself to try each dashboard
    on the test project.
 4. **Create `.env.test`** in the project folder. It's git-ignored like `.env.local`.
-   ```
+
+   ```text
    # The TEST Supabase project (Settings → API)
    NEXT_PUBLIC_SUPABASE_URL=https://<test-project>.supabase.co
    NEXT_PUBLIC_SUPABASE_ANON_KEY=<test anon key>
@@ -45,13 +46,14 @@ The click-through tests place real orders, so they use a **separate test databas
    ...
    TEST_PRODUCT_ID=...
    ```
+
 5. **Get the test browser** (once): `pnpm exec playwright install chromium`
 
 Then run `scripts/check_setup.sql` in the test project: every row should say `ok`.
 
 ## Running
 
-```
+```text
 pnpm test:e2e
 ```
 

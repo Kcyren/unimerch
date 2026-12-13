@@ -10,12 +10,9 @@
  * every booked seat belongs to exactly one session, the buyers the store moved are in the session it
  * chose or asked to choose again, and the first who booked kept their place.
  */
-import { readFileSync } from "node:fs"
-import { random, safeFetch } from "../support/safe.cjs"
+import { random, readEnvFile, safeFetch } from "../support/safe.cjs"
 
-const envFile = (f) => { try { return readFileSync(f, "utf8") } catch { return "" } }
-const parse = (t) => Object.fromEntries(t.split(/\r?\n/).map((l) => /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2].replace(/^["']|["']$/g, "")]))
-const env = parse(envFile(".env.test")), real = parse(envFile(".env.local"))
+const env = readEnvFile(".env.test"), real = readEnvFile(".env.local")
 const URL_ = env.NEXT_PUBLIC_SUPABASE_URL, ANON = env.NEXT_PUBLIC_SUPABASE_ANON_KEY, SERVICE = env.SUPABASE_SERVICE_ROLE_KEY, PRODUCT = env.TEST_PRODUCT_ID
 if (!URL_ || !ANON || !SERVICE || !PRODUCT) throw new Error("Fill in .env.test first")
 if (real.NEXT_PUBLIC_SUPABASE_URL === URL_) throw new Error("Refusing to run: .env.test is the real database")

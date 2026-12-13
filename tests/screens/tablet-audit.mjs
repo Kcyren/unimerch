@@ -4,16 +4,12 @@
  *
  *   node tests/screens/tablet-audit.mjs [outDir]      (the test server must run on :3100)
  */
-import { readFileSync, mkdirSync, writeFileSync } from "node:fs"
 import { chromium } from "@playwright/test"
+import { loadTestEnv, saveResult } from "../support/safe.cjs"
 
-for (const line of readFileSync(".env.test", "utf8").split(/\r?\n/)) {
-  const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line)
-  if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "")
-}
+loadTestEnv()
 const BASE = "http://localhost:3100"
 const OUT = process.argv[2] || "tablet-shots"
-mkdirSync(OUT, { recursive: true })
 
 const SIZES = { p768: { width: 768, height: 1024 }, p1024: { width: 1024, height: 1366 }, l1180: { width: 1180, height: 820 } }
 const PAGES = {
@@ -68,7 +64,7 @@ try {
             return out
           })
           const name = `${sz}_${who}_${url.replace(/[^a-z0-9]+/gi, "_").slice(0, 40)}.png`
-          writeFileSync(`${OUT}/${name}`, await page.screenshot({ type: "png", fullPage: true }))
+          saveResult(OUT, name, await page.screenshot({ type: "png", fullPage: true }))
           report.push(`${sz} ${who} ${url} → ${page.url().replace(BASE, "")}${wide.length ? "\n   " + wide.join("\n   ") : ""}`)
         } catch (e) { report.push(`${sz} ${who} ${url} ERROR ${e.message.slice(0, 120)}`) }
       }
@@ -76,5 +72,5 @@ try {
     }
   }
 } finally { await browser.close() }
-writeFileSync(`${OUT}/report.txt`, report.join("\n"))
+saveResult(OUT, "report.txt", report.join("\n"))
 console.log(report.join("\n"))
