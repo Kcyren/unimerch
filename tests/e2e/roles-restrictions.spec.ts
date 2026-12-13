@@ -144,6 +144,7 @@ test("each role sees only the products meant for it, with many accounts at once"
         const row = bao.locator("details[data-approval]").filter({ hasText: names.faculty }).first()
         for (let p = 1; p <= 10; p++) {
           await bao.goto(`/bao/approvals?page=${p}`)
+          await expect(bao.locator("main h1")).toBeVisible({ timeout: 15_000 }) // the list, not the loading screen
           if (await row.count()) break
         }
         await row.locator("summary").click()

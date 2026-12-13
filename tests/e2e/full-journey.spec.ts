@@ -186,6 +186,7 @@ test("a new account becomes an organization's Main Admin and sells its first pro
     const row = bao.locator("details[data-approval]").filter({ hasText: productName }).first()
     for (let p = 1; p <= 20; p++) {
       await bao.goto(`/bao/approvals?page=${p}`)
+      await expect(bao.locator("main h1")).toBeVisible({ timeout: 15_000 }) // the list, not the loading screen
       if (await row.count()) break
       if (!(await bao.getByRole("link", { name: /^next$/i }).count())) break
     }
