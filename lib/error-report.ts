@@ -29,7 +29,7 @@ function parseDsn(dsn: string) {
 function frames(stack?: string) {
   if (!stack) return undefined
   const list = stack.split("\n").slice(1, 40).map((line) => {
-    const m = /at (?:(.+?) \()?(.+?):(\d+):(\d+)\)?$/.exec(line.trim())
+    const m = /at (?:(.+?) \()?(.+?):(\d+):(\d+)\)?$/.exec(line.trim().slice(0, 500))
     return m ? { function: m.at(1) ?? "?", filename: m[2], lineno: Number(m[3]), colno: Number(m[4]) } : null
   }).filter((f): f is NonNullable<typeof f> => !!f)
   return list.length ? { frames: list.reverse() } : undefined

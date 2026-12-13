@@ -174,7 +174,8 @@ const TIME_BEFORE_DATE = /(\d{1,2}):(\d{2})(?::\d{2})?(?:\s*([AP])\.?\s?M\b\.?)?
 const BANK_NAME = /\b(MariBank|ShopeePay|Maya|PayMaya|GoTyme|SeaBank|Tonik|CIMB|UnionBank|BPI|BDO|Metrobank|Landbank|PNB|RCBC|Security\s*Bank|China\s*Bank|Chinabank|EastWest|PSBank|AUB|Bank\s*of\s*Commerce|DBP|UCPB|Robinsons\s*Bank|Sterling\s*Bank|Coins\.ph|GrabPay|Komo|OwnBank|Western\s*Union|Wise|Remitly|MoneyGram|WorldRemit|Xoom|Ria|Palawan|Cebuana|M\s*Lhuillier|LBC)\b\s*:?\s*([\d*•xX\s-]{4,24}\d)?/i
 
 export function parseReceiptText(text: string): ReceiptFields {
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+  // A receipt is short: a very long text (a photo of something else) is cut so reading it stays quick
+  const lines = text.slice(0, 20_000).split(/\r?\n/).map((l) => l.trim().slice(0, 500)).filter(Boolean)
   const all = lines.join("\n")
   const flat = all.replace(/\s+/g, " ")
 

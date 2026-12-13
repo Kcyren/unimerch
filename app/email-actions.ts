@@ -17,7 +17,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
  */
 async function changeLoginEmailImpl(formData: FormData): Promise<{ mode: "instant" | "confirm"; email: string }> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase()
-  if (!EMAIL.test(email) || email.length > 254) throw new Error("Enter a valid email address.")
+  if (email.length > 254 || !EMAIL.test(email)) throw new Error("Enter a valid email address.")
 
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
