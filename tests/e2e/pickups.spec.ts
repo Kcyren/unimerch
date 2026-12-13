@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { confirmPopup, needs, placeWalkInOrder, runId, signIn } from "./helpers"
+import { safeFetch } from "../support/safe.cjs"
 
 /**
  * Walk-in pick-up (scripts/74–78): the buyer chooses a day and gets a QR; the store finds the buyer on
@@ -10,7 +11,7 @@ test.setTimeout(4 * 60_000)
 
 async function db(path: string, init: RequestInit = {}) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.SUPABASE_SERVICE_ROLE_KEY!
-  const res = await fetch(`${url}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
+  const res = await safeFetch(`${url}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
   const body = await res.json().catch(() => null)
   if (!res.ok) throw new Error(`${path}: ${JSON.stringify(body)}`)
   return body
@@ -199,7 +200,7 @@ test("pre-order stock arrives: the oldest paid order gets a partial offer; the b
 
     // Buyer: "N of your M pieces arrived" → take them now → a separate ready order; the rest stay in line
     await buyer.goto(`/marketplace/orders/${pre.id}`)
-    await expect(buyer.getByText(new RegExp(`of your ${want} pieces arrived`))).toBeVisible({ timeout: 20_000 })
+    await expect(buyer.getByText(`of your ${want} pieces arrived`)).toBeVisible({ timeout: 20_000 })
     await buyer.getByRole("button", { name: /^take \d+ now$/i }).click()
     await buyer.waitForURL((u) => u.pathname.startsWith("/marketplace/orders/") && !u.pathname.endsWith(pre.id), { timeout: 30_000 })
     const split = buyer.url().split("/").pop()!

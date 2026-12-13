@@ -1,10 +1,9 @@
 const assert = require("node:assert/strict")
-const fs = require("node:fs")
-const path = require("node:path")
 const test = require("node:test")
 const vm = require("node:vm")
 const ts = require("typescript")
-const source = fs.readFileSync(path.join(__dirname, "..", "lib", "bao-variant-selection.ts"), "utf8")
+const { readProjectFile } = require("./support/safe.cjs")
+const source = readProjectFile("lib", "bao-variant-selection.ts")
 const context = { exports: {} }
 vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2015 } }).outputText, context)
 const { baoOptionRows, baoOptionAvailable, baoPhotoOptions } = context.exports

@@ -8,6 +8,7 @@
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs"
 import { chromium } from "@playwright/test"
 import QRCode from "qrcode"
+import { safeFetch } from "../support/safe.cjs"
 
 for (const line of readFileSync(".env.test", "utf8").split(/\r?\n/)) {
   const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line)
@@ -26,7 +27,7 @@ const GCASH = { name: "Juan Miguel Reyes", number: "09171234567" }
 /** fetch that tries again when the connection drops (the free test database closes some) */
 async function fetchRetry(url, init, tries = 4) {
   for (let i = 1; ; i++) {
-    try { return await fetch(url, init) } catch (e) {
+    try { return await safeFetch(url, init) } catch (e) {
       if (i >= tries) throw e
       await new Promise((r) => setTimeout(r, 1500 * i))
     }
@@ -92,7 +93,7 @@ async function cleanup() {
     })
   }
   for (const id of made.accounts) await db(`store_gcash_accounts?id=eq.${id}`, { method: "DELETE" }).catch((e) => console.log("cleanup account:", e.message.slice(0, 120)))
-  if (made.qr) await fetch(`${URL_}/storage/v1/object/product-images/${made.qr}`, { method: "DELETE", headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}` } }).catch(() => {})
+  if (made.qr) await safeFetch(`${URL_}/storage/v1/object/product-images/${made.qr}`, { method: "DELETE", headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}` } }).catch(() => {})
   // The weekly pattern rows and sessions made by the pick-up shot
   const rows = await db(`pickup_weekly_pattern?store_id=eq.${storeId}&select=id`).catch(() => [])
   for (const r of rows) if (!patternBefore.includes(r.id)) await db(`pickup_weekly_pattern?id=eq.${r.id}`, { method: "DELETE" }).catch(() => {})

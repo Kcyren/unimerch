@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { db, needs, signIn } from "./helpers"
+import { safeFetch } from "../support/safe.cjs"
 
 /**
  * Two kinds of request in the Verification Queue:
@@ -9,7 +10,7 @@ import { db, needs, signIn } from "./helpers"
 test.setTimeout(3 * 60_000)
 
 async function userId(who: "BUYER" | "GUEST") {
-  const r = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+  const r = await safeFetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/token?grant_type=password`, {
     method: "POST", headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, "Content-Type": "application/json" },
     body: JSON.stringify({ email: process.env[`TEST_${who}_EMAIL`], password: process.env[`TEST_${who}_PASSWORD`] }),
   }).then((x) => x.json())

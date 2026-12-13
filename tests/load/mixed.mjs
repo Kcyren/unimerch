@@ -18,6 +18,7 @@
  * At the end it checks the load-test item: stock taken = pieces sold (nothing lost, nothing oversold).
  */
 import { readFileSync } from "node:fs"
+import { random, safeFetch } from "../support/safe.cjs"
 
 for (const line of readFileSync(".env.test", "utf8").split(/\r?\n/)) {
   const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line)
@@ -28,7 +29,7 @@ const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY, PRODUCT = process.env.TES
 if (!URL_ || !ANON || !SERVICE || !PRODUCT) throw new Error("Fill in .env.test first (see docs/TESTING.md)")
 const USERS = Number(process.env.LOAD_USERS ?? 200), SECONDS = Number(process.env.LOAD_SECONDS ?? 60)
 
-const rest = (path, { key = ANON, token, ...init } = {}) => fetch(`${URL_}/rest/v1/${path}`, {
+const rest = (path, { key = ANON, token, ...init } = {}) => safeFetch(`${URL_}/rest/v1/${path}`, {
   ...init, headers: { apikey: key, Authorization: `Bearer ${token ?? key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers },
 })
 const rpc = (fn, args, token) => rest(`rpc/${fn}`, { token, method: "POST", body: JSON.stringify(args) })
@@ -39,14 +40,14 @@ async function admin(path, init = {}) {
   return body
 }
 async function signIn(who) {
-  const r = await fetch(`${URL_}/auth/v1/token?grant_type=password`, {
+  const r = await safeFetch(`${URL_}/auth/v1/token?grant_type=password`, {
     method: "POST", headers: { apikey: ANON, "Content-Type": "application/json" },
     body: JSON.stringify({ email: process.env[`TEST_${who}_EMAIL`], password: process.env[`TEST_${who}_PASSWORD`] }),
   }).then((x) => x.json())
   if (!r.access_token) throw new Error(`${who} sign-in failed: ${r.error_description ?? r.msg ?? JSON.stringify(r)}`)
   return { token: r.access_token, id: r.user.id }
 }
-const pick = (a) => a[Math.floor(Math.random() * a.length)]
+const pick = (a) => a[Math.floor(random() * a.length)]
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const iso = (d) => d.toISOString().slice(0, 10)
 
@@ -132,7 +133,7 @@ async function run(label, think) {
   const end = Date.now() + SECONDS * 1000
   const testers = CREW.flatMap(([n, tasks]) => Array.from({ length: n }, () => tasks))
   await Promise.all(testers.map(async (tasks) => {
-    await sleep(Math.random() * 2000) // people don't all arrive in the same millisecond
+    await sleep(random() * 2000) // people don't all arrive in the same millisecond
     while (Date.now() < end) {
       const task = pick(Object.keys(tasks)), s = rec(task), t = performance.now()
       try {
@@ -143,7 +144,7 @@ async function run(label, think) {
       } catch (e) {
         const k = String(e.message ?? e).slice(0, 70); s.errors.set(k, (s.errors.get(k) ?? 0) + 1)
       }
-      if (think) await sleep(1000 + Math.random() * 2000)
+      if (think) await sleep(1000 + random() * 2000)
     }
   }))
   const pct = (a, p) => a.length ? Math.round(a[Math.min(a.length - 1, Math.floor(a.length * p))]) : "-"

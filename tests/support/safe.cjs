@@ -1,0 +1,83 @@
+/**
+ * Shared, checked versions of the risky calls the tests need: web requests, reading files, loading
+ * packages by name, and random numbers. Used by the unit, click-through, database and load tests.
+ */
+const { randomInt } = require("node:crypto")
+const fs = require("node:fs")
+const path = require("node:path")
+
+const ROOT = path.normalize(path.join(__dirname, "..", "..") + path.sep)
+
+/**
+ * A text file of this project. The path is cleaned first, and anything outside the project is refused.
+ * @param {...string} parts
+ * @returns {string}
+ */
+function readProjectFile(...parts) {
+  const full = path.normalize(path.join(ROOT, ...parts.map((p) => p.replace(/\\/g, "/"))))
+  if (!full.startsWith(ROOT)) throw new Error(`Outside the project: ${parts.join("/")}`)
+  return fs.readFileSync(full, "utf8")
+}
+
+/**
+ * The settings in .env.test or .env.local ({} when the file isn't there)
+ * @param {".env.test" | ".env.local"} name
+ * @returns {Record<string, string>}
+ */
+function readEnvFile(name) {
+  if (name !== ".env.test" && name !== ".env.local") throw new Error(`Not a settings file: ${name}`)
+  let text = ""
+  try { text = readProjectFile(name) } catch (e) { if (e.code !== "ENOENT") throw e }
+  const lines = text.split(/\r?\n/).map((l) => /^\s*([A-Z0-9_]+)\s*=(.*)$/.exec(l)).filter(Boolean)
+  return Object.fromEntries(lines.map((m) => [m[1], m[2].trim().replace(/^["']|["']$/g, "")]))
+}
+
+/** @param {string | undefined} url */
+const originOf = (url) => { try { return new URL(url).origin } catch { return null } }
+
+let allowed = null
+/** The test database and the test website. Never the real database in .env.local. */
+function allowedOrigins() {
+  if (allowed) return allowed
+  const real = originOf(readEnvFile(".env.local").NEXT_PUBLIC_SUPABASE_URL)
+  const list = [
+    process.env.NEXT_PUBLIC_SUPABASE_URL, readEnvFile(".env.test").NEXT_PUBLIC_SUPABASE_URL,
+    process.env.TEST_BASE_URL, "http://localhost:3100",
+  ].map(originOf)
+  allowed = list.filter((origin) => origin && origin !== real)
+  return allowed
+}
+
+/**
+ * fetch, but only to the addresses above
+ * @param {string | URL} input
+ * @param {RequestInit} [init]
+ * @returns {Promise<Response>}
+ */
+async function safeFetch(input, init) {
+  const url = new URL(input)
+  if (!allowedOrigins().includes(url.origin)) throw new Error(`Tests may not contact ${url.origin}`)
+  return fetch(url, init)
+}
+
+/** The only packages a component loaded by a unit test may ask for */
+const PACKAGES = {
+  "react": () => require("react"),
+  "react/jsx-runtime": () => require("react/jsx-runtime"),
+  "lucide-react": () => require("lucide-react"),
+}
+
+/**
+ * `require` for a component loaded by a unit test: the test's own stand-ins first, then PACKAGES
+ * @param {Record<string, unknown>} standIns
+ */
+const sandboxRequire = (standIns) => (name) => {
+  if (Object.hasOwn(standIns, name)) return standIns[name]
+  if (Object.hasOwn(PACKAGES, name)) return PACKAGES[name]()
+  throw new Error(`Unexpected dependency: ${name}`)
+}
+
+/** A random number from 0 up to (not including) 1, like Math.random but from node:crypto */
+const random = () => randomInt(0, 2 ** 32) / 2 ** 32
+
+module.exports = { readProjectFile, readEnvFile, safeFetch, sandboxRequire, random }

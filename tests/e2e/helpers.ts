@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
+import { safeFetch } from "../support/safe.cjs"
 
 /**
  * Shared steps for the click-through tests. Accounts and data come from .env.test (docs/TESTING.md):
@@ -164,7 +165,7 @@ export async function gcashAmountDue(page: Page) {
 async function netFetch(input: string, init?: RequestInit): Promise<Response> {
   for (let attempt = 1; ; attempt++) {
     try {
-      return await fetch(input, init)
+      return await safeFetch(input, init)
     } catch (e) {
       const code = (e as { cause?: { code?: string } })?.cause?.code
       if (attempt >= 4 || !["UND_ERR_CONNECT_TIMEOUT", "ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "ENETUNREACH"].includes(code ?? "")) throw e

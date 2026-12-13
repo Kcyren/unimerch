@@ -8,6 +8,7 @@
  */
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs"
 import { chromium } from "@playwright/test"
+import { safeFetch } from "../support/safe.cjs"
 
 for (const line of readFileSync(".env.test", "utf8").split(/\r?\n/)) {
   const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line)
@@ -27,19 +28,19 @@ const PHOTO = {
 }
 
 async function db(path, init = {}) {
-  const res = await fetch(`${URL_}/rest/v1/${path}`, { ...init, headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
+  const res = await safeFetch(`${URL_}/rest/v1/${path}`, { ...init, headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
   const body = await res.json().catch(() => null)
   if (!res.ok) throw new Error(`${path}: ${JSON.stringify(body).slice(0, 300)}`)
   return body
 }
 async function token(who) {
-  const r = await fetch(`${URL_}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: ANON, "Content-Type": "application/json" },
+  const r = await safeFetch(`${URL_}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: ANON, "Content-Type": "application/json" },
     body: JSON.stringify({ email: process.env[`TEST_${who}_EMAIL`], password: process.env[`TEST_${who}_PASSWORD`] }) }).then((x) => x.json())
   if (!r.access_token) throw new Error(`${who} sign-in: ${JSON.stringify(r).slice(0, 200)}`)
   return { token: r.access_token, id: r.user.id }
 }
 async function asUser(u, path, init = {}) {
-  const res = await fetch(`${URL_}/rest/v1/${path}`, { ...init, headers: { apikey: ANON, Authorization: `Bearer ${u.token}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
+  const res = await safeFetch(`${URL_}/rest/v1/${path}`, { ...init, headers: { apikey: ANON, Authorization: `Bearer ${u.token}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
   const body = await res.json().catch(() => null)
   if (!res.ok) throw new Error(`${path}: ${JSON.stringify(body).slice(0, 300)}`)
   return body
@@ -206,7 +207,7 @@ try {
   await tryShot("pickupCard", async () => {
     await seller.goto(`${BASE}/seller/pickups`); await settle(seller)
     await seller.getByPlaceholder(/search name/i).fill(d.ready.id.slice(0, 8)); await seller.waitForTimeout(1500)
-    const row = seller.getByText(new RegExp(d.ready.id.slice(0, 8), "i")).first()
+    const row = seller.getByText(d.ready.id.slice(0, 8)).first()
     await row.click().catch(() => {}); await seller.waitForTimeout(1500)
     const card = seller.getByRole("dialog").first()
     return (await card.count()) ? shot(card) : shot(seller)

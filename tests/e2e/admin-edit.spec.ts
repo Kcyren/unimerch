@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test"
 import { needs, signIn } from "./helpers"
+import { safeFetch } from "../support/safe.cjs"
 
 /** Service-key access to the TEST database, only to read and put back the original names */
 async function db(path: string, init: RequestInit = {}) {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY!
-  const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
+  const res = await safeFetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
   return res.json()
 }
 

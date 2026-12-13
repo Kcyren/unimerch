@@ -1,10 +1,9 @@
 const assert = require("node:assert/strict")
-const fs = require("node:fs")
-const path = require("node:path")
 const test = require("node:test")
 const vm = require("node:vm")
 const ts = require("typescript")
-const source = fs.readFileSync(path.join(__dirname, "..", "lib", "variant-choice.ts"), "utf8")
+const { readProjectFile } = require("./support/safe.cjs")
+const source = readProjectFile("lib", "variant-choice.ts")
 const context = { exports: {} }
 vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2015 } }).outputText, context)
 const { availableOption, changeOption } = context.exports

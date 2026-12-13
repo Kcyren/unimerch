@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test"
 import { needs, signIn, testPhoto } from "./helpers"
+import { safeFetch } from "../support/safe.cjs"
 
 const url = () => process.env.NEXT_PUBLIC_SUPABASE_URL!
 const key = () => process.env.SUPABASE_SERVICE_ROLE_KEY!
-const service = (path: string, init: RequestInit = {}) => fetch(`${url()}${path}`, {
+const service = (path: string, init: RequestInit = {}) => safeFetch(`${url()}${path}`, {
   ...init, headers: { apikey: key(), Authorization: `Bearer ${key()}`, "Content-Type": "application/json", Prefer: "return=representation", ...(init.headers ?? {}) },
 })
 const NUMBER = "09171234567"
@@ -22,7 +23,7 @@ test("checkout's GCash QR can be downloaded and its number copied", async ({ pag
   const storeId = product.seller_id as string
   test.skip(!(await service("/rest/v1/store_gcash_accounts?select=id&limit=1")).ok, "Run scripts/96 on the test database first")
   const qrPath = `${storeId}/gcash-qr-e2e-${Date.now()}.png`
-  const up = await fetch(`${url()}/storage/v1/object/product-images/${qrPath}`, {
+  const up = await safeFetch(`${url()}/storage/v1/object/product-images/${qrPath}`, {
     method: "POST", headers: { apikey: key(), Authorization: `Bearer ${key()}`, "Content-Type": "image/png" }, body: new Uint8Array(testPhoto().buffer),
   })
   expect(up.ok, await up.clone().text()).toBe(true)
@@ -65,7 +66,7 @@ test("checkout's GCash QR can be downloaded and its number copied", async ({ pag
   await section.screenshot({ path: test.info().outputPath("gcash-section.png") })
   } finally {
     await service(`/rest/v1/store_gcash_accounts?store_id=eq.${storeId}`, { method: "DELETE" })
-    await fetch(`${url()}/storage/v1/object/product-images`, {
+    await safeFetch(`${url()}/storage/v1/object/product-images`, {
       method: "DELETE", headers: { apikey: key(), Authorization: `Bearer ${key()}`, "Content-Type": "application/json" }, body: JSON.stringify({ prefixes: [qrPath] }),
     }).catch(() => {})
   }

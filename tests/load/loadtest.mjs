@@ -11,6 +11,7 @@
  *             should go through and the rest should be told it's out of stock. Its orders are deleted after.
  */
 import { readFileSync } from "node:fs"
+import { safeFetch } from "../support/safe.cjs"
 
 for (const line of readFileSync(".env.test", "utf8").split(/\r?\n/)) {
   const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line)
@@ -22,7 +23,7 @@ const BASE = process.env.TEST_BASE_URL ?? "http://localhost:3100"
 if (!URL_ || !ANON || !SERVICE || !PRODUCT) throw new Error("Fill in .env.test first (see docs/TESTING.md)")
 const only = process.argv[2]
 
-const rest = (path, { key = ANON, token, ...init } = {}) => fetch(`${URL_}/rest/v1/${path}`, {
+const rest = (path, { key = ANON, token, ...init } = {}) => safeFetch(`${URL_}/rest/v1/${path}`, {
   ...init, headers: { apikey: key, Authorization: `Bearer ${token ?? key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers },
 })
 async function admin(path, init = {}) {
@@ -76,18 +77,18 @@ async function browse() {
 }
 
 async function pages() {
-  const up = await fetch(`${BASE}/marketplace`).then((r) => r.ok, () => false)
+  const up = await safeFetch(`${BASE}/marketplace`).then((r) => r.ok, () => false)
   if (!up) { console.log(`\n2. Pages: skipped, the app isn't running on ${BASE} (pnpm test:e2e:server)`); return }
   const paths = ["/marketplace", `/marketplace/product/${PRODUCT}`, "/marketplace/stores"]
   let i = 0
   const rows = []
-  for (const users of [10, 25, 50, 100]) rows.push(await swarm(users, 15, () => fetch(`${BASE}${paths[i++ % paths.length]}`)))
+  for (const users of [10, 25, 50, 100]) rows.push(await swarm(users, 15, () => safeFetch(`${BASE}${paths[i++ % paths.length]}`)))
   table(`2. Pages: whole pages from the app on this computer (${BASE})`, rows)
 }
 
 async function rush() {
   const buyers = Number(process.env.RUSH_BUYERS ?? 30), pieces = Number(process.env.RUSH_PIECES ?? 5)
-  const sign = await fetch(`${URL_}/auth/v1/token?grant_type=password`, {
+  const sign = await safeFetch(`${URL_}/auth/v1/token?grant_type=password`, {
     method: "POST", headers: { apikey: ANON, "Content-Type": "application/json" },
     body: JSON.stringify({ email: process.env.TEST_BUYER_EMAIL, password: process.env.TEST_BUYER_PASSWORD }),
   }).then((r) => r.json())

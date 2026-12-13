@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { confirmPopup, needs, placeWalkInOrder, signIn } from "./helpers"
+import { safeFetch } from "../support/safe.cjs"
 
 /**
  * Pick-up sessions (scripts/80): the shop opens a time and place for N people; "Notify" marks the first
@@ -10,7 +11,7 @@ test.setTimeout(5 * 60_000)
 
 async function db(path: string, init: RequestInit = {}) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.SUPABASE_SERVICE_ROLE_KEY!
-  const res = await fetch(`${url}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
+  const res = await safeFetch(`${url}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
   const body = await res.json().catch(() => null)
   if (!res.ok) throw new Error(`${path}: ${JSON.stringify(body)}`)
   return body

@@ -1,18 +1,17 @@
 const assert = require("node:assert/strict")
-const fs = require("node:fs")
-const path = require("node:path")
 const test = require("node:test")
 const vm = require("node:vm")
 const ts = require("typescript")
 const React = require("react")
 const { renderToStaticMarkup } = require("react-dom/server")
+const { readProjectFile, sandboxRequire } = require("./support/safe.cjs")
 
 function load(file, dependencies = {}) {
-  const source = fs.readFileSync(path.join(__dirname, "..", file), "utf8")
+  const source = readProjectFile(file)
   const code = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
   }).outputText
-  const context = { exports: {}, require: (name) => dependencies[name] ?? require(name) }
+  const context = { exports: {}, require: sandboxRequire(dependencies) }
   vm.runInNewContext(code, context)
   return context.exports
 }

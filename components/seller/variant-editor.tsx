@@ -9,6 +9,7 @@ import { optionLengthError, variantName, type Variant, type VariantInput } from 
 import { compressImage } from "@/lib/image-compress"
 import { VariantGroupPhoto } from "@/components/seller/variant-group-photo"
 import { confirmAction } from "@/components/ui/confirm"
+import { randomId } from "@/lib/random-id"
 
 /** One size row while the seller is editing (numbers stay strings until saved). */
 export type VariantDraft = {
@@ -79,7 +80,7 @@ export async function draftsToInputs(supabase: SupabaseClient, storeId: string, 
     else if (r.imageFile) {
       const file = await compressImage(r.imageFile)
       const ext = file.name.split(".").pop() || "jpg"
-      const path = `${storeId}/variants/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
+      const path = `${storeId}/variants/${Date.now()}-${randomId()}.${ext}`
       const { error } = await supabase.storage.from("product-images").upload(path, file, { cacheControl: "3600", upsert: false })
       if (error) throw new Error("A variant image couldn't be uploaded. Please try again.")
       imageUrl = supabase.storage.from("product-images").getPublicUrl(path).data.publicUrl

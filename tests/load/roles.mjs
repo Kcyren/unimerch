@@ -23,6 +23,7 @@
  * approved student now sees the student-only products; response times per job.
  */
 import { readFileSync } from "node:fs"
+import { random, safeFetch } from "../support/safe.cjs"
 
 for (const line of readFileSync(".env.test", "utf8").split(/\r?\n/)) {
   const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line)
@@ -48,9 +49,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
     }
   }
 }
-const pick = (a) => a[Math.floor(Math.random() * a.length)]
+const pick = (a) => a[Math.floor(random() * a.length)]
 
-const rest = (path, { key = ANON, token, ...init } = {}) => fetch(`${URL_}/rest/v1/${path}`, {
+const rest = (path, { key = ANON, token, ...init } = {}) => safeFetch(`${URL_}/rest/v1/${path}`, {
   ...init, headers: { apikey: key, Authorization: `Bearer ${token ?? key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers },
 })
 async function admin(path, init = {}) {
@@ -59,14 +60,14 @@ async function admin(path, init = {}) {
   if (!res.ok) throw new Error(`${path}: ${JSON.stringify(body)}`)
   return body
 }
-const authAdmin = (path, init = {}) => fetch(`${URL_}/auth/v1/admin/${path}`, {
+const authAdmin = (path, init = {}) => safeFetch(`${URL_}/auth/v1/admin/${path}`, {
   ...init, headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, "Content-Type": "application/json" },
 }).then(async (r) => { const b = await r.json().catch(() => null); if (!r.ok) throw new Error(`${path}: ${JSON.stringify(b)}`); return b })
 
 /** Signs in, waiting and trying again when Supabase's sign-in limit is reached */
 async function signIn(email, password) {
   for (let attempt = 1; ; attempt++) {
-    const r = await fetch(`${URL_}/auth/v1/token?grant_type=password`, {
+    const r = await safeFetch(`${URL_}/auth/v1/token?grant_type=password`, {
       method: "POST", headers: { apikey: ANON, "Content-Type": "application/json" }, body: JSON.stringify({ email, password }),
     })
     const b = await r.json().catch(() => ({}))
@@ -204,7 +205,7 @@ const JOBS = {
     if (!u) return browse(pick(groups("applicant")))
     submitted.add(u.id)
     return rest("verification_requests", { token: u.token, method: "POST", body: JSON.stringify({
-      user_id: u.id, full_name: `Load applicant ${u.email}`, student_employee_id: `L${Date.now().toString().slice(-7)}${Math.floor(Math.random() * 90 + 10)}`,
+      user_id: u.id, full_name: `Load applicant ${u.email}`, student_employee_id: `L${Date.now().toString().slice(-7)}${Math.floor(random() * 90 + 10)}`,
       department: "bulan.cict", course: "bulan.bscs", claimed_affiliation: "student", document_type: "cor", cor_url: `${u.id}/cor-load.png`, status: "pending",
     }) })
   },
@@ -236,7 +237,7 @@ const crew = MIX.flatMap(([job, share]) => Array(Math.max(1, Math.round(USERS * 
 const until = Date.now() + SECONDS * 1000
 await Promise.all(crew.map(async (job, i) => {
   await sleep((i % 20) * 50)
-  while (Date.now() < until) { await timed(job, JOBS[job]); await sleep(300 + Math.random() * 1200) }
+  while (Date.now() < until) { await timed(job, JOBS[job]); await sleep(300 + random() * 1200) }
 }))
 
 // Finish what's waiting: BAO approves the rest; the admin approves the remaining applicants

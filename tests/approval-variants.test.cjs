@@ -1,11 +1,10 @@
 const assert = require("node:assert/strict")
-const fs = require("node:fs")
-const path = require("node:path")
 const test = require("node:test")
 const vm = require("node:vm")
 const ts = require("typescript")
+const { readProjectFile, sandboxRequire } = require("./support/safe.cjs")
 
-const source = fs.readFileSync(path.join(__dirname, "..", "lib", "approval-variants.ts"), "utf8")
+const source = readProjectFile("lib", "approval-variants.ts")
 const context = { exports: {} }
 vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2015 } }).outputText, context)
 const { approvalAdditionalName, approvalVariantGroups, approvalVariantLabel } = context.exports
@@ -67,14 +66,10 @@ test("legacy variant names are retained when they differ from the size and color
 test("rendered review shows product and design totals and does not offer a missing photo", () => {
   const React = require("react")
   const { renderToStaticMarkup } = require("react-dom/server")
-  const componentSource = fs.readFileSync(path.join(__dirname, "..", "components", "bao", "approval-variant-groups.tsx"), "utf8")
+  const componentSource = readProjectFile("components", "bao", "approval-variant-groups.tsx")
   const componentContext = {
     exports: {},
-    require(name) {
-      if (name === "@/lib/approval-variants") return context.exports
-      if (name === "@/components/ui/photo-viewer") return {}
-      return require(name)
-    },
+    require: sandboxRequire({ "@/lib/approval-variants": context.exports, "@/components/ui/photo-viewer": {} }),
   }
   vm.runInNewContext(ts.transpileModule(componentSource, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2015, jsx: ts.JsxEmit.ReactJSX },

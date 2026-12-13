@@ -1,21 +1,20 @@
 // GCash Transaction History reader and GCash receipt reader.
 // The fixtures come from a real GCash PDF and real receipts, with numbers, names and references replaced.
 const assert = require("node:assert/strict")
-const fs = require("node:fs")
-const path = require("node:path")
 const test = require("node:test")
 const vm = require("node:vm")
 const ts = require("typescript")
+const { readProjectFile } = require("./support/safe.cjs")
 
 function load(file) {
-  const source = fs.readFileSync(path.join(__dirname, "..", "lib", file), "utf8")
+  const source = readProjectFile("lib", file)
   const context = { exports: {}, Math, Number, String, Map, Set, Array, Object, RegExp, JSON }
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, context)
   return context.exports
 }
 const st = load("gcash-statement.ts")
 const rc = load("gcash-receipt.ts")
-const items = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "gcash-statement-items.json"), "utf8"))
+const items = JSON.parse(readProjectFile("tests/fixtures", "gcash-statement-items.json"))
 const STORE = "09170000001"
 
 test("the GCash history is read completely and every check passes", () => {
@@ -463,7 +462,7 @@ test("the receiver is shown the way GCash writes it", () => {
 })
 
 test("receipts from other banks and e-wallets are read (OCR text of 20 app layouts, numbers made up)", () => {
-  const list = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "bank-receipts-ocr.json"), "utf8"))
+  const list = JSON.parse(readProjectFile("tests/fixtures", "bank-receipts-ocr.json"))
   // Known limits: Wise's faint label was lost (no way to know which number is the reference);
   // Coins.ph's "COINS12345" has only 5 digits. Both still show the amount, date, number and bank.
   const noRef = new Set(["Wise", "Coins.ph"])

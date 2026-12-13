@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { needs, placeWalkInOrder, runId, signIn, testPhoto } from "./helpers"
+import { safeFetch } from "../support/safe.cjs"
 
 /**
  * scripts/82: rating a picked-up order makes it final (Request refund goes away); a waiting refund
@@ -11,7 +12,7 @@ test.setTimeout(4 * 60_000)
 
 async function db(path: string, init: RequestInit = {}) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.SUPABASE_SERVICE_ROLE_KEY!
-  const res = await fetch(`${url}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
+  const res = await safeFetch(`${url}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
   const body = await res.json().catch(() => null)
   if (!res.ok) throw new Error(`${path}: ${JSON.stringify(body)}`)
   return body
@@ -134,7 +135,7 @@ test("store order cards: Cancel order without a menu, Refund only after pick-up;
   await expect(card.getByRole("button", { name: /^more$/i })).toHaveCount(0)
   // Not picked up yet: no refund (scripts/89); the database refuses one too
   await expect(card.getByRole("button", { name: /^refund$/i })).toHaveCount(0)
-  const refused = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/order_refunds`, { method: "POST",
+  const refused = await safeFetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/order_refunds`, { method: "POST",
     headers: { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY!, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify({ order_id: id, store_id: (await db(`orders?id=eq.${id}&select=seller_id`))[0].seller_id, amount: 1, reason: "test", method: "cash" }) })
   expect(refused.ok).toBe(false)

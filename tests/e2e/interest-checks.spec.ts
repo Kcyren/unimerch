@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test"
 import { asBao, needs, runId, signIn } from "./helpers"
+import { safeFetch } from "../support/safe.cjs"
 
 /** Service-key access to the TEST database, only to set up and clean up the example */
 async function db(path: string, init: RequestInit = {}) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.SUPABASE_SERVICE_ROLE_KEY!
-  const res = await fetch(`${url}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
+  const res = await safeFetch(`${url}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
   const body = await res.json()
   if (!res.ok) throw new Error(`${path}: ${JSON.stringify(body)}`)
   return body
@@ -47,7 +48,7 @@ test("buyers find interest checks in one place and say they're interested", asyn
     await expect(page.getByRole("listitem").filter({ hasText: name }).getByRole("button", { name: "You're interested" })).toBeVisible()
 
     // The seller puts it on sale: interested buyers are told (scripts/62)
-    const ready = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/product_interests?select=notified_at&limit=1`, {
+    const ready = await safeFetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/product_interests?select=notified_at&limit=1`, {
       headers: { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY!, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}` },
     }).then((r) => r.ok)
     test.skip(!ready, "Run scripts/62_support_order_interest_alerts.sql on the test database to check the alert")

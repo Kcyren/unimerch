@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { confirmPopup, needs, noSideScroll, runId, signIn, testPhoto } from "./helpers"
+import { safeFetch } from "../support/safe.cjs"
 
 /**
  * Stress checks: lots of data and very long text must not break the layout.
@@ -23,7 +24,7 @@ async function fitsOnScreen(page: Page, selector: string, where: string) {
 /** Service-key access to the TEST database, only for looking up ids and cleaning up */
 async function db(path: string, init: RequestInit = {}) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.SUPABASE_SERVICE_ROLE_KEY!
-  const res = await fetch(`${url}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
+  const res = await safeFetch(`${url}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
   return res.json()
 }
 

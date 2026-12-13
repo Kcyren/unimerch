@@ -102,7 +102,7 @@ export async function leaveCurrentAccount() {
   supabase.auth.stopAutoRefresh()
   for (const pair of document.cookie.split("; ")) {
     const name = decodeURIComponent(pair.split("=")[0])
-    if (name === key || new RegExp(`^${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\.\\d+$`).test(name)) {
+    if (name === key || (name.startsWith(`${key}.`) && /^\d+$/.test(name.slice(key.length + 1)))) {
       document.cookie = `${encodeURIComponent(name)}=; path=/; max-age=0; samesite=lax`
     }
   }

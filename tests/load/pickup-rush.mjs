@@ -11,6 +11,7 @@
  * chose or asked to choose again, and the first who booked kept their place.
  */
 import { readFileSync } from "node:fs"
+import { random, safeFetch } from "../support/safe.cjs"
 
 const envFile = (f) => { try { return readFileSync(f, "utf8") } catch { return "" } }
 const parse = (t) => Object.fromEntries(t.split(/\r?\n/).map((l) => /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2].replace(/^["']|["']$/g, "")]))
@@ -22,7 +23,7 @@ const ORDERS = Number(process.env.LOAD_ORDERS ?? 400), SESSIONS = 6, SEATS = 25
 
 // The test's own connection can drop under this load (a home/mobile line): the set-up and the final
 // checks retry a dropped connection; the booking rush itself does not (each failure is counted)
-const rawRest = (path, { key = ANON, token, ...init } = {}) => fetch(`${URL_}/rest/v1/${path}`, {
+const rawRest = (path, { key = ANON, token, ...init } = {}) => safeFetch(`${URL_}/rest/v1/${path}`, {
   ...init, headers: { apikey: key, Authorization: `Bearer ${token ?? key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers },
 })
 async function rest(path, opts = {}) {
@@ -38,12 +39,12 @@ async function admin(path, init = {}) {
   return body
 }
 async function signIn(who) {
-  const r = await fetch(`${URL_}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: ANON, "Content-Type": "application/json" },
+  const r = await safeFetch(`${URL_}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: ANON, "Content-Type": "application/json" },
     body: JSON.stringify({ email: env[`TEST_${who}_EMAIL`], password: env[`TEST_${who}_PASSWORD`] }) }).then((x) => x.json())
   if (!r.access_token) throw new Error(`${who} sign-in failed`)
   return { token: r.access_token, id: r.user.id }
 }
-const pick = (a) => a[Math.floor(Math.random() * a.length)]
+const pick = (a) => a[Math.floor(random() * a.length)]
 const day = (offset) => new Date(Date.now() + 8 * 3600_000 + offset * 86_400_000).toISOString().slice(0, 10)
 
 const [buyer, guest, seller] = await Promise.all(["BUYER", "GUEST", "SELLER"].map(signIn))
@@ -100,7 +101,7 @@ try {
   await pool(orderIds, book)
   const moved = await storeEdits
   // A second wave: half the buyers try again (another session), as people would
-  await pool(orderIds.filter(() => Math.random() < 0.5), book)
+  await pool(orderIds.filter(() => random() < 0.5), book)
   const seconds = (performance.now() - t0) / 1000
   times.sort((a, b) => a - b)
   console.log(`\n${times.length} booking attempts in ${seconds.toFixed(1)} s → ${results.booked} booked, ${results.full} refused (full)` +

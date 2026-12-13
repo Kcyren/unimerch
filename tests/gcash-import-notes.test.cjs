@@ -1,13 +1,13 @@
 // After a GCash history import: the notes that tell the store what to be careful of (numbers made up).
 const assert = require("node:assert/strict")
-const fs = require("node:fs")
-const path = require("node:path")
 const test = require("node:test")
+const vm = require("node:vm")
 const ts = require("typescript")
+const { readProjectFile } = require("./support/safe.cjs")
 
-const source = fs.readFileSync(path.join(__dirname, "..", "lib", "gcash-import-notes.ts"), "utf8")
+const source = readProjectFile("lib", "gcash-import-notes.ts")
 const m = { exports: {} }
-new Function("module", "exports", ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(m, m.exports)
+vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, { module: m, exports: m.exports })
 const { importNotes } = m.exports
 
 const FILE = { to: "2026-11-22", number: "09170000001" }

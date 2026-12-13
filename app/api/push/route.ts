@@ -1,5 +1,12 @@
+import { createHash, timingSafeEqual } from "node:crypto"
 import { createClient as createServiceClient } from "@supabase/supabase-js"
 import { sendNotification, setVapidDetails } from "web-push"
+
+/** Same secret? Compared in constant time, so the time it takes tells an attacker nothing */
+function sameSecret(given: string | null, expected: string) {
+  const digest = (text: string) => createHash("sha256").update(text).digest()
+  return given !== null && timingSafeEqual(digest(given), digest(expected))
+}
 
 /**
  * Called by the database when a notification is created (scripts/58 push_new_notification) and
@@ -13,7 +20,7 @@ export async function POST(req: Request) {
   const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!secret || !publicKey || !privateKey || !url || !key) return Response.json({ error: "Push isn't configured" }, { status: 503 })
-  if (req.headers.get("x-push-secret") !== secret) return Response.json({ error: "Not allowed" }, { status: 401 })
+  if (!sameSecret(req.headers.get("x-push-secret"), secret)) return Response.json({ error: "Not allowed" }, { status: 401 })
 
   const { notification_id: id } = (await req.json().catch(() => ({}))) as { notification_id?: string }
   if (!id) return Response.json({ error: "Missing notification" }, { status: 400 })

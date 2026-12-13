@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { confirmPopup, needs, placeWalkInOrder, runId, signIn, testPhoto } from "./helpers"
+import { safeFetch } from "../support/safe.cjs"
 
 /**
  * Pick-up tools (scripts/79): day-before reminders, "Orders by product" (mark all ready, message all
@@ -10,7 +11,7 @@ test.setTimeout(4 * 60_000)
 
 async function db(path: string, init: RequestInit = {}) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.SUPABASE_SERVICE_ROLE_KEY!
-  const res = await fetch(`${url}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
+  const res = await safeFetch(`${url}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
   const body = await res.json().catch(() => null)
   if (!res.ok) throw new Error(`${path}: ${JSON.stringify(body)}`)
   return body
@@ -114,7 +115,7 @@ test("an I.D. photo sent with an order is deleted 30 days after the order closes
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.SUPABASE_SERVICE_ROLE_KEY!
   const path = `${o.seller_id}/${o.buyer_id}/e2e-${runId()}.png`
   const photo = testPhoto()
-  const up = await fetch(`${url}/storage/v1/object/preorder-ids/${path}`, { method: "POST", headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": photo.mimeType }, body: photo.buffer })
+  const up = await safeFetch(`${url}/storage/v1/object/preorder-ids/${path}`, { method: "POST", headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": photo.mimeType }, body: photo.buffer })
   expect(up.ok).toBe(true)
   // A completed order, picked up 40 days ago, with that photo
   await db(`orders?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ status: "paid" }) })
@@ -126,6 +127,6 @@ test("an I.D. photo sent with an order is deleted 30 days after the order closes
   await signIn(seller, "SELLER")
   await seller.goto("/seller/pickups")
   await expect.poll(async () => (await order(id)).buyer_id_path, { timeout: 30_000 }).toBeNull()
-  const left = await fetch(`${url}/storage/v1/object/preorder-ids/${path}`, { headers: { apikey: key, Authorization: `Bearer ${key}` } })
+  const left = await safeFetch(`${url}/storage/v1/object/preorder-ids/${path}`, { headers: { apikey: key, Authorization: `Bearer ${key}` } })
   expect(left.status).not.toBe(200)
 })

@@ -8,6 +8,7 @@ import { Dialog } from "@/components/ui/dialog"
 import { ProductThumb } from "@/components/ui/product-thumb"
 import { ITEM_KIND_LABEL, type PickProduct, type SupplyItemKind } from "@/lib/supply-request-shape"
 import { cn } from "@/lib/utils"
+import { randomId } from "@/lib/random-id"
 
 /** One item of a supply request while it's being written. Sizes are quantities per size. */
 export type ItemDraft = {
@@ -26,7 +27,7 @@ export const KIND_INFO: Record<SupplyItemKind, { icon: typeof Package; help: str
   collab_stock: { icon: Shirt, help: "More stock for one of your collaboration products." },
 }
 
-export const newKey = () => Math.random().toString(36).slice(2, 10)
+export const newKey = randomId
 export const emptyDraft = (kind: SupplyItemKind): ItemDraft => ({
   key: newKey(), kind, productId: "", name: "", notes: "", usesLogo: false, listOnMarketplace: false, qty: {},
   lines: kind === "custom" ? [{ key: newKey(), size: "", qty: "" }] : [],

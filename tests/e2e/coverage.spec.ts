@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { needs, placeWalkInOrder, runId, signIn, openDetails } from "./helpers"
+import { safeFetch } from "../support/safe.cjs"
 
 /**
  * More of each account, checked by what people SEE: photos open, stock moves between the Main
@@ -12,17 +13,17 @@ const URL_ = () => process.env.NEXT_PUBLIC_SUPABASE_URL!
 const KEY = () => process.env.SUPABASE_SERVICE_ROLE_KEY!
 const H = () => ({ apikey: KEY(), Authorization: `Bearer ${KEY()}`, "Content-Type": "application/json" })
 async function db(path: string, init: RequestInit = {}) {
-  const res = await fetch(`${URL_()}/rest/v1/${path}`, { ...init, headers: { ...H(), Prefer: "return=representation", ...init.headers } })
+  const res = await safeFetch(`${URL_()}/rest/v1/${path}`, { ...init, headers: { ...H(), Prefer: "return=representation", ...init.headers } })
   const body = await res.json().catch(() => null)
   if (!res.ok) throw new Error(`${path}: ${JSON.stringify(body)}`)
   return body
 }
 async function deleteLogin(email: string) {
   for (let page = 1; page <= 20; page++) {
-    const res = await fetch(`${URL_()}/auth/v1/admin/users?page=${page}&per_page=200`, { headers: H() })
+    const res = await safeFetch(`${URL_()}/auth/v1/admin/users?page=${page}&per_page=200`, { headers: H() })
     const { users } = await res.json() as { users: { id: string; email: string }[] }
     const hit = users.find((u) => u.email?.toLowerCase() === email.toLowerCase())
-    if (hit) { await fetch(`${URL_()}/auth/v1/admin/users/${hit.id}`, { method: "DELETE", headers: H() }); return }
+    if (hit) { await safeFetch(`${URL_()}/auth/v1/admin/users/${hit.id}`, { method: "DELETE", headers: H() }); return }
     if (users.length < 200) return
   }
 }

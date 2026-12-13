@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 import ExcelJS from "exceljs"
 import { asBao, needs, placeWalkInOrder, signIn } from "./helpers"
+import { safeFetch } from "../support/safe.cjs"
 
 /** Click a button that downloads an Excel file, then open the file and return its sheets as text rows */
 async function downloadXlsx(page: Page, click: () => Promise<void>) {
@@ -19,7 +20,7 @@ async function downloadXlsx(page: Page, click: () => Promise<void>) {
 
 async function service(path: string, init: RequestInit = {}) {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY!
-  return fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...init.headers } })
+  return safeFetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...init.headers } })
 }
 
 // Sellers: quick period + Excel with design/color/size columns + printable PDF

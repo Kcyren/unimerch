@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { needs, testPhoto } from "./helpers"
+import { safeFetch } from "../support/safe.cjs"
 
 /**
  * First-year students without a school I.D. yet verify with their COR only. Once approved they see
@@ -8,7 +9,7 @@ import { needs, testPhoto } from "./helpers"
  */
 const url = () => process.env.NEXT_PUBLIC_SUPABASE_URL!
 const svc = () => process.env.SUPABASE_SERVICE_ROLE_KEY!
-const admin = (path: string, init: RequestInit = {}) => fetch(`${url()}${path}`, {
+const admin = (path: string, init: RequestInit = {}) => safeFetch(`${url()}${path}`, {
   ...init, headers: { apikey: svc(), Authorization: `Bearer ${svc()}`, "Content-Type": "application/json", Prefer: "return=representation", ...(init.headers ?? {}) },
 }).then(async (r) => { const t = await r.text(); if (!r.ok) throw new Error(`${path}: ${t}`); return t ? JSON.parse(t) : null })
 

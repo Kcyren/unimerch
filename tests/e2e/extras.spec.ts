@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { needs, runId, signIn } from "./helpers"
+import { safeFetch } from "../support/safe.cjs"
 
 /**
  * scripts/84: saved items, back-in-stock alerts, size guides, the store's low-stock level, Buy again,
@@ -10,7 +11,7 @@ test.setTimeout(3 * 60_000)
 
 async function db(path: string, init: RequestInit = {}) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.SUPABASE_SERVICE_ROLE_KEY!
-  const res = await fetch(`${url}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
+  const res = await safeFetch(`${url}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
   const body = await res.json().catch(() => null)
   if (!res.ok) throw new Error(`${path}: ${JSON.stringify(body)}`)
   return body

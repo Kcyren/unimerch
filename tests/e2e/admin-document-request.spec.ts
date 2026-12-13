@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { confirmPopup, needs, runId, signIn } from "./helpers"
+import { safeFetch } from "../support/safe.cjs"
 
 /**
  * The Verification Admin asks a verified person for a newer COR (scripts/73): the person sees the
@@ -15,17 +16,17 @@ const headers = () => {
 
 test("the Verification Admin asks a verified buyer for a newer COR, then cancels it", async ({ page, browser }) => {
   needs("SUPABASE_SERVICE_ROLE_KEY", "TEST_ADMIN_EMAIL")
-  const ready = (await fetch(`${url()}/rest/v1/verification_doc_requests?select=id&limit=1`, { headers: headers() })).ok
+  const ready = (await safeFetch(`${url()}/rest/v1/verification_doc_requests?select=id&limit=1`, { headers: headers() })).ok
   test.skip(!ready, "Run scripts/73_admin_document_requests.sql on the test database")
 
   const email = `doc.request.${runId()}@gmail.com`, password = `Dr-${runId()}-pw`
-  const user = await (await fetch(`${url()}/auth/v1/admin/users`, { method: "POST", headers: headers(), body: JSON.stringify({
+  const user = await (await safeFetch(`${url()}/auth/v1/admin/users`, { method: "POST", headers: headers(), body: JSON.stringify({
     email, password, email_confirm: true,
     user_metadata: { full_name: "Marites Dela Cruz Santos", affiliation: "student", terms_version: "2026-11", terms_accepted_at: new Date().toISOString() },
   }) })).json() as { id: string }
   try {
     // A verified student
-    await fetch(`${url()}/rest/v1/profiles?id=eq.${user.id}`, { method: "PATCH", headers: headers(),
+    await safeFetch(`${url()}/rest/v1/profiles?id=eq.${user.id}`, { method: "PATCH", headers: headers(),
       body: JSON.stringify({ full_name: "Marites Dela Cruz Santos", is_identity_verified: true, verification_status: "approved", affiliation: "student" }) })
 
     // The admin asks for a newer COR
@@ -64,9 +65,9 @@ test("the Verification Admin asks a verified buyer for a newer COR, then cancels
     await box.getByRole("button", { name: /cancel request/i }).click()
     await confirmPopup(page)
     await expect(box.getByRole("button", { name: /ask for newer documents/i })).toBeVisible({ timeout: 15_000 })
-    const [row] = await (await fetch(`${url()}/rest/v1/verification_doc_requests?user_id=eq.${user.id}&select=status`, { headers: headers() })).json()
+    const [row] = await (await safeFetch(`${url()}/rest/v1/verification_doc_requests?user_id=eq.${user.id}&select=status`, { headers: headers() })).json()
     expect(row.status).toBe("cancelled")
   } finally {
-    await fetch(`${url()}/auth/v1/admin/users/${user.id}`, { method: "DELETE", headers: headers() })
+    await safeFetch(`${url()}/auth/v1/admin/users/${user.id}`, { method: "DELETE", headers: headers() })
   }
 })

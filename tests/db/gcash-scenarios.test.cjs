@@ -6,20 +6,12 @@
 // Safety: reads .env.test, and refuses to run when that is the same database as .env.local (the real
 // one) or when the test accounts aren't configured. Everything it creates is removed at the end.
 const assert = require("node:assert/strict")
-const fs = require("node:fs")
-const path = require("node:path")
 const { test, before, after } = require("node:test")
 const { createClient } = require("@supabase/supabase-js")
+const { readEnvFile } = require("../support/safe.cjs")
 
-const root = path.join(__dirname, "..", "..")
-const readEnv = (f) => {
-  const p = path.join(root, f)
-  if (!fs.existsSync(p)) return {}
-  return Object.fromEntries(fs.readFileSync(p, "utf8").split(/\r?\n/).filter((l) => /^[A-Z_]+=/.test(l))
-    .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).trim().replace(/^"|"$/g, "")]))
-}
-const env = readEnv(".env.test")
-const real = readEnv(".env.local")
+const env = readEnvFile(".env.test")
+const real = readEnvFile(".env.local")
 if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY || !env.TEST_SELLER_EMAIL || !env.TEST_BUYER_EMAIL) {
   throw new Error("Set up .env.test (test project URL, keys, TEST_SELLER_EMAIL / TEST_BUYER_EMAIL) first.")
 }

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { confirmPopup, needs, placeWalkInOrder, signIn, testPhoto, openDetails } from "./helpers"
+import { safeFetch } from "../support/safe.cjs"
 
 /**
  * Documents (scripts/70): a shop can ask any buyer (verified too) for their I.D., COR or both on an
@@ -10,18 +11,18 @@ test.setTimeout(4 * 60_000)
 
 async function db(path: string, init: RequestInit = {}) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.SUPABASE_SERVICE_ROLE_KEY!
-  const res = await fetch(`${url}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
+  const res = await safeFetch(`${url}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
   const body = await res.json().catch(() => null)
   if (!res.ok) throw new Error(`${path}: ${JSON.stringify(body)}`)
   return body
 }
 /** The test buyer's account id */
 async function buyerId() {
-  const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/admin/users?per_page=200`, { headers: { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY!, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}` } })
+  const res = await safeFetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/admin/users?per_page=200`, { headers: { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY!, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}` } })
   const { users } = await res.json() as { users: { id: string; email: string }[] }
   return users.find((u) => u.email === process.env.TEST_BUYER_EMAIL)!.id
 }
-const hasScript70 = async () => (await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/orders?select=doc_request&limit=1`, {
+const hasScript70 = async () => (await safeFetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/orders?select=doc_request&limit=1`, {
   headers: { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY!, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}` },
 })).ok
 

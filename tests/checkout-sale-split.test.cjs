@@ -1,14 +1,13 @@
 // Checkout + store sales (scripts/53): the server decides the sale price and splits a line at the
 // per-buyer / total limits. Uses the real rules in lib/sales.ts; only the database is faked.
 const assert = require("node:assert/strict")
-const fs = require("node:fs")
-const path = require("node:path")
 const test = require("node:test")
 const vm = require("node:vm")
 const ts = require("typescript")
+const { readProjectFile } = require("./support/safe.cjs")
 
 function load(file, dependencies, globals = {}) {
-  const source = fs.readFileSync(path.join(__dirname, "..", file), "utf8")
+  const source = readProjectFile(file)
   const code = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
   }).outputText

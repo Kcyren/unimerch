@@ -26,6 +26,7 @@ import { AlsoShowIn, cleanExtraCategories } from "@/components/seller/also-show-
 
 export { CATEGORIES } from "@/lib/categories"
 import { CATEGORIES } from "@/lib/categories"
+import { randomId } from "@/lib/random-id"
 export const BADGES = ["Available", "Pre-Order", "Interest Check"]
 /** What each listing type means, shown under the Listing Type picker */
 export const BADGE_HINTS: Record<string, string> = {
@@ -226,7 +227,7 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
       for (const original of imageFiles) {
         const file = await compressImage(original)
         const ext = file.name.split(".").pop() || "jpg"
-        const path = `${sellerId}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
+        const path = `${sellerId}/${Date.now()}-${randomId()}.${ext}`
         const { error: uploadError } = await supabase.storage
           .from("product-images")
           .upload(path, file, { cacheControl: "3600", upsert: false })

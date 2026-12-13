@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { db, gcashAmountDue, needs, signIn } from "./helpers"
+import { safeFetch } from "../support/safe.cjs"
 
 /**
  * GCash at checkout without a screenshot (paid at a store, couldn't save it): the buyer types the
@@ -22,7 +23,7 @@ test("typed Reference No. and amount instead of a screenshot; a used reference i
   test.setTimeout(240_000)
   needs("SUPABASE_SERVICE_ROLE_KEY", "TEST_PRODUCT_ID")
   const [product] = await db(`products?id=eq.${process.env.TEST_PRODUCT_ID}&select=seller_id,price`)
-  test.skip(!(await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/store_gcash_accounts?select=id&limit=1`, {
+  test.skip(!(await safeFetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/store_gcash_accounts?select=id&limit=1`, {
     headers: { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY!, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}` } })).ok, "Run scripts/96 first")
   await db(`store_gcash_accounts?store_id=eq.${product.seller_id}`, { method: "DELETE" })
   await db("store_gcash_accounts", { method: "POST", body: JSON.stringify({ store_id: product.seller_id, number: NUMBER, account_name: "JUAN DELA CRUZ", position: 1 }) })

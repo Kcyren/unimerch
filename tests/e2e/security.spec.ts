@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { needs, runId } from "./helpers"
+import { safeFetch } from "../support/safe.cjs"
 
 /**
  * Backend checks: the database itself refuses what each role must not do, even when someone skips
@@ -15,7 +16,7 @@ type Who = "BUYER" | "SELLER" | "GUEST"
 const tokens: Partial<Record<Who, { token: string; id: string }>> = {}
 async function login(who: Who) {
   if (tokens[who]) return tokens[who]!
-  const res = await fetch(`${URL_()}/auth/v1/token?grant_type=password`, {
+  const res = await safeFetch(`${URL_()}/auth/v1/token?grant_type=password`, {
     method: "POST", headers: { apikey: ANON(), "Content-Type": "application/json" },
     body: JSON.stringify({ email: process.env[`TEST_${who}_EMAIL`], password: process.env[`TEST_${who}_PASSWORD`] }),
   })
@@ -26,7 +27,7 @@ async function login(who: Who) {
 /** A request as a signed-in role, as a visitor (anon), or with the service key (setup only) */
 async function api(as: Who | "anon" | "service", path: string, init: RequestInit = {}) {
   const auth = as === "anon" ? ANON() : as === "service" ? SERVICE() : (await login(as)).token
-  const res = await fetch(`${URL_()}${path}`, { ...init, headers: { apikey: as === "service" ? SERVICE() : ANON(), Authorization: `Bearer ${auth}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
+  const res = await safeFetch(`${URL_()}${path}`, { ...init, headers: { apikey: as === "service" ? SERVICE() : ANON(), Authorization: `Bearer ${auth}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
   const text = await res.text()
   let body: unknown = text
   try { body = JSON.parse(text) } catch { /* not JSON */ }
@@ -149,19 +150,19 @@ test("a guest can't run admin actions or open other people's I.D. files", async 
   ] as const
   try {
     for (const [bucket, path] of files) {
-      const up = await fetch(`${URL_()}/storage/v1/object/${bucket}/${path}`, { method: "POST", headers: { apikey: SERVICE(), Authorization: `Bearer ${SERVICE()}`, "Content-Type": "image/png" }, body: png })
+      const up = await safeFetch(`${URL_()}/storage/v1/object/${bucket}/${path}`, { method: "POST", headers: { apikey: SERVICE(), Authorization: `Bearer ${SERVICE()}`, "Content-Type": "image/png" }, body: png })
       expect(up.status, `set up ${bucket}`).toBeLessThan(400)
-      const asGuest = await fetch(`${URL_()}/storage/v1/object/authenticated/${bucket}/${path}`, { headers: { apikey: ANON(), Authorization: `Bearer ${guest.token}` } })
+      const asGuest = await safeFetch(`${URL_()}/storage/v1/object/authenticated/${bucket}/${path}`, { headers: { apikey: ANON(), Authorization: `Bearer ${guest.token}` } })
       expect(asGuest.status, `another person's file in ${bucket} can't be opened`).toBeGreaterThanOrEqual(400)
-      const asVisitor = await fetch(`${URL_()}/storage/v1/object/public/${bucket}/${path}`)
+      const asVisitor = await safeFetch(`${URL_()}/storage/v1/object/public/${bucket}/${path}`)
       expect(asVisitor.status, `and ${bucket} has no public link`).toBeGreaterThanOrEqual(400)
       // Its owner can open it
-      const asOwner = await fetch(`${URL_()}/storage/v1/object/authenticated/${bucket}/${path}`, { headers: { apikey: ANON(), Authorization: `Bearer ${buyer.token}` } })
+      const asOwner = await safeFetch(`${URL_()}/storage/v1/object/authenticated/${bucket}/${path}`, { headers: { apikey: ANON(), Authorization: `Bearer ${buyer.token}` } })
       if (bucket === "verification-docs") expect(asOwner.status, "the owner can open their own").toBeLessThan(400)
     }
   } finally {
     for (const [bucket, path] of files) {
-      await fetch(`${URL_()}/storage/v1/object/${bucket}`, { method: "DELETE", headers: { apikey: SERVICE(), Authorization: `Bearer ${SERVICE()}`, "Content-Type": "application/json" }, body: JSON.stringify({ prefixes: [path] }) })
+      await safeFetch(`${URL_()}/storage/v1/object/${bucket}`, { method: "DELETE", headers: { apikey: SERVICE(), Authorization: `Bearer ${SERVICE()}`, "Content-Type": "application/json" }, body: JSON.stringify({ prefixes: [path] }) })
     }
   }
 })

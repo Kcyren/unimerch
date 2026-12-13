@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { db, needs, placeWalkInOrder, signIn } from "./helpers"
+import { safeFetch } from "../support/safe.cjs"
 
 /**
  * Pasalo with a verified friend (scripts/105): the buyer confirms whose I.D. number it is (partly
@@ -9,7 +10,7 @@ import { db, needs, placeWalkInOrder, signIn } from "./helpers"
 test.setTimeout(4 * 60_000)
 
 async function userId(who: "BUYER" | "GUEST") {
-  const r = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+  const r = await safeFetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/token?grant_type=password`, {
     method: "POST", headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, "Content-Type": "application/json" },
     body: JSON.stringify({ email: process.env[`TEST_${who}_EMAIL`], password: process.env[`TEST_${who}_PASSWORD`] }),
   }).then((x) => x.json())
@@ -48,7 +49,7 @@ test("pasalo to a verified friend: confirm who it is, the friend sees the PIN an
     await dialog.getByRole("button", { name: /^next$/i }).click()
     const ask = dialog.getByRole("alertdialog", { name: /right person/i })
     const masked = String(before.full_name).split(" ")[0].slice(0, 2)
-    await expect(ask).toContainText(new RegExp(`send the pasalo request to ${masked}`, "i"))
+    await expect(ask).toContainText(`send the pasalo request to ${masked}`, { ignoreCase: true })
     await expect(ask).toContainText("•")
     await ask.getByRole("button", { name: /yes, that's them/i }).click()
     const pinText = await dialog.locator(".font-mono").first().textContent({ timeout: 20_000 })

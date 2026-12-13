@@ -46,19 +46,25 @@ export type ReceiptField = keyof ReceiptFields
 const MONTHS: Record<string, string> = { jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06", jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12" }
 
 // OCR reads ₱ as £, $, ¥ or €; "PHP" / "Php" / a lone P are written out by banks
-const CUR = "(?:PHP|Php|php|₱|£|\\$|¥|€|\\bP(?=\\s?\\d))"
-const NUM = "((?:\\d{1,3}(?:,\\s?\\d{3})+|\\d+)\\.\\s?\\d{2})(?!\\d)"
+// Each pattern below allows any of those in front of the amount ("1,000.00", "80. 00")
+/** An amount anywhere in a line */
+const MONEY = /(?:(?:PHP|Php|php|₱|£|\$|¥|€|\bP(?=\s?\d))\s*)?-?\s*((?:\d{1,3}(?:,\s?\d{3})+|\d+)\.\s?\d{2})(?!\d)/
+/** "Amount 80.00" and nothing else on the line */
+const AMOUNT_LINE = /^Amount\s*:?\s*(?:(?:PHP|Php|php|₱|£|\$|¥|€|\bP(?=\s?\d)))?\s*-?\s*((?:\d{1,3}(?:,\s?\d{3})+|\d+)\.\s?\d{2})(?!\d)\s*(?:PHP)?$/i
+/** An amount with a currency sign but no centavos: "₱500" */
+const WHOLE_PESOS = /(?:PHP|Php|php|₱|£|\$|¥|€|\bP(?=\s?\d))\s*((?:\d{1,3}(?:,\d{3})+|\d+))(?![\d.,])/
+/** Only an amount on the line: "₱120.00", "-50.00" */
+const AMOUNT_ALONE = /^(?:(?:PHP|Php|php|₱|£|\$|¥|€|\bP(?=\s?\d))\s*)?-?\s*((?:\d{1,3}(?:,\s?\d{3})+|\d+)\.\s?\d{2})(?!\d)\s*(?:PHP)?$/i
 const toPeso = (s: string) => Math.round(Number(s.replace(/[\s,]/g, "")) * 100) / 100
 
 /** Mobile numbers: "+63 917 000 0001", "09170000001", "0917-000-0001" */
 const MOBILE = /(?<![\d])(?:\+?\s*63\s*|0)(9\d{2})[\s-]*(\d{3})[\s-]*(\d{4})(?!\d)/g
 
 function readAmount(lines: string[]): number | null {
-  const money = new RegExp(`(?:${CUR}\\s*)?-?\\s*${NUM}`)
   const noise = /fee|charge|balance|discount|rebate|points|cash\s*back|limit/i
   // 1. "Amount 80.00" alone on its line (GCash's receipt: "Total Amount Sent ₱80.00" may read as 480.00)
   for (const l of lines) {
-    const m = l.match(new RegExp(`^Amount\\s*:?\\s*(?:${CUR})?\\s*-?\\s*${NUM}\\s*(?:PHP)?$`, "i"))
+    const m = l.match(AMOUNT_LINE)
     if (m) return toPeso(m[1])
   }
   // 2. A labelled amount: "Transfer Amount PHP 620.00", "Amount: -80.00", "You sent 1,000.00 PHP", "Total ₱50.00";
@@ -67,17 +73,17 @@ function readAmount(lines: string[]): number | null {
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i]
     if (!label.test(l) || noise.test(l)) continue
-    const m = l.match(money)
+    const m = l.match(MONEY)
     if (m) return toPeso(m[1])
-    const whole = l.match(new RegExp(`${CUR}\\s*((?:\\d{1,3}(?:,\\d{3})+|\\d+))(?![\\d.,])`))
+    const whole = l.match(WHOLE_PESOS)
     if (whole) return toPeso(whole[1])
-    const next = lines[i + 1]?.match(new RegExp(`^(?:${CUR}\\s*)?-?\\s*${NUM}\\s*(?:PHP)?$`, "i"))
+    const next = lines[i + 1]?.match(AMOUNT_ALONE)
     if (next) return toPeso(next[1])
   }
   // 3. The amount shown big on its own line: "₱120.00", "PHP 300.00", "-50.00"
   for (const l of lines) {
     if (noise.test(l)) continue
-    const m = l.match(new RegExp(`^(?:${CUR}\\s*)?-?\\s*${NUM}\\s*(?:PHP)?$`, "i"))
+    const m = l.match(AMOUNT_ALONE)
     if (m) return toPeso(m[1])
   }
   return null
@@ -128,39 +134,44 @@ function readRef(lines: string[], isBank: boolean): string | null {
  * "11/20/2026 05:53 PM", "20/11/2026 17:53", "2026-11-20 17:53:41". The time may come before the date.
  */
 function readDateTime(all: string): string | null {
-  const M = "(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?"
   const mon = (s: string) => Number(MONTHS[s.slice(0, 3).toLowerCase()])
   type D = { y: number; m: number; d: number; start: number; end: number }
   const dates: D[] = []
   const add = (re: RegExp, pick: (m: RegExpExecArray) => [number, number, number]) => {
-    for (const m of all.matchAll(new RegExp(re.source, "gi"))) {
+    for (const m of all.matchAll(re)) {
       const [y, mo, d] = pick(m as RegExpExecArray)
       if (y >= 2020 && y <= 2100 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31) dates.push({ y, m: mo, d, start: m.index!, end: m.index! + m[0].length })
     }
   }
-  add(new RegExp(`\\b${M}\\s*(\\d{1,2})(?:,\\s*|\\s+)(\\d{4})`), (m) => [Number(m[3]), mon(m[1]), Number(m[2])])
-  add(new RegExp(`\\b(\\d{1,2})[\\s-]+${M}[\\s-,]+(\\d{4})`), (m) => [Number(m[3]), mon(m[2]), Number(m[1])])
-  add(/\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b/, (m) => [Number(m[1]), Number(m[2]), Number(m[3])])
+  add(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*(\d{1,2})(?:,\s*|\s+)(\d{4})/gi, (m) => [Number(m[3]), mon(m[1]), Number(m[2])])
+  add(/\b(\d{1,2})[\s-]+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?[\s-,]+(\d{4})/gi, (m) => [Number(m[3]), mon(m[2]), Number(m[1])])
+  add(/\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b/gi, (m) => [Number(m[1]), Number(m[2]), Number(m[3])])
   // 11/22/2026 (month first, as in the Philippines) or 22/11/2026 when the first number can't be a month
-  add(/\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b/, (m) => {
+  add(/\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b/gi, (m) => {
     const a = Number(m[1]), b = Number(m[2])
     return a > 12 ? [Number(m[3]), b, a] : [Number(m[3]), a, b]
   })
   dates.sort((p, q) => p.start - q.start)
-  const TIME = "(\\d{1,2}):(\\d{2})(?::\\d{2})?(?:\\s*([AP])\\.?\\s?M\\b\\.?)?"
   const clock = (h: number, mm: string, ap?: string): string | null => {
     if (ap) { if (h < 1 || h > 12) return null; h = (h % 12) + (ap.toUpperCase() === "P" ? 12 : 0) }
     if (h > 23 || Number(mm) > 59) return null
     return `${String(h).padStart(2, "0")}:${mm}`
   }
   for (const d of dates) {
-    const after = all.slice(d.end).match(new RegExp(`^[,\\s|•·-]*(?:at\\s+)?${TIME}`, "i"))
-    const before = all.slice(Math.max(0, d.start - 16), d.start).match(new RegExp(`${TIME}[,\\s|•·-]*(?:on\\s+)?$`, "i"))
+    const after = all.slice(d.end).match(TIME_AFTER_DATE)
+    const before = all.slice(Math.max(0, d.start - 16), d.start).match(TIME_BEFORE_DATE)
     const t = after ? clock(Number(after[1]), after[2], after[3]) : before ? clock(Number(before[1]), before[2], before[3]) : null
     if (t) return `${d.y}-${String(d.m).padStart(2, "0")}-${String(d.d).padStart(2, "0")}T${t}`
   }
   return null
 }
+
+/** The time right after ("5:53 PM", "at 17:53:41") or right before ("5:53 PM on") the date */
+const TIME_AFTER_DATE = /^[,\s|•·-]*(?:at\s+)?(\d{1,2}):(\d{2})(?::\d{2})?(?:\s*([AP])\.?\s?M\b\.?)?/i
+const TIME_BEFORE_DATE = /(\d{1,2}):(\d{2})(?::\d{2})?(?:\s*([AP])\.?\s?M\b\.?)?[,\s|•·-]*(?:on\s+)?$/i
+
+/** Any of SENDING_BANKS (keep the two in step), then maybe its account number */
+const BANK_NAME = /\b(MariBank|ShopeePay|Maya|PayMaya|GoTyme|SeaBank|Tonik|CIMB|UnionBank|BPI|BDO|Metrobank|Landbank|PNB|RCBC|Security\s*Bank|China\s*Bank|Chinabank|EastWest|PSBank|AUB|Bank\s*of\s*Commerce|DBP|UCPB|Robinsons\s*Bank|Sterling\s*Bank|Coins\.ph|GrabPay|Komo|OwnBank|Western\s*Union|Wise|Remitly|MoneyGram|WorldRemit|Xoom|Ria|Palawan|Cebuana|M\s*Lhuillier|LBC)\b\s*:?\s*([\d*•xX\s-]{4,24}\d)?/i
 
 export function parseReceiptText(text: string): ReceiptFields {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
@@ -168,14 +179,8 @@ export function parseReceiptText(text: string): ReceiptFields {
   const flat = all.replace(/\s+/g, " ")
 
   // Paid from a bank or e-wallet: its name (the one written first: the app's own name is at the top)
-  let bank: string | null = null
-  let bankAt = Infinity
-  let bankMatch: RegExpMatchArray | null = null
-  for (const b of SENDING_BANKS) {
-    const re = new RegExp(`\\b${b.replace(/[.]/g, "\\.").replace(/ /g, "\\s*")}\\b\\s*:?\\s*([\\d*•xX\\s-]{4,24}\\d)?`, "i")
-    const m = flat.match(re)
-    if (m && m.index! < bankAt) { bank = b; bankAt = m.index!; bankMatch = m }
-  }
+  const bankMatch = flat.match(BANK_NAME)
+  let bank = bankMatch ? SENDING_BANKS.find((b) => bankKey(b) === bankKey(bankMatch[1])) ?? null : null
   if (!bank && /\b(InstaPay|PESONet)\b/i.test(flat)) bank = "Bank"
 
   const amount = readAmount(lines)
@@ -204,7 +209,7 @@ export function parseReceiptText(text: string): ReceiptFields {
   // "Source Account SA *******5678"
   let fromLast4: string | null = null
   if (bank) {
-    const raw = bankMatch?.[1] ?? ""
+    const raw = bankMatch?.[2] ?? ""
     const digits = raw.match(MOBILE) ? "" : raw.replace(/\D/g, "")
     if (digits.length >= 4) fromLast4 = digits.slice(-4)
     for (const l of lines) {

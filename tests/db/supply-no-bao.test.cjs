@@ -2,18 +2,12 @@
 // can't pull them out, and BAO gets no notice. Org sellers keep BAO. Test database only.
 //   node --test tests/db/supply-no-bao.test.cjs
 const assert = require("node:assert/strict")
-const fs = require("node:fs")
-const path = require("node:path")
 const { test, before, after } = require("node:test")
 const { createClient } = require("@supabase/supabase-js")
+const { readEnvFile } = require("../support/safe.cjs")
 const { retryFetch } = require("./retry-fetch.cjs")
 
-const readEnv = (f) => {
-  const p = path.join(__dirname, "..", "..", f)
-  if (!fs.existsSync(p)) return {}
-  return Object.fromEntries(fs.readFileSync(p, "utf8").split(/\r?\n/).map((l) => l.match(/^([A-Z0-9_]+)=(.*)$/)).filter(Boolean).map((m) => [m[1], m[2].replace(/^["']|["']$/g, "")]))
-}
-const env = readEnv(".env.test"), real = readEnv(".env.local")
+const env = readEnvFile(".env.test"), real = readEnvFile(".env.local")
 if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) throw new Error("Set up .env.test first.")
 if (real.NEXT_PUBLIC_SUPABASE_URL === env.NEXT_PUBLIC_SUPABASE_URL) throw new Error("Refusing to run: .env.test is the real database.")
 

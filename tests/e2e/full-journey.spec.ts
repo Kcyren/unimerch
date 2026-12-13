@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { needs, placeWalkInOrder, runId, signIn, testPhoto, openDetails } from "./helpers"
+import { safeFetch } from "../support/safe.cjs"
 
 /**
  * The whole life of a new seller, everything created through the app like a real person would:
@@ -20,13 +21,13 @@ const KEY = () => process.env.SUPABASE_SERVICE_ROLE_KEY!
 const headers = () => ({ apikey: KEY(), Authorization: `Bearer ${KEY()}`, "Content-Type": "application/json" })
 
 async function db(path: string, init: RequestInit = {}) {
-  const res = await fetch(`${URL_()}/rest/v1/${path}`, { ...init, headers: { ...headers(), Prefer: "return=representation", ...init.headers } })
+  const res = await safeFetch(`${URL_()}/rest/v1/${path}`, { ...init, headers: { ...headers(), Prefer: "return=representation", ...init.headers } })
   const body = await res.json().catch(() => null)
   if (!res.ok) throw new Error(`${path}: ${JSON.stringify(body)}`)
   return body
 }
 async function authAdmin(path: string, init: RequestInit = {}) {
-  const res = await fetch(`${URL_()}/auth/v1/admin/${path}`, { ...init, headers: { ...headers(), ...init.headers } })
+  const res = await safeFetch(`${URL_()}/auth/v1/admin/${path}`, { ...init, headers: { ...headers(), ...init.headers } })
   const body = await res.json().catch(() => null)
   if (!res.ok) throw new Error(`auth ${path}: ${JSON.stringify(body)}`)
   return body

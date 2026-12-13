@@ -36,7 +36,7 @@ test("support chat is saved only on the first message and stays one conversation
   await buyer.getByRole("button", { name: "Send" }).click()
   await expect(buyer.getByText("Support · Report a bug")).toBeVisible({ timeout: 15_000 })
   await expect(buyer.getByText(text).first()).toBeVisible()
-  await expect(buyer.getByText(new RegExp(`order ${orderNo}`, "i")).first()).toBeVisible()
+  await expect(buyer.getByText(`order ${orderNo}`).first()).toBeVisible()
 
   // Coming back opens the same conversation, and a follow-up lands in it
   await buyer.reload()
@@ -58,5 +58,5 @@ test("support chat is saved only on the first message and stays one conversation
   await expect(admin.getByText(followUp).first()).toBeVisible({ timeout: 15_000 })
   // Opening it shows which order it's about
   await admin.getByText(followUp).first().click()
-  await expect(admin.getByText(new RegExp(`order ${orderNo}`, "i")).first()).toBeVisible({ timeout: 15_000 })
+  await expect(admin.getByText(`order ${orderNo}`).first()).toBeVisible({ timeout: 15_000 })
 })

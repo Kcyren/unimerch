@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test"
 import { needs, signIn, testPhoto } from "./helpers"
+import { safeFetch } from "../support/safe.cjs"
 
 // The whole GCash check, clicked through like a person would (scripts/96):
 //  1. the store adds its GCash account (registered name, number, QR, monthly limit)
@@ -15,7 +16,7 @@ const NUMBER = "09170000001"
 
 async function service(path: string, init: RequestInit = {}) {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY!
-  const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
+  const res = await safeFetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
   return { ok: res.ok, body: await res.json().catch(() => null) }
 }
 
@@ -160,10 +161,10 @@ test("GCash: receipts are read, the GCash history marks only the exact payment p
 
     // The ₱50 one is listed with the reason
     await dialog.getByRole("tab", { name: /needs checking/i }).click()
-    await expect(dialog.getByText(new RegExp(`#${shortId.slice(0, 8).toUpperCase()}`))).toBeVisible()
+    await expect(dialog.getByText(`#${shortId.slice(0, 8).toUpperCase()}`)).toBeVisible()
     await expect(dialog.getByText(/Short by ₱50\.00: GCash received ₱50\.00, but the full payment is ₱100\.00\./)).toBeVisible()
     await dialog.getByRole("tab", { name: /paid automatically/i }).click()
-    await expect(dialog.getByText(new RegExp(`#${exactId.slice(0, 8).toUpperCase()}`))).toBeVisible()
+    await expect(dialog.getByText(`#${exactId.slice(0, 8).toUpperCase()}`)).toBeVisible()
 
     // The database agrees: only the exact payment is paid
     const after = (await service(`orders?id=in.(${exactId},${shortId})&select=id,status,amount_paid,match_status`)).body as { id: string; status: string; amount_paid: number; match_status: string }[]

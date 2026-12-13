@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test"
 import { confirmPopup, needs, runId, signIn } from "./helpers"
+import { safeFetch } from "../support/safe.cjs"
 
 /**
  * One "Buyer account: Yes / No" setting per person on a dashboard (scripts/72).
@@ -16,13 +17,13 @@ const headers = () => {
 }
 
 async function hasScript72() {
-  const res = await fetch(`${url()}/rest/v1/buyer_access?select=user_id&limit=1`, { headers: headers() })
+  const res = await safeFetch(`${url()}/rest/v1/buyer_access?select=user_id&limit=1`, { headers: headers() })
   return res.ok
 }
 
 async function makePerson() {
   const email = `buyer.access.${runId()}@gmail.com`, password = `Ba-${runId()}-pw`
-  const user = await (await fetch(`${url()}/auth/v1/admin/users`, { method: "POST", headers: headers(), body: JSON.stringify({
+  const user = await (await safeFetch(`${url()}/auth/v1/admin/users`, { method: "POST", headers: headers(), body: JSON.stringify({
     email, password, email_confirm: true,
     user_metadata: { full_name: "Lorna Bautista Reyes", affiliation: "staff", terms_version: "2026-11", terms_accepted_at: new Date().toISOString() },
   }) })).json() as { id: string }
@@ -30,19 +31,19 @@ async function makePerson() {
 }
 
 async function removePerson(id: string) {
-  await fetch(`${url()}/rest/v1/dashboard_members?user_id=eq.${id}`, { method: "DELETE", headers: headers() })
-  await fetch(`${url()}/auth/v1/admin/users/${id}`, { method: "DELETE", headers: headers() })
+  await safeFetch(`${url()}/rest/v1/dashboard_members?user_id=eq.${id}`, { method: "DELETE", headers: headers() })
+  await safeFetch(`${url()}/auth/v1/admin/users/${id}`, { method: "DELETE", headers: headers() })
 }
 
 async function setting(id: string): Promise<boolean | null> {
-  const [row] = await (await fetch(`${url()}/rest/v1/buyer_access?user_id=eq.${id}&select=allowed`, { headers: headers() })).json()
+  const [row] = await (await safeFetch(`${url()}/rest/v1/buyer_access?user_id=eq.${id}&select=allowed`, { headers: headers() })).json()
   return typeof row?.allowed === "boolean" ? row.allowed : null
 }
 
 /** The test seller's dashboard (the store of TEST_PRODUCT_ID) */
 async function sellerDashboard() {
-  const [product] = await (await fetch(`${url()}/rest/v1/products?id=eq.${process.env.TEST_PRODUCT_ID}&select=seller_id`, { headers: headers() })).json()
-  const [dash] = await (await fetch(`${url()}/rest/v1/dashboards?store_id=eq.${product.seller_id}&select=id`, { headers: headers() })).json()
+  const [product] = await (await safeFetch(`${url()}/rest/v1/products?id=eq.${process.env.TEST_PRODUCT_ID}&select=seller_id`, { headers: headers() })).json()
+  const [dash] = await (await safeFetch(`${url()}/rest/v1/dashboards?store_id=eq.${product.seller_id}&select=id`, { headers: headers() })).json()
   return dash.id as string
 }
 
@@ -143,9 +144,9 @@ test("a work-only member asks for a buyer account and the Verification Admin app
   try {
     // Work only from the start
     const dash = await sellerDashboard()
-    await fetch(`${url()}/rest/v1/dashboard_members`, { method: "POST", headers: headers(),
+    await safeFetch(`${url()}/rest/v1/dashboard_members`, { method: "POST", headers: headers(),
       body: JSON.stringify({ dashboard_id: dash, user_id: person.id, is_main: false, permissions: ["orders"] }) })
-    await fetch(`${url()}/rest/v1/buyer_access`, { method: "POST", headers: headers(), body: JSON.stringify({ user_id: person.id, allowed: false }) })
+    await safeFetch(`${url()}/rest/v1/buyer_access`, { method: "POST", headers: headers(), body: JSON.stringify({ user_id: person.id, allowed: false }) })
 
     // The person asks from My Account
     const them = await freshSignIn(browser, person.email, person.password)
@@ -187,9 +188,9 @@ test("the Verification Admin turns a buyer account off and on from the user page
   const person = await makePerson()
   try {
     const dash = await sellerDashboard()
-    await fetch(`${url()}/rest/v1/dashboard_members`, { method: "POST", headers: headers(),
+    await safeFetch(`${url()}/rest/v1/dashboard_members`, { method: "POST", headers: headers(),
       body: JSON.stringify({ dashboard_id: dash, user_id: person.id, is_main: false, permissions: ["orders"] }) })
-    await fetch(`${url()}/rest/v1/buyer_access`, { method: "POST", headers: headers(), body: JSON.stringify({ user_id: person.id, allowed: true }) })
+    await safeFetch(`${url()}/rest/v1/buyer_access`, { method: "POST", headers: headers(), body: JSON.stringify({ user_id: person.id, allowed: true }) })
 
     await signIn(page, "ADMIN")
     await page.goto(`/admin/users/${person.id}`)

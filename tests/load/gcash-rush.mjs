@@ -22,6 +22,7 @@
  *   no GCash row used twice, stock = pieces sold. Everything it made is deleted at the end.
  */
 import { readFileSync } from "node:fs"
+import { random, safeFetch } from "../support/safe.cjs"
 
 const envFile = (f) => { try { return readFileSync(f, "utf8") } catch { return "" } }
 const parse = (txt) => Object.fromEntries(txt.split(/\r?\n/).map((l) => /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2].replace(/^["']|["']$/g, "")]))
@@ -31,7 +32,7 @@ if (!URL_ || !ANON || !SERVICE || !PRODUCT) throw new Error("Fill in .env.test f
 if (real.NEXT_PUBLIC_SUPABASE_URL === URL_) throw new Error("Refusing to run: .env.test is the same database as .env.local (the real one)")
 const USERS = Number(process.env.LOAD_USERS ?? 120), SECONDS = Number(process.env.LOAD_SECONDS ?? 60)
 
-const rest = (path, { key = ANON, token, ...init } = {}) => fetch(`${URL_}/rest/v1/${path}`, {
+const rest = (path, { key = ANON, token, ...init } = {}) => safeFetch(`${URL_}/rest/v1/${path}`, {
   ...init, headers: { apikey: key, Authorization: `Bearer ${token ?? key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers },
 })
 const rpc = (fn, args, token) => rest(`rpc/${fn}`, { token, method: "POST", body: JSON.stringify(args) })
@@ -42,14 +43,14 @@ async function admin(path, init = {}) {
   return body
 }
 async function signIn(who) {
-  const r = await fetch(`${URL_}/auth/v1/token?grant_type=password`, {
+  const r = await safeFetch(`${URL_}/auth/v1/token?grant_type=password`, {
     method: "POST", headers: { apikey: ANON, "Content-Type": "application/json" },
     body: JSON.stringify({ email: env[`TEST_${who}_EMAIL`], password: env[`TEST_${who}_PASSWORD`] }),
   }).then((x) => x.json())
   if (!r.access_token) throw new Error(`${who} sign-in failed: ${r.error_description ?? r.msg ?? JSON.stringify(r)}`)
   return { token: r.access_token, id: r.user.id }
 }
-const pick = (a) => a[Math.floor(Math.random() * a.length)]
+const pick = (a) => a[Math.floor(random() * a.length)]
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const PRICE = 50
 const pad = (n, w) => String(n).padStart(w, "0")
@@ -90,7 +91,7 @@ const exactRefs = []
 const KINDS = [
   ["exact", 60], ["short", 6], ["over", 4], ["wrong_time", 6], ["wrong_number", 6], ["wrong_name", 6], ["unreadable", 6], ["copied_receipt", 6],
 ]
-const kindPick = () => { let r = Math.random() * 100; for (const [k, w] of KINDS) { if ((r -= w) < 0) return k } return "exact" }
+const kindPick = () => { let r = random() * 100; for (const [k, w] of KINDS) { if ((r -= w) < 0) return k } return "exact" }
 
 async function gcashCheckout() {
   const u = pick([buyer, guest])
@@ -140,7 +141,7 @@ async function crowd(label, users, seconds, crew) {
   const end = Date.now() + seconds * 1000
   const testers = crew.flatMap(([share, tasks]) => Array.from({ length: Math.max(1, Math.round(users * share)) }, () => tasks))
   await Promise.all(testers.map(async (tasks) => {
-    await sleep(Math.random() * 1500)
+    await sleep(random() * 1500)
     while (Date.now() < end) {
       const task = pick(Object.keys(tasks)), s = rec(task), t = performance.now()
       try {
@@ -149,7 +150,7 @@ async function crowd(label, users, seconds, crew) {
         if (!res.ok) throw new Error(`${res.status} ${(() => { try { return JSON.parse(body).message } catch { return body } })()}`)
         s.times.push(performance.now() - t)
       } catch (e) { const k = String(e.message ?? e).slice(0, 80); s.errors.set(k, (s.errors.get(k) ?? 0) + 1) }
-      await sleep(300 + Math.random() * 900)
+      await sleep(300 + random() * 900)
     }
   }))
   const pct = (a, p) => a.length ? Math.round(a[Math.min(a.length - 1, Math.floor(a.length * p))]) : "-"
