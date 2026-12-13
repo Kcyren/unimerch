@@ -12,6 +12,7 @@ import { randomId } from "@/lib/random-id"
 import { lookUp } from "@/lib/look-up"
 import type { Dispatch } from "react"
 import type { SetStateAction } from "react"
+import type { Fn, Optional } from "@/lib/types"
 
 /** One item of a supply request while it's being written. Sizes are quantities per size. */
 export type ItemDraft = {
@@ -37,7 +38,7 @@ export const emptyDraft = (kind: SupplyItemKind): ItemDraft => ({
 })
 const QUICK_SIZES = ["XS", "S", "M", "L", "XL", "2XL"]
 
-function Qty({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+function Qty({ value, onChange, label }: { value: string; onChange: Fn<[v: string]>; label: string }) {
   const n = Number(value) || 0
   return (
     <div className="flex items-center gap-1">
@@ -51,7 +52,7 @@ function Qty({ value, onChange, label }: { value: string; onChange: (v: string) 
   )
 }
 
-function Quantities({ draft, product, set }: { draft: ItemDraft; product: PickProduct | undefined; set: (patch: Partial<ItemDraft>) => void }) {
+function Quantities({ draft, product, set }: { draft: ItemDraft; product: Optional<PickProduct>; set: Fn<[patch: Partial<ItemDraft>]> }) {
   return (
     (draft.kind === "custom" || product) && (
       <section className="space-y-2">
@@ -98,7 +99,7 @@ function Quantities({ draft, product, set }: { draft: ItemDraft; product: PickPr
   )
 }
 
-function MarketplaceChoice({ allowMarketplace, draft, product, set }: { allowMarketplace: boolean; draft: ItemDraft; product: PickProduct | undefined; set: (patch: Partial<ItemDraft>) => void }) {
+function MarketplaceChoice({ allowMarketplace, draft, product, set }: { allowMarketplace: boolean; draft: ItemDraft; product: Optional<PickProduct>; set: Fn<[patch: Partial<ItemDraft>]> }) {
   return (
     allowMarketplace && (draft.kind === "custom" || (draft.kind === "modified" && product)) && (
       <label className="flex items-start gap-2 rounded-xl border border-border p-3 text-sm">
@@ -110,7 +111,7 @@ function MarketplaceChoice({ allowMarketplace, draft, product, set }: { allowMar
   )
 }
 
-function ItemDetails({ draft, designImage, set, product, query, setQuery, shown, products, setError, allowMarketplace, error }: { draft: ItemDraft; designImage: string | null | undefined; set: (patch: Partial<ItemDraft>) => void; product: PickProduct | undefined; query: string; setQuery: Dispatch<SetStateAction<string>>; shown: PickProduct[]; products: PickProduct[]; setError: Dispatch<SetStateAction<string | null>>; allowMarketplace: boolean; error: string | null }) {
+function ItemDetails({ draft, designImage, set, product, query, setQuery, shown, products, setError, allowMarketplace, error }: { draft: ItemDraft; designImage: string | null | undefined; set: Fn<[patch: Partial<ItemDraft>]>; product: Optional<PickProduct>; query: string; setQuery: Dispatch<SetStateAction<string>>; shown: PickProduct[]; products: PickProduct[]; setError: Dispatch<SetStateAction<string | null>>; allowMarketplace: boolean; error: string | null }) {
   return (
     <div className="space-y-5">
       {/* 1 · Which product / design */}
@@ -190,7 +191,7 @@ function ItemDetails({ draft, designImage, set, product, query, setQuery, shown,
  * (picked by photo) or design, then how many of each size.
  */
 export function SupplyItemDialog({ open, onClose, onSave, initial, kinds, catalog, collab, designImage, allowMarketplace }: {
-  open: boolean; onClose: () => void; onSave: (d: ItemDraft) => void; initial?: ItemDraft | null
+  open: boolean; onClose: () => void; onSave: Fn<[d: ItemDraft]>; initial?: ItemDraft | null
   kinds: SupplyItemKind[]; catalog: PickProduct[]; collab: PickProduct[]; designImage?: string | null; allowMarketplace: boolean
 }) {
   const [draft, setDraft] = useState<ItemDraft | null>(initial ?? null)

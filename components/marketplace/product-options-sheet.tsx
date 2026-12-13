@@ -10,6 +10,7 @@ import { BUY_NOW_CHECKOUT, setBuyNowItem } from "@/lib/buy-now"
 import { VariantPicker, describeSelection, usePurchaseOptions, usesOptionRows, type PurchaseOptions, type Selection } from "@/components/marketplace/variant-picker"
 import { cn } from "@/lib/utils"
 import { firstFilled } from "@/lib/first-filled"
+import type { Fn } from "@/lib/types"
 
 export type SheetProduct = {
   id: string
@@ -36,7 +37,7 @@ export function cartLine(product: SheetProduct, sel: Selection, price: number, q
 }
 
 /** − quantity + (typed or tapped), limited to the selected variant's stock. */
-export function QuantityStepper({ value, max, onChange }: { value: number; max: number; onChange: (n: number) => void }) {
+export function QuantityStepper({ value, max, onChange }: { value: number; max: number; onChange: Fn<[n: number]> }) {
   return (
     <div className="flex items-center rounded-full border border-border">
       <button type="button" aria-label="Decrease quantity" disabled={value <= 1} onClick={() => onChange(value - 1)}
@@ -76,7 +77,7 @@ export function ProductOptionsSheet({
   product: SheetProduct
   mode: "cart" | "buy"
   onClose: () => void
-  onAdded?: (quantity: number) => void
+  onAdded?: Fn<[quantity: number]>
 }) {
   const router = useRouter()
   const { addItem } = useCart()

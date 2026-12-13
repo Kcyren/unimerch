@@ -10,7 +10,7 @@
 export async function compressImage(file: File, { maxSide = 1600, quality = 0.82 }: { maxSide?: number; quality?: number } = {}): Promise<File> {
   try {
     // Animated or vector images, and files that are already small, are left alone
-    if (!file.type.startsWith("image/") || /gif|svg/.test(file.type) || file.size < 150 * 1024) return file
+    if (!file.type.startsWith("image/") || file.type.includes("gif") || file.type.includes("svg") || file.size < 150 * 1024) return file
     if (typeof createImageBitmap !== "function" || typeof document === "undefined") return file
 
     const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" })

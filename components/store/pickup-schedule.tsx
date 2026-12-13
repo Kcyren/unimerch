@@ -8,6 +8,7 @@ import { confirmAction } from "@/components/ui/confirm"
 import { toast } from "@/components/ui/toaster"
 import { createClient } from "@/lib/supabase/client"
 import type { PickupSession } from "@/lib/pickup-sessions"
+import type { Fn } from "@/lib/types"
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const // weekday 1..7
 type Pattern = { id: string; weekday: number; starts: string; ends: string; capacity: number; location: string | null }
@@ -57,7 +58,7 @@ export function WeeklyPattern({ storeId, defaultPlace, onCreated }: { storeId: s
   // store changed it, so "Create sessions" can ask before leaving a chosen day out
   const [edited, setEdited] = useState(false)
   const [askDraft, setAskDraft] = useState(false)
-  const draft = <T,>(set: (v: T) => void) => (v: T) => { set(v); setEdited(true); setAskDraft(false) }
+  const draft = <T,>(set: Fn<[v: T]>) => (v: T) => { set(v); setEdited(true); setAskDraft(false) }
 
   const load = useCallback(async () => {
     const { data, error: err } = await createClient().from("pickup_weekly_pattern")

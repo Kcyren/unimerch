@@ -16,6 +16,7 @@ import { pesoFmt, type SupplyRequest } from "@/lib/supply-request-shape"
 import { cn } from "@/lib/utils"
 import { confirmAction } from "@/components/ui/confirm"
 import { firstFilled } from "@/lib/first-filled"
+import type { Fn } from "@/lib/types"
 
 function useRun() {
   const router = useRouter()
@@ -118,7 +119,7 @@ function PaymentToReview({ r }: { r: SupplyRequest }) {
   )
 }
 
-function PrepareButtons({ r, pending, advance }: { r: SupplyRequest; pending: boolean; advance: (step: "paid" | "reject_payment" | "preparing" | "ready" | "out_for_delivery" | "completed", ok: string) => void }) {
+function PrepareButtons({ r, pending, advance }: { r: SupplyRequest; pending: boolean; advance: Fn<[step: "paid" | "reject_payment" | "preparing" | "ready" | "out_for_delivery" | "completed", ok: string]> }) {
   return (
     <div className="flex flex-wrap gap-2">
       {r.status === "paid" && <Button variant="outline" disabled={pending} onClick={() => advance("preparing", "Marked as being prepared")}>Being prepared</Button>}
@@ -131,7 +132,7 @@ function PrepareButtons({ r, pending, advance }: { r: SupplyRequest; pending: bo
   )
 }
 
-function QuoteButtons({ pending, priced, review, note }: { pending: boolean; priced: boolean; review: (decision: "approve" | "changes" | "decline") => void; note: string }) {
+function QuoteButtons({ pending, priced, review, note }: { pending: boolean; priced: boolean; review: Fn<[decision: "approve" | "changes" | "decline"]>; note: string }) {
   return (
     <div className="flex flex-wrap gap-2">
       <Button disabled={pending || !priced} onClick={() => review("approve")} className="gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800">

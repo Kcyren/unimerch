@@ -1,3 +1,6 @@
+import type { Fn } from "@/lib/types"
+import { matches } from "@/lib/matches"
+
 /**
  * A GCash receipt screenshot ("Sent via GCash" / Express Send), read by OCR → its fields.
  *
@@ -137,7 +140,7 @@ function readDateTime(all: string): string | null {
   const mon = (s: string) => Number(MONTHS[s.slice(0, 3).toLowerCase()])
   type D = { y: number; m: number; d: number; start: number; end: number }
   const dates: D[] = []
-  const add = (re: RegExp, pick: (m: RegExpExecArray) => [number, number, number]) => {
+  const add = (re: RegExp, pick: Fn<[m: RegExpExecArray], [number, number, number]>) => {
     for (const m of all.matchAll(re)) {
       const [y, mo, d] = pick(m)
       if (y >= 2020 && y <= 2100 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31) dates.push({ y, m: mo, d, start: m.index, end: m.index + m[0].length })
@@ -177,9 +180,9 @@ function readPhoneNumbers(lines: string[], bank: string | null, bankMatch: RegEx
   let toNumber: string | null = null
   let numberLine = -1
   lines.forEach((l, i) => {
-    if (toNumber || /^(?:from|source|sender|debit)/i.test(l)) return
+    if (toNumber || matches(l, /^(?:from|source|sender|debit)/i)) return
     for (const m of l.matchAll(MOBILE)) {
-      if (/from\s*:?\s*$/i.test(l.slice(0, m.index))) continue
+      if (matches(l.slice(0, m.index), /from\s*:?\s*$/i)) continue
       toNumber = "0" + m[1] + m[2] + m[3]; numberLine = i; break
     }
   })

@@ -3,6 +3,7 @@ import Link from "next/link"
 import { ChevronLeft, ChevronRight, Package } from "lucide-react"
 import { ProductCard } from "@/components/marketplace/product-card"
 import { STOREFRONT_PAGE_SIZE, type StorefrontLayout, type StorefrontProduct } from "@/lib/storefront"
+import type { Fn } from "@/lib/types"
 
 /** A seller's product listings (grid or list layout) with simple pagination links. */
 export function ProductGrid({
@@ -18,7 +19,7 @@ export function ProductGrid({
   total: number
   page: number
   layout?: StorefrontLayout
-  pageHref: (page: number) => string
+  pageHref: Fn<[page: number], string>
   emptyText?: string
   /** Seller preview: products are shown but can't be opened or bought */
   readOnly?: boolean

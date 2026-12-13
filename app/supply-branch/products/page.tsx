@@ -23,6 +23,7 @@ import type { ForwardRefExoticComponent } from "react"
 import type { LucideProps } from "lucide-react"
 import type { RefAttributes } from "react"
 import type { StoreProduct } from "@/lib/table-rows"
+import type { With } from "@/lib/types"
 
 const STATUS_STYLES = {
   draft:    { label: "Draft", icon: FilePenLine, color: "bg-muted text-muted-foreground" },
@@ -40,7 +41,7 @@ function SizeGuideOrNote({ product }: { product: StoreProduct }) {
   )
 }
 
-function ProductPhoto({ product, s, Icon }: { product: StoreProduct; s: { label: string; icon: ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>>; color: string; }; Icon: ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>> }) {
+function ProductPhoto({ product, s, Icon }: { product: StoreProduct; s: { label: string; icon: ForwardRefExoticComponent<With<Omit<LucideProps, "ref">, RefAttributes<SVGSVGElement>>>; color: string; }; Icon: ForwardRefExoticComponent<With<Omit<LucideProps, "ref">, RefAttributes<SVGSVGElement>>> }) {
   return (
     <div className="relative aspect-square w-full overflow-hidden bg-muted">
       {product.image_url ? (

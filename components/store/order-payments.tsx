@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 import { Package, Check, Loader2, Banknote } from "lucide-react"
 import { halfOf } from "@/lib/gcash-match"
 import { peso, balanceOf, type Order } from "@/components/store/order-steps"
+import type { Fn } from "@/lib/types"
 
 /**
  * Walk-in counter, like a cash register: the buyer comes to the counter with their order number,
@@ -16,7 +17,7 @@ export function CounterPayment({ order, busy, blocked, onPaid }: {
   order: Order
   busy: boolean
   blocked: boolean
-  onPaid: (status: "completed" | "paid" | "partially_paid", amountPaid: number) => void
+  onPaid: Fn<[status: "completed" | "paid" | "partially_paid", amountPaid: number]>
 }) {
   const [open, setOpen] = useState(false)
   const [cash, setCash] = useState("")
@@ -75,7 +76,7 @@ export function CounterPayment({ order, busy, blocked, onPaid }: {
   )
 }
 
-function RecordPaymentButtons({ valid, online, full, ready, busy, onRecord, order, paidTotal }: { valid: boolean; online: boolean; full: boolean; ready: boolean; busy: boolean; onRecord: (status: "completed" | "paid" | "partially_paid" | "ready_for_pickup", amountPaid: number) => void; order: Order; paidTotal: number }) {
+function RecordPaymentButtons({ valid, online, full, ready, busy, onRecord, order, paidTotal }: { valid: boolean; online: boolean; full: boolean; ready: boolean; busy: boolean; onRecord: Fn<[status: "completed" | "paid" | "partially_paid" | "ready_for_pickup", amountPaid: number]>; order: Order; paidTotal: number }) {
   return (
     !valid ? (
       <p className="text-xs text-muted-foreground">Enter the amount {online ? "on the receipt" : "the buyer handed over"}.</p>
@@ -108,7 +109,7 @@ export function RecordPayment({ order, busy, blocked, onRecord }: {
   order: Order
   busy: boolean
   blocked: boolean
-  onRecord: (status: "completed" | "paid" | "partially_paid" | "ready_for_pickup", amountPaid: number) => void
+  onRecord: Fn<[status: "completed" | "paid" | "partially_paid" | "ready_for_pickup", amountPaid: number]>
 }) {
   const online = order.payment_method !== "cash"
   const ready = order.status === "ready_for_pickup"

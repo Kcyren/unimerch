@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { createClient } from "@/lib/supabase/client"
 import { PHONE_OTP_ENABLED } from "@/lib/features"
+import type { Fn } from "@/lib/types"
 
 const RESEND_SECONDS = 60
 
@@ -52,7 +53,7 @@ function CurrentPhone({ compact, current }: { compact: boolean; current: { conta
  * code to the new number and profiles.contact is updated only after it's confirmed
  * (scripts/25_phone_verification.sql enforces this). While it's off, the number saves directly.
  */
-export function PhoneVerification({ onVerified, compact = false }: { onVerified?: (contact: string) => void; compact?: boolean }) {
+export function PhoneVerification({ onVerified, compact = false }: { onVerified?: Fn<[contact: string]>; compact?: boolean }) {
   const [userId, setUserId] = useState<string | null>(null)
   const [current, setCurrent] = useState<{ contact: string; verified: boolean } | null>(null)
   const [editing, setEditing] = useState(false)

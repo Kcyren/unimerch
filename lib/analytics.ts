@@ -1,4 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
+import type { Fn } from "@/lib/types"
+import { isDay } from "@/lib/matches"
 
 type Supabase = Awaited<ReturnType<typeof createClient>>
 
@@ -181,7 +183,7 @@ export function byMonth(lines: SaleLine[], months = 6) {
 }
 
 /** Aggregate by a key (store or product), sorted by gross sales. */
-export function groupBy(lines: SaleLine[], key: (l: SaleLine) => string) {
+export function groupBy(lines: SaleLine[], key: Fn<[l: SaleLine], string>) {
   type Group = { key: string; gross: number; royaltyEarned: number; royaltyPending: number; items: number; orders: Set<string>; rates: Set<number>; collab: boolean }
   const map = new Map<string, Group>()
   for (const l of lines) {
@@ -219,7 +221,7 @@ export function peso(n: number) {
 
 /** "YYYY-MM-DD" → Date at local midnight (start) or end of day. */
 export function parseDay(value: string | undefined, endOfDay = false) {
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
+  if (!value || !isDay(value)) return null
   const d = new Date(`${value}T${endOfDay ? "23:59:59.999" : "00:00:00"}`)
   return Number.isNaN(d.getTime()) ? null : d
 }

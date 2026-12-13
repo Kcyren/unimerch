@@ -6,6 +6,7 @@ import { toast } from "@/components/ui/toaster"
 import { AlertCircle } from "lucide-react"
 import type { ActionResult } from "@/lib/action-result"
 import { cn } from "@/lib/utils"
+import type { Fn, Nullable } from "@/lib/types"
 
 /**
  * A <form> for a server action that returns ActionResult (lib/action-result.ts): submits the same
@@ -20,7 +21,7 @@ export function ActionForm({
   resetOnSuccess,
   children,
 }: {
-  action: (formData: FormData) => Promise<ActionResult<unknown>>
+  action: Fn<[formData: FormData], Promise<ActionResult<unknown>>>
   className?: string
   onSubmit?: React.FormEventHandler<HTMLFormElement>
   confirmMessage?: string
@@ -32,7 +33,7 @@ export function ActionForm({
 }) {
   const formRef = useRef<HTMLFormElement>(null)
   const [state, formAction, pending] = useActionState(
-    async (_prev: ActionResult<unknown> | null, formData: FormData) => {
+    async (_prev: Nullable<ActionResult<unknown>>, formData: FormData) => {
       const result = await action(formData)
       if (result.ok) {
         // An action may return { message } to say something more specific than successMessage

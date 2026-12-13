@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react"
 import type { CartItem } from "@/lib/cart-context"
 import { noop } from "@/lib/noop"
+import type { Nullable, Nullish } from "@/lib/types"
 
 /**
  * "Buy" / "Buy Now": checks out ONE product without touching the cart. The item is held for this
@@ -13,7 +14,7 @@ export function setBuyNowItem(item: CartItem) {
   try { sessionStorage.setItem(KEY, JSON.stringify({ ...item, selected: true })) } catch { /* storage is blocked (private window): carry on without it */ }
 }
 
-export function readBuyNowItem(): CartItem | null {
+export function readBuyNowItem(): Nullable<CartItem> {
   try {
     const raw = sessionStorage.getItem(KEY)
     const item = raw ? JSON.parse(raw) : null
@@ -24,8 +25,8 @@ export function readBuyNowItem(): CartItem | null {
 }
 
 // The same item for every render until sessionStorage changes (useSyncExternalStore needs that)
-let snapshot: { raw: string | null; item: CartItem | null } | null = null
-function readSnapshot(): CartItem | null {
+let snapshot: { raw: string | null; item: Nullable<CartItem> } | null = null
+function readSnapshot(): Nullable<CartItem> {
   let raw: string | null = null
   try { raw = sessionStorage.getItem(KEY) } catch { /* storage is blocked (private window): carry on without it */ }
   if (!snapshot || snapshot.raw !== raw) snapshot = { raw, item: readBuyNowItem() }
@@ -34,7 +35,7 @@ function readSnapshot(): CartItem | null {
 const noSubscribe = () => noop
 
 /** The held item: undefined until the browser has read it (and on the server), then the item or null */
-export function useBuyNowItem(): CartItem | null | undefined {
+export function useBuyNowItem(): Nullish<CartItem> {
   return useSyncExternalStore(noSubscribe, readSnapshot, () => undefined)
 }
 

@@ -28,6 +28,7 @@ import type { ReceiptFields } from "@/lib/gcash-receipt"
 import type { CartItem } from "@/lib/cart-context"
 import { checkReadyToPlace, GcashPayment } from "@/app/marketplace/checkout/gcash-payment"
 import { PAYMENT_METHODS, PreOrderDetails, BuyerInformation, PaymentPlanChoice, NothingToCheckOut, WalkInPickupRules, ShortPlaceOrderLabel, PaymentSummary } from "@/app/marketplace/checkout/sections"
+import type { Nullable, Nullish } from "@/lib/types"
 
 const BADGE_STYLES: Record<string, string> = {
   "Available":    "bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300",
@@ -57,7 +58,7 @@ function allowedPayments(allowedModes: PaymentMode[], paymentChoice: string) {
   return { availableMethods, payment }
 }
 
-function checkoutSource(buyMode: boolean, heldItem: CartItem | null | undefined, cartLoaded: boolean) {
+function checkoutSource(buyMode: boolean, heldItem: Nullish<CartItem>, cartLoaded: boolean) {
   const buyItem = buyMode ? heldItem ?? null : null
   const buyLoaded = heldItem !== undefined
   const loaded = buyMode ? buyLoaded : cartLoaded
@@ -77,7 +78,7 @@ function amountDue({ payment, hasPreOrder, paymentPlan, subtotal }: { payment: s
 }
 
 /** What the receipt says: typed in when there is no screenshot, or read from the screenshot */
-function sentReceipt(typed: ReturnType<typeof typedReceipt> | null, scanned: ReceiptFields | null): Partial<ReceiptFields> {
+function sentReceipt(typed: Nullable<ReturnType<typeof typedReceipt>>, scanned: Nullable<ReceiptFields>): Partial<ReceiptFields> {
   return (typed && "fields" in typed ? typed.fields : scanned) ?? {}
 }
 
@@ -189,7 +190,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
   /** The store's GCash account to pay into (scripts/96: up to 3, moved on near the monthly limit) */
   const [gcashAccount, setGcashAccount] = useState<{ id: string; account_name: string | null; number: string; qr_url: string } | null>(null)
   /** What was read from the receipt screenshot (the buyer types nothing) */
-  const [scanned, setScanned] = useState<ScannedReceipt | null>(null)
+  const [scanned, setScanned] = useState<Nullable<ScannedReceipt>>(null)
   const [scanning, setScanning] = useState(false)
   const typedResult = noScreenshot ? typedReceipt(typed) : null
   // "My screenshot was read wrong": the buyer sends it anyway and the store checks it by hand

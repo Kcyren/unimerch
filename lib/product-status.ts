@@ -1,3 +1,5 @@
+import type { Fn } from "@/lib/types"
+
 /**
  * Store Products pages: one tab per state a product can be in, so a store sees at a glance what is
  * live, waiting for BAO, still a draft, refused, or no longer selling.
@@ -44,7 +46,7 @@ export function parseProductType(raw: string | undefined): ProductType {
   return TYPES.includes(raw as ProductType) ? (raw as ProductType) : "all"
 }
 /** The type switch above the status tabs, with counts; empty types are left out */
-export function productTypeLinks(items: { badge?: string | null }[], active: ProductType, hrefFor: (type: ProductType) => string) {
+export function productTypeLinks(items: { badge?: string | null }[], active: ProductType, hrefFor: Fn<[type: ProductType], string>) {
   const counts = Object.fromEntries(TYPES.map((t) => [t, 0])) as Record<ProductType, number>
   for (const p of items) { counts.all++; counts[productType(p)]++ }
   return TYPES
@@ -56,7 +58,7 @@ export function productTypeLinks(items: { badge?: string | null }[], active: Pro
  * Tabs for TabLinks with their counts. Empty tabs are left out (All, Live and the open tab always
  * show) so the row stays short.
  */
-export function productTabLinks(items: Lite[], active: ProductTab, hrefFor: (tab: ProductTab) => string) {
+export function productTabLinks(items: Lite[], active: ProductTab, hrefFor: Fn<[tab: ProductTab], string>) {
   const now = new Date()
   const counts = Object.fromEntries(ORDER.map((t) => [t, 0])) as Record<ProductTab, number>
   for (const p of items) { counts.all++; counts[productTab(p, now)]++ }

@@ -5,6 +5,7 @@ import { compressImage } from "@/lib/image-compress"
 import { randomId } from "@/lib/random-id"
 import { optionLengthError } from "@/lib/variants"
 import { validateDrafts, type VariantDraft } from "@/components/seller/variant-editor"
+import { isWholeNumber } from "@/lib/matches"
 
 /** What is wrong with one field, and the field to jump to */
 export type FieldProblem = { message: string; field?: string }
@@ -57,7 +58,7 @@ function priceStep(f: NewProduct): FieldProblem | null {
   if (f.wantsOptions === null) return { message: "Answer whether this item comes in different designs, colors or sizes.", field: "p-options-no" }
   if (f.wantsOptions) return { message: "Add at least one design, color or size, or choose “No, just one kind”.", field: "p-options-no" }
   if (!(parseFloat(f.price) >= 0.01)) return { message: "Enter a price of at least ₱0.01.", field: "p-price" }
-  if (!f.isBranch && !f.isPreOrder && !/^\d+$/.test(f.stock.trim())) return { message: "Enter how many you have in stock (a whole number).", field: "p-stock" }
+  if (!f.isBranch && !f.isPreOrder && !isWholeNumber(f.stock.trim())) return { message: "Enter how many you have in stock (a whole number).", field: "p-stock" }
   return null
 }
 
@@ -109,7 +110,7 @@ function sizesProblem(f: NewProduct, rows: VariantDraft[], draft: boolean): stri
 /** What must be filled in before posting; a draft can leave these empty */
 function postingProblem(f: NewProduct, { rows, price, stock }: PreparedProduct): FieldProblem | null {
   if (!f.isInterest && !(Number.isFinite(price) && price >= 0.01)) return { message: "Enter a price of at least ₱0.01." }
-  const typedStockOk = rows.length > 0 || f.stock.trim() === "" || /^\d+$/.test(f.stock.trim())
+  const typedStockOk = rows.length > 0 || f.stock.trim() === "" || isWholeNumber(f.stock.trim())
   if (!f.isInterest && !(Number.isSafeInteger(stock) && stock >= 0 && typedStockOk)) return { message: "Enter a whole-number stock quantity." }
   if (f.imageFiles.length === 0) return { message: "At least one product image is required." }
   if ((f.isInterest || f.isPreOrder) && !f.sellUntil) return { message: `Set until when this ${listingKind(f.isInterest)} is open (date and time).`, field: "p-until" }

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { timeLabel } from "@/lib/busy-periods"
 import type { PickupSession } from "@/lib/pickup-sessions"
 import { cn } from "@/lib/utils"
+import type { Fn } from "@/lib/types"
 
 const utc = (d: string) => new Date(`${d}T00:00:00Z`)
 const addDays = (d: string, n: number) => new Date(utc(d).getTime() + n * 86_400_000).toISOString().slice(0, 10)
@@ -21,7 +22,7 @@ export function SessionPicker({ sessions, selectedId, onSelect, disabled }: {
   sessions: PickupSession[]
   /** The time already chosen (shown highlighted) */
   selectedId?: string
-  onSelect: (id: string) => void
+  onSelect: Fn<[id: string]>
   disabled?: boolean
 }) {
   const selected = sessions.find((x) => x.id === selectedId)

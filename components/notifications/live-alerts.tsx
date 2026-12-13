@@ -6,6 +6,7 @@ import { Bell, X } from "lucide-react"
 import { createClient, currentUserId } from "@/lib/supabase/client"
 import { showSystemNotification } from "@/lib/pwa"
 import { must } from "@/lib/must"
+import type { Nullable } from "@/lib/types"
 
 type Alert = { id: string; title: string; body: string | null; href: string | null }
 
@@ -35,7 +36,7 @@ export function LiveAlerts() {
 
   useEffect(() => {
     const supabase = createClient()
-    let channel: ReturnType<typeof supabase.channel> | null = null
+    let channel: Nullable<ReturnType<typeof supabase.channel>> = null
     let cancelled = false
     const pending = timers.current
 

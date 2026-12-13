@@ -1,12 +1,13 @@
 import type { createClient } from "@/lib/supabase/server"
 import { findProducts } from "@/lib/products"
 import type { Product } from "@/components/marketplace/product-card"
+import type { With } from "@/lib/types"
 
 type Supabase = Awaited<ReturnType<typeof createClient>>
 
 /** The seller's estimated price range (scripts/81): not a price, only an estimate */
 export type PriceEstimate = { min: number; max: number; note: string | null }
-export type InterestCheck = Product & { interested: number | null; mine: boolean; estimate: PriceEstimate | null }
+export type InterestCheck = With<Product, { interested: number | null; mine: boolean; estimate: PriceEstimate | null }>
 
 /** "Est. ₱120 – ₱180" (or one value) */
 export const estimateLabel = (e: PriceEstimate) =>

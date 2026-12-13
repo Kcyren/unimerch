@@ -11,6 +11,7 @@ import { unwrap } from "@/lib/action-result"
 import { lookUp } from "@/lib/look-up"
 import type { Dispatch } from "react"
 import type { SetStateAction } from "react"
+import type { Nullable } from "@/lib/types"
 
 function DocumentsReceived({ info, accept, asking }: { info: BuyerIdentity; accept: () => Promise<void>; asking: boolean }) {
   return (
@@ -99,7 +100,7 @@ function ConfirmLabel({ checked, info }: { checked: boolean | undefined; info: B
   return checked ? "Already confirmed" : info.corOnly ? "I've checked the COR — identity matches" : info.verified ? "I've checked the I.D. — identity matches" : "I've checked the I.D. they sent — identity matches"
 }
 
-function CheckDetails({ info, remind, asking, accept, askDocs, setAskDocs, askReason, setAskReason, askForDocs, onChecked, checked, setOpen }: { info: BuyerIdentity | null; remind: () => Promise<void>; asking: boolean; accept: () => Promise<void>; askDocs: DocKind; setAskDocs: Dispatch<SetStateAction<DocKind>>; askReason: string; setAskReason: Dispatch<SetStateAction<string>>; askForDocs: () => Promise<void>; onChecked: (() => void) | undefined; checked: boolean | undefined; setOpen: Dispatch<SetStateAction<boolean>> }) {
+function CheckDetails({ info, remind, asking, accept, askDocs, setAskDocs, askReason, setAskReason, askForDocs, onChecked, checked, setOpen }: { info: Nullable<BuyerIdentity>; remind: () => Promise<void>; asking: boolean; accept: () => Promise<void>; askDocs: DocKind; setAskDocs: Dispatch<SetStateAction<DocKind>>; askReason: string; setAskReason: Dispatch<SetStateAction<string>>; askForDocs: () => Promise<void>; onChecked: (() => void) | undefined; checked: boolean | undefined; setOpen: Dispatch<SetStateAction<boolean>> }) {
   return (
     info && (
       <div className="space-y-4">
@@ -182,7 +183,7 @@ export function BuyerIdCheck({
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [info, setInfo] = useState<BuyerIdentity | null>(null)
+  const [info, setInfo] = useState<Nullable<BuyerIdentity>>(null)
   // Ask any buyer (verified too) for their I.D., COR or both instead of cancelling (scripts/67, 70)
   const [askDocs, setAskDocs] = useState<DocKind>("id")
   const [askReason, setAskReason] = useState("")

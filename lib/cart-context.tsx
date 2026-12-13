@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useReducer, useEffect, useRef } from "react"
 import { createClient, currentUserId } from "@/lib/supabase/client"
 import { noop } from "@/lib/noop"
+import type { Fn, Nullable } from "@/lib/types"
 
 export type CartItem = {
   id: string
@@ -72,12 +73,12 @@ function cartReducer(state: CartState, action: CartAction): CartState {
 }
 
 type CartContextType = CartState & {
-  addItem: (item: CartItem) => void
+  addItem: Fn<[item: CartItem]>
   /** These take cart line keys — lineKey(item) — not product ids */
-  removeItem: (key: string) => void
-  removeItems: (keys: string[]) => void
-  setSelected: (keys: string[], selected: boolean) => void
-  updateQty: (key: string, delta: number) => void
+  removeItem: Fn<[key: string]>
+  removeItems: Fn<[keys: string[]]>
+  setSelected: Fn<[keys: string[], selected: boolean]>
+  updateQty: Fn<[key: string, delta: number]>
   clearCart: () => void
   itemCount: number
   total: number
@@ -146,7 +147,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     // Multi-device sync: merge with the account's saved cart, then follow changes from other devices
     const supabase = createClient()
     const device = deviceId()
-    let channel: ReturnType<typeof supabase.channel> | null = null
+    let channel: Nullable<ReturnType<typeof supabase.channel>> = null
     let cancelled = false
     const isCancelled = () => cancelled
 

@@ -1,6 +1,7 @@
 import type { VariantDraft } from "@/components/seller/variant-editor"
 import { lookUp } from "@/lib/look-up"
 import { activeOptions, availabilityFor, cartesian, formatValue, inheritGroupPhotos, optionId, photoGroupKey, preferredOptions, sortValues, syncVariants, type Availability, type OptionValue, type ProductOption } from "@/lib/variant-options"
+import type { Fn, Optional } from "@/lib/types"
 
 // The rules behind the variant editor (components/seller/variant-options-editor.tsx): what happens to the
 // rows when an option, a value or the pricing changes. Nothing here touches the screen.
@@ -49,7 +50,7 @@ export function shareWithinGroups(rows: VariantDraft[], sizeName?: string): Vari
 }
 
 /** Every combination as a row; rows that already exist keep their price, stock, SKU and photo */
-export function buildRows({ options, availability, rows, pricing }: Editing, make: (label: string, combo: Record<string, string>) => VariantDraft) {
+export function buildRows({ options, availability, rows, pricing }: Editing, make: Fn<[label: string, combo: Record<string, string>], VariantDraft>) {
   const synced = inheritGroupPhotos(syncVariants(options, availability, rows, make), rows)
   return shareWithinGroups(applyPricing(synced, pricing), sizeNameOf(options))
 }
@@ -85,7 +86,7 @@ function placeOptions(current: Editing, next: ProductOption[], av: Availability)
 }
 
 /** What an option change does: the new options and rows, or only an error when it would lose saved variants */
-export function planOptions(current: Editing, next: ProductOption[], av: Availability, make: (label: string, combo: Record<string, string>) => VariantDraft):
+export function planOptions(current: Editing, next: ProductOption[], av: Availability, make: Fn<[label: string, combo: Record<string, string>], VariantDraft>):
   { error: string | null; change: (OptionSetup & { rows: VariantDraft[] }) | null } {
   const placed = placeOptions(current, next, av)
   if (!placed.options) return { error: placed.error, change: null }
@@ -181,7 +182,7 @@ export function planSize(current: Editing, focus: VariantFocus, size: string, en
 export type PhotoGroup = { label: string; rows: VariantDraft[] }
 
 /** Rows that share one photo (the same design and/or color) */
-export function photoGroupsOf(rows: VariantDraft[], named: (ProductOption | undefined)[]) {
+export function photoGroupsOf(rows: VariantDraft[], named: Optional<ProductOption>[]) {
   const groups = new Map<string, PhotoGroup>()
   for (const row of rows) {
     const key = photoGroupKey(row.options)

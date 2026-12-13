@@ -1,3 +1,5 @@
+import type { Fn } from "@/lib/types"
+
 /**
  * After a GCash history import: plain notes for the store about each order that wasn't marked paid, and
  * about money that no order claims, so the store knows what to be careful of (a receipt that may be
@@ -24,7 +26,7 @@ export function shortTime(ms: number): string {
 /** The day after "2026-11-22" starts at this moment (Philippine time) */
 const dayAfter = (date: string) => Date.parse(`${date}T00:00:00+08:00`) + 86_400_000
 
-function noteMissingPayment({ text, o, c, dueOf, file, notes, unclaimed }: { text: string; o: OrderInfo | undefined; c: CheckItem; dueOf: (c: CheckItem) => number | null; file: { to: string | null; number: string }; notes: Note[]; unclaimed: UnclaimedRow[] }) {
+function noteMissingPayment({ text, o, c, dueOf, file, notes, unclaimed }: { text: string; o: OrderInfo | undefined; c: CheckItem; dueOf: Fn<[c: CheckItem], number | null>; file: { to: string | null; number: string }; notes: Note[]; unclaimed: UnclaimedRow[] }) {
   const notFound = /isn't in this GCash history|isn’t in this GCash history|No bank transfer/i.test(text)
   if (notFound) {
     const paidMs = o?.receipt_paid_at ? Date.parse(o.receipt_paid_at) : null

@@ -9,8 +9,9 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 import { firstFilled } from "@/lib/first-filled"
+import type { Nullish } from "@/lib/types"
 
-function BaoGcashQr({ method, options }: { method: "gcash" | "manual" | null; options: BaoPaymentOptions | null | undefined }) {
+function BaoGcashQr({ method, options }: { method: "gcash" | "manual" | null; options: Nullish<BaoPaymentOptions> }) {
   return (
     method === "gcash" && options?.gcash_qr_url && (
       <div className="flex items-center gap-3 rounded-xl border border-border p-3">
@@ -33,7 +34,7 @@ function BaoGcashQr({ method, options }: { method: "gcash" | "manual" | null; op
 export function RemitRoyaltyForm({ storeId, amount }: { storeId: string; amount: number }) {
   const router = useRouter()
   const [method, setMethod] = useState<"gcash" | "manual" | null>(null)
-  const [options, setOptions] = useState<BaoPaymentOptions | null | undefined>(undefined)
+  const [options, setOptions] = useState<Nullish<BaoPaymentOptions>>(undefined)
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const [reference, setReference] = useState("")

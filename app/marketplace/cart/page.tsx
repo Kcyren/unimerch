@@ -14,6 +14,7 @@ import { toast } from "@/components/ui/toaster"
 import { useCartStock } from "@/lib/use-cart-stock"
 import { BackInStockButton } from "@/components/marketplace/product-extras"
 import { lookUp } from "@/lib/look-up"
+import type { Nullish } from "@/lib/types"
 
 const BADGE_STYLES: Record<string, string> = {
   "Available": "bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300",
@@ -25,7 +26,7 @@ const BADGE_STYLES: Record<string, string> = {
 const SWIPE_DELETE_PX = 90
 
 /** The line's total: from the sale quote, or price × quantity while there's none */
-function CartLinePrice({ quote, price, quantity }: { quote: React.ComponentProps<typeof LinePrice>["quote"] | null | undefined; price: number; quantity: number }) {
+function CartLinePrice({ quote, price, quantity }: { quote: Nullish<React.ComponentProps<typeof LinePrice>["quote"]>; price: number; quantity: number }) {
   if (quote) return <LinePrice quote={quote} quantity={quantity} className="text-base" />
   return <span className="text-base font-bold text-gold">₱{(price * quantity).toLocaleString()}</span>
 }

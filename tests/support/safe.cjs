@@ -101,7 +101,7 @@ const sandboxRequire = (standIns) => (name) => {
 /** The app's own one-line helpers (lib/…), for tests that load a file with stand-ins for what it imports */
 function smallHelpers() {
   const vm = require("node:vm"), ts = require("typescript")
-  return Object.fromEntries(["first-filled", "look-up", "maybe", "must", "noop", "omit"].map((name) => {
+  return Object.fromEntries(["first-filled", "look-up", "matches", "maybe", "must", "noop", "omit"].map((name) => {
     const context = { exports: {} }
     const options = { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
     vm.runInNewContext(ts.transpileModule(readProjectFile("lib", `${name}.ts`), { compilerOptions: options }).outputText, context)

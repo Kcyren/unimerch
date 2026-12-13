@@ -4,6 +4,7 @@ import { collegeLabel } from "@/lib/campus-catalog"
 import { SALE_BUYER_TYPES, saleBlock, type SaleBuyer, type StoreSale } from "@/lib/sales"
 import { firstFilled } from "@/lib/first-filled"
 import { lookUp } from "@/lib/look-up"
+import type { Nullable, OneOf, With } from "@/lib/types"
 
 /**
  * Sales running right now for these products, keyed by product id (scripts/53).
@@ -20,7 +21,7 @@ export async function loadRunningSales(supabase: SupabaseClient, productIds: str
       .in("product_id", ids.slice(i, i + 150))
       .is("store_sales.ended_early_at", null).lte("store_sales.starts_at", now).gt("store_sales.ends_at", now)
     if (error) return new Map()
-    for (const row of data as unknown as { product_id: string; store_sales: StoreSale | StoreSale[] | null }[]) {
+    for (const row of data as unknown as { product_id: string; store_sales: Nullable<OneOf<[StoreSale, StoreSale[]]>> }[]) {
       const sale = Array.isArray(row.store_sales) ? row.store_sales[0] : row.store_sales
       if (sale) out.set(row.product_id, sale)
     }
@@ -58,7 +59,7 @@ export function saleBlockReason(sale: StoreSale, buyer: SaleBuyer) {
   return audience ? `Sale for ${audience} only` : "This sale isn't available to your account"
 }
 
-export type RunningSale = StoreSale & { product_ids: string[]; used_total?: number }
+export type RunningSale = With<StoreSale, { product_ids: string[]; used_total?: number }>
 
 /**
  * Every sale running now, with its products (for price tags across the marketplace). Empty before scripts/53.
@@ -72,7 +73,7 @@ export async function loadAllRunningSales(supabase: SupabaseClient, { upcomingHo
     .select("id, store_id, name, percent_off, starts_at, ends_at, buyer_types, campuses, colleges, max_per_buyer, max_units, ended_early_at, store_sale_products(product_id)")
     .is("ended_early_at", null).lte("starts_at", startsBy).gt("ends_at", now).limit(200)
   if (error) return []
-  const rows = data as unknown as (StoreSale & { store_sale_products: { product_id: string }[] | null })[]
+  const rows = data as unknown as With<StoreSale, { store_sale_products: { product_id: string }[] | null }>[]
   // Total-limited sales: is anything left? (a sold-out sale shows "Sale limit reached")
   return Promise.all(rows.map(async ({ store_sale_products, ...sale }) => ({
     ...sale,

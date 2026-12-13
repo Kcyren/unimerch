@@ -6,16 +6,17 @@ import Script from "next/script"
 import { createClient } from "@/lib/supabase/client"
 import { resetTheme } from "@/lib/theme"
 import { maybe } from "@/lib/maybe"
+import type { Fn } from "@/lib/types"
 
 // Minimal shape of the Google Identity Services API we use.
 type GoogleIdCredentialResponse = { credential: string }
 type GoogleAccountsId = {
-  initialize: (config: {
+  initialize: Fn<[config: {
     client_id: string
-    callback: (response: GoogleIdCredentialResponse) => void
+    callback: Fn<[response: GoogleIdCredentialResponse]>
     nonce: string
     use_fedcm_for_prompt?: boolean
-  }) => void
+  }]>
   prompt: () => void
 }
 declare global {

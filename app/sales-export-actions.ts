@@ -7,6 +7,7 @@ import type { ModuleKey } from "@/lib/modules"
 import { must } from "@/lib/must"
 import { firstFilled } from "@/lib/first-filled"
 import { lookUp } from "@/lib/look-up"
+import { isDay } from "@/lib/matches"
 
 /** One sold item line in a downloaded sales report */
 export type ExportLine = {
@@ -81,7 +82,7 @@ async function readExportRequest(isBao: boolean, input: { module: ModuleKey; fro
   const storeFilter = isBao ? firstFilled(input.storeId, null) : ownStore
   if (!isBao && !storeFilter) throw new Error("This dashboard has no store.")
 
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.from) || !/^\d{4}-\d{2}-\d{2}$/.test(input.to)) throw new Error("Choose a From and To date.")
+  if (!isDay(input.from) || !isDay(input.to)) throw new Error("Choose a From and To date.")
   if (input.from > input.to) throw new Error("The From date must be on or before the To date.")
   // Whole days in Philippine time
   const start = new Date(`${input.from}T00:00:00+08:00`)

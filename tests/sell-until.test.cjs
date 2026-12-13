@@ -2,10 +2,10 @@ const assert = require("node:assert/strict")
 const test = require("node:test")
 const vm = require("node:vm")
 const ts = require("typescript")
-const { readProjectFile } = require("./support/safe.cjs")
+const { readProjectFile, smallHelpers } = require("./support/safe.cjs")
 
 const source = readProjectFile("lib", "sell-until.ts")
-const context = { exports: {}, Date, Number, Error }
+const context = { exports: {}, require: (name) => smallHelpers()[name], Date, Number, Error }
 vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, context)
 const { parseSellUntil, needsUntil } = context.exports
 

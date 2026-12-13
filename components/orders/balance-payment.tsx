@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { ReceiptScan, type ScannedReceipt } from "@/components/payments/receipt-scan"
 import { cn } from "@/lib/utils"
 import { noop } from "@/lib/noop"
+import type { Nullable } from "@/lib/types"
 
 const peso = (n: number) => `₱${n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 type Payment = { id: string; amount: number; status: "pending_review" | "approved" | "rejected"; review_note: string | null; created_at: string }
@@ -60,7 +61,7 @@ export function BalancePayment({ orderId, storeId, total, paid, status, pickupLo
   const [file, setFile] = useState<File | null>(null)
   // The reader takes a list (checkout allows two screenshots); one here, kept stable so it reads once
   const files = useMemo(() => (file ? [file] : []), [file])
-  const [scanned, setScanned] = useState<ScannedReceipt | null>(null)
+  const [scanned, setScanned] = useState<Nullable<ScannedReceipt>>(null)
   const [scanning, setScanning] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)

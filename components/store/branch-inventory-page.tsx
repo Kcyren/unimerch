@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils"
 import { must } from "@/lib/must"
 import { firstFilled } from "@/lib/first-filled"
 import type { SupabaseClient } from "@supabase/supabase-js"
+import type { With } from "@/lib/types"
 
 type Branch = { store_id: string; name: string; campus: string | null }
 type InvRow = {
@@ -40,7 +41,7 @@ async function loadSelectedBranch({ branches, branchId, tab, supabase }: { branc
   return { selected, branchItems, collabRes }
 }
 
-function addBranchSize(r: CollabRow, p: StockItem & { store: string; price: number; logo: boolean; prices: Record<string, number> }) {
+function addBranchSize(r: CollabRow, p: With<StockItem, { store: string; price: number; logo: boolean; prices: Record<string, number> }>) {
   if (r.variant_id) { p.sizes.push({ id: r.variant_id, name: r.variant_name ?? "", stock: r.variant_stock ?? 0 }); p.prices[r.variant_id] = Number(r.variant_price ?? r.price) }
 }
 
@@ -67,7 +68,7 @@ export async function BranchInventoryPage({ ctx, tab, branchId }: { ctx: Dashboa
 
   // One branch's stock
   const { selected, branchItems, collabRes } = await loadSelectedBranch({ branches, branchId, tab, supabase })
-  type Collab = StockItem & { store: string; price: number; logo: boolean; prices: Record<string, number> }
+  type Collab = With<StockItem, { store: string; price: number; logo: boolean; prices: Record<string, number> }>
   const orgs = new Map<string, Map<string, Collab>>()
   for (const r of (collabRes.data ?? []) as CollabRow[]) {
     const org = orgs.get(r.store_id) ?? new Map<string, Collab>()

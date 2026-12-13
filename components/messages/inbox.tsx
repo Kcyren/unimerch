@@ -8,8 +8,9 @@ import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
 import { STATUS_LABEL, STATUS_STYLE, chatSetupError, chatTime, type ConversationStatus, type ConversationSummary } from "@/lib/messages"
 import { ConversationThread } from "./conversation-thread"
+import type { OneOf } from "@/lib/types"
 
-const FILTERS: { id: "all" | "unread" | ConversationStatus; label: string }[] = [
+const FILTERS: { id: OneOf<["all", "unread", ConversationStatus]>; label: string }[] = [
   { id: "all", label: "All" },
   { id: "unread", label: "Unread" },
   { id: "pending", label: "Awaiting reply" },

@@ -22,6 +22,7 @@ import { confirmAction } from "@/components/ui/confirm"
 import { GcashAccounts } from "@/components/store/gcash-accounts"
 import { DayLoadHint } from "@/components/store/day-load-hint"
 import { firstFilled } from "@/lib/first-filled"
+import type { Fn, Nullable } from "@/lib/types"
 
 type ShopProfile = {
   org_name: string; description: string; gcash_number: string
@@ -77,7 +78,7 @@ function shopColumns(shop: Partial<ShopProfile>, has: ShopFeatures) {
   }
 }
 
-function PickupSection({ pickupAvailable, shop, set, hoursAvailable, capAvailable, storeId, penaltyAvailable, downpaymentAvailable }: { pickupAvailable: boolean; shop: Partial<ShopProfile>; set: (patch: Partial<ShopProfile>) => void; hoursAvailable: boolean; capAvailable: boolean; storeId: string | null; penaltyAvailable: boolean; downpaymentAvailable: boolean }) {
+function PickupSection({ pickupAvailable, shop, set, hoursAvailable, capAvailable, storeId, penaltyAvailable, downpaymentAvailable }: { pickupAvailable: boolean; shop: Partial<ShopProfile>; set: Fn<[patch: Partial<ShopProfile>]>; hoursAvailable: boolean; capAvailable: boolean; storeId: string | null; penaltyAvailable: boolean; downpaymentAvailable: boolean }) {
   return (
     <Section id="pickup" icon={MapPin} title="Pickup & pre-orders" description="Shown to buyers at checkout, on receipts and on order details.">
       {!pickupAvailable && <Notice>Run <code>scripts/13_orders_pickup.sql</code> in Supabase to enable pickup locations.</Notice>}
@@ -150,7 +151,7 @@ function PickupSection({ pickupAvailable, shop, set, hoursAvailable, capAvailabl
   )
 }
 
-function BrandingSection({ brandingAvailable, shop, uploading, upload, set, setTheme, theme }: { brandingAvailable: boolean; shop: Partial<ShopProfile>; uploading: ImageKind | null; upload: (kind: ImageKind, picked: File) => Promise<void>; set: (patch: Partial<ShopProfile>) => void; setTheme: (patch: Partial<StorefrontTheme>) => void; theme: StorefrontTheme }) {
+function BrandingSection({ brandingAvailable, shop, uploading, upload, set, setTheme, theme }: { brandingAvailable: boolean; shop: Partial<ShopProfile>; uploading: ImageKind | null; upload: Fn<[kind: ImageKind, picked: File], Promise<void>>; set: Fn<[patch: Partial<ShopProfile>]>; setTheme: Fn<[patch: Partial<StorefrontTheme>]>; theme: StorefrontTheme }) {
   return (
     <Section id="branding" icon={Palette} title="Branding" description="Logo, banner and colors buyers see at the top of your storefront.">
       {!brandingAvailable && <Notice>Run <code>scripts/11_storefront.sql</code> in Supabase to enable logo, banner and theme settings.</Notice>}
@@ -258,7 +259,7 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
       const next: Partial<ShopProfile> = row ? {
         ...(row as Partial<ShopProfile>),
         ...(row.preorder_penalty != null ? { preorder_penalty: Number(row.preorder_penalty) } : {}),
-        theme: { ...DEFAULT_THEME, ...((row.theme as Partial<StorefrontTheme> | null) ?? {}) },
+        theme: { ...DEFAULT_THEME, ...((row.theme as Nullable<Partial<StorefrontTheme>>) ?? {}) },
       } : { theme: DEFAULT_THEME }
       setShop(next)
       setInitial(JSON.stringify(next))
@@ -450,7 +451,7 @@ function Notice({ children }: { children: React.ReactNode }) {
 /** Image upload with a clear preview and explicit Upload / Replace / Remove actions. */
 function ImageField({ label, hint, url, kind, shape, disabled = false, uploading, onUpload, onRemove }: {
   label: string; hint?: string; url: string | null; kind: ImageKind; shape: "square" | "wide" | "qr"
-  disabled?: boolean; uploading: ImageKind | null; onUpload: (kind: ImageKind, file: File) => void; onRemove: () => void
+  disabled?: boolean; uploading: ImageKind | null; onUpload: Fn<[kind: ImageKind, file: File]>; onRemove: () => void
 }) {
   const ref = useRef<HTMLInputElement>(null)
   const busy = uploading === kind

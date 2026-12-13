@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { valueFor, type PhotoGroup, type VariantFocus } from "@/lib/variant-editing"
 import { formatValue, photoGroupKey, type ProductOption } from "@/lib/variant-options"
+import type { Fn } from "@/lib/types"
 
 // Design + Color + Size: pick one design and color, then set up its sizes
 
@@ -125,7 +126,7 @@ type Bulk = { stock: string; sizes: Set<string>; error: string | null }
 const noBulk: Bulk = { stock: "", sizes: new Set(), error: null }
 
 /** One stock number for the sizes that are ticked */
-function BulkStock({ ed, focus, bulk, setBulk }: Props & { bulk: Bulk; setBulk: (next: Bulk) => void }) {
+function BulkStock({ ed, focus, bulk, setBulk }: Props & { bulk: Bulk; setBulk: Fn<[next: Bulk]> }) {
   const { focusedRows } = ed
   const pick = (sizes: Set<string>) => setBulk({ ...bulk, sizes, error: null })
   function applyStock() {

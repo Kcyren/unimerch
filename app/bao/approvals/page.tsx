@@ -17,6 +17,7 @@ import { StoreScopeSelects, loadStoreScope } from "@/components/bao/store-scope"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import type { ScopeStore } from "@/components/bao/store-scope"
 import type { PostgrestError } from "@supabase/supabase-js"
+import type { Fn, Nullable } from "@/lib/types"
 
 const PAGE_SIZE = 8
 
@@ -67,7 +68,7 @@ async function loadPendingProducts({ supabase, scopeIds, page, stores }: { supab
   return { pendingError, pending, pendingVariants, pendingStores, extrasOf }
 }
 
-function ApprovalPages({ pages, page, pageHref }: { pages: number; page: number; pageHref: (n: number) => string }) {
+function ApprovalPages({ pages, page, pageHref }: { pages: number; page: number; pageHref: Fn<[n: number], string> }) {
   return (
     pages > 1 && <nav aria-label="Approval pages" className="flex items-center justify-between gap-3 text-sm">
       <span>Page {page} of {pages}</span>
@@ -79,7 +80,7 @@ function ApprovalPages({ pages, page, pageHref }: { pages: number; page: number;
   )
 }
 
-function PendingList({ pending, error, campus, selectedStore, pendingVariants, pendingStores, extrasOf }: { pending: { id: string; name: string; description: string | null; category: string; price: number; image_url: string | null; images: string[] | null; stock: number; status: string; badge: string; created_at: string; seller_id: string; is_restricted: boolean | null; allowed_roles: string[] | null; has_logo: boolean | null }[]; error: PostgrestError | null; campus: string; selectedStore: string; pendingVariants: Map<string, Variant[]> | null; pendingStores: Map<string, string>; extrasOf: Map<string, string[]> }) {
+function PendingList({ pending, error, campus, selectedStore, pendingVariants, pendingStores, extrasOf }: { pending: { id: string; name: string; description: string | null; category: string; price: number; image_url: string | null; images: string[] | null; stock: number; status: string; badge: string; created_at: string; seller_id: string; is_restricted: boolean | null; allowed_roles: string[] | null; has_logo: boolean | null }[]; error: Nullable<PostgrestError>; campus: string; selectedStore: string; pendingVariants: Map<string, Variant[]> | null; pendingStores: Map<string, string>; extrasOf: Map<string, string[]> }) {
   return (
     pending.length === 0 && !error ? (
       <Card className="border-primary/10">

@@ -10,6 +10,7 @@ import { unwrap } from "@/lib/action-result"
 import { toast } from "@/components/ui/toaster"
 import { cn } from "@/lib/utils"
 import { confirmAction } from "@/components/ui/confirm"
+import type { Fn } from "@/lib/types"
 
 export type BranchRequest = {
   id: string; branch_store_id: string; kind: "restock" | "return"; product_name: string; product_image_url?: string | null; quantity: number
@@ -27,7 +28,7 @@ const STATUS: Record<string, { label: string; tone: string }> = {
 const REASONS = [["damaged", "Damaged"], ["defective", "Defective"], ["other", "Other"]] as const
 const when = (iso: string) => new Date(iso).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
 
-function Stepper({ value, onChange, min = 1, max }: { value: string; onChange: (v: string) => void; min?: number; max?: number }) {
+function Stepper({ value, onChange, min = 1, max }: { value: string; onChange: Fn<[v: string]>; min?: number; max?: number }) {
   const n = Number(value) || 0
   const set = (v: number) => onChange(String(Math.max(min, max != null ? Math.min(max, v) : v)))
   return (
@@ -209,7 +210,7 @@ function RequestSummary({ restock, r, mode, branchName }: { restock: boolean; r:
   )
 }
 
-function ReviewButtons({ pending, review, qty, restock }: { pending: boolean; review: (decision: "fulfil" | "approve" | "decline") => void; qty: string; restock: boolean }) {
+function ReviewButtons({ pending, review, qty, restock }: { pending: boolean; review: Fn<[decision: "fulfil" | "approve" | "decline"]>; qty: string; restock: boolean }) {
   return (
     <>
       <Button variant="outline" disabled={pending} onClick={() => review("decline")} className="gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/5"><X className="size-4" />Decline</Button>

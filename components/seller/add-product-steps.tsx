@@ -12,6 +12,7 @@ import { confirmAction } from "@/components/ui/confirm"
 import type { Dispatch } from "react"
 import type { SetStateAction } from "react"
 import type { RoyaltyResult } from "@/lib/access"
+import type { Fn } from "@/lib/types"
 
 export function LogoAndCollab({ module, hasLogo, setHasLogo, canCollab, supplyOfficeCollab, setSupplyOfficeCollab, royaltyEligible, royaltyPercentage, rateError, priceNum, royaltyPreview }: { module: "seller" | "cashier" | "supply_office"; hasLogo: boolean; setHasLogo: Dispatch<SetStateAction<boolean>>; canCollab: boolean; supplyOfficeCollab: boolean; setSupplyOfficeCollab: Dispatch<SetStateAction<boolean>>; royaltyEligible: boolean; royaltyPercentage: number | null; rateError: string | null; priceNum: number; royaltyPreview: RoyaltyResult }) {
   return (
@@ -42,7 +43,7 @@ export function LogoAndCollab({ module, hasLogo, setHasLogo, canCollab, supplyOf
   )
 }
 
-export function OptionsAndPriceStep({ step, isInterest, wantsOptions, hasVariants, setVariantRows, setWantsOptions, price, setPrice, isPreOrder, isBranch, stock, setStock, imageFiles, variantRows, imagePreviews, addGalleryFile, replaceGalleryFile }: { step: number; isInterest: boolean; wantsOptions: boolean | null; hasVariants: boolean; setVariantRows: Dispatch<SetStateAction<VariantDraft[]>>; setWantsOptions: Dispatch<SetStateAction<boolean | null>>; price: string; setPrice: Dispatch<SetStateAction<string>>; isPreOrder: boolean; isBranch: boolean; stock: string; setStock: Dispatch<SetStateAction<string>>; imageFiles: File[]; variantRows: VariantDraft[]; imagePreviews: string[]; addGalleryFile: (file: File) => { file: File; preview: string } | null; replaceGalleryFile: (old: File, next: File) => { file: File; preview: string } | null }) {
+export function OptionsAndPriceStep({ step, isInterest, wantsOptions, hasVariants, setVariantRows, setWantsOptions, price, setPrice, isPreOrder, isBranch, stock, setStock, imageFiles, variantRows, imagePreviews, addGalleryFile, replaceGalleryFile }: { step: number; isInterest: boolean; wantsOptions: boolean | null; hasVariants: boolean; setVariantRows: Dispatch<SetStateAction<VariantDraft[]>>; setWantsOptions: Dispatch<SetStateAction<boolean | null>>; price: string; setPrice: Dispatch<SetStateAction<string>>; isPreOrder: boolean; isBranch: boolean; stock: string; setStock: Dispatch<SetStateAction<string>>; imageFiles: File[]; variantRows: VariantDraft[]; imagePreviews: string[]; addGalleryFile: Fn<[file: File], { file: File; preview: string } | null>; replaceGalleryFile: Fn<[old: File, next: File], { file: File; preview: string } | null> }) {
   return (
     step === 2 && (isInterest ? (
       <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
@@ -154,7 +155,7 @@ export function ReviewSection({ imagePreviews, name, shownPrice, badge, checklis
   )
 }
 
-export function StepButtons({ step, goTo, setOpen, reset, loading, handleSubmit, STEPS }: { step: number; goTo: (next: number) => void; setOpen: Dispatch<SetStateAction<boolean>>; reset: () => void; loading: boolean; handleSubmit: (e: React.FormEvent, draft: boolean) => Promise<void>; STEPS: string[] }) {
+export function StepButtons({ step, goTo, setOpen, reset, loading, handleSubmit, STEPS }: { step: number; goTo: Fn<[next: number]>; setOpen: Dispatch<SetStateAction<boolean>>; reset: () => void; loading: boolean; handleSubmit: Fn<[e: React.FormEvent, draft: boolean], Promise<void>>; STEPS: string[] }) {
   return (
     <div className="sticky -bottom-6 z-10 -mx-5 -mb-5 mt-auto flex flex-wrap gap-2 border-t border-border bg-card px-5 py-3 sm:-mx-6 sm:-mb-6 sm:px-6">
       {step > 0

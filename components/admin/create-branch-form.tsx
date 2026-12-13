@@ -12,13 +12,14 @@ import { STORE_CAMPUSES, collegesFor } from "@/lib/campus-catalog"
 import { CASHIER_SCOPE_LABELS, cashierBranchName, type CashierScope } from "@/lib/branch-names"
 import { unwrap } from "@/lib/action-result"
 import { BuyerAccessChoice } from "@/components/management/buyer-access"
+import type { OneOf } from "@/lib/types"
 
 /** Verification Admin: create a Cashier branch for a campus (whole campus, one department, or centralized). */
 export function CreateCashierBranchForm() {
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
-  const [campus, setCampus] = useState<Campus | "">("")
+  const [campus, setCampus] = useState<OneOf<[Campus, ""]>>("")
   const [scope, setScope] = useState<CashierScope>("campus")
   const [department, setDepartment] = useState("")
   const [adminMode, setAdminMode] = useState<"existing" | "new">("existing")

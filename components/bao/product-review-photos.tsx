@@ -6,12 +6,13 @@ import { Package } from "lucide-react"
 import { PhotoViewer } from "@/components/ui/photo-viewer"
 import type { Variant } from "@/lib/variants"
 import { baoPhotoOptions } from "@/lib/bao-variant-selection"
+import type { Fn } from "@/lib/types"
 
 type PhotoChoice = { url: string | null; note: string | null }
 type ReviewPhotoContext = {
   selected: Record<string, string>
-  setSelected: (selected: Record<string, string>) => void
-  setPhoto: (choice: PhotoChoice) => void
+  setSelected: Fn<[selected: Record<string, string>]>
+  setPhoto: Fn<[choice: PhotoChoice]>
 }
 const PhotoContext = createContext<ReviewPhotoContext | null>(null)
 

@@ -8,6 +8,7 @@ import { collegeLabel, programLabel } from "@/lib/campus-catalog"
 import { firstFilled } from "@/lib/first-filled"
 import { lookUp } from "@/lib/look-up"
 import type { SupabaseClient } from "@supabase/supabase-js"
+import type { Nullable } from "@/lib/types"
 
 /** The text without spaces around it, or null when there is none */
 const textOf = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null)
@@ -44,7 +45,7 @@ function serviceClient() {
   return url && key ? createServiceClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } }) : null
 }
 
-async function loadSupportProfile({ admin, problems, userId, supabase }: { admin: SupabaseClient | null; problems: string[]; userId: string; supabase: SupabaseClient }) {
+async function loadSupportProfile({ admin, problems, userId, supabase }: { admin: Nullable<SupabaseClient>; problems: string[]; userId: string; supabase: SupabaseClient }) {
   if (!admin) problems.push("The server key (SUPABASE_SERVICE_ROLE_KEY) isn't set, so the email can't be shown.")
 
   // Profile: server key first, then the admin's own access

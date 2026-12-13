@@ -10,6 +10,7 @@ import { statusDef } from "@/lib/order-status"
 import type { ModuleKey } from "@/lib/modules"
 import { cn } from "@/lib/utils"
 import { lookUp } from "@/lib/look-up"
+import type { Fn, Nullable, OneOf } from "@/lib/types"
 
 const peso = (n: number) => `₱${n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const day = (iso: string) => new Date(iso).toLocaleString("en-PH", { timeZone: "Asia/Manila", year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
@@ -34,7 +35,7 @@ export function SalesExportPanel({ module, from: initialFrom, to: initialTo, bao
   const [busy, setBusy] = useState<"excel" | "pdf" | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [printing, setPrinting] = useState<SalesExport | null>(null)
+  const [printing, setPrinting] = useState<Nullable<SalesExport>>(null)
   // Stores follow the page's period; BAO picks its own here
   const period = bao ? { from, to } : { from: initialFrom, to: initialTo }
 
@@ -133,7 +134,7 @@ export function SalesExportPanel({ module, from: initialFrom, to: initialTo, bao
 }
 
 /** One-tap periods; the current one is highlighted */
-export function QuickRangeButtons({ from, to, onPick, hrefFor }: { from: string; to: string; onPick?: (from: string, to: string) => void; hrefFor?: (from: string, to: string) => string }) {
+export function QuickRangeButtons({ from, to, onPick, hrefFor }: { from: string; to: string; onPick?: Fn<[from: string, to: string]>; hrefFor?: Fn<[from: string, to: string], string> }) {
   const ranges = quickRanges()
   const chip = (on: boolean) => cn("inline-flex h-8 items-center rounded-full border px-3 text-xs font-medium transition-colors",
     on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:border-primary/40 hover:bg-primary/5")
@@ -198,7 +199,7 @@ async function downloadExcel(data: SalesExport, { bao, scope }: { bao: boolean; 
   ws.addRow([`UniMerch sales report · ${scope}`]).font = { bold: true, size: 14 }
   ws.addRow([`${data.from} to ${data.to} · downloaded ${day(new Date().toISOString())}`])
   ws.addRow([])
-  const cols: { header: string; key: keyof ExportLine | "statusLabel"; width: number; money?: boolean }[] = [
+  const cols: { header: string; key: OneOf<[keyof ExportLine, "statusLabel"]>; width: number; money?: boolean }[] = [
     { header: "Date", key: "date", width: 20 }, { header: "Order #", key: "orderNo", width: 11 },
     ...(bao ? [{ header: "Store", key: "store" as const, width: 28 }, { header: "Campus", key: "campus" as const, width: 16 }] : []),
     { header: "Product", key: "product", width: 32 }, { header: "Design", key: "design", width: 14 }, { header: "Color", key: "color", width: 12 },

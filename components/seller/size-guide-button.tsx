@@ -15,6 +15,7 @@ import {
 } from "@/lib/size-guide"
 import type { Dispatch } from "react"
 import type { SetStateAction } from "react"
+import type { Fn, Nullable } from "@/lib/types"
 
 const STARTER_SIZES: Record<SizeGuideKind, string[]> = {
   top: ["XS", "S", "M", "L", "XL", "2XL"],
@@ -25,7 +26,7 @@ const STARTER_SIZES: Record<SizeGuideKind, string[]> = {
 const emptyRows = (kind: SizeGuideKind, cols: SizeGuideColumn[]): SizeGuideRow[] =>
   STARTER_SIZES[kind].map((size) => ({ size, values: Object.fromEntries(cols.map((c) => [c.key, ""])) }))
 
-function SizeGuideActions({ saved, pending, save, setOpen, kind }: { saved: SizeGuide | null; pending: boolean; save: (clear?: boolean) => void; setOpen: Dispatch<SetStateAction<boolean>>; kind: SizeGuideKind | null }) {
+function SizeGuideActions({ saved, pending, save, setOpen, kind }: { saved: Nullable<SizeGuide>; pending: boolean; save: Fn<[clear?: boolean]>; setOpen: Dispatch<SetStateAction<boolean>>; kind: Nullable<SizeGuideKind> }) {
   return (
     <div className="flex items-center justify-between gap-2">
       {saved ? <Button type="button" variant="ghost" disabled={pending} onClick={() => save(true)} className="text-destructive">Remove</Button> : <span />}
@@ -46,7 +47,7 @@ export function SizeGuideButton({ productId, productName, guide: raw }: { produc
   const router = useRouter()
   const saved = readSizeGuide(raw)
   const [open, setOpen] = useState(false)
-  const [kind, setKind] = useState<SizeGuideKind | null>(saved?.kind ?? null)
+  const [kind, setKind] = useState<Nullable<SizeGuideKind>>(saved?.kind ?? null)
   const [unit, setUnit] = useState<"in" | "cm">(saved?.unit ?? "in")
   const [columns, setColumns] = useState<SizeGuideColumn[]>(saved?.columns ?? [])
   const [rows, setRows] = useState<SizeGuideRow[]>(saved?.rows ?? [])
@@ -74,7 +75,7 @@ export function SizeGuideButton({ productId, productName, guide: raw }: { produc
 
   function save(clear = false) {
     setError(null)
-    let payload: SizeGuide | null = null
+    let payload: Nullable<SizeGuide> = null
     if (!clear) {
       if (!kind) { setError("Choose what kind of item it is first."); return }
       const result = cleanSizeGuide({ kind, unit, columns, rows, note })

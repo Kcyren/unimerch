@@ -7,6 +7,8 @@ import { notifyUserFromServer } from "@/lib/notify-server"
 import type { ModuleKey } from "@/lib/modules"
 import { noop } from "@/lib/noop"
 import type { SupabaseClient } from "@supabase/supabase-js"
+import type { Fn } from "@/lib/types"
+import { isDay } from "@/lib/matches"
 
 /**
  * Walk-in pick-ups (scripts/74): the store's list of orders to hand over, the QR lookup and
@@ -81,7 +83,7 @@ function balanceOf(o: OrderRow) {
   return Math.max(0, Number(o.total) - Number(paid))
 }
 
-async function inBatches<T>(ids: string[], query: (batch: string[]) => PromiseLike<{ data: unknown; error?: unknown }>): Promise<T[]> {
+async function inBatches<T>(ids: string[], query: Fn<[batch: string[]], PromiseLike<{ data: unknown; error?: unknown }>>): Promise<T[]> {
   const batches: string[][] = []
   for (let i = 0; i < ids.length; i += 150) batches.push(ids.slice(i, i + 150))
   const results = await Promise.all(batches.map((b) => query(b)))
@@ -379,7 +381,7 @@ export type PickupReport = {
 /** Orders by pick-up day in a period: picked up on time / late, missed, still waiting, rescheduled, pasalo. */
 async function getPickupReportImpl(module: ModuleKey, from: string, to: string): Promise<PickupReport> {
   const { supabase, storeId } = await storeFor(module)
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) throw new Error("Choose a valid period.")
+  if (!isDay(from) || !isDay(to) || from > to) throw new Error("Choose a valid period.")
   const { data, error } = await supabase.rpc("pickup_report", { p_store: storeId, p_from: from, p_to: to })
   if (error) throw new Error(/pickup_report/.test(error.message) ? "Run scripts/79_pickup_tools.sql in Supabase to turn on the report." : error.message)
   return data as PickupReport

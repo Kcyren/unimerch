@@ -7,6 +7,7 @@ import { assertDashboard } from "@/lib/dashboards"
 import { AFFILIATION_LABELS } from "@/lib/roles"
 import type { ModuleKey } from "@/lib/modules"
 import { lookUp } from "@/lib/look-up"
+import type { Fn } from "@/lib/types"
 
 export type BuyerIdentity = {
   buyerName: string | null
@@ -142,7 +143,7 @@ async function getBuyerIdentityImpl(orderId: string, module: ModuleKey): Promise
  * Runs a query per batch of ids, side by side: a store can have hundreds of orders, and all their
  * ids in one request make its address too long for the database API.
  */
-async function inBatches<T>(ids: string[], query: (batch: string[]) => PromiseLike<{ data: unknown }>): Promise<T[]> {
+async function inBatches<T>(ids: string[], query: Fn<[batch: string[]], PromiseLike<{ data: unknown }>>): Promise<T[]> {
   const batches: string[][] = []
   for (let i = 0; i < ids.length; i += 150) batches.push(ids.slice(i, i + 150))
   const results = await Promise.all(batches.map((batch) => query(batch)))

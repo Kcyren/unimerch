@@ -22,6 +22,8 @@ import { unwrap } from "@/lib/action-result"
 import { peso } from "@/lib/order-status"
 import { cn } from "@/lib/utils"
 import type { DashboardCtx } from "@/lib/modules"
+import type { Nullable } from "@/lib/types"
+import { findMatch, matches } from "@/lib/matches"
 
 type Tab = "today" | "week" | "noday" | "missed" | "claimed"
 const TAB_LABELS: Record<Tab, string> = { today: "Today", week: "This week", noday: "No day yet", missed: "Missed", claimed: "Claimed today" }
@@ -93,7 +95,7 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
   const cacheKey = `unimerch-pickups-${ctx.storeId ?? ctx.dashboardId}`
 
   const load = useCallback(async () => {
-    let res: Awaited<ReturnType<typeof getPickupList>> | null = null
+    let res: Nullable<Awaited<ReturnType<typeof getPickupList>>> = null
     try { res = await getPickupList(ctx.module) } catch { res = null } // no connection: the action itself fails
     if (res?.ok) {
       setRows(res.data); setError(null); setOfflineAt(null)
@@ -126,11 +128,11 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
     setRefused(null)
     // Instant: a ready order of this store that is already on the list opens with no server wait
     const t = text.trim().toLowerCase()
-    const token = t.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/)?.[0]
+    const token = findMatch(t, /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/)?.[0]
     const ready = (rowsRef.current ?? []).filter((r) => r.status === "ready_for_pickup")
     const local = token
       ? new Map(ready.map((r) => [r.token, r])).get(token)
-      : /^#?[0-9a-f]{6,8}$/.test(t) ? (() => { const hits = ready.filter((r) => r.code.toLowerCase().startsWith(t.replace(/^#/, ""))); return hits.length === 1 ? hits[0] : undefined })() : undefined
+      : matches(t, /^#?[0-9a-f]{6,8}$/) ? (() => { const hits = ready.filter((r) => r.code.toLowerCase().startsWith(t.replace(/^#/, ""))); return hits.length === 1 ? hits[0] : undefined })() : undefined
     if (local) { beep("ok"); setOpen({ row: local, fromScan }); return }
     // Anything else (another store, already claimed, unknown) is checked by the server, which also tells the buyer
     setLooking(true)

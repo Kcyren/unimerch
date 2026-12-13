@@ -9,20 +9,21 @@ import {
   shareWithinGroups, sizeNameOf, splitTyped, valueFor, withoutSize, type PriceMode, type Pricing,
 } from "@/lib/variant-editing"
 import { activeOptions, deriveOptions, formatValue, optionId, photoGroupKey, preferredOptions, sortValues, suggestSku, type Availability, type ProductOption } from "@/lib/variant-options"
+import type { Fn } from "@/lib/types"
 
 const PRESETS = ["Design", "Color", "Size"]
 export const PAGE_SIZE = 6
 
 export type GalleryPhoto = { file: File; preview: string }
 export type VariantOptionsProps = {
-  rows: VariantDraft[]; onChange: (rows: VariantDraft[]) => void; lockStock?: boolean; preOrder?: boolean; confirmRemovals?: boolean; presets?: string[]
+  rows: VariantDraft[]; onChange: Fn<[rows: VariantDraft[]]>; lockStock?: boolean; preOrder?: boolean; confirmRemovals?: boolean; presets?: string[]
   /** The product's photos: when given, each variant picks one of them instead of uploading its own */
   gallery?: GalleryPhoto[]
   savedPhotos?: string[]
   /** Adds a newly uploaded photo to the gallery; null when it can't (gallery full) */
-  onUploadPhoto?: (file: File) => GalleryPhoto | null
+  onUploadPhoto?: Fn<[file: File], GalleryPhoto | null>
   /** Cropping swaps a new photo in place (see VariantGroupPhoto) */
-  onReplacePhoto?: (old: File, next: File) => GalleryPhoto | null
+  onReplacePhoto?: Fn<[old: File, next: File], GalleryPhoto | null>
 }
 
 const make = (label: string, combo: Record<string, string>) => ({ ...emptyDraft(label), options: combo })

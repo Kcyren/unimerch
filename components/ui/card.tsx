@@ -1,12 +1,13 @@
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
+import type { With } from "@/lib/types"
 
 function Card({
   className,
   size = "default",
   ...props
-}: React.ComponentProps<"div"> & { size?: "default" | "sm" }) {
+}: With<React.ComponentProps<"div">, { size?: "default" | "sm" }>) {
   return (
     <div
       data-slot="card"

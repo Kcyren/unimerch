@@ -4,11 +4,11 @@ const assert = require("node:assert/strict")
 const test = require("node:test")
 const vm = require("node:vm")
 const ts = require("typescript")
-const { readProjectFile } = require("./support/safe.cjs")
+const { readProjectFile, smallHelpers } = require("./support/safe.cjs")
 
 function load(file) {
   const source = readProjectFile("lib", file)
-  const context = { exports: {}, Math, Number, String, Map, Set, Array, Object, RegExp, JSON }
+  const context = { exports: {}, require: (name) => smallHelpers()[name], Math, Number, String, Map, Set, Array, Object, RegExp, JSON }
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, context)
   return context.exports
 }

@@ -14,6 +14,8 @@ import { omit } from "@/lib/omit"
 import { lookUp } from "@/lib/look-up"
 import { must } from "@/lib/must"
 import type { SupabaseClient, User } from "@supabase/supabase-js"
+import type { Optional, With } from "@/lib/types"
+import { matches } from "@/lib/matches"
 
 type OrderItem = {
   id: string
@@ -57,9 +59,9 @@ type ProductRow = {
   variations?: unknown; payment_modes?: unknown; sell_until: string | null
 }
 type StoreRow = { id: string; pickup_location: string | null; pickup_notes: string | null; claim_window_days?: number | null }
-type Buyer = SaleBuyer & { is_identity_verified: boolean | null }
+type Buyer = With<SaleBuyer, { is_identity_verified: boolean | null }>
 type PreOrder = { idPath: string | null; plan: "full" | "half" | null }
-type ResolvedItem = { item: OrderItem; product: ProductRow; variant: Variant | undefined }
+type ResolvedItem = { item: OrderItem; product: ProductRow; variant: Optional<Variant> }
 type OrderLine = ReturnType<typeof orderLine>
 type ItemsByStore = Map<string, OrderLine[]>
 
@@ -170,7 +172,7 @@ async function checkPreOrder(supabase: SupabaseClient, { args, products, buyer, 
 }
 
 /** The exact size of a product the buyer chose, or undefined for a product without sizes */
-function chooseVariant(item: OrderItem, product: ProductRow, variants: Variant[]): Variant | undefined {
+function chooseVariant(item: OrderItem, product: ProductRow, variants: Variant[]): Optional<Variant> {
   if (variants.length) {
     // Older carts may only carry the size name
     const variant = variants.find((v) => v.id === item.variantId) ?? variants.find((v) => !item.variantId && v.name === item.variant)
@@ -284,7 +286,7 @@ async function checkReferenceUnused(receipt: ReceiptClaim, storeIds: string[]) {
 }
 
 /** A text the phone sent, kept only when it looks the way it should */
-const textLike = (value: unknown, pattern: RegExp) => (typeof value === "string" && pattern.test(value) ? value : null)
+const textLike = (value: unknown, pattern: RegExp) => (typeof value === "string" && matches(value, pattern) ? value : null)
 
 /** GCash receipt fields (scripts/96), cleaned up; place_orders writes only columns that exist */
 function receiptColumns(r: ReceiptClaim) {

@@ -15,6 +15,7 @@ import { unwrap } from "@/lib/action-result"
 import { cn } from "@/lib/utils"
 import type { DashboardCtx } from "@/lib/modules"
 import { noop } from "@/lib/noop"
+import type { Fn } from "@/lib/types"
 
 type Review = {
   id: string; product_id: string; order_id: string; rating: number; comment: string | null; images: string[] | null
@@ -183,7 +184,7 @@ export function ReviewsPage({ ctx }: { ctx: DashboardCtx }) {
 }
 
 function ReviewCard({ review: r, name, productName, storeName, onSaved, report, onReported }: {
-  review: Review; name: string; productName: string | null; storeName: string; onSaved: (id: string, reply: string | null) => void
+  review: Review; name: string; productName: string | null; storeName: string; onSaved: Fn<[id: string, reply: string | null]>
   report: "none" | "open" | null; onReported: () => void
 }) {
   const [editing, setEditing] = useState(false)

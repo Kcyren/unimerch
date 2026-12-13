@@ -5,13 +5,14 @@ import { IDENTITY_CAMPUSES, STORE_CAMPUSES, collegesFor, programsFor } from "@/l
 import { cn } from "@/lib/utils"
 import type { Campus } from "@/lib/roles"
 import type { College, Program } from "@/lib/campus-catalog"
+import type { Fn } from "@/lib/types"
 
 export type CampusCollegeProgram = { campus: string; college: string; program: string }
 
 const selectClass =
   "mt-1.5 h-8 max-md:h-10 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 text-base md:text-sm dark:bg-input/30 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
 
-function CampusAndCollegeFields({ wantsProgram, idPrefix, disabled, value, onChange, campuses, collegeOptional, colleges, programRequired, programs }: { wantsProgram: boolean; idPrefix: string; disabled: boolean; value: CampusCollegeProgram; onChange: (v: CampusCollegeProgram) => void; campuses: Campus[]; collegeOptional: boolean; colleges: College[]; programRequired: boolean; programs: Program[] }) {
+function CampusAndCollegeFields({ wantsProgram, idPrefix, disabled, value, onChange, campuses, collegeOptional, colleges, programRequired, programs }: { wantsProgram: boolean; idPrefix: string; disabled: boolean; value: CampusCollegeProgram; onChange: Fn<[v: CampusCollegeProgram]>; campuses: Campus[]; collegeOptional: boolean; colleges: College[]; programRequired: boolean; programs: Program[] }) {
   return (
     <div className={cn("grid gap-4", wantsProgram ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
       <div>
@@ -61,7 +62,7 @@ export function CampusCollegeProgramFields({
   value, onChange, mode = "identity", affiliation = "student", disabled = false, idPrefix = "ccp", collegeOptional = false,
 }: {
   value: CampusCollegeProgram
-  onChange: (v: CampusCollegeProgram) => void
+  onChange: Fn<[v: CampusCollegeProgram]>
   mode?: "identity" | "store"
   affiliation?: string
   disabled?: boolean

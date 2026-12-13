@@ -20,6 +20,7 @@ import {
 import { programLabel } from "@/lib/campus-catalog"
 import { firstFilled } from "@/lib/first-filled"
 import { lookUp } from "@/lib/look-up"
+import type { Fn, Nullable } from "@/lib/types"
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
@@ -27,7 +28,7 @@ function peso(n: number) {
   return `₱${Number(n).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
-function ThreadHeader({ onBack, asStore, details, otherName, toggleClosed, statusBusy }: { onBack: (() => void) | undefined; asStore: boolean; details: ConversationDetails | null; otherName: string; toggleClosed: () => Promise<void>; statusBusy: boolean }) {
+function ThreadHeader({ onBack, asStore, details, otherName, toggleClosed, statusBusy }: { onBack: (() => void) | undefined; asStore: boolean; details: Nullable<ConversationDetails>; otherName: string; toggleClosed: () => Promise<void>; statusBusy: boolean }) {
   return (
     <div className="flex items-center gap-3 border-b border-border bg-card px-3 py-2.5 sm:px-4">
       {onBack && (
@@ -68,7 +69,7 @@ function ThreadHeader({ onBack, asStore, details, otherName, toggleClosed, statu
   )
 }
 
-function ThreadProduct({ product, asStore, details, storeName }: { product: { id: string; name: string; price: number; image_url: string | null; badge: string; stock: number; variations: string[]; available: boolean } | null; asStore: boolean; details: ConversationDetails | null; storeName: string }) {
+function ThreadProduct({ product, asStore, details, storeName }: { product: { id: string; name: string; price: number; image_url: string | null; badge: string; stock: number; variations: string[]; available: boolean } | null; asStore: boolean; details: Nullable<ConversationDetails>; storeName: string }) {
   return (
     product && (
       <div className="flex items-start gap-3 border-b border-border bg-muted/30 px-3 py-2.5 sm:px-4">
@@ -112,7 +113,7 @@ function SharedProduct({ shared, asStore, store }: { shared: BuyableProduct | un
 
 /** What was sent: a photo, a product or text */
 function MessageBody({ message: m, mine, shared, asStore, store, openPhoto }: {
-  message: ChatMessage; mine: boolean; shared: BuyableProduct | undefined; asStore: boolean; store: { id: string; name: string } | null; openPhoto: (url: string | null) => void
+  message: ChatMessage; mine: boolean; shared: BuyableProduct | undefined; asStore: boolean; store: { id: string; name: string } | null; openPhoto: Fn<[url: string | null]>
 }) {
   if (m.kind === "image" && m.image_url) return (
     <button type="button" onClick={() => openPhoto(m.image_url)} aria-label="View photo sent in chat" className={cn("block overflow-hidden rounded-2xl border border-border", m.pending && "opacity-60")}>
@@ -146,7 +147,7 @@ export function ConversationThread({ conversationId, perspective, onActivity, on
   onBack?: () => void
 }) {
   const asStore = perspective === "store"
-  const [details, setDetails] = useState<ConversationDetails | null>(null)
+  const [details, setDetails] = useState<Nullable<ConversationDetails>>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [products, setProducts] = useState<Record<string, BuyableProduct>>({})
   const [loading, setLoading] = useState(true)

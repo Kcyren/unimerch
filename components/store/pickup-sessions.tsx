@@ -13,6 +13,7 @@ import { loadSessions, sessionWhen, type PickupSession } from "@/lib/pickup-sess
 import { timeLabel } from "@/lib/busy-periods"
 import { cn } from "@/lib/utils"
 import { noop } from "@/lib/noop"
+import type { Fn } from "@/lib/types"
 
 const utc = (d: string) => new Date(`${d}T00:00:00Z`)
 const plusDays = (d: string, n: number) => new Date(utc(d).getTime() + n * 86_400_000).toISOString().slice(0, 10)
@@ -26,7 +27,7 @@ export const SESSIONS_HELP = "A session is a time and place you can serve buyers
  * "Orders by product" so a session can be made right where it is needed.
  */
 export function NewSessionForm({ storeId, defaultPlace, defaultCapacity = 50, onSaved, onCancel }: {
-  storeId: string; defaultPlace?: string | null; defaultCapacity?: number; onSaved: (day: string) => void; onCancel?: () => void
+  storeId: string; defaultPlace?: string | null; defaultCapacity?: number; onSaved: Fn<[day: string]>; onCancel?: () => void
 }) {
   const [day, setDay] = useState(manilaDay())
   const [starts, setStarts] = useState("13:00")

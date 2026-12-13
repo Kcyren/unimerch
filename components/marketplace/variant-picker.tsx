@@ -8,6 +8,7 @@ import { sharedVariantPhoto } from "@/lib/variant-photo-selection"
 import { availableOption, changeOption } from "@/lib/variant-choice"
 import { cn } from "@/lib/utils"
 import { firstFilled } from "@/lib/first-filled"
+import type { Fn, Nullable } from "@/lib/types"
 
 /**
  * What the buyer can choose for one product. With variants (scripts/28) each size has its own
@@ -72,7 +73,7 @@ export function usePurchaseOptions(productId: string, given?: PurchaseOptions) {
 }
 
 /** The buyer's current choice: a variant (by id) or a legacy size name. */
-export type Selection = { variant: Variant | null; legacySize: string | null }
+export type Selection = { variant: Nullable<Variant>; legacySize: string | null }
 
 function selectionStock({ sel, min, options, preOrder, base, hasVariants }: { sel: Selection; min: number; options: PurchaseOptions | null; preOrder: boolean; base: { price: number; priceMax?: number | null; image: string; badge: CartItem["badge"] }; hasVariants: boolean }) {
   const price = sel.variant ? sel.variant.price : min
@@ -130,10 +131,10 @@ export function VariantPicker({
 }: {
   options: PurchaseOptions
   selection: Selection
-  onSelect: (sel: Selection) => void
+  onSelect: Fn<[sel: Selection]>
   preOrder: boolean
   /** Called with the photo of a tapped option value (or null) so the page can show it before every option is chosen */
-  onPreview?: (url: string | null) => void
+  onPreview?: Fn<[url: string | null]>
 }) {
   const [partial, setPartial] = useState<Record<string, string>>({})
   const chip = (key: string, label: string, active: boolean, disabled: boolean, onClick: () => void) => (

@@ -6,9 +6,10 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { noop } from "@/lib/noop"
 import { maybe } from "@/lib/maybe"
+import type { Fn, Nullable } from "@/lib/types"
 
 /** Minimal typing for the browser's built-in QR reader (Chrome on Android, Samsung Internet, some others) */
-type Detector = { detect: (source: CanvasImageSource) => Promise<{ rawValue: string }[]> }
+type Detector = { detect: Fn<[source: CanvasImageSource], Promise<{ rawValue: string }[]>> }
 type DetectorCtor = { new (opts: { formats: string[] }): Detector; getSupportedFormats?: () => Promise<string[]> }
 type JsQR = typeof import("jsqr").default
 
@@ -19,7 +20,7 @@ type JsQR = typeof import("jsqr").default
  *   • the rear camera at 720p with continuous focus; a light button where the phone has a torch
  * "Type order no." works without a camera.
  */
-export function QrScanner({ onResult, onClose }: { onResult: (text: string) => void; onClose: () => void }) {
+export function QrScanner({ onResult, onClose }: { onResult: Fn<[text: string]>; onClose: () => void }) {
   const video = useRef<HTMLVideoElement>(null)
   const track = useRef<MediaStreamTrack | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -42,7 +43,7 @@ export function QrScanner({ onResult, onClose }: { onResult: (text: string) => v
     }
 
     // The reader: built-in when it can read QR codes, otherwise jsQR (loaded in parallel with the camera)
-    async function getReader(): Promise<{ native: Detector | null; jsQR: JsQR | null }> {
+    async function getReader(): Promise<{ native: Detector | null; jsQR: Nullable<JsQR> }> {
       const Native = (window as unknown as { BarcodeDetector?: DetectorCtor }).BarcodeDetector
       try {
         if (Native && (!Native.getSupportedFormats || (await Native.getSupportedFormats()).includes("qr_code"))) {

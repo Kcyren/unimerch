@@ -11,6 +11,8 @@ import { VariantGroupPhoto } from "@/components/seller/variant-group-photo"
 import { confirmAction } from "@/components/ui/confirm"
 import { randomId } from "@/lib/random-id"
 import { firstFilled } from "@/lib/first-filled"
+import type { Fn } from "@/lib/types"
+import { isWholeNumber } from "@/lib/matches"
 
 /** One size row while the seller is editing (numbers stay strings until saved). */
 export type VariantDraft = {
@@ -48,7 +50,7 @@ export function draftFieldIssues(row: VariantDraft, { lockStock = false, preOrde
   const rawStock = row.stock.trim()
   return {
     price: !Number.isFinite(price) || price < 0.01,
-    stock: !(!rawStock && (lockStock || preOrder)) && (!/^\d+$/.test(rawStock) || !Number.isSafeInteger(Number(rawStock))),
+    stock: !(!rawStock && (lockStock || preOrder)) && (!isWholeNumber(rawStock) || !Number.isSafeInteger(Number(rawStock))),
   }
 }
 
@@ -96,7 +98,7 @@ export async function draftsToInputs(supabase: SupabaseClient, storeId: string, 
 }
 
 /** Seller's table of sizes: each with its own price, stock, SKU and optional image. */
-export function VariantEditor({ rows, onChange, lockStock = false, confirmRemovals = true, savedPhotos = [] }: { rows: VariantDraft[]; onChange: (rows: VariantDraft[]) => void; lockStock?: boolean; confirmRemovals?: boolean; savedPhotos?: string[] }) {
+export function VariantEditor({ rows, onChange, lockStock = false, confirmRemovals = true, savedPhotos = [] }: { rows: VariantDraft[]; onChange: Fn<[rows: VariantDraft[]]>; lockStock?: boolean; confirmRemovals?: boolean; savedPhotos?: string[] }) {
   const [quick, setQuick] = useState("")
   const [selectedColor, setSelectedColor] = useState("")
   const fileRefs = useRef<Record<string, HTMLInputElement | null>>({})

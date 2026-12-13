@@ -23,6 +23,7 @@ import { lookUp } from "@/lib/look-up"
 import { maybe } from "@/lib/maybe"
 import type { AdminProfile } from "@/lib/admin"
 import type { SupabaseClient } from "@supabase/supabase-js"
+import type { Fn } from "@/lib/types"
 
 const FIELD_LABELS: Record<string, string> = {
   full_name: "Full name", role: "Role", affiliation: "Affiliation", student_employee_id: "I.D. number",
@@ -72,7 +73,7 @@ async function MissingProfile({ ctx, id }: { ctx: Awaited<ReturnType<typeof requ
   )
 }
 
-function BuyerAccountControls({ buyerAccess, who, pendingAccess, user }: { buyerAccess: { allowed: boolean; set_by: string | null; set_at: string } | null; who: (actorId: string | null) => string; pendingAccess: { id: string; want: boolean; reason: string | null; status: string; created_at: string } | null; user: AdminProfile }) {
+function BuyerAccountControls({ buyerAccess, who, pendingAccess, user }: { buyerAccess: { allowed: boolean; set_by: string | null; set_at: string } | null; who: Fn<[actorId: string | null], string>; pendingAccess: { id: string; want: boolean; reason: string | null; status: string; created_at: string } | null; user: AdminProfile }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
@@ -247,7 +248,7 @@ function MembershipList({ memberships }: { memberships: Membership[] }) {
 }
 
 /** Every profile change; null before scripts/9 adds the history */
-function ChangeHistory({ changes, who }: { changes: ProfileChange[] | null; who: (actorId: string | null) => string }) {
+function ChangeHistory({ changes, who }: { changes: ProfileChange[] | null; who: Fn<[actorId: string | null], string> }) {
   return (
     !changes ? (
       <p className="text-muted-foreground">Change history is not enabled yet — run <code>scripts/9_admin_modules.sql</code>.</p>
@@ -281,7 +282,7 @@ function RequestHistory({ requests }: { requests: { id: string; status: string; 
   )
 }
 
-function AdminActions({ logs, who }: { logs: { id: string; actor_id: string | null; action: string; reason: string | null; created_at: string }[]; who: (actorId: string | null) => string }) {
+function AdminActions({ logs, who }: { logs: { id: string; actor_id: string | null; action: string; reason: string | null; created_at: string }[]; who: Fn<[actorId: string | null], string> }) {
   return (
     logs.length === 0 ? <p className="text-muted-foreground">No admin actions yet.</p> : (
       <ul className="divide-y divide-border">

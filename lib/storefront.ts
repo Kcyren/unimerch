@@ -5,6 +5,7 @@ import { withPriceRange } from "@/lib/variants"
 import { ACCENTS, DEFAULT_THEME, type StorefrontTheme } from "@/lib/storefront-theme"
 import { validPosition } from "@/lib/image-position"
 import { firstFilled } from "@/lib/first-filled"
+import type { With } from "@/lib/types"
 
 export { ACCENTS, storefrontHref } from "@/lib/storefront-theme"
 export type { StorefrontAccent, StorefrontLayout, StorefrontTheme } from "@/lib/storefront-theme"
@@ -108,7 +109,7 @@ export async function getStorefront(supabase: Supabase, sellerId: string): Promi
 /** getStorefront shared for the whole request (a page and its metadata both need it). */
 export const getStorefrontOnce = cache(async (sellerId: string) => getStorefront(await createClient(), sellerId))
 
-export type StorefrontProduct = Product & { category: string }
+export type StorefrontProduct = With<Product, { category: string }>
 
 /** Only this seller's approved products; paginated + optional category filter so it scales. */
 export async function getStorefrontProducts(

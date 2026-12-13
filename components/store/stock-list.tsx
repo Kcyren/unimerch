@@ -4,6 +4,7 @@ import { AlertTriangle, ChevronDown, PackageX } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { PagedRows } from "@/components/ui/paged-rows"
 import { must } from "@/lib/must"
+import type { Fn } from "@/lib/types"
 
 export const LOW_STOCK = 5
 
@@ -48,7 +49,7 @@ function colorRows(rows: DesignGroup["rows"]) {
  * One row per variant: what it is (color, size / option), its exact price, how many are in stock,
  * and (stores) its own action at the end. The color's photo shows on its first row. BAO: view only.
  */
-function VariantTable({ rows, noStock, lowAt, action }: { rows: DesignGroup["rows"]; noStock: boolean; lowAt: number; action?: (s: StockSize) => ReactNode }) {
+function VariantTable({ rows, noStock, lowAt, action }: { rows: DesignGroup["rows"]; noStock: boolean; lowAt: number; action?: Fn<[s: StockSize], ReactNode> }) {
   const money = (n: number) => `₱${n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   const showColor = rows.some((r) => r.color)
   const showPrice = rows.some((r) => r.price != null)
@@ -160,9 +161,9 @@ export function StockList({ items, action, productAction, empty = "No products y
   /** The store's low-stock level (scripts/84) */
   lowAt?: number
   /** The action for a product without sizes (size = null), or for one size; none = view only */
-  action?: (item: StockItem, size: StockSize | null) => ReactNode
+  action?: Fn<[item: StockItem, size: StockSize | null], ReactNode>
   /** An action for the whole product, shown on its row even when it has sizes */
-  productAction?: (item: StockItem) => ReactNode
+  productAction?: Fn<[item: StockItem], ReactNode>
   empty?: ReactNode
 }) {
   if (items.length === 0) return <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">{empty}</p>

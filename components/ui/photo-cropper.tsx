@@ -5,6 +5,7 @@ import { Loader2, Minus, Move, Plus, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { must } from "@/lib/must"
 import { lookUp } from "@/lib/look-up"
+import type { Fn } from "@/lib/types"
 
 const OUT = 1200 // the saved photo is OUT × OUT pixels
 
@@ -17,7 +18,7 @@ export function PhotoCropper({ src, name = "photo", onCancel, onDone }: {
   src: string
   name?: string
   onCancel: () => void
-  onDone: (file: File) => void
+  onDone: Fn<[file: File]>
 }) {
   const frame = useRef<HTMLDivElement>(null)
   const [img, setImg] = useState<HTMLImageElement | null>(null)

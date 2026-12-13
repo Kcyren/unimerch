@@ -14,6 +14,7 @@ import { peso } from "@/lib/order-status"
 import { cn } from "@/lib/utils"
 import type { ModuleKey } from "@/lib/modules"
 import { must } from "@/lib/must"
+import type { Nullable } from "@/lib/types"
 
 export const dayLabel = (ymd: string) => new Date(`${ymd}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { timeZone: "Asia/Manila", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
@@ -38,7 +39,7 @@ function PickupDetails({ row, claimed }: { row: PickupRow; claimed: boolean }) {
   )
 }
 
-function BuyerDocuments({ claimed, toggleDocs, showDocs, loadingDocs, docs, files, row }: { claimed: boolean; toggleDocs: () => Promise<void>; showDocs: boolean; loadingDocs: boolean; docs: BuyerIdentity | null; files: { label: string; url: string; path: string | null }[]; row: PickupRow }) {
+function BuyerDocuments({ claimed, toggleDocs, showDocs, loadingDocs, docs, files, row }: { claimed: boolean; toggleDocs: () => Promise<void>; showDocs: boolean; loadingDocs: boolean; docs: Nullable<BuyerIdentity>; files: { label: string; url: string; path: string | null }[]; row: PickupRow }) {
   return (
     !claimed && (
       <div className="mt-3 border-t border-border pt-3">
@@ -80,7 +81,7 @@ export function PickupCard({ row, module, warning, onClose, onClaimed }: {
   onClose?: () => void
   onClaimed: () => void
 }) {
-  const [docs, setDocs] = useState<BuyerIdentity | null>(null)
+  const [docs, setDocs] = useState<Nullable<BuyerIdentity>>(null)
   const [showDocs, setShowDocs] = useState(false)
   const [loadingDocs, setLoadingDocs] = useState(false)
   const [busy, setBusy] = useState(false)

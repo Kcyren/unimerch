@@ -12,6 +12,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import type { PaymentMode } from "@/lib/product-pricing"
 import type { Variant } from "@/lib/variants"
 import type { StoreProduct } from "@/lib/table-rows"
+import type { Nullable } from "@/lib/types"
 
 const STORE_MODULES: ModuleKey[] = ["seller", "cashier", "supply_office"]
 
@@ -279,7 +280,7 @@ export async function checkProductChanges({ badge, formData, current, name, cate
   return { interest, preorderLimit, limitChanged, maxPerBuyer, maxChanged, variants, hasSizes }
 }
 
-export function readProductForm(current: StoreProduct | null, formData: FormData) {
+export function readProductForm(current: Nullable<StoreProduct>, formData: FormData) {
   if (!current) throw new Error("Product not found in your store.")
   if (current.status === "pending") throw new Error(PENDING_LOCKED)
 

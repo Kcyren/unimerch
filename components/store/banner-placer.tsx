@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils"
 
 import { clampPercent as clamp, parsePosition, toPosition } from "@/lib/image-position"
 import { lookUp } from "@/lib/look-up"
+import type { Fn } from "@/lib/types"
 
 export { parsePosition }
 
@@ -17,7 +18,7 @@ export { parsePosition }
 export function BannerPlacer({ src, position, onChange, aspectClass, label, title, subtitle, plain = false }: {
   src: string
   position: string
-  onChange: (position: string) => void
+  onChange: Fn<[position: string]>
   aspectClass: string
   label: string
   title: string

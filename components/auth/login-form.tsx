@@ -16,11 +16,12 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button"
 import { GoogleOneTap } from "@/components/auth/google-one-tap"
 import { Loader2, Eye, EyeOff, AlertCircle } from "lucide-react"
+import type { Nullable } from "@/lib/types"
 
 export function LoginForm({ defaultEmail = "", savedSessionExpired = false }: { defaultEmail?: string; savedSessionExpired?: boolean }) {
   const router = useRouter()
   const saved = useSavedAccounts()
-  const [askSave, setAskSave] = useState<SavedAccount | null>(null)
+  const [askSave, setAskSave] = useState<Nullable<SavedAccount>>(null)
   const [email, setEmail] = useState(defaultEmail)
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)

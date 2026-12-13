@@ -5,6 +5,7 @@ import { AlertCircle, CheckCircle2, Loader2, Send } from "lucide-react"
 import { submitSalesReport } from "@/app/store-actions"
 import type { ActionResult } from "@/lib/action-result"
 import type { ModuleKey } from "@/lib/modules"
+import type { Nullable } from "@/lib/types"
 
 export function SubmitReportForm({ module, from, to, summary }: {
   module: ModuleKey
@@ -13,7 +14,7 @@ export function SubmitReportForm({ module, from, to, summary }: {
   summary: string
 }) {
   const [state, action, pending] = useActionState(
-    async (_previous: ActionResult<void> | null, formData: FormData) => await submitSalesReport(formData),
+    async (_previous: Nullable<ActionResult<void>>, formData: FormData) => await submitSalesReport(formData),
     null,
   )
 

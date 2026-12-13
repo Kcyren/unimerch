@@ -28,6 +28,7 @@ import { noop } from "@/lib/noop"
 import { lookUp } from "@/lib/look-up"
 import { type Order } from "@/components/store/order-steps"
 import { OrderCard } from "@/components/store/order-card"
+import type { Nullable } from "@/lib/types"
 export { OrderCard } from "@/components/store/order-card"
 
 const DATE_FILTERS = [
@@ -115,7 +116,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
   const [held, setHeld] = useState<Record<string, number>>({})
   // Money refunded per order (scripts/81) and the refund window
   const [refunded, setRefunded] = useState<Record<string, number>>({})
-  const [refundFor, setRefundFor] = useState<{ orderId: string; prefill?: RefundPrefill | null } | null>(null)
+  const [refundFor, setRefundFor] = useState<{ orderId: string; prefill?: Nullable<RefundPrefill> } | null>(null)
   const [idChecked, setIdChecked] = useState<Set<string>>(new Set())
 
   async function load() {

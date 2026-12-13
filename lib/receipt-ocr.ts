@@ -6,8 +6,9 @@
  * the order. tesseract.js and its English data (about 3 MB) load the first time a receipt is read.
  */
 import { parseReceiptText, type ReceiptFields } from "@/lib/gcash-receipt"
+import type { Fn, With } from "@/lib/types"
 
-type Worker = { recognize: (image: Blob) => Promise<{ data: { text: string } }>; terminate: () => Promise<unknown> }
+type Worker = { recognize: Fn<[image: Blob], Promise<{ data: { text: string } }>>; terminate: () => Promise<unknown> }
 let workerPromise: Promise<Worker> | null = null
 
 async function getWorker(): Promise<Worker> {
@@ -36,7 +37,7 @@ async function prepare(file: Blob): Promise<Blob> {
   }
 }
 
-export async function scanReceipt(file: Blob): Promise<ReceiptFields & { text: string }> {
+export async function scanReceipt(file: Blob): Promise<With<ReceiptFields, { text: string }>> {
   const worker = await getWorker()
   const { data } = await worker.recognize(await prepare(file))
   return { ...parseReceiptText(data.text), text: data.text }

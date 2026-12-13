@@ -14,6 +14,7 @@ import { noop } from "@/lib/noop"
 import type { Dispatch } from "react"
 import type { SetStateAction } from "react"
 import type { StatementRow } from "@/lib/gcash-statement"
+import type { Nullable } from "@/lib/types"
 
 type Account = { id: string; number: string; account_name: string | null; position: number }
 type Paid = { kind: string; orderId: string; code: string; buyer: string; amount: number; plan: string }
@@ -24,7 +25,7 @@ type Result = { paidCount: number; halfCount?: number; balanceCount?: number; ch
 
 const CHUNK = 5000
 
-function ImportForm({ accountId, setAccountId, setStatement, accounts, file, setFile, setError, account, password, setPassword, reading, read }: { accountId: string; setAccountId: Dispatch<SetStateAction<string>>; setStatement: Dispatch<SetStateAction<Statement | null>>; accounts: Account[]; file: File | null; setFile: Dispatch<SetStateAction<File | null>>; setError: Dispatch<SetStateAction<string | null>>; account: Account | null; password: string; setPassword: Dispatch<SetStateAction<string>>; reading: boolean; read: () => Promise<void> }) {
+function ImportForm({ accountId, setAccountId, setStatement, accounts, file, setFile, setError, account, password, setPassword, reading, read }: { accountId: string; setAccountId: Dispatch<SetStateAction<string>>; setStatement: Dispatch<SetStateAction<Nullable<Statement>>>; accounts: Account[]; file: File | null; setFile: Dispatch<SetStateAction<File | null>>; setError: Dispatch<SetStateAction<string | null>>; account: Account | null; password: string; setPassword: Dispatch<SetStateAction<string>>; reading: boolean; read: () => Promise<void> }) {
   return (
     <div className="space-y-3">
       <label className="block font-medium">GCash account
@@ -73,7 +74,7 @@ function ImportForm({ accountId, setAccountId, setStatement, accounts, file, set
   )
 }
 
-function ReadyToCheck({ statement, result, credits, creditTotal, ignored, importing, runImport }: { statement: Statement | null; result: Result | null; credits: StatementRow[]; creditTotal: number; ignored: number; importing: boolean; runImport: () => Promise<void> }) {
+function ReadyToCheck({ statement, result, credits, creditTotal, ignored, importing, runImport }: { statement: Nullable<Statement>; result: Result | null; credits: StatementRow[]; creditTotal: number; ignored: number; importing: boolean; runImport: () => Promise<void> }) {
   return (
     statement && !result && (
       <div className="rounded-xl border border-emerald-300 bg-emerald-50/60 p-3 dark:border-emerald-500/40 dark:bg-emerald-500/10">
@@ -95,7 +96,7 @@ function ReadyToCheck({ statement, result, credits, creditTotal, ignored, import
   )
 }
 
-function summarizeImport({ accounts, accountId, statement, result, orderInfo }: { accounts: Account[] | null; accountId: string; statement: Statement | null; result: Result | null; orderInfo: Map<string, OrderInfo> }) {
+function summarizeImport({ accounts, accountId, statement, result, orderInfo }: { accounts: Account[] | null; accountId: string; statement: Nullable<Statement>; result: Result | null; orderInfo: Map<string, OrderInfo> }) {
   const account = accounts?.find((a) => a.id === accountId) ?? null
   // Only money buyers sent to this GCash number; everything else in the file is ignored
   const credits = statement && account ? buyerPayments(statement, account.number) : []
@@ -136,7 +137,7 @@ function ImportSummary({ result, notes, afterFile, until }: { result: Result; no
   )
 }
 
-function ImportCoverage({ result, credits, statement, account, accounts }: { result: Result; credits: StatementRow[]; statement: Statement | null; account: Account | null; accounts: Account[] | null }) {
+function ImportCoverage({ result, credits, statement, account, accounts }: { result: Result; credits: StatementRow[]; statement: Nullable<Statement>; account: Account | null; accounts: Account[] | null }) {
   const fromFile = result.paidCount + result.unclaimedCount + result.check.filter((c) => c.ref && credits.some((r) => r.ref === c.ref)).length
   const already = Math.max(0, credits.length - fromFile)
   return (
@@ -148,7 +149,7 @@ function ImportCoverage({ result, credits, statement, account, accounts }: { res
   )
 }
 
-function ImportResults({ result, notes, afterFile, statement, credits, account, accounts, tab, setTab, reset }: { result: Result | null; notes: { forItem: Map<string, Note[]>; forUnclaimed: Map<string, string> }; afterFile: number | null; statement: Statement | null; credits: StatementRow[]; account: Account | null; accounts: Account[] | null; tab: "paid" | "check" | "unclaimed"; setTab: Dispatch<SetStateAction<"paid" | "check" | "unclaimed">>; reset: () => void }) {
+function ImportResults({ result, notes, afterFile, statement, credits, account, accounts, tab, setTab, reset }: { result: Result | null; notes: { forItem: Map<string, Note[]>; forUnclaimed: Map<string, string> }; afterFile: number | null; statement: Nullable<Statement>; credits: StatementRow[]; account: Account | null; accounts: Account[] | null; tab: "paid" | "check" | "unclaimed"; setTab: Dispatch<SetStateAction<"paid" | "check" | "unclaimed">>; reset: () => void }) {
   return (
     result && (
       <div className="space-y-3">
@@ -242,7 +243,7 @@ export function GcashImport({ storeId, onDone }: { storeId: string; onDone: () =
   const [file, setFile] = useState<File | null>(null)
   const [password, setPassword] = useState("")
   const [reading, setReading] = useState(false)
-  const [statement, setStatement] = useState<Statement | null>(null)
+  const [statement, setStatement] = useState<Nullable<Statement>>(null)
   const [error, setError] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
   const [result, setResult] = useState<Result | null>(null)

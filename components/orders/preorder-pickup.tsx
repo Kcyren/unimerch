@@ -13,6 +13,7 @@ import { SessionPicker } from "@/components/orders/session-picker"
 import { noop } from "@/lib/noop"
 import type { Dispatch } from "react"
 import type { SetStateAction } from "react"
+import type { Fn } from "@/lib/types"
 
 /** Today / a deadline's day as YYYY-MM-DD in Philippine time */
 const manilaDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })
@@ -33,7 +34,7 @@ function pickupWindow(order: { id: string; status: string; total: number; amount
   return { paid, balance, today, isBusy, windowFull, lastDay, missed }
 }
 
-function DayPicker({ preorder, windowFull, lastDay, busyLabel, fullDays, pending, choose, today, date, setDate }: { preorder: boolean; windowFull: boolean; lastDay: string | null; busyLabel: string; fullDays: string[]; pending: boolean; choose: (day: string) => void; today: string; date: string; setDate: Dispatch<SetStateAction<string>> }) {
+function DayPicker({ preorder, windowFull, lastDay, busyLabel, fullDays, pending, choose, today, date, setDate }: { preorder: boolean; windowFull: boolean; lastDay: string | null; busyLabel: string; fullDays: string[]; pending: boolean; choose: Fn<[day: string]>; today: string; date: string; setDate: Dispatch<SetStateAction<string>> }) {
   return (
     <>
       <p className="flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-300"><CalendarDays className="size-4" />Your {preorder ? "pre-order" : "order"} is ready. Choose your pick-up day</p>
@@ -54,7 +55,7 @@ function DayPicker({ preorder, windowFull, lastDay, busyLabel, fullDays, pending
   )
 }
 
-function SessionChooser({ changing, preorder, error, open, book, pending, setChanging }: { changing: boolean; preorder: boolean; error: string | null; open: PickupSession[]; book: (sessionId: string) => void; pending: boolean; setChanging: Dispatch<SetStateAction<boolean>> }) {
+function SessionChooser({ changing, preorder, error, open, book, pending, setChanging }: { changing: boolean; preorder: boolean; error: string | null; open: PickupSession[]; book: Fn<[sessionId: string]>; pending: boolean; setChanging: Dispatch<SetStateAction<boolean>> }) {
   return (
     <>
       <p className="flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-300"><CalendarDays className="size-4" />{changing ? "Choose another pick-up session" : `Your ${preorder ? "pre-order" : "order"} is ready. Choose a pick-up session`}</p>

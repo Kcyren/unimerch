@@ -3,6 +3,7 @@ import type { Product } from "@/components/marketplace/product-card"
 import { withPriceRange } from "@/lib/variants"
 import { effectiveCampus } from "@/lib/campus-catalog"
 import type { SupabaseClient } from "@supabase/supabase-js"
+import type { With } from "@/lib/types"
 
 type Supabase = Awaited<ReturnType<typeof createClient>>
 
@@ -176,7 +177,7 @@ export async function findProducts(supabase: Supabase, f: ProductFilters): Promi
  * Hot Deals: products in a store sale running now, biggest discount first, then the sale ending
  * soonest. Each comes with its sale's percent off and end time. Empty before scripts/53.
  */
-export async function findDeals(supabase: Supabase, limit = 60): Promise<(Product & { percentOff: number; saleEndsAt: string })[]> {
+export async function findDeals(supabase: Supabase, limit = 60): Promise<With<Product, { percentOff: number; saleEndsAt: string }>[]> {
   const { loadAllRunningSales } = await import("@/lib/sales-data")
   const { isRunning } = await import("@/lib/sales")
   const sales = (await loadAllRunningSales(supabase)).filter((s) => isRunning(s) && !(s.max_units != null && (s.used_total ?? 0) >= s.max_units))

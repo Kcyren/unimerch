@@ -1,6 +1,7 @@
 import type { VariantDraft } from "@/components/seller/variant-editor"
 import { lookUp } from "@/lib/look-up"
 import { maybe } from "@/lib/maybe"
+import type { Fn } from "@/lib/types"
 
 export interface OptionValue { id: string; value: string }
 export interface ProductOption { id: string; name: string; values: OptionValue[] }
@@ -100,7 +101,7 @@ export function inheritGroupPhotos(next: ProductVariant[], existing: ProductVari
 }
 
 /** Regenerates the variant rows; rows whose combination still exists keep their price, stock, SKU and image. */
-export function syncVariants(options: ProductOption[], availability: Availability, existing: ProductVariant[], make: (label: string, combo: OptionCombo) => ProductVariant): ProductVariant[] {
+export function syncVariants(options: ProductOption[], availability: Availability, existing: ProductVariant[], make: Fn<[label: string, combo: OptionCombo], ProductVariant>): ProductVariant[] {
   const byCombo = new Map(existing.flatMap((r) => (r.options && Object.keys(r.options).length ? [[comboKey(r.options), r] as const] : [])))
   const byLabel = new Map(existing.map((r) => [r.size.trim().toLowerCase(), r]))
   const combos = cartesian(options, availability)

@@ -11,6 +11,7 @@ import {
 } from "@/lib/profile-rules"
 import { maybe } from "@/lib/maybe"
 import { firstFilled } from "@/lib/first-filled"
+import { matches } from "@/lib/matches"
 
 export type SaveProfileResult =
   | { ok: true; reverification: boolean }
@@ -48,7 +49,7 @@ function profileProblem(next: ProfileInput, affiliation: string): string | null 
     const placeError = next.campus ? validateIdentity(affiliation, next.campus, next.department, next.course) : "Select your campus."
     if (placeError) return placeError
   }
-  if (next.student_employee_id && !/^[0-9][0-9-]{3,19}$/.test(next.student_employee_id)) return "Your I.D. number may only contain digits and hyphens."
+  if (next.student_employee_id && !matches(next.student_employee_id, /^[0-9][0-9-]{3,19}$/)) return "Your I.D. number may only contain digits and hyphens."
   return next.birthday && Number.isNaN(Date.parse(next.birthday)) ? "Enter a valid birthday." : null
 }
 

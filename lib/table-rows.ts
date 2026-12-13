@@ -1,4 +1,5 @@
 import type { SizeGuide } from "@/lib/size-guide"
+import type { Nullable } from "@/lib/types"
 
 // What a row of these tables looks like, for code that reads a whole row (select *).
 // A `?` column came with a later script, so an older database may not have it.
@@ -31,7 +32,7 @@ export type StoreProduct = {
   preorder_limit?: number | null
   max_per_buyer?: number | null
   payment_modes?: string[] | null
-  size_guide?: SizeGuide | null
+  size_guide?: Nullable<SizeGuide>
   pulled_reason?: string | null
   is_royalty_product?: boolean | null
   royalty_percentage?: number | null

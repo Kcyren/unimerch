@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useSyncExternalStore, type ComponentProps } f
 import { createPortal } from "react-dom"
 import { AlertTriangle, HelpCircle } from "lucide-react"
 import { cn } from "@/lib/utils"
+import type { Fn, With } from "@/lib/types"
 
 /**
  * Centred "Are you sure?" pop-up for actions that are hard to undo (deleting, cancelling an order,
@@ -28,7 +29,7 @@ export type ConfirmOptions = {
   tone?: "danger" | "default"
 }
 
-type Pending = ConfirmOptions & { id: number; resolve: (ok: boolean) => void }
+type Pending = ConfirmOptions & { id: number; resolve: Fn<[ok: boolean]> }
 
 let current: Pending | null = null
 let nextId = 1
@@ -128,12 +129,12 @@ export function ConfirmHost() {
  * A submit button that asks first. Works inside any <form>, including server-component forms with a
  * server action: the form is submitted (with this button's name/value) only after "yes".
  */
-export function ConfirmSubmit({ message, confirm, onClick, ...props }: ComponentProps<"button"> & {
+export function ConfirmSubmit({ message, confirm, onClick, ...props }: With<ComponentProps<"button">, {
   /** Simple prompt text */
   message?: string
   /** Or full options */
   confirm?: ConfirmOptions
-}) {
+}>) {
   const approved = useRef(false)
   return (
     <button type="submit" {...props} onClick={(e) => {

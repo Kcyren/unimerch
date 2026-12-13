@@ -1,5 +1,6 @@
 import type { Affiliation, Campus, UserRole, VerificationStatus } from "@/lib/roles"
 import { firstFilled } from "@/lib/first-filled"
+import type { Nullable } from "@/lib/types"
 
 export type Profile = {
   full_name: string | null
@@ -7,7 +8,7 @@ export type Profile = {
   affiliation: Affiliation
   verification_status: VerificationStatus
   is_identity_verified: boolean
-  campus?: Campus | null
+  campus?: Nullable<Campus>
 }
 
 const AFFILIATION_VALUES: Affiliation[] = ["student", "faculty", "staff", "alumni", "external"]

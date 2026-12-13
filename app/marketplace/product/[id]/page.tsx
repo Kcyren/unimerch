@@ -26,6 +26,7 @@ import type { User } from "@supabase/supabase-js"
 import type { Variant } from "@/lib/variants"
 import type { Storefront } from "@/lib/storefront"
 import type { SupabaseClient } from "@supabase/supabase-js"
+import type { Nullable } from "@/lib/types"
 
 const BADGE_STYLES: Record<string, string> = {
   "Available":      "bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30",
@@ -40,7 +41,7 @@ type ProductView = {
   image_url: string | null; images: string[] | null; badge: string; stock: number; seller_id: string; variations: string[] | null; sell_until: string | null
 }
 
-function ProductHeading({ product, perBuyer, slotsLeft, rating, sellerHref, sellerName, user, soldOut, variants }: { product: ProductView; perBuyer: { max: number; left: number | null } | null; slotsLeft: number | null; rating: { rating_avg: number; rating_count: number } | null; sellerHref: string; sellerName: string; user: User | null; soldOut: boolean; variants: Variant[] }) {
+function ProductHeading({ product, perBuyer, slotsLeft, rating, sellerHref, sellerName, user, soldOut, variants }: { product: ProductView; perBuyer: { max: number; left: number | null } | null; slotsLeft: number | null; rating: { rating_avg: number; rating_count: number } | null; sellerHref: string; sellerName: string; user: Nullable<User>; soldOut: boolean; variants: Variant[] }) {
   return (
     <div>
       <span className={cn("inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", lookUp(BADGE_STYLES, product.badge) ?? BADGE_STYLES.Available)}>
@@ -83,7 +84,7 @@ function ProductHeading({ product, perBuyer, slotsLeft, rating, sellerHref, sell
   )
 }
 
-function loadProductOptions(storefront: Storefront | null, product: ProductView, variantMap: Map<string, Variant[]> | null) {
+function loadProductOptions(storefront: Nullable<Storefront>, product: ProductView, variantMap: Map<string, Variant[]> | null) {
   const sellerName = storefront?.name ?? "Campus Seller"
   const sellerHref = storefrontHref(product.seller_id)
   // Buyers pay the listed price; the logo royalty is deducted from the seller's earnings and goes to BAO.
@@ -96,7 +97,7 @@ function loadProductOptions(storefront: Storefront | null, product: ProductView,
   return { sellerName, sellerHref, displayPrice, variations, variants, soldOut }
 }
 
-async function loadInterest(product: ProductView, user: User | null, supabase: SupabaseClient) {
+async function loadInterest(product: ProductView, user: Nullable<User>, supabase: SupabaseClient) {
   const interestResult = product.badge === "Interest Check" && user
     ? await supabase.from("product_interests").select("product_id").eq("product_id", product.id).eq("user_id", user.id).maybeSingle()
     : null
@@ -106,7 +107,7 @@ async function loadInterest(product: ProductView, user: User | null, supabase: S
   return { interestResult, interestCount, estimate }
 }
 
-async function loadBuyerLimit({ product, supabase, user, perBuyer }: { product: ProductView; supabase: SupabaseClient; user: User | null; perBuyer: { max: number; left: number | null } | null }) {
+async function loadBuyerLimit({ product, supabase, user, perBuyer }: { product: ProductView; supabase: SupabaseClient; user: Nullable<User>; perBuyer: { max: number; left: number | null } | null }) {
   if (product.badge !== "Interest Check") {
     const { data: lim, error: limError } = await supabase.from("products").select("max_per_buyer").eq("id", product.id).maybeSingle()
     if (!limError && lim?.max_per_buyer) {

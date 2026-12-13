@@ -6,6 +6,7 @@ import {
   parseAllowed, programsFor,
 } from "@/lib/campus-catalog"
 import { cn } from "@/lib/utils"
+import type { Fn } from "@/lib/types"
 
 const chip = (on: boolean) =>
   cn("rounded-lg border px-2.5 py-1.5 text-xs transition-colors", on ? "border-primary bg-primary/10 font-medium text-primary" : "border-border text-muted-foreground hover:bg-muted")
@@ -17,9 +18,9 @@ const chip = (on: boolean) =>
  */
 export function RestrictionPicker({ restricted, onRestrictedChange, tokens, onChange }: {
   restricted: boolean
-  onRestrictedChange: (v: boolean) => void
+  onRestrictedChange: Fn<[v: boolean]>
   tokens: string[]
-  onChange: (tokens: string[]) => void
+  onChange: Fn<[tokens: string[]]>
 }) {
   // Working selection (broader picks stay visible while the seller narrows them down)
   const has = (t: string) => tokens.includes(t)

@@ -18,6 +18,7 @@ import { saleAudience } from "@/lib/sales-data"
 import { priceRangeLabel } from "@/lib/variants"
 import type { ProductSaleView } from "@/lib/sales-context"
 import type { ReactNode } from "react"
+import type { Nullable } from "@/lib/types"
 
 function SaleNotice({ sale, saleEnds }: { sale: ProductSaleView; saleEnds: string | null }) {
   return (
@@ -49,7 +50,7 @@ function StockLine({ d }: { d: { hasVariants: boolean; needsChoice: boolean; pre
   )
 }
 
-function saleTexts({ sel, options, product, sale }: { sel: Selection; options: PurchaseOptions; product: SheetProduct; sale: ProductSaleView | null }) {
+function saleTexts({ sel, options, product, sale }: { sel: Selection; options: PurchaseOptions; product: SheetProduct; sale: Nullable<ProductSaleView> }) {
   const listPrices = sel.variant ? [sel.variant.price] : options.variants.length ? options.variants.map((v) => v.price) : [product.price, Number(product.priceMax ?? product.price)]
   const saleLabel = sale ? priceRangeLabel(Math.min(...listPrices.map((p) => salePrice(p, sale.sale.percent_off))), undefined, Math.max(...listPrices.map((p) => salePrice(p, sale.sale.percent_off)))) : null
   const saleEnds = sale ? new Date(sale.sale.ends_at).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null
@@ -77,7 +78,7 @@ function SharedPhotoNote({ picked, options, sel }: { picked: string | null; opti
   )
 }
 
-function PriceBlock({ sale, interest, saleLabel, d, product, saleEnds }: { sale: ProductSaleView | null; interest: ReactNode; saleLabel: string | null; d: { hasVariants: boolean; needsChoice: boolean; preOrder: boolean; soldOut: boolean; maxQty: number; price: number; priceVaries: boolean; priceLabel: string; stockLabel: string; sku: string | null; image: string }; product: SheetProduct; saleEnds: string | null }) {
+function PriceBlock({ sale, interest, saleLabel, d, product, saleEnds }: { sale: Nullable<ProductSaleView>; interest: ReactNode; saleLabel: string | null; d: { hasVariants: boolean; needsChoice: boolean; preOrder: boolean; soldOut: boolean; maxQty: number; price: number; priceVaries: boolean; priceLabel: string; stockLabel: string; sku: string | null; image: string }; product: SheetProduct; saleEnds: string | null }) {
   return (
     <div>
       <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">

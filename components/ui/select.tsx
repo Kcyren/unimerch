@@ -5,6 +5,7 @@ import { Select as SelectPrimitive } from "@base-ui/react/select"
 
 import { cn } from "@/lib/utils"
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
+import type { With } from "@/lib/types"
 
 const Select = SelectPrimitive.Root
 
@@ -33,9 +34,9 @@ function SelectTrigger({
   size = "default",
   children,
   ...props
-}: SelectPrimitive.Trigger.Props & {
+}: With<SelectPrimitive.Trigger.Props, {
   size?: "sm" | "default"
-}) {
+}>) {
   return (
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
@@ -65,11 +66,10 @@ function SelectContent({
   alignOffset = 0,
   alignItemWithTrigger = true,
   ...props
-}: SelectPrimitive.Popup.Props &
-  Pick<
+}: With<SelectPrimitive.Popup.Props, Pick<
     SelectPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset" | "alignItemWithTrigger"
-  >) {
+  >>) {
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Positioner

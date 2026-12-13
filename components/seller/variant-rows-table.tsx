@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 import { groupKey } from "@/lib/variant-editing"
 import { activeOptions, photoGroupKey, type OptionValue, type ProductOption } from "@/lib/variant-options"
+import type { Fn } from "@/lib/types"
 
 // Every combination as a table row, or the rows of one design / photo group at a time
 
@@ -224,7 +225,7 @@ export function RowPages({ ed }: { ed: VariantOptionsState }) {
 }
 
 /** One number applied to every row at once (e.g. 20 sizes with the same stock), instead of typing it 20 times */
-export function SameForAll({ label, onApply }: { label: string; onApply: (value: string) => void }) {
+export function SameForAll({ label, onApply }: { label: string; onApply: Fn<[value: string]> }) {
   const [value, setValue] = useState("")
   const ok = /^[0-9]+$/.test(value)
   return (

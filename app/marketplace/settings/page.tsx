@@ -19,6 +19,7 @@ import { lookUp } from "@/lib/look-up"
 import { maybe } from "@/lib/maybe"
 import type { CurrentUser } from "@/lib/auth"
 import type { PostgrestError } from "@supabase/supabase-js"
+import type { Nullable } from "@/lib/types"
 
 function Section({ id, title, icon: Icon, children }: { id: string; title: string; icon: React.ElementType; children: React.ReactNode }) {
   return (
@@ -68,7 +69,7 @@ function accountLabels(profile: { affiliation: string | null; is_identity_verifi
   return { affiliation, signInMethod }
 }
 
-function SavedIdSection({ verified, savedIdError, user, savedId }: { verified: boolean; savedIdError: PostgrestError | null; user: CurrentUser; savedId: { saved_id_path: string | null } | null }) {
+function SavedIdSection({ verified, savedIdError, user, savedId }: { verified: boolean; savedIdError: Nullable<PostgrestError>; user: CurrentUser; savedId: { saved_id_path: string | null } | null }) {
   return (
     !verified && !savedIdError && (
       <Section id="my-id" title="My I.D. for pre-orders" icon={IdCard}>

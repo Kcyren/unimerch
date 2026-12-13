@@ -9,6 +9,7 @@ import { safeNext } from "@/lib/legal"
 import { SaveLoginPrompt } from "@/components/auth/save-login-prompt"
 import { Loader2 } from "lucide-react"
 import { maybe } from "@/lib/maybe"
+import type { Nullable } from "@/lib/types"
 
 /**
  * After a Google sign-in: ask "Save your login info?" like a password sign-in does, unless this
@@ -17,7 +18,7 @@ import { maybe } from "@/lib/maybe"
 function SaveLogin() {
   const router = useRouter()
   const next = safeNext(useSearchParams().get("next"))
-  const [account, setAccount] = useState<SavedAccount | null>(null)
+  const [account, setAccount] = useState<Nullable<SavedAccount>>(null)
 
   useEffect(() => {
     let off = false

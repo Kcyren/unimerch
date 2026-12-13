@@ -18,6 +18,7 @@ import { lookUp } from "@/lib/look-up"
 import { firstFilled } from "@/lib/first-filled"
 import { variantFields, STATUS_COLORS, STATUS_LABELS, PAYMENT_LABELS, peso, balanceOf, preorderPaid, pickupMissed, shortDay, orderDate, nextStep, type OrderLine, type Order } from "@/components/store/order-steps"
 import { CounterPayment, RecordPayment } from "@/components/store/order-payments"
+import type { Fn, Optional } from "@/lib/types"
 
 /** Small product photo; a box icon when the item has none */
 function ItemThumb({ item, className }: { item: OrderLine; className?: string }) {
@@ -141,7 +142,7 @@ function OrderTotal({ o, partlyPaid, balance, open }: { o: Order; partlyPaid: bo
 
 /** What the page knows about an order besides the order itself */
 type OrderState = {
-  buyer: OrderBuyer | undefined; buyersState: "loading" | "ready" | "failed"
+  buyer: Optional<OrderBuyer>; buyersState: "loading" | "ready" | "failed"
   /** Place in the pre-order queue, when the order is in it */
   queuePlace: number | undefined
   /** Pieces held by a "part arrived" offer, and money already given back */
@@ -149,15 +150,15 @@ type OrderState = {
   restricted: boolean; idChecked: boolean
   /** What to restock before a ready pre-order can be handed over */
   shortage: string | undefined
-  balancePayment: PendingBalancePayment | undefined
+  balancePayment: Optional<PendingBalancePayment>
   typedReference: string | undefined
   history: boolean; busy: boolean; open: boolean; chatOpen: boolean; receiptOpen: boolean; refundable: boolean
 }
 
 type OrderActions = {
   toggle: () => void; toggleChat: () => void; toggleReceipt: () => void
-  reload: () => void; markIdChecked: () => void; typeReference: (value: string) => void
-  setStatus: (status: string, reference?: string, amountPaid?: number) => void
+  reload: () => void; markIdChecked: () => void; typeReference: Fn<[value: string]>
+  setStatus: Fn<[status: string, reference?: string, amountPaid?: number]>
   refund: () => void; newPickupDay: () => void
 }
 

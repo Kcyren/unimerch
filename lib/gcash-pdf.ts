@@ -9,13 +9,17 @@
 import { parseStatementItems, type PdfTextItem, type Statement } from "@/lib/gcash-statement"
 
 export class GcashPdfError extends Error {
-  constructor(message: string, public kind: "password" | "wrong_password" | "unreadable") { super(message) }
+  readonly kind: "password" | "wrong_password" | "unreadable"
+  constructor(message: string, kind: GcashPdfError["kind"]) {
+    super(message)
+    this.kind = kind
+  }
 }
 
 export async function readGcashPdf(file: File, password: string): Promise<Statement> {
   // Only a real PDF: checked by its name/type and by its first bytes ("%PDF"), so a renamed photo or document is refused
   const data = new Uint8Array(await file.arrayBuffer())
-  const looksPdf = (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) && data.length > 4
+  const looksPdf = (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) && data.length > 4
     && data[0] === 0x25 && data[1] === 0x50 && data[2] === 0x44 && data[3] === 0x46
   if (!looksPdf) throw new GcashPdfError("This isn’t a PDF. Upload the GCash Transaction History PDF from your e-mail (not a screenshot or photo).", "unreadable")
   if (data.length > 20 * 1024 * 1024) throw new GcashPdfError("This file is too big for a GCash history. Choose a shorter date range in GCash.", "unreadable")

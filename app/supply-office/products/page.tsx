@@ -28,6 +28,7 @@ import type { ForwardRefExoticComponent } from "react"
 import type { LucideProps } from "lucide-react"
 import type { RefAttributes } from "react"
 import type { StoreProduct } from "@/lib/table-rows"
+import type { Nullable, With } from "@/lib/types"
 
 const PAGE_SIZE = 10
 const STATUS_STYLES = {
@@ -46,11 +47,11 @@ function SizeGuideOrNote({ product }: { product: StoreProduct }) {
   )
 }
 
-function StatusLabel({ product, s }: { product: StoreProduct; s: { label: string; icon: ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>>; color: string; } }) {
+function StatusLabel({ product, s }: { product: StoreProduct; s: { label: string; icon: ForwardRefExoticComponent<With<Omit<LucideProps, "ref">, RefAttributes<SVGSVGElement>>>; color: string; } }) {
   return <span className="truncate">{product.status === "approved" && product.sell_until && new Date(product.sell_until) <= new Date() ? "Sale ended" : s.label}</span>
 }
 
-async function loadProductDetails({ products, supabase, sellerId, liteError, productsError, type, term, tab, ctx, all, ofType, pages, page }: { products: StoreProduct[] | null; supabase: SupabaseClient; sellerId: string; liteError: PostgrestError | null; productsError: PostgrestError | null; type: ProductType; term: string; tab: ProductTab; ctx: DashboardCtx; all: { id: string; status: string; badge: string | null; sell_until: string | null }[]; ofType: { id: string; status: string; badge: string | null; sell_until: string | null }[]; pages: number; page: number }) {
+async function loadProductDetails({ products, supabase, sellerId, liteError, productsError, type, term, tab, ctx, all, ofType, pages, page }: { products: StoreProduct[] | null; supabase: SupabaseClient; sellerId: string; liteError: Nullable<PostgrestError>; productsError: Nullable<PostgrestError>; type: ProductType; term: string; tab: ProductTab; ctx: DashboardCtx; all: { id: string; status: string; badge: string | null; sell_until: string | null }[]; ofType: { id: string; status: string; badge: string | null; sell_until: string | null }[]; pages: number; page: number }) {
   const items = products ?? []
   const draftVariants = await loadVariants(supabase, items.filter((product) => product.status === "draft").map((product) => product.id))
   const { demand, error: demandError } = await loadProductDemand(supabase, sellerId, items.map((p) => p.id))

@@ -3,6 +3,8 @@
 import { createClient as createServiceClient } from "@supabase/supabase-js"
 import { attempt } from "@/lib/action-result"
 import { assertDashboard } from "@/lib/dashboards"
+import type { Fn } from "@/lib/types"
+import { isDay } from "@/lib/matches"
 
 const MAX = 20000
 
@@ -15,7 +17,7 @@ export type BackupData = Record<string, Record<string, unknown>[]>
  */
 async function getBackupImpl(from: string, to: string): Promise<BackupData> {
   await assertDashboard("bao", "reports")
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) throw new Error("Choose a valid date range.")
+  if (!isDay(from) || !isDay(to) || from > to) throw new Error("Choose a valid date range.")
   const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !key) throw new Error("Missing service role configuration.")
@@ -36,7 +38,7 @@ async function getBackupImpl(from: string, to: string): Promise<BackupData> {
       .gte("created_at", start).lte("created_at", end).order("created_at").limit(MAX)),
   ])
   const orderIds = orders.map((o) => o.id)
-  const inChunks = async <T,>(ids: string[], make: (chunk: string[]) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>) => {
+  const inChunks = async <T,>(ids: string[], make: Fn<[chunk: string[]], PromiseLike<{ data: T[] | null; error: { message: string } | null }>>) => {
     const out: T[] = []
     for (let i = 0; i < ids.length; i += 300) out.push(...(await rows<T>(make(ids.slice(i, i + 300)))))
     return out

@@ -11,6 +11,7 @@ import { normalizeNumber } from "@/lib/gcash-statement"
 import { AlertCircle, Check, Info, Loader2, Plus, QrCode, Trash2, Upload } from "lucide-react"
 import { must } from "@/lib/must"
 import { firstFilled } from "@/lib/first-filled"
+import type { Fn } from "@/lib/types"
 
 type Account = {
   id?: string
@@ -36,7 +37,7 @@ export function gcashMask(name: string): string {
  * its monthly limit, checkout moves to the next one and the store is told.
  * `onAvailable(false)` means scripts/96 hasn't been run: the old single GCash field is shown instead.
  */
-export function GcashAccounts({ storeId, onAvailable }: { storeId: string; onAvailable: (ok: boolean) => void }) {
+export function GcashAccounts({ storeId, onAvailable }: { storeId: string; onAvailable: Fn<[ok: boolean]> }) {
   const [rows, setRows] = useState<Account[] | null>(null)
   const [busy, setBusy] = useState<number | null>(null)
   const [msg, setMsg] = useState<{ i: number; ok: boolean; text: string } | null>(null)
@@ -128,7 +129,7 @@ export function GcashAccounts({ storeId, onAvailable }: { storeId: string; onAva
 
 function AccountCard({ a, storeId, busy, msg, onChange, onSave, onRemove }: {
   a: Account; storeId: string; busy: boolean; msg: { ok: boolean; text: string } | null
-  onChange: (p: Partial<Account>) => void; onSave: () => void; onRemove: () => void
+  onChange: Fn<[p: Partial<Account>]>; onSave: () => void; onRemove: () => void
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)

@@ -19,9 +19,10 @@ import { saleAudience, saleUnitsUsed } from "@/lib/sales-data"
 import { confirmAction } from "@/components/ui/confirm"
 import { noop } from "@/lib/noop"
 import type { SupabaseClient } from "@supabase/supabase-js"
+import type { Fn, With } from "@/lib/types"
 
 type Product = { id: string; name: string; image_url: string | null; price: number; price_max: number | null; badge: string }
-type Sale = StoreSale & { product_ids: string[]; used?: number }
+type Sale = With<StoreSale, { product_ids: string[]; used?: number }>
 /** What a sale did (scripts/58): orders, pieces, money taken and discount given (cancelled orders excluded) */
 type SaleResult = { orders: number; pieces: number; revenue: number; discount: number }
 type Draft = {
@@ -118,7 +119,7 @@ export function StoreSales({ ctx }: { ctx: DashboardCtx }) {
     setNow(Date.now())
     setLoading(false)
     if (err) { setUnavailable(true); return }
-    const rows = (data as unknown as (StoreSale & { store_sale_products: { product_id: string }[] | null })[])
+    const rows = (data as unknown as With<StoreSale, { store_sale_products: { product_id: string }[] | null }>[])
       .map(({ store_sale_products, ...s }) => ({ ...s, product_ids: (store_sale_products ?? []).map((p) => p.product_id) }))
     // Pieces sold at the sale price, for sales that are live or over
     const withUsed = await Promise.all(rows.map(async (s) => saleStatus(s) === "scheduled" ? s : { ...s, used: (await saleUnitsUsed(supabase, s.id)).total }))
@@ -315,13 +316,13 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 
 function SaleForm({ draft, setDraft, products, busy, onSubmit, onCancel, onView, takenBy }: {
   draft: Draft
-  setDraft: (d: Draft) => void
+  setDraft: Fn<[d: Draft]>
   products: Product[]
   busy: boolean
-  onSubmit: (e: React.FormEvent) => void
+  onSubmit: Fn<[e: React.FormEvent]>
   onCancel: () => void
-  onView: (src: string) => void
-  takenBy: (productId: string) => string | null
+  onView: Fn<[src: string]>
+  takenBy: Fn<[productId: string], string | null>
 }) {
   const [kind, setKind] = useState<"all" | "stock" | "preorder">("all")
   const [query, setQuery] = useState("")

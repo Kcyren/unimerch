@@ -25,6 +25,7 @@ import { CATEGORIES } from "@/lib/categories"
 import { must } from "@/lib/must"
 import { firstFilled } from "@/lib/first-filled"
 import { LogoAndCollab, OptionsAndPriceStep, EstimateHint, ClosingDateField, ReviewSection, StepButtons } from "@/components/seller/add-product-steps"
+import type { Fn } from "@/lib/types"
 export const BADGES = ["Available", "Pre-Order", "Interest Check"]
 /** What each listing type means, shown under the Listing Type picker */
 export const BADGE_HINTS: Record<string, string> = {
@@ -63,7 +64,7 @@ function optionsSummary({ hasVariants, variantRows, summary, isBranch, isPreOrde
   return hasVariants ? `${variantRows.length} option${variantRows.length === 1 ? "" : "s"} · ${summary.price} · ${isBranch ? "stock from Main Supply Office" : isPreOrder ? "no stock yet (pre-order)" : `${summary.stock} in stock`}` : `${shownPrice}${isBranch ? "" : isPreOrder ? " · no stock yet (pre-order)" : ` · ${stock || 0} in stock`}`
 }
 
-function reviewChecklist({ variantRows, isInterest, hasVariants, price, imageFiles, name, category, customCategory, badge, needsUntil, sellUntil, stepProblem, isBranch, isPreOrder, stock, maxPerBuyer, isRestricted }: { variantRows: VariantDraft[]; isInterest: boolean; hasVariants: boolean; price: string; imageFiles: File[]; name: string; category: string; customCategory: string; badge: string; needsUntil: boolean; sellUntil: string; stepProblem: (i: number, now?: number) => { message: string; field?: string } | null; isBranch: boolean; isPreOrder: boolean; stock: string; maxPerBuyer: string; isRestricted: boolean }) {
+function reviewChecklist({ variantRows, isInterest, hasVariants, price, imageFiles, name, category, customCategory, badge, needsUntil, sellUntil, stepProblem, isBranch, isPreOrder, stock, maxPerBuyer, isRestricted }: { variantRows: VariantDraft[]; isInterest: boolean; hasVariants: boolean; price: string; imageFiles: File[]; name: string; category: string; customCategory: string; badge: string; needsUntil: boolean; sellUntil: string; stepProblem: Fn<[i: number, now?: number], { message: string; field?: string } | null>; isBranch: boolean; isPreOrder: boolean; stock: string; maxPerBuyer: string; isRestricted: boolean }) {
   const summary = variantSummary(variantRows)
   const shownPrice = isInterest ? "No price (interest check)" : hasVariants ? summary.price : parseFloat(price) >= 0.01 ? `₱${parseFloat(price).toLocaleString()}` : "—"
   const checklist = [

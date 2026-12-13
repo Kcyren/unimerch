@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils"
 import { loadVariants } from "@/lib/variants"
 import { firstFilled } from "@/lib/first-filled"
 import type { Variant } from "@/lib/variants"
+import type { Optional } from "@/lib/types"
 
 type ReorderItem = { productId: string | null; variant: string | null; quantity: number }
 
@@ -21,7 +22,7 @@ function findReorderItem(item: ReorderItem, byId: Map<string, { id: string; sell
   return { p, variants, variant, stock }
 }
 
-function reorderVariantName(variant: Variant | undefined, item: ReorderItem) {
+function reorderVariantName(variant: Optional<Variant>, item: ReorderItem) {
   return variant?.name ?? item.variant ?? undefined
 }
 

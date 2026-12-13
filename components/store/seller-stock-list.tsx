@@ -5,6 +5,7 @@ import { PagedRows } from "@/components/ui/paged-rows"
 import { PhotoPreviewGallery } from "@/components/ui/photo-viewer"
 import { AlertThumb, LOW_STOCK, stockAlert } from "@/components/store/stock-list"
 import { cn } from "@/lib/utils"
+import type { Fn, Nullable } from "@/lib/types"
 
 export type SellerStockItem = {
   id: string
@@ -22,7 +23,7 @@ export type SellerStockItem = {
 export function SellerStockList({ items, action, empty, lowAt = LOW_STOCK }: {
   lowAt?: number
   items: SellerStockItem[]
-  action: (product: SellerStockItem, variant: Variant | null) => ReactNode
+  action: Fn<[product: SellerStockItem, variant: Nullable<Variant>], ReactNode>
   empty: string
 }) {
   if (!items.length) return <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">{empty}</p>

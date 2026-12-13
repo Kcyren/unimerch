@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react"
 import { getPickupReport, type PickupReport } from "@/app/pickup-actions"
 import { cn } from "@/lib/utils"
 import type { ModuleKey } from "@/lib/modules"
+import type { Nullable } from "@/lib/types"
 
 const manilaDay = (offset = 0) => new Date(Date.now() + 8 * 3_600_000 + offset * 86_400_000).toISOString().slice(0, 10)
 const RANGES = [
@@ -19,7 +20,7 @@ const RANGES = [
  */
 export function PickupReportPanel({ module }: { module: ModuleKey }) {
   const [days, setDays] = useState<number>(6)
-  const [data, setData] = useState<PickupReport | null>(null)
+  const [data, setData] = useState<Nullable<PickupReport>>(null)
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {

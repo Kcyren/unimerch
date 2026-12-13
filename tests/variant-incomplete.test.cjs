@@ -2,7 +2,7 @@ const assert = require("node:assert/strict")
 const test = require("node:test")
 const vm = require("node:vm")
 const ts = require("typescript")
-const { readProjectFile } = require("./support/safe.cjs")
+const { readProjectFile, smallHelpers } = require("./support/safe.cjs")
 
 function load(file, requireModule) {
   const source = readProjectFile(file)
@@ -13,7 +13,7 @@ function load(file, requireModule) {
 }
 
 const variants = load("lib\\variants.ts", () => ({}))
-const { draftFieldIssues, validateDrafts } = load("components\\seller\\variant-editor.tsx", (name) => name === "@/lib/variants" ? variants : {})
+const { draftFieldIssues, validateDrafts } = load("components\\seller\\variant-editor.tsx", (name) => name === "@/lib/variants" ? variants : smallHelpers()[name] ?? {})
 const row = { size: "Seal / Red / M", color: "", price: "", stock: "", imageFile: null }
 
 test("incomplete fields match save validation and identify the correct variant", () => {

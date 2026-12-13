@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils"
 import { noop } from "@/lib/noop"
 import type { Dispatch } from "react"
 import type { SetStateAction } from "react"
+import type { Optional } from "@/lib/types"
 
 type Row = { product_id: string; product_name: string; ready_to_mark: number; open_buyers: number }
 type InLine = { order_id: string; buyer_name: string | null; id_number: string | null; ordered_at: string; quantity: number }
@@ -31,7 +32,7 @@ function NoSessionsNote({ sessions, making }: { sessions: PickupSession[] | null
   return sessions?.length === 0 && !making && <p className="text-xs text-muted-foreground">No sessions yet: add one with <b>New session</b>.</p>
 }
 
-function canMarkReady({ row, mode, total, plan }: { row: Row | undefined; mode: "sessions" | "all"; total: number; plan: { s: PickupSession | undefined; take: number; over: boolean; session: string; count: string }[] }) {
+function canMarkReady({ row, mode, total, plan }: { row: Row | undefined; mode: "sessions" | "all"; total: number; plan: { s: Optional<PickupSession>; take: number; over: boolean; session: string; count: string }[] }) {
   const canMark = !!row && row.ready_to_mark > 0 && (mode === "all" || (total > 0 && !plan.some((p) => p.over)))
   return canMark
 }
@@ -78,7 +79,7 @@ function ModeChoice({ sessions, mode, setMode, row }: { sessions: PickupSession[
   )
 }
 
-function SessionPlan({ mode, plan, setParts, sessions, parts, making, setMaking, storeId, place, row, loadSess, total, groups }: { mode: "sessions" | "all"; plan: { s: PickupSession | undefined; take: number; over: boolean; session: string; count: string }[]; setParts: Dispatch<SetStateAction<Part[]>>; sessions: PickupSession[] | null; parts: Part[]; making: boolean; setMaking: Dispatch<SetStateAction<boolean>>; storeId: string; place: string | null; row: Row; loadSess: () => Promise<void>; total: number; groups: { out: { label: string; people: InLine[] }[]; rest: number } }) {
+function SessionPlan({ mode, plan, setParts, sessions, parts, making, setMaking, storeId, place, row, loadSess, total, groups }: { mode: "sessions" | "all"; plan: { s: Optional<PickupSession>; take: number; over: boolean; session: string; count: string }[]; setParts: Dispatch<SetStateAction<Part[]>>; sessions: PickupSession[] | null; parts: Part[]; making: boolean; setMaking: Dispatch<SetStateAction<boolean>>; storeId: string; place: string | null; row: Row; loadSess: () => Promise<void>; total: number; groups: { out: { label: string; people: InLine[] }[]; rest: number } }) {
   return (
     mode === "sessions" && (
       <div className="mt-3 space-y-2">

@@ -3,6 +3,7 @@
 import { Check } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { MAX_EXTRA_CATEGORIES } from "@/lib/categories"
+import type { Fn } from "@/lib/types"
 
 
 /** The other categories a product also shows in, without its main one (scripts/95) */
@@ -18,7 +19,7 @@ export function AlsoShowIn({ categories, main, value, onChange }: {
   categories: string[]
   main: string
   value: string[]
-  onChange: (next: string[]) => void
+  onChange: Fn<[next: string[]]>
 }) {
   const choices = categories.filter((c) => c !== "Other" && c !== main)
   const full = value.length >= MAX_EXTRA_CATEGORIES

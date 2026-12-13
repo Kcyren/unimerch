@@ -1,4 +1,5 @@
 import type { Variant } from "@/lib/variants"
+import type { Nullable } from "@/lib/types"
 
 export function sharedVariantPhoto(variants: Variant[]): string | null {
   const first = variants[0]?.imageUrl ?? null
@@ -9,7 +10,7 @@ export function variantsForPhoto(variants: Variant[], url: string): Variant[] {
   return variants.filter((variant) => variant.imageUrl === url)
 }
 
-export function selectionForPhoto(variants: Variant[], url: string, selected: Variant | null):
+export function selectionForPhoto(variants: Variant[], url: string, selected: Nullable<Variant>):
   { type: "keep" } | { type: "clear" } | { type: "select"; variant: Variant } {
   if (selected?.imageUrl === url) return { type: "keep" }
   const matches = variantsForPhoto(variants, url)

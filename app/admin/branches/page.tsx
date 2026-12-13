@@ -17,9 +17,10 @@ import { ActionForm } from "@/components/ui/action-form"
 import { EditDashboardButton } from "@/components/admin/edit-dashboard-button"
 import { collegeLabel } from "@/lib/campus-catalog"
 import { lookUp } from "@/lib/look-up"
+import type { Nullable } from "@/lib/types"
 
 type Branch = {
-  id: string; name: string; store_id: string | null; campus: string | null; scope: CashierScope | null; department: string | null
+  id: string; name: string; store_id: string | null; campus: string | null; scope: Nullable<CashierScope>; department: string | null
   dashboard_members: { user_id: string; is_main: boolean }[]
 }
 

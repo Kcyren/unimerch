@@ -12,6 +12,7 @@ import { confirmAction } from "@/components/ui/confirm"
 import { getSupportNames, getSupportOrder, getSupportUser, type SupportOrder, type SupportUser } from "@/app/admin/support/actions"
 import { peso } from "@/lib/order-status"
 import { firstFilled } from "@/lib/first-filled"
+import type { Fn, Nullable } from "@/lib/types"
 
 export const SUPPORT_EMAIL = "support@unimerch.sorsu.edu.ph"
 export const SUPPORT_TOPICS = [
@@ -147,7 +148,7 @@ export function SupportChat({ asAdmin = false, initialId = null, initialOrder = 
   )
 }
 
-function ThreadList({ title, rows: allRows, empty, asAdmin, onOpen, limit }: { title: string; rows: ThreadRow[]; empty?: string; asAdmin: boolean; onOpen: (id: string) => void; limit?: number }) {
+function ThreadList({ title, rows: allRows, empty, asAdmin, onOpen, limit }: { title: string; rows: ThreadRow[]; empty?: string; asAdmin: boolean; onOpen: Fn<[id: string]>; limit?: number }) {
   // Long histories show the latest few first, so the page doesn't grow without end
   const [all, setAll] = useState(false)
   const rows = limit != null && !all ? allRows.slice(0, limit) : allRows
@@ -184,7 +185,7 @@ function ThreadList({ title, rows: allRows, empty, asAdmin, onOpen, limit }: { t
 }
 
 /** Starting a chat: pick a topic (optional) and write. Nothing is saved until the first message is sent. */
-function NewChat({ onCreated, initialOrder = null }: { onCreated: (t: ThreadRow) => void; initialOrder?: string | null }) {
+function NewChat({ onCreated, initialOrder = null }: { onCreated: Fn<[t: ThreadRow]>; initialOrder?: string | null }) {
   const [topic, setTopic] = useState<string | null>(initialOrder ? "Order problem" : null)
   const [orders, setOrders] = useState<OrderOption[]>([])
   const [orderId, setOrderId] = useState<string>(initialOrder ?? "")
@@ -264,7 +265,7 @@ function NewChat({ onCreated, initialOrder = null }: { onCreated: (t: ThreadRow)
   )
 }
 
-function UserPanel({ who, thread, order }: { who: SupportUser | null; thread: ThreadRow; order: SupportOrder | null }) {
+function UserPanel({ who, thread, order }: { who: Nullable<SupportUser>; thread: ThreadRow; order: Nullable<SupportOrder> }) {
   return (
     <aside className="h-fit rounded-2xl border border-border bg-card p-4 text-sm shadow-sm">
       {!who ? (
@@ -313,7 +314,7 @@ function UserPanel({ who, thread, order }: { who: SupportUser | null; thread: Th
   )
 }
 
-function ThreadHeader({ onBack, asAdmin, who, thread, status, setResolved, messages }: { onBack: (() => void) | undefined; asAdmin: boolean; who: SupportUser | null; thread: ThreadRow; status: "open" | "resolved"; setResolved: (resolved: boolean) => Promise<void>; messages: Msg[] }) {
+function ThreadHeader({ onBack, asAdmin, who, thread, status, setResolved, messages }: { onBack: (() => void) | undefined; asAdmin: boolean; who: Nullable<SupportUser>; thread: ThreadRow; status: "open" | "resolved"; setResolved: Fn<[resolved: boolean], Promise<void>>; messages: Msg[] }) {
   return (
     <div className="flex items-center gap-3 border-b border-border px-3 py-2.5">
       {onBack
@@ -356,7 +357,7 @@ function ThreadView({ thread, asAdmin, onBack, onChanged, initialInput = "" }: {
   if (seenStatus !== thread.status) { setSeenStatus(thread.status); setStatus(thread.status) }
   const listRef = useRef<HTMLDivElement>(null)
   // Admin: who is asking for help
-  const [who, setWho] = useState<SupportUser | null>(null)
+  const [who, setWho] = useState<Nullable<SupportUser>>(null)
   useEffect(() => {
     if (!asAdmin) return
     let cancelled = false
@@ -364,7 +365,7 @@ function ThreadView({ thread, asAdmin, onBack, onChanged, initialInput = "" }: {
     return () => { cancelled = true }
   }, [asAdmin, thread.user_id])
   // Admin: the order this chat is about
-  const [order, setOrder] = useState<SupportOrder | null>(null)
+  const [order, setOrder] = useState<Nullable<SupportOrder>>(null)
   useEffect(() => {
     if (!asAdmin || !thread.order_id) return
     let cancelled = false

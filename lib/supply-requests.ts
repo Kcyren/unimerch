@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server"
 import { loadVariants } from "@/lib/variants"
 import type { PickProduct, SupplyAttachment, SupplyItem, SupplyRequest } from "@/lib/supply-request-shape"
 import { maybe } from "@/lib/maybe"
+import type { Nullable } from "@/lib/types"
 
 /**
  * Supply requests (scripts/31) for the requester (an organization or a Supply Office branch) and
@@ -42,7 +43,7 @@ export async function listSupplyRequests(storeId?: string): Promise<{ requests: 
 }
 
 /** One request with its items; private proposal documents get short-lived links. */
-export async function getSupplyRequest(id: string): Promise<{ request: SupplyRequest | null; error: string | null }> {
+export async function getSupplyRequest(id: string): Promise<{ request: Nullable<SupplyRequest>; error: string | null }> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return { request: null, error: null }
   const supabase = await createClient()
   const { data, error } = await supabase.from("supply_requests").select("*, supply_request_items(*)").eq("id", id).maybeSingle()

@@ -13,10 +13,11 @@ import { cashierBranchName, type CashierScope } from "@/lib/branch-names"
 import { STORE_CAMPUSES, getCollege } from "@/lib/campus-catalog"
 import { firstFilled } from "@/lib/first-filled"
 import type { SupabaseClient } from "@supabase/supabase-js"
+import type { Nullable } from "@/lib/types"
 
 function readBranchForm(formData: FormData) {
   const campus = formData.get("campus") as Campus
-  const scope = firstFilled(formData.get("scope") as CashierScope | null, "campus")
+  const scope = firstFilled(formData.get("scope") as Nullable<CashierScope>, "campus")
   const department = ((formData.get("department") as string | null) ?? "").trim()
   const adminMode = formData.get("admin_mode") === "new" ? "new" : "existing"
   const email = ((formData.get("email") as string | null) ?? "").trim()

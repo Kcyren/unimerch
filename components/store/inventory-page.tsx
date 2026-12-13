@@ -16,6 +16,7 @@ import { loadVariants } from "@/lib/variants"
 import { SellerStockList } from "@/components/store/seller-stock-list"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import type { Variant } from "@/lib/variants"
+import type { Fn } from "@/lib/types"
 
 const REASON_LABELS: Record<string, string> = {
   sale: "Sale", restock: "Restock", cancellation: "Cancelled order", adjustment: "Adjustment", initial: "Initial",
@@ -26,7 +27,7 @@ const clockNow = () => Date.now()
 type ProductRow = { id: string; name: string; category: string; stock: number; status: string; badge: string; image_url: string | null; supply_office_collab?: boolean; sell_until?: string | null }
 type Movement = { product_id: string | null; product_name: string | null; change: number; reason: string; note: string | null; created_at: string }
 
-function LowStockNote({ filter, out, low, filterHref }: { filter: string | undefined; out: number; low: number; filterHref: (f?: string) => string }) {
+function LowStockNote({ filter, out, low, filterHref }: { filter: string | undefined; out: number; low: number; filterHref: Fn<[f?: string], string> }) {
   return (
     !filter && (out > 0 || low > 0) && (
       <div role="status" className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-3 py-2 text-sm",

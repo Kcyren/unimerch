@@ -14,6 +14,7 @@ import { useProductSale } from "@/lib/sales-context"
 import { salePrice } from "@/lib/sales"
 import { lookUp } from "@/lib/look-up"
 import type { ProductSaleView } from "@/lib/sales-context"
+import type { Nullable } from "@/lib/types"
 
 export type ProductBadge = "Available" | "Pre-Order" | "Interest Check" | "Sold Out"
 
@@ -110,7 +111,7 @@ function BuyerActions({ product }: { product: Product }) {
   )
 }
 
-function ProductCardPhoto({ product, sale, readOnly }: { product: Product; sale: ProductSaleView | null; readOnly: boolean }) {
+function ProductCardPhoto({ product, sale, readOnly }: { product: Product; sale: Nullable<ProductSaleView>; readOnly: boolean }) {
   return (
     <div className="relative aspect-square w-full overflow-hidden bg-muted">
       <Image src={product.image} alt={product.name} fill

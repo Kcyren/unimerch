@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils"
 import { PagedRows } from "@/components/ui/paged-rows"
 import { lookUp } from "@/lib/look-up"
 import { firstFilled } from "@/lib/first-filled"
+import type { Fn } from "@/lib/types"
 
 /**
  * Activity Logs — user account management only: new sign-ups, verification submissions and the
@@ -50,7 +51,7 @@ type Entry = {
 
 const LIMIT = 300
 
-async function loadActivityEntries(want: (key: CategoryKey) => boolean) {
+async function loadActivityEntries(want: Fn<[key: CategoryKey], boolean>) {
   const supabase = await createClient()
 
   const auditFilters = ACCOUNT_ACTIONS.filter((a) => want(a.category)).map((a) => a.filter)

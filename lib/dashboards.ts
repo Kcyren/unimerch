@@ -6,6 +6,7 @@ import { getCurrentUser, requireUser } from "@/lib/auth"
 import { canShopAsMember, couldShopOnceVerified } from "@/lib/member-shopping"
 import { getMyBuyerAccess } from "@/lib/member-shopping-server"
 import { MODULES, MULTI_INSTANCE, canUse, type DashboardCtx, type DashboardSummary, type ModuleKey } from "@/lib/modules"
+import type { With } from "@/lib/types"
 
 type Supabase = Awaited<ReturnType<typeof createClient>>
 
@@ -41,7 +42,7 @@ export async function getMemberships(supabase: Supabase, userId: string) {
         permissions: r.permissions ?? [],
       }
     })
-    .filter((d): d is DashboardSummary & { permissions: string[] } => d !== null)
+    .filter((d): d is With<DashboardSummary, { permissions: string[] }> => d !== null)
     .sort((a, b) => a.module.localeCompare(b.module) || a.name.localeCompare(b.name))
 }
 

@@ -5,6 +5,7 @@ import { scanReceipt } from "@/lib/receipt-ocr"
 import { mergeReceipts, receiptProblems, peso, showDateTime, shownReceiver, type ReceiptFields } from "@/lib/gcash-receipt"
 import { AlertTriangle, CheckCircle2, Loader2, ScanText } from "lucide-react"
 import { omit } from "@/lib/omit"
+import type { Fn, Nullable } from "@/lib/types"
 
 export type ScannedReceipt = ReceiptFields
 
@@ -46,7 +47,7 @@ export function ReceiptScan({ files, expected, onScanned, mismatchShownElsewhere
   mismatchShownElsewhere?: boolean
   /** Due now and the account shown to the buyer */
   expected: { amount: number; number: string | null; name: string | null }
-  onScanned: (fields: ScannedReceipt | null, scanning: boolean) => void
+  onScanned: Fn<[fields: Nullable<ScannedReceipt>, scanning: boolean]>
 }) {
   const [state, setState] = useState<{ status: "idle" | "scanning" | "done" | "failed"; fields?: ScannedReceipt; conflict?: string | null }>({ status: "idle" })
 

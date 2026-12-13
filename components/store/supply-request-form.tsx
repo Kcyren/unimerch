@@ -23,6 +23,7 @@ import type { SetStateAction } from "react"
 import type { TransitionStartFunction } from "react"
 import type { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime"
 import type { RefObject } from "react"
+import type { Fn, Nullable, Optional } from "@/lib/types"
 
 type FileDraft = { key: string; file?: File; existing?: SupplyAttachment; preview?: string }
 const field = "mt-1.5 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
@@ -60,7 +61,7 @@ function Section({ n, title, hint, children, aside }: { n: number; title: string
   )
 }
 
-function renderSendBar({ items, title, fulfilment, address, images, storeId, docs, setError, start, requestKind, description, link, neededBy, module, initial, router, basePath, totalUnits, estimate, pending }: { items: ItemDraft[]; title: string; fulfilment: "pickup" | "delivery"; address: string; images: FileDraft[]; storeId: string; docs: FileDraft[]; setError: Dispatch<SetStateAction<string | null>>; start: TransitionStartFunction; requestKind: "stock" | "special"; description: string; link: string; neededBy: string; module: ModuleKey; initial: SupplyRequest | undefined; router: AppRouterInstance; basePath: string; totalUnits: number; estimate: number; pending: boolean }) {
+function renderSendBar({ items, title, fulfilment, address, images, storeId, docs, setError, start, requestKind, description, link, neededBy, module, initial, router, basePath, totalUnits, estimate, pending }: { items: ItemDraft[]; title: string; fulfilment: "pickup" | "delivery"; address: string; images: FileDraft[]; storeId: string; docs: FileDraft[]; setError: Dispatch<SetStateAction<string | null>>; start: TransitionStartFunction; requestKind: "stock" | "special"; description: string; link: string; neededBy: string; module: ModuleKey; initial: Optional<SupplyRequest>; router: AppRouterInstance; basePath: string; totalUnits: number; estimate: number; pending: boolean }) {
   function validate(): string | null {
     if (items.length === 0) return "Add at least one item."
     if (!title.trim()) return "Give the request a title, e.g. Foundation Day shirts."
@@ -134,7 +135,7 @@ function renderSendBar({ items, title, fulfilment, address, images, storeId, doc
   return sendBar
 }
 
-function ChangesAsked({ initial }: { initial: SupplyRequest | undefined }) {
+function ChangesAsked({ initial }: { initial: Optional<SupplyRequest> }) {
   return (
     initial?.main_note && initial.status === "changes_requested" && (
       <p className="mb-4 rounded-xl border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900 dark:border-orange-500/20 dark:bg-orange-500/5 dark:text-orange-200">
@@ -151,7 +152,7 @@ function catalogFor({ module, collab, catalog, images }: { module: ModuleKey; co
   return { kinds, productOf, designImage }
 }
 
-function ItemDialog({ dialog, setDialog, saveItem, kinds, catalog, collab, designImage }: { dialog: { editing: ItemDraft | null } | null; setDialog: Dispatch<SetStateAction<{ editing: ItemDraft | null } | null>>; saveItem: (d: ItemDraft) => void; kinds: SupplyItemKind[]; catalog: PickProduct[]; collab: PickProduct[]; designImage: string | null }) {
+function ItemDialog({ dialog, setDialog, saveItem, kinds, catalog, collab, designImage }: { dialog: { editing: Nullable<ItemDraft> } | null; setDialog: Dispatch<SetStateAction<{ editing: Nullable<ItemDraft> } | null>>; saveItem: Fn<[d: ItemDraft]>; kinds: SupplyItemKind[]; catalog: PickProduct[]; collab: PickProduct[]; designImage: string | null }) {
   return (
     dialog && (
       <SupplyItemDialog key={dialog.editing?.key ?? "new"} open onClose={() => setDialog(null)} onSave={saveItem} initial={dialog.editing}
@@ -212,7 +213,7 @@ function DesignFiles({ imgRef, setImages, images, docRef, setError, setDocs, doc
   )
 }
 
-function RequestFields({ items, setDialog, productOf, designImage, sizesOf, setItems, requestKind, setRequestKind, title, setTitle, description, setDescription, neededBy, setNeededBy, fulfilment, setFulfilment, address, setAddress, imgRef, setImages, images, docRef, setError, setDocs, docs, link, setLink, error }: { items: ItemDraft[]; setDialog: Dispatch<SetStateAction<{ editing: ItemDraft | null } | null>>; productOf: (d: ItemDraft) => PickProduct | undefined; designImage: string | null; sizesOf: (d: ItemDraft) => string[]; setItems: Dispatch<SetStateAction<ItemDraft[]>>; requestKind: "stock" | "special"; setRequestKind: Dispatch<SetStateAction<"stock" | "special">>; title: string; setTitle: Dispatch<SetStateAction<string>>; description: string; setDescription: Dispatch<SetStateAction<string>>; neededBy: string; setNeededBy: Dispatch<SetStateAction<string>>; fulfilment: "pickup" | "delivery"; setFulfilment: Dispatch<SetStateAction<"pickup" | "delivery">>; address: string; setAddress: Dispatch<SetStateAction<string>>; imgRef: RefObject<HTMLInputElement | null>; setImages: Dispatch<SetStateAction<FileDraft[]>>; images: FileDraft[]; docRef: RefObject<HTMLInputElement | null>; setError: Dispatch<SetStateAction<string | null>>; setDocs: Dispatch<SetStateAction<FileDraft[]>>; docs: FileDraft[]; link: string; setLink: Dispatch<SetStateAction<string>>; error: string | null }) {
+function RequestFields({ items, setDialog, productOf, designImage, sizesOf, setItems, requestKind, setRequestKind, title, setTitle, description, setDescription, neededBy, setNeededBy, fulfilment, setFulfilment, address, setAddress, imgRef, setImages, images, docRef, setError, setDocs, docs, link, setLink, error }: { items: ItemDraft[]; setDialog: Dispatch<SetStateAction<{ editing: Nullable<ItemDraft> } | null>>; productOf: Fn<[d: ItemDraft], Optional<PickProduct>>; designImage: string | null; sizesOf: Fn<[d: ItemDraft], string[]>; setItems: Dispatch<SetStateAction<ItemDraft[]>>; requestKind: "stock" | "special"; setRequestKind: Dispatch<SetStateAction<"stock" | "special">>; title: string; setTitle: Dispatch<SetStateAction<string>>; description: string; setDescription: Dispatch<SetStateAction<string>>; neededBy: string; setNeededBy: Dispatch<SetStateAction<string>>; fulfilment: "pickup" | "delivery"; setFulfilment: Dispatch<SetStateAction<"pickup" | "delivery">>; address: string; setAddress: Dispatch<SetStateAction<string>>; imgRef: RefObject<HTMLInputElement | null>; setImages: Dispatch<SetStateAction<FileDraft[]>>; images: FileDraft[]; docRef: RefObject<HTMLInputElement | null>; setError: Dispatch<SetStateAction<string | null>>; setDocs: Dispatch<SetStateAction<FileDraft[]>>; docs: FileDraft[]; link: string; setLink: Dispatch<SetStateAction<string>>; error: string | null }) {
   return (
     <div className="space-y-4">
       <Section n={1} title="What do you need?" hint="Supply Office items, modified items, new designs or stock for your collaboration products."
@@ -304,28 +305,28 @@ function unitsOf(d: ItemDraft) {
 }
 
 /** "M × 5" for every size asked for */
-function sizeLabels(d: ItemDraft, product: PickProduct | undefined) {
+function sizeLabels(d: ItemDraft, product: Optional<PickProduct>) {
   if (d.kind === "custom") return d.lines.filter((l) => Number(l.qty) > 0).map((l) => `${firstFilled(l.size, "One size")} × ${l.qty}`)
   const sizeName = (id: string) => (id === "one" ? "One size" : product?.sizes.find((s) => s.id === id)?.name ?? "Size")
   return filled(d).map(([id, v]) => `${sizeName(id)} × ${v}`)
 }
 
 /** What the catalog prices come to for this item */
-function itemPrice(d: ItemDraft, product: PickProduct | undefined) {
+function itemPrice(d: ItemDraft, product: Optional<PickProduct>) {
   const priceOf = (id: string) => (id === "one" ? product?.price : product?.sizes.find((s) => s.id === id)?.price) ?? 0
   return filled(d).reduce((n, [id, v]) => n + Number(v) * priceOf(id), 0)
 }
 
 /** Files already on the request that is being edited */
-const savedFiles = (request: SupplyRequest | undefined, kind: "image" | "document") => request?.attachments.filter((a) => a.kind === kind) ?? []
+const savedFiles = (request: Optional<SupplyRequest>, kind: "image" | "document") => request?.attachments.filter((a) => a.kind === kind) ?? []
 
 /** What a link to this form already filled in */
-function fromAddress(params: { get: (name: string) => string | null }) {
+function fromAddress(params: { get: Fn<[name: string], string | null> }) {
   return { title: (params.get("title") ?? "").slice(0, 150), description: (params.get("description") ?? "").slice(0, 3000), kind: params.get("kind") }
 }
 
 /** The items as a short list beside the form */
-function RequestSummary({ items, productOf, designImage }: { items: ItemDraft[]; productOf: (d: ItemDraft) => PickProduct | undefined; designImage: string | null | undefined }) {
+function RequestSummary({ items, productOf, designImage }: { items: ItemDraft[]; productOf: Fn<[d: ItemDraft], Optional<PickProduct>>; designImage: string | null | undefined }) {
   return (
     <ul className="space-y-2">
       {items.map((d) => (
@@ -361,7 +362,7 @@ export function SupplyRequestForm({ module, storeId, basePath, catalog, collab, 
   const [items, setItems] = useState<ItemDraft[]>(initial ? draftsFrom(initial) : [])
   const [images, setImages] = useState<FileDraft[]>(savedFiles(initial, "image").map((a) => ({ key: newKey(), existing: a, preview: a.url })))
   const [docs, setDocs] = useState<FileDraft[]>(savedFiles(initial, "document").map((a) => ({ key: newKey(), existing: a })))
-  const [dialog, setDialog] = useState<{ editing: ItemDraft | null } | null>(null)
+  const [dialog, setDialog] = useState<{ editing: Nullable<ItemDraft> } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [pending, start] = useTransition()
   const imgRef = useRef<HTMLInputElement>(null)

@@ -22,6 +22,7 @@ import {
 import { Loader2, Upload, FileText, X, AlertCircle } from "lucide-react"
 import { confirmAction } from "@/components/ui/confirm"
 import { firstFilled } from "@/lib/first-filled"
+import type { Fn } from "@/lib/types"
 
 const MEMBER_AFFILIATIONS = (Object.entries(AFFILIATION_LABELS) as [Affiliation, string][]).filter(
   ([v]) => v !== "external",
@@ -39,7 +40,7 @@ const ACCEPTED = [
 const ACCEPTED_EXT = [".jpg", ".jpeg", ".png", ".webp", ".pdf", ".doc", ".docx"]
 const MAX_BYTES = 5 * 1024 * 1024 // 5MB
 
-function FixNotice({ fix, previous, canKeep }: { fix: Set<string>; previous: { id: string; documentUrl: string | null; corUrl: string | null; fixItems: string[] } | null; canKeep: (kind: "id" | "cor") => boolean }) {
+function FixNotice({ fix, previous, canKeep }: { fix: Set<string>; previous: { id: string; documentUrl: string | null; corUrl: string | null; fixItems: string[] } | null; canKeep: Fn<[kind: "id" | "cor"], boolean> }) {
   return (
     fix.size > 0 && (
       <div className="rounded-lg border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
@@ -428,7 +429,7 @@ function DocPicker({
 }: {
   label: string
   file: File | null
-  onPick: (f: File) => void
+  onPick: Fn<[f: File]>
   onClear: () => void
   /** The reviewer asked for a new one */
   mustReplace?: boolean

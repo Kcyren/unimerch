@@ -13,10 +13,11 @@ import { PagedRows } from "@/components/ui/paged-rows"
 import { noop } from "@/lib/noop"
 import { must } from "@/lib/must"
 import type { BuyerOrderItem, BuyerOrder } from "@/lib/orders"
+import type { Fn, Optional } from "@/lib/types"
 
 type Row = { status: string; pickupDate: string | null; isPreorder: boolean }
 /** One tab per step, in the order an order moves through them; an order moves on as soon as it's updated */
-const TABS: { id: string; label: string; match: (o: Row) => boolean; empty: string; past?: boolean }[] = [
+const TABS: { id: string; label: string; match: Fn<[o: Row], boolean>; empty: string; past?: boolean }[] = [
   { id: "to-pay", label: "To Pay", match: (o) => o.status === "pending" || o.status === "partially_paid", empty: "Nothing to pay." },
   { id: "paid", label: "Paid", match: (o) => o.status === "paid", empty: "No paid orders being prepared." },
   { id: "choose-day", label: "Choose Pick-up Day", match: (o) => o.status === "ready_for_pickup" && !o.pickupDate, empty: "No ready orders without a pick-up day." },
@@ -33,7 +34,7 @@ const PAY = [
   ["partial", "Partial paid", (o: Row) => o.status === "partially_paid", "No part-paid orders."],
 ] as const
 
-function OrderSummaryRow({ first, order, count }: { first: BuyerOrderItem | undefined; order: BuyerOrder; count: number }) {
+function OrderSummaryRow({ first, order, count }: { first: Optional<BuyerOrderItem>; order: BuyerOrder; count: number }) {
   return (
     <div className="mt-3 flex items-center gap-3">
       <div className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-muted">

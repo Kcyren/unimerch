@@ -15,6 +15,7 @@ import {
   addStoreCollectionItems, createStoreCollection, deleteStoreCollection, moveStoreCollection,
   removeStoreCollectionItem, renameStoreCollection, searchStoreProducts,
 } from "@/app/store-collections-actions"
+import type { Fn } from "@/lib/types"
 
 export type CollectionProduct = { id: string; name: string; image: string | null; status: string }
 export type ManagedCollection = { id: string; name: string; products: CollectionProduct[] }
@@ -33,7 +34,7 @@ export function StoreCollections({ module, collections, unavailable = false }: {
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null)
   const open = collections.find((c) => c.id === openId) ?? null
 
-  function run<T>(action: () => Promise<ActionResult<T>>, done?: (data: T) => void, success?: string) {
+  function run<T>(action: () => Promise<ActionResult<T>>, done?: Fn<[data: T]>, success?: string) {
     start(async () => {
       try {
         const data = unwrap(await action())
@@ -105,7 +106,7 @@ export function StoreCollections({ module, collections, unavailable = false }: {
 
 function CollectionDetail({ module, collection, pending, run }: {
   module: ModuleKey; collection: ManagedCollection; pending: boolean
-  run: <T>(action: () => Promise<ActionResult<T>>, done?: (data: T) => void, success?: string) => void
+  run: Fn<[action: () => Promise<ActionResult<unknown>>, done?: () => void, success?: string]>
 }) {
   const [adding, setAdding] = useState(false)
   const [query, setQuery] = useState("")

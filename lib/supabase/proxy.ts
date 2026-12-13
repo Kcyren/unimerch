@@ -5,6 +5,7 @@ import { canShopAsMember } from '@/lib/member-shopping'
 import { asSessionCookie } from './session-cookie'
 import { lookUp } from '@/lib/look-up'
 import type { JwtPayload, PostgrestError, SupabaseClient } from '@supabase/supabase-js'
+import type { Nullable, Optional } from "@/lib/types"
 
 async function readRequestUser(supabase: SupabaseClient, request: NextRequest) {
   const { data: claimsData } = await supabase.auth.getClaims()
@@ -44,7 +45,7 @@ function supabaseSettings() {
   return { supabaseUrl, supabaseKey }
 }
 
-function readMembership(accessError: PostgrestError | null, access: { allowed: boolean } | null, rows: { dashboards: { module: string }[] }[] | null) {
+function readMembership(accessError: Nullable<PostgrestError>, access: { allowed: boolean } | null, rows: { dashboards: { module: string }[] }[] | null) {
   const buyerAccess = !accessError && typeof access?.allowed === 'boolean' ? access.allowed : null
   const modules = new Set(
     (rows ?? []).flatMap((r: { dashboards: { module: string } | { module: string }[] | null }) =>
@@ -59,7 +60,7 @@ const KNOWN = ['verification', 'bao', 'supply_office', 'cashier', 'seller']
  * Which dashboard (if any) this person manages. Looked up once and remembered for 5 minutes in a
  * cookie tied to their account, so ordinary page-to-page browsing doesn't query the database here.
  */
-async function findPrimaryModule(supabase: SupabaseClient, request: NextRequest, userId: string, claims: JwtPayload | undefined) {
+async function findPrimaryModule(supabase: SupabaseClient, request: NextRequest, userId: string, claims: Optional<JwtPayload>) {
   const cached = request.cookies.get('um_dash')?.value
   const remembered = cached?.startsWith(userId + ':') ? cached.slice(userId.length + 1) : null
   if (remembered !== null && [...KNOWN, '-'].includes(remembered)) {

@@ -6,6 +6,7 @@ import { PhotoCropper } from "@/components/ui/photo-cropper"
 import { cn } from "@/lib/utils"
 import type { VariantDraft } from "@/components/seller/variant-editor"
 import { confirmAction } from "@/components/ui/confirm"
+import type { Fn } from "@/lib/types"
 
 type Photo = Pick<VariantDraft, "imageFile" | "imageUrl" | "preview">
 
@@ -30,15 +31,15 @@ function groupPhotos(group: VariantDraft[], savedPhotos: string[], gallery: { fi
 export function VariantGroupPhoto({ label, group, onApply, confirmRemovals, gallery, savedPhotos, onUploadPhoto, onReplacePhoto, isTaken }: {
   label: string
   group: VariantDraft[]
-  onApply: (photo: Photo) => void
+  onApply: Fn<[photo: Photo]>
   confirmRemovals: boolean
   gallery?: { file: File; preview: string }[]
   savedPhotos: string[]
-  onUploadPhoto?: (file: File) => { file: File; preview: string } | null
+  onUploadPhoto?: Fn<[file: File], { file: File; preview: string } | null>
   /** Swap a not-yet-saved photo for its cropped copy everywhere it's used (Add Product) */
-  onReplacePhoto?: (old: File, next: File) => { file: File; preview: string } | null
+  onReplacePhoto?: Fn<[old: File, next: File], { file: File; preview: string } | null>
   /** Photos already used by another design / color: hidden here until removed there */
-  isTaken?: (photo: Photo) => boolean
+  isTaken?: Fn<[photo: Photo], boolean>
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [uploadError, setUploadError] = useState<string | null>(null)

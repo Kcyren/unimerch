@@ -4,6 +4,7 @@ import { newSinceMs, findBestSellers, findDeals, findProducts, type ProductFilte
 import type { Product } from "@/components/marketplace/product-card"
 import { createClient as createServerClient } from "@/lib/supabase/server"
 import { getCurrentUser } from "@/lib/auth"
+import type { Fn } from "@/lib/types"
 
 /**
  * The shop's public lists (home grid, categories, search results, Hot Deals, Best sellers) are the
@@ -31,7 +32,7 @@ function visitor(): Supabase {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
 }
 
-function shared<A extends unknown[], R>(name: string, fn: (...args: A) => Promise<R>): (...args: A) => Promise<R> {
+function shared<A extends unknown[], R>(name: string, fn: Fn<[...args: A], Promise<R>>): Fn<[...args: A], Promise<R>> {
   if (SECONDS === 0) return fn
   return unstable_cache(fn, [`shop-${name}`], { revalidate: SECONDS, tags: ["shop"] })
 }

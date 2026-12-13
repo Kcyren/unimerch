@@ -17,6 +17,7 @@ import {
 import { BackLink } from "@/components/navigation/history-nav"
 import { firstFilled } from "@/lib/first-filled"
 import type { CurrentUser } from "@/lib/auth"
+import type { Nullable } from "@/lib/types"
 
 type Props = {
   params: Promise<{ sellerId: string }>
@@ -33,7 +34,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
-async function findOwnDashboard(user: CurrentUser | null) {
+async function findOwnDashboard(user: Nullable<CurrentUser>) {
   const memberships = user ? await getMyMemberships(user.id) : []
   const primary = primaryDashboard(memberships)
   const shops = !primary || canShopAsMember(user ? await getProfileRow(user.id) : null, memberships.map((m) => m.module), user,

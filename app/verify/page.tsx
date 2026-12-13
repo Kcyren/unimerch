@@ -15,6 +15,7 @@ import type { Profile } from "@/lib/profile"
 import type { CurrentUser } from "@/lib/auth"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import type { VerificationRequest } from "@/lib/table-rows"
+import type { Nullable, OneOf } from "@/lib/types"
 
 function VerifiedCard({ corOnly, approvedDocs, affiliation }: { corOnly: boolean; approvedDocs: { idUrl: string | null; corUrl: string | null; idPath: string | null; corPath: string | null; when: string | null } | null; affiliation: Affiliation }) {
   return (
@@ -38,7 +39,7 @@ function VerifiedCard({ corOnly, approvedDocs, affiliation }: { corOnly: boolean
   )
 }
 
-function SubmitCard({ latestRequest, canResubmit, user, affiliation, resolvedProfile, studentEmployeeId, department, campus, course, birthday }: { latestRequest: VerificationRequest | null; canResubmit: boolean; user: CurrentUser; affiliation: Affiliation; resolvedProfile: Profile | { full_name: string | null; role: UserRole; affiliation: Affiliation; verification_status: VerificationStatus; is_identity_verified: boolean }; studentEmployeeId: string | null; department: string | null; campus: string | null; course: string | null; birthday: string | null }) {
+function SubmitCard({ latestRequest, canResubmit, user, affiliation, resolvedProfile, studentEmployeeId, department, campus, course, birthday }: { latestRequest: Nullable<VerificationRequest>; canResubmit: boolean; user: CurrentUser; affiliation: Affiliation; resolvedProfile: OneOf<[Profile, { full_name: string | null; role: UserRole; affiliation: Affiliation; verification_status: VerificationStatus; is_identity_verified: boolean }]>; studentEmployeeId: string | null; department: string | null; campus: string | null; course: string | null; birthday: string | null }) {
   return (
     <Card className="mt-6">
       <CardHeader>
@@ -84,7 +85,7 @@ function SubmitCard({ latestRequest, canResubmit, user, affiliation, resolvedPro
   )
 }
 
-function VerifyContent({ resolvedProfile, user, status, verified, corOnly, approvedDocs, affiliation, openAsk, isPendingReview, wantsUpdate, askedLabel, latestRequest, keepFrom, studentEmployeeId, department, campus, course, birthday, canResubmit }: { resolvedProfile: Profile | { full_name: string | null; role: UserRole; affiliation: Affiliation; verification_status: VerificationStatus; is_identity_verified: boolean }; user: CurrentUser; status: VerificationStatus; verified: boolean; corOnly: boolean; approvedDocs: { idUrl: string | null; corUrl: string | null; idPath: string | null; corPath: string | null; when: string | null } | null; affiliation: Affiliation; openAsk: { items: string[] | null; reason: string; created_at: string } | null; isPendingReview: boolean; wantsUpdate: boolean; askedLabel: "I.D. and COR" | "COR" | "I.D."; latestRequest: VerificationRequest | null; keepFrom: { id: string; documentUrl: string | null; corUrl: string | null; fixItems: string[] } | null; studentEmployeeId: string | null; department: string | null; campus: string | null; course: string | null; birthday: string | null; canResubmit: boolean }) {
+function VerifyContent({ resolvedProfile, user, status, verified, corOnly, approvedDocs, affiliation, openAsk, isPendingReview, wantsUpdate, askedLabel, latestRequest, keepFrom, studentEmployeeId, department, campus, course, birthday, canResubmit }: { resolvedProfile: OneOf<[Profile, { full_name: string | null; role: UserRole; affiliation: Affiliation; verification_status: VerificationStatus; is_identity_verified: boolean }]>; user: CurrentUser; status: VerificationStatus; verified: boolean; corOnly: boolean; approvedDocs: { idUrl: string | null; corUrl: string | null; idPath: string | null; corPath: string | null; when: string | null } | null; affiliation: Affiliation; openAsk: { items: string[] | null; reason: string; created_at: string } | null; isPendingReview: boolean; wantsUpdate: boolean; askedLabel: "I.D. and COR" | "COR" | "I.D."; latestRequest: Nullable<VerificationRequest>; keepFrom: { id: string; documentUrl: string | null; corUrl: string | null; fixItems: string[] } | null; studentEmployeeId: string | null; department: string | null; campus: string | null; course: string | null; birthday: string | null; canResubmit: boolean }) {
   return (
     <div className="min-h-screen bg-background">
       <AppHeader fullName={resolvedProfile.full_name ?? null} email={user.email ?? ""} />
@@ -218,7 +219,7 @@ async function loadVerifyProfile(supabase: SupabaseClient, user: CurrentUser) {
   return { resolvedProfile, studentEmployeeId, department, campus, course, birthday }
 }
 
-async function describeRequest({ openAsk, approvedDocs, supabase, user, resolvedProfile, latestRequest, verified, wantsUpdate, studentEmployeeId, department, campus, course, birthday }: { openAsk: { items: string[] | null; reason: string; created_at: string } | null; approvedDocs: { idUrl: string | null; corUrl: string | null; idPath: string | null; corPath: string | null; when: string | null } | null; supabase: SupabaseClient; user: CurrentUser; resolvedProfile: Profile | { full_name: string | null; role: UserRole; affiliation: Affiliation; verification_status: VerificationStatus; is_identity_verified: boolean }; latestRequest: VerificationRequest | null; verified: boolean; wantsUpdate: boolean; studentEmployeeId: string | null; department: string | null; campus: string | null; course: string | null; birthday: string | null }) {
+async function describeRequest({ openAsk, approvedDocs, supabase, user, resolvedProfile, latestRequest, verified, wantsUpdate, studentEmployeeId, department, campus, course, birthday }: { openAsk: { items: string[] | null; reason: string; created_at: string } | null; approvedDocs: { idUrl: string | null; corUrl: string | null; idPath: string | null; corPath: string | null; when: string | null } | null; supabase: SupabaseClient; user: CurrentUser; resolvedProfile: OneOf<[Profile, { full_name: string | null; role: UserRole; affiliation: Affiliation; verification_status: VerificationStatus; is_identity_verified: boolean }]>; latestRequest: Nullable<VerificationRequest>; verified: boolean; wantsUpdate: boolean; studentEmployeeId: string | null; department: string | null; campus: string | null; course: string | null; birthday: string | null }) {
   const asked = (openAsk?.items as string[] | undefined) ?? []
   const askedLabel = asked.includes("id") && asked.includes("cor") ? "I.D. and COR" : asked.includes("cor") ? "COR" : "I.D."
   // While answering it, documents the admin didn't ask for can be kept
