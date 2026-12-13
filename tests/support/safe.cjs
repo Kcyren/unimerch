@@ -64,22 +64,18 @@ function allowedOrigins() {
 }
 
 /**
- * The request, but only to the addresses above: the website always comes from that list, never from the caller
+ * fetch for the tests, but only to the addresses above; any other address is refused
  * @param {string | URL} input
  * @param {RequestInit} [init]
+ * @returns {Promise<Response>}
  */
-function checkedRequest(input, init) {
+async function safeFetch(input, init) {
   const wanted = new URL(input)
-  const origin = allowedOrigins().find((site) => site === wanted.origin)
-  if (!origin) throw new Error(`Tests may not contact ${wanted.origin}`)
-  return new Request(`${origin}${wanted.pathname}${wanted.search}`, init)
+  if (allowedOrigins().includes(wanted.origin)) {
+    return fetch(wanted, init)
+  }
+  throw new Error(`Tests may not contact ${wanted.origin}`)
 }
-
-/**
- * fetch for the tests: every request is checked first
- * @type {(input: string | URL, init?: RequestInit) => Promise<Response>}
- */
-const safeFetch = async (...call) => fetch(checkedRequest(...call))
 
 /** The only packages a component loaded by a unit test may ask for */
 const PACKAGES = new Map([
