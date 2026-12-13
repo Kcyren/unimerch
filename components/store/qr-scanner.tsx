@@ -6,11 +6,11 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { noop } from "@/lib/noop"
 import { maybe } from "@/lib/maybe"
-import type { Fn, Nullable } from "@/lib/types"
+import type { Fn, New, Nullable, With } from "@/lib/types"
 
 /** Minimal typing for the browser's built-in QR reader (Chrome on Android, Samsung Internet, some others) */
 type Detector = { detect: Fn<[source: CanvasImageSource], Promise<{ rawValue: string }[]>> }
-type DetectorCtor = { new (opts: { formats: string[] }): Detector; getSupportedFormats?: () => Promise<string[]> }
+type DetectorCtor = With<New<[opts: { formats: string[] }], Detector>, { getSupportedFormats?: () => Promise<string[]> }>
 type JsQR = typeof import("jsqr").default
 
 /**

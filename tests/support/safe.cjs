@@ -3,28 +3,32 @@
  * packages by name, and random numbers. Used by the unit, click-through, database and load tests.
  */
 const { randomInt } = require("node:crypto")
-const fs = require("node:fs")
 const path = require("node:path")
 
 const ROOT = path.normalize(path.join(__dirname, "..", "..") + path.sep)
 
 /**
- * The text of one of this project's source files, read the way the TypeScript compiler reads it.
- * The path is cleaned first, and anything outside the project is refused.
+ * The text of one of this project's files, read the way the TypeScript compiler reads it; undefined
+ * when it isn't there. The path is cleaned first, and anything outside the project is refused.
+ * @param {string[]} parts
+ * @returns {string | undefined}
+ */
+function projectText(parts) {
+  const full = path.normalize(path.join(ROOT, ...parts.map((p) => p.replace(/\\/g, "/"))))
+  if (!full.startsWith(ROOT)) throw new Error(`Outside the project: ${parts.join("/")}`)
+  return require("typescript").sys.readFile(full, "utf8")
+}
+
+/**
+ * A text file of this project; an error when it isn't there
  * @param {...string} parts
  * @returns {string}
  */
 function readProjectFile(...parts) {
-  const full = path.normalize(path.join(ROOT, ...parts.map((p) => p.replace(/\\/g, "/"))))
-  if (!full.startsWith(ROOT)) throw new Error(`Outside the project: ${parts.join("/")}`)
-  const text = require("typescript").sys.readFile(full, "utf8")
+  const text = projectText(parts)
   if (text === undefined) throw new Error(`No such file: ${parts.join("/")}`)
   return text
 }
-
-// The two settings files. Nothing else can be read as settings.
-const TEST_SETTINGS = path.join(ROOT, ".env.test")
-const REAL_SETTINGS = path.join(ROOT, ".env.local")
 
 /**
  * The settings in .env.test or .env.local ({} when the file isn't there)
@@ -33,9 +37,7 @@ const REAL_SETTINGS = path.join(ROOT, ".env.local")
  */
 function readEnvFile(name) {
   if (name !== ".env.test" && name !== ".env.local") throw new Error(`Not a settings file: ${name}`)
-  const isTest = name === ".env.test"
-  if (!fs.existsSync(isTest ? TEST_SETTINGS : REAL_SETTINGS)) return {}
-  const text = isTest ? fs.readFileSync(TEST_SETTINGS, "utf8") : fs.readFileSync(REAL_SETTINGS, "utf8")
+  const text = projectText([name]) ?? ""
   const lines = text.split(/\r?\n/).map((l) => /^\s*([A-Z0-9_]+)\s*=(.*)$/.exec(l)).filter(Boolean)
   return Object.fromEntries(lines.map((m) => [m[1], m[2].trim().replace(/^["']|["']$/g, "")]))
 }
@@ -62,17 +64,22 @@ function allowedOrigins() {
 }
 
 /**
- * fetch, but only to the addresses above: the website always comes from that list, never from the caller
+ * The request, but only to the addresses above: the website always comes from that list, never from the caller
  * @param {string | URL} input
  * @param {RequestInit} [init]
- * @returns {Promise<Response>}
  */
-async function safeFetch(input, init) {
+function checkedRequest(input, init) {
   const wanted = new URL(input)
   const origin = allowedOrigins().find((site) => site === wanted.origin)
   if (!origin) throw new Error(`Tests may not contact ${wanted.origin}`)
-  return fetch(`${origin}${wanted.pathname}${wanted.search}`, init)
+  return new Request(`${origin}${wanted.pathname}${wanted.search}`, init)
 }
+
+/**
+ * fetch for the tests: every request is checked first
+ * @type {(input: string | URL, init?: RequestInit) => Promise<Response>}
+ */
+const safeFetch = async (...call) => fetch(checkedRequest(...call))
 
 /** The only packages a component loaded by a unit test may ask for */
 const PACKAGES = new Map([

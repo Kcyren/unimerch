@@ -12,3 +12,5 @@ export type OneOf<T extends readonly unknown[]> = T[number]
 export type With<A, B> = A & B
 /** A function that takes these inputs: Fn<[day: string]>, or Fn<[day: string], boolean> when it gives something back */
 export type Fn<Inputs extends unknown[], Output = void> = (...inputs: Inputs) => Output
+/** A class that is made with these inputs */
+export type New<Inputs extends unknown[], Made> = new (...inputs: Inputs) => Made
