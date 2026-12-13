@@ -35,7 +35,7 @@ export function BaoPaymentOptionsCard() {
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    loadBaoPaymentOptions().then((o) => { if (o) setOpts(o); else setMissing(true) })
+    void loadBaoPaymentOptions().then((o) => { if (o) setOpts(o); else setMissing(true) })
   }, [])
 
   if (missing) return <Card><CardContent className="p-4 text-sm text-muted-foreground">Run scripts/37_bao_payment_options.sql in Supabase to set up seller payment options.</CardContent></Card>
@@ -82,14 +82,14 @@ export function BaoPaymentOptionsCard() {
                 <div className="flex flex-col gap-1.5"><Label>GCash number</Label><Input inputMode="numeric" placeholder="09XXXXXXXXX" value={opts.gcash_number ?? ""} onChange={(e) => set({ gcash_number: e.target.value })} /></div>
                 <div className="flex flex-col gap-1.5"><Label>Account name</Label><Input value={opts.gcash_account_name ?? ""} onChange={(e) => set({ gcash_account_name: e.target.value })} /></div>
               </div>
-              <input ref={fileRef} type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadQr(f) }} />
+              <input ref={fileRef} type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadQr(f) }} />
               {opts.gcash_qr_url ? (
                 <div className="flex items-center gap-3">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={opts.gcash_qr_url} alt="BAO GCash QR" className="size-28 rounded-lg border border-border object-contain" />
                   <div className="flex flex-col gap-1 text-xs">
                     <button type="button" onClick={() => fileRef.current?.click()} className="font-medium text-primary hover:underline">Replace</button>
-                    <button type="button" onClick={async () => { if (await confirmAction("Remove the GCash QR code?")) set({ gcash_qr_url: null }) }} className="flex items-center gap-1 text-destructive hover:underline"><X className="size-3" />Remove</button>
+                    <button type="button" onClick={() => { void (async () => { if (await confirmAction("Remove the GCash QR code?")) set({ gcash_qr_url: null }) })() }} className="flex items-center gap-1 text-destructive hover:underline"><X className="size-3" />Remove</button>
                   </div>
                 </div>
               ) : (
@@ -119,7 +119,7 @@ export function BaoPaymentOptionsCard() {
         </div>
 
         {message && <p role={message.ok ? "status" : "alert"} className={message.ok ? "text-xs text-emerald-700 dark:text-emerald-400" : "text-xs text-destructive"}>{message.text}</p>}
-        <Button onClick={save} disabled={saving || uploading} className="gap-2">
+        <Button onClick={() => { void save() }} disabled={saving || uploading} className="gap-2">
           {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}Save payment options
         </Button>
       </CardContent>

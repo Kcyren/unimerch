@@ -41,7 +41,7 @@ export function BalancePaymentReview({ payment, onDone }: { payment: PendingBala
           <Receipt className="size-3.5" />{open ? "Hide" : "View"} receipt
         </button>
         <span className="ml-auto flex flex-wrap gap-2">
-          <Button size="sm" disabled={busy} onClick={() => review(true)} className="h-8 gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
+          <Button size="sm" disabled={busy} onClick={() => { void review(true) }} className="h-8 gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
             {busy ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />}Approve
           </Button>
           <Button size="sm" variant="outline" disabled={busy} onClick={() => setRejecting((r) => !r)} className="h-8 gap-1 border-destructive/30 text-destructive hover:bg-destructive/5">
@@ -56,7 +56,7 @@ export function BalancePaymentReview({ payment, onDone }: { payment: PendingBala
       {rejecting && (
         <div className="mt-2 flex flex-wrap gap-2">
           <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Reason, e.g. The amount didn't arrive" aria-label="Reason for rejecting" className="h-8 min-w-0 flex-1 text-xs" />
-          <Button size="sm" variant="destructive" disabled={busy} onClick={() => review(false)} className="h-8">Reject payment</Button>
+          <Button size="sm" variant="destructive" disabled={busy} onClick={() => { void review(false) }} className="h-8">Reject payment</Button>
         </div>
       )}
       {error && <p role="alert" className="mt-1.5 text-xs text-destructive">{error}</p>}

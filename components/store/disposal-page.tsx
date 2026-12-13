@@ -166,7 +166,7 @@ export function DisposalPage({ ctx }: { ctx: DashboardCtx }) {
             </div>
             {r.status === "waiting"
               ? <Button size="sm" onClick={() => setDisposing(r)} className="gap-1.5"><Trash2 className="size-3.5" />Mark Disposed</Button>
-              : <Button size="sm" variant="ghost" onClick={() => undo(r)} className="gap-1.5 text-muted-foreground"><Undo2 className="size-3.5" />Undo</Button>}
+              : <Button size="sm" variant="ghost" onClick={() => { void undo(r) }} className="gap-1.5 text-muted-foreground"><Undo2 className="size-3.5" />Undo</Button>}
           </div>
         ))}
       </div>
@@ -196,7 +196,7 @@ function DisposeDialog({ row, storeId, onClose, onDone }: { row: Row; storeId: s
   }
   return (
     <Dialog open onClose={onClose} title="Mark Disposed" size="sm" description={`${row.item} · ${row.quantity} unit${row.quantity === 1 ? "" : "s"}`}
-      footer={<div className="flex w-full justify-end gap-2"><Button variant="ghost" onClick={onClose}>Cancel</Button><Button disabled={busy} onClick={save} className="gap-1.5">{busy && <Loader2 className="size-4 animate-spin" />}Mark Disposed</Button></div>}>
+      footer={<div className="flex w-full justify-end gap-2"><Button variant="ghost" onClick={onClose}>Cancel</Button><Button disabled={busy} onClick={() => { void save() }} className="gap-1.5">{busy && <Loader2 className="size-4 animate-spin" />}Mark Disposed</Button></div>}>
       <div className="space-y-3 text-sm">
         <fieldset>
           <legend className="text-xs font-medium">How was it disposed of?</legend>
@@ -236,7 +236,7 @@ function AddDialog({ storeId, onClose, onDone }: { storeId: string; onClose: () 
   }
   return (
     <Dialog open onClose={onClose} title="Add Item for Disposal" size="sm" description="A damaged or unsellable item found in storage."
-      footer={<div className="flex w-full justify-end gap-2"><Button variant="ghost" onClick={onClose}>Cancel</Button><Button disabled={busy} onClick={save} className="gap-1.5">{busy && <Loader2 className="size-4 animate-spin" />}Add</Button></div>}>
+      footer={<div className="flex w-full justify-end gap-2"><Button variant="ghost" onClick={onClose}>Cancel</Button><Button disabled={busy} onClick={() => { void save() }} className="gap-1.5">{busy && <Loader2 className="size-4 animate-spin" />}Add</Button></div>}>
       <div className="space-y-3 text-sm">
         <label className="block text-xs font-medium">Item
           <Input value={item} onChange={(e) => setItem(e.target.value)} maxLength={200} placeholder="e.g. PE shirt, size M" className="mt-1" />

@@ -54,7 +54,7 @@ export function ActionForm({
       if (confirmMessage && !approved.current) {
         event.preventDefault()
         const form = event.currentTarget
-        const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLElement | null
+        const submitter = (event.nativeEvent).submitter
         void confirmAction(confirmMessage).then((ok) => {
           if (!ok || !form.isConnected) return
           approved.current = true

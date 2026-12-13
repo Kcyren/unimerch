@@ -63,7 +63,7 @@ export function ReorderButton({ items, storeName, className }: { items: ReorderI
 
   return (
     <div className={cn("flex flex-col gap-1", className)}>
-      <Button type="button" variant="outline" size="sm" onClick={reorder} disabled={busy} className="gap-1.5 border-primary/30 text-primary hover:bg-primary/5">
+      <Button type="button" variant="outline" size="sm" onClick={() => { void reorder() }} disabled={busy} className="gap-1.5 border-primary/30 text-primary hover:bg-primary/5">
         {busy ? <Loader2 className="size-3.5 animate-spin" /> : <RotateCcw className="size-3.5" />}
         Reorder
       </Button>

@@ -54,15 +54,15 @@ export function NotificationBell({ tone = "light", showAll = true }: { tone?: "l
       .limit(20)
     if (error) { setUnavailable(true); return }
     setUnavailable(false)
-    setItems((data ?? []) as Notification[])
+    setItems((data ?? []))
   }, [])
 
   useEffect(() => {
     // Initial fetch + polling; all state updates happen after the awaited request.
-    const first = setTimeout(load, 0)
+    const onFocus = () => { void load() }
+    const first = setTimeout(onFocus, 0)
     // A hidden tab doesn't poll; it catches up on focus
-    const id = setInterval(() => { if (document.visibilityState === "visible") load() }, POLL_MS)
-    const onFocus = () => load()
+    const id = setInterval(() => { if (document.visibilityState === "visible") void load() }, POLL_MS)
     window.addEventListener("focus", onFocus)
     window.addEventListener(NOTIFICATION_EVENT, onFocus) // LiveAlerts saw a new one arrive
     return () => { clearTimeout(first); clearInterval(id); window.removeEventListener("focus", onFocus); window.removeEventListener(NOTIFICATION_EVENT, onFocus) }
@@ -103,7 +103,7 @@ export function NotificationBell({ tone = "light", showAll = true }: { tone?: "l
     <div ref={boxRef} className="relative">
       <button
         type="button"
-        onClick={() => { if (!open) { place(); load() } setOpen((o) => !o) }}
+        onClick={() => { if (!open) { place(); void load() } setOpen((o) => !o) }}
         aria-label={unread ? `Notifications, ${unread > 9 ? "9+" : unread} unread` : "Notifications"}
         aria-expanded={open}
         className={cn(
@@ -125,7 +125,7 @@ export function NotificationBell({ tone = "light", showAll = true }: { tone?: "l
           className="absolute right-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-border bg-card text-foreground shadow-xl">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <p className="text-sm font-semibold">Notifications</p>
-            <button type="button" onClick={markAllRead} disabled={!unread || loading}
+            <button type="button" onClick={() => { void markAllRead() }} disabled={!unread || loading}
               className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline disabled:text-muted-foreground disabled:no-underline">
               {loading ? <Loader2 className="size-3 animate-spin" /> : <CheckCheck className="size-3.5" />}Mark all read
             </button>
@@ -135,7 +135,7 @@ export function NotificationBell({ tone = "light", showAll = true }: { tone?: "l
             {!unavailable && items.length === 0 && <li className="px-4 py-8 text-center text-sm text-muted-foreground">You&apos;re all caught up.</li>}
             {items.map((n) => (
               <li key={n.id}>
-                <button type="button" onClick={() => openItem(n)}
+                <button type="button" onClick={() => { void openItem(n) }}
                   className={cn("flex w-full gap-3 border-b border-border/60 px-4 py-3 text-left last:border-0 hover:bg-muted/50", !n.read_at && "bg-primary/5")}>
                   <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", n.read_at ? "bg-transparent" : "bg-primary")} />
                   <span className="min-w-0 flex-1">

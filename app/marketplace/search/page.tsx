@@ -70,7 +70,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   ].filter(Boolean) as { key: keyof Params; label: string }[]
 
   const without = (key: keyof Params) => {
-    const sp = new URLSearchParams(Object.entries(params).filter(([k, v]) => k !== key && v) as [string, string][])
+    const sp = new URLSearchParams(Object.entries(params).filter(([k, v]) => k !== key && v))
     return `/marketplace/search${sp.size ? `?${sp}` : ""}`
   }
 

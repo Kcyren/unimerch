@@ -88,7 +88,7 @@ export function PreorderIdReview({ orderId, idPath, idStatus = "pending", onDone
         {savedReason && <p className="mt-1 text-xs text-sky-900/80 dark:text-sky-200/80">Reason: {savedReason}</p>}
         <p className="mt-1 text-[11px] text-muted-foreground">You&apos;ll be notified when they do. If they don&apos;t within 3 days, the order is cancelled.</p>
         {error && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}
-        <Button size="sm" variant="outline" disabled={busy !== null} onClick={cancelOrder} className="mt-2 gap-1 border-destructive/30 text-destructive hover:bg-destructive/5">
+        <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => { void cancelOrder() }} className="mt-2 gap-1 border-destructive/30 text-destructive hover:bg-destructive/5">
           {busy === "cancel" ? <Loader2 className="size-3 animate-spin" /> : <X className="size-3" />}Cancel order
         </Button>
       </div>
@@ -106,7 +106,7 @@ export function PreorderIdReview({ orderId, idPath, idStatus = "pending", onDone
           <img src={url} alt="Buyer's I.D." className="max-h-56 rounded-lg border border-border object-contain" />
         </a>
       ) : (
-        <Button size="sm" variant="outline" className="mt-2 gap-1" disabled={!idPath || busy !== null} onClick={view}>
+        <Button size="sm" variant="outline" className="mt-2 gap-1" disabled={!idPath || busy !== null} onClick={() => { void view() }}>
           {busy === "view" ? <Loader2 className="size-3 animate-spin" /> : <IdCard className="size-3" />}{idPath ? "View I.D." : "No I.D. uploaded"}
         </Button>
       )}
@@ -126,20 +126,20 @@ export function PreorderIdReview({ orderId, idPath, idStatus = "pending", onDone
           <p className="text-[11px] text-muted-foreground">The order isn&apos;t cancelled. The buyer is asked to send a new I.D.</p>
           <div className="flex gap-2">
             <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => setRejecting(false)}>Back</Button>
-            <Button size="sm" disabled={busy !== null} onClick={reject} className="gap-1 bg-destructive text-white hover:bg-destructive/90">
+            <Button size="sm" disabled={busy !== null} onClick={() => { void reject() }} className="gap-1 bg-destructive text-white hover:bg-destructive/90">
               {busy === "reject" ? <Loader2 className="size-3 animate-spin" /> : <X className="size-3" />}Ask for a new I.D.
             </Button>
           </div>
         </div>
       ) : (
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button size="sm" disabled={busy !== null || !url} onClick={approve} className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
+          <Button size="sm" disabled={busy !== null || !url} onClick={() => { void approve() }} className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
             {busy === "approve" ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Approve I.D.
           </Button>
           <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => setRejecting(true)} className="gap-1 border-destructive/30 text-destructive hover:bg-destructive/5">
             <X className="size-3" />Reject I.D.
           </Button>
-          <Button size="sm" variant="ghost" disabled={busy !== null} onClick={cancelOrder} className="text-xs text-muted-foreground">
+          <Button size="sm" variant="ghost" disabled={busy !== null} onClick={() => { void cancelOrder() }} className="text-xs text-muted-foreground">
             {busy === "cancel" && <Loader2 className="size-3 animate-spin" />}Cancel order
           </Button>
         </div>

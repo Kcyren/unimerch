@@ -240,9 +240,9 @@ export function VariantOptionsEditor({ rows, onChange, lockStock: lockFromMain =
   // Design (+ Color) without sizes: pick a design, then edit its colors row by row, each with its own photo
   const designOnly = !focused && !!designOption && !sizeOption && designOption.values.length > 0
   const focusedRows = focused && design && color
-    ? rows.filter((r) => r.options?.[designOption!.name.trim()] === design.value && r.options?.[colorOption!.name.trim()] === color.value)
+    ? rows.filter((r) => r.options?.[designOption.name.trim()] === design.value && r.options?.[colorOption.name.trim()] === color.value)
     : designOnly && design
-      ? rows.filter((r) => r.options?.[designOption!.name.trim()] === design.value)
+      ? rows.filter((r) => r.options?.[designOption.name.trim()] === design.value)
       : rows
   const designChoices = designOption && designQuery.trim()
     ? designOption.values.filter((v) => v.id === design?.id || v.value.toLowerCase().includes(designQuery.trim().toLowerCase()))
@@ -374,20 +374,20 @@ export function VariantOptionsEditor({ rows, onChange, lockStock: lockFromMain =
         <>
           {savedPhotos.map((url, i) => takenElsewhere(null, url, ownerOf(r)) ? null : (
             <button key={url} type="button" aria-label={`Use saved photo ${i + 1} for ${r.size}`} aria-pressed={r.imageUrl === url && !r.imageFile}
-              onClick={async () => {
+              onClick={() => { void (async () => {
                 if (r.imageUrl === url && !r.imageFile && confirmRemovals && !(await confirmAction("Remove this photo from the variant? It will stay in the product gallery."))) return
                 update(r.key, r.imageUrl === url && !r.imageFile ? { imageFile: null, imageUrl: null, preview: null } : { imageFile: null, imageUrl: url, preview: url })
-              }} className={cn("size-8 shrink-0 overflow-hidden rounded-md border-2", r.imageUrl === url && !r.imageFile ? "border-primary" : "border-border hover:border-primary/60")}>
+              })() }} className={cn("size-8 shrink-0 overflow-hidden rounded-md border-2", r.imageUrl === url && !r.imageFile ? "border-primary" : "border-border hover:border-primary/60")}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={url} alt="" className="h-full w-full object-cover" />
             </button>
           ))}
           {(gallery ?? []).map((g, i) => takenElsewhere(g.file, null, ownerOf(r)) ? null : (
             <button key={g.preview} type="button" aria-label={`Use photo ${i + 1} for ${r.size}`} aria-pressed={r.imageFile === g.file}
-              onClick={async () => {
+              onClick={() => { void (async () => {
                 if (r.imageFile === g.file && confirmRemovals && !(await confirmAction("Remove this photo from the variant? It will stay in the product gallery."))) return
                 update(r.key, r.imageFile === g.file ? { imageFile: null, imageUrl: null, preview: null } : { imageFile: g.file, imageUrl: null, preview: g.preview })
-              }} className={cn("size-8 shrink-0 overflow-hidden rounded-md border-2", r.imageFile === g.file ? "border-primary" : "border-border hover:border-primary/60")}>
+              })() }} className={cn("size-8 shrink-0 overflow-hidden rounded-md border-2", r.imageFile === g.file ? "border-primary" : "border-border hover:border-primary/60")}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={g.preview} alt="" className="h-full w-full object-cover" />
             </button>
@@ -400,7 +400,7 @@ export function VariantOptionsEditor({ rows, onChange, lockStock: lockFromMain =
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={r.preview} alt="Current variant photo" className="h-full w-full object-cover" />
               </span>}
-              <button type="button" onClick={async () => { if (!confirmRemovals || await confirmAction("Remove this variant photo?")) update(r.key, { imageFile: null, imageUrl: null, preview: null }) }}
+              <button type="button" onClick={() => { void (async () => { if (!confirmRemovals || await confirmAction("Remove this variant photo?")) update(r.key, { imageFile: null, imageUrl: null, preview: null }) })() }}
                 aria-label={`Remove photo for ${r.size}`} className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-destructive"><X className="size-4" /></button>
             </>
           )}
@@ -415,7 +415,7 @@ export function VariantOptionsEditor({ rows, onChange, lockStock: lockFromMain =
         </button>
       )}
       {!gallery && (r.imageFile || r.imageUrl) && (
-        <button type="button" onClick={async () => { if (!confirmRemovals || await confirmAction("Remove this variant photo?")) update(r.key, { imageFile: null, imageUrl: null, preview: null }) }}
+        <button type="button" onClick={() => { void (async () => { if (!confirmRemovals || await confirmAction("Remove this variant photo?")) update(r.key, { imageFile: null, imageUrl: null, preview: null }) })() }}
           aria-label={`Remove photo for ${r.size}`} className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-destructive"><X className="size-4" /></button>
       )}
     </div>
@@ -442,13 +442,13 @@ export function VariantOptionsEditor({ rows, onChange, lockStock: lockFromMain =
               <span className="shrink-0 text-muted-foreground">({o.values.length})</span>
               <span className="truncate text-muted-foreground">{o.values.map((v) => v.value).join(", ")}</span>
             </button>
-            <button type="button" onClick={() => removeOption(o.id)} aria-label={`Remove ${o.name}`} className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-destructive"><X className="size-4" /></button>
+            <button type="button" onClick={() => { void removeOption(o.id) }} aria-label={`Remove ${o.name}`} className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-destructive"><X className="size-4" /></button>
           </div>
         ) : (
           <div key={o.id} className="rounded-xl border border-border bg-muted/20 p-2.5">
             <div className="flex items-center gap-2">
               <Input value={o.name} readOnly={focused} onChange={(e) => rename(o.id, e.target.value)} onBlur={commitRename} placeholder="Option name, e.g. Color" aria-label="Option name" className="h-8 text-xs font-medium" />
-              <button type="button" onClick={() => removeOption(o.id)} aria-label={`Remove ${o.name || "option"}`} className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-destructive">
+              <button type="button" onClick={() => { void removeOption(o.id) }} aria-label={`Remove ${o.name || "option"}`} className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-destructive">
                 <X className="size-4" />
               </button>
             </div>
@@ -456,7 +456,7 @@ export function VariantOptionsEditor({ rows, onChange, lockStock: lockFromMain =
               {o.values.map((v) => (
                 <Badge key={v.id} variant="secondary" className="gap-1 pr-1">
                   {v.value}
-                  <button type="button" onClick={() => removeValue(o.id, v.id)} aria-label={`Remove ${v.value}`} className="rounded-full p-0.5 hover:bg-background"><X className="size-3" /></button>
+                  <button type="button" onClick={() => { void removeValue(o.id, v.id) }} aria-label={`Remove ${v.value}`} className="rounded-full p-0.5 hover:bg-background"><X className="size-3" /></button>
                 </Badge>
               ))}
               <Input value={draftValues[o.id] ?? ""} onChange={(e) => setDraftValues({ ...draftValues, [o.id]: formatValue(o.name, e.target.value) })}
@@ -514,9 +514,9 @@ export function VariantOptionsEditor({ rows, onChange, lockStock: lockFromMain =
                   {o.values.map((v) => {
                     const on = availability[pv.id]?.[o.id] ? availability[pv.id][o.id].includes(v.id) : true
                     return (
-                      <button key={v.id} type="button" aria-pressed={on} onClick={async () => {
+                      <button key={v.id} type="button" aria-pressed={on} onClick={() => { void (async () => {
                         if (!on || !confirmRemovals || await confirmAction(`Make "${v.value}" unavailable for "${pv.value}"? Its associated variants will be removed when saved.`)) toggleAvailable(pv.id, o, v.id)
-                      }}
+                      })() }}
                         className={on ? "rounded-full border border-primary bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary" : "rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground line-through"}>
                         {v.value}
                       </button>
@@ -646,7 +646,7 @@ export function VariantOptionsEditor({ rows, onChange, lockStock: lockFromMain =
                 <div className="flex flex-wrap gap-1.5" aria-label={`Sizes for ${design.value}, ${color.value}`}>
                   {sizeOption.values.map((v) => {
                     const enabled = focusedRows.some((r) => r.options?.[sizeOption.name.trim()] === v.value)
-                    return <button key={v.id} type="button" aria-pressed={enabled} onClick={() => setFocusedSize(v.value, !enabled)}
+                    return <button key={v.id} type="button" aria-pressed={enabled} onClick={() => { void setFocusedSize(v.value, !enabled) }}
                       className={enabled ? "rounded-full border border-primary bg-primary/10 px-3 py-1 text-xs font-medium text-primary" : "rounded-full border border-border px-3 py-1 text-xs text-muted-foreground"}>
                       {enabled ? "✓ " : ""}{v.value}
                     </button>
@@ -655,9 +655,9 @@ export function VariantOptionsEditor({ rows, onChange, lockStock: lockFromMain =
               </div>
               <div className="flex items-center gap-2">
                 <Input value={newSize} onChange={(e) => setNewSize(formatValue(sizeOption.name, e.target.value))}
-                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (newSize.trim()) { setFocusedSize(newSize, true); setNewSize("") } } }}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (newSize.trim()) { void setFocusedSize(newSize, true); setNewSize("") } } }}
                   placeholder="Add a size" aria-label={`Add a size for ${design.value}, ${color.value}`} className="h-8 max-w-40 text-xs" />
-                <button type="button" disabled={!newSize.trim()} onClick={() => { setFocusedSize(newSize, true); setNewSize("") }}
+                <button type="button" disabled={!newSize.trim()} onClick={() => { void setFocusedSize(newSize, true); setNewSize("") }}
                   className="rounded-lg border border-border px-3 py-2 text-xs font-semibold disabled:opacity-50">Add size</button>
               </div>
               {!focusedRows.length && <p className="text-xs text-muted-foreground">No sizes selected for this design and color. Select a size above to add its details.</p>}

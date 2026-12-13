@@ -118,7 +118,7 @@ export function EditRequestRow({ request }: { request: EditRequestView }) {
         ) : (
           <>
             <button type="button" disabled={pending} onClick={() => setDeclining(true)} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold hover:bg-muted disabled:opacity-60"><X className="size-3.5" />Decline</button>
-            <button type="button" disabled={pending} onClick={approve} className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"><Check className="size-3.5" />Approve &amp; apply</button>
+            <button type="button" disabled={pending} onClick={() => { void approve() }} className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"><Check className="size-3.5" />Approve &amp; apply</button>
           </>
         )}
       </div>

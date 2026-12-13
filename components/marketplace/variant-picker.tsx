@@ -45,7 +45,7 @@ export function loadPurchaseOptions(productId: string): Promise<PurchaseOptions 
   const promise = fetchPurchaseOptions(productId).catch(() => null)
   cache.set(productId, { at: Date.now(), promise })
   // A failed load isn't kept, so the next try asks again
-  promise.then((o) => { if (!o && cache.get(productId)?.promise === promise) cache.delete(productId) })
+  void promise.then((o) => { if (!o && cache.get(productId)?.promise === promise) cache.delete(productId) })
   return promise
 }
 
@@ -60,7 +60,7 @@ export function usePurchaseOptions(productId: string, given?: PurchaseOptions) {
   useEffect(() => {
     if (given) return
     let cancelled = false
-    loadPurchaseOptions(productId).then((o) => {
+    void loadPurchaseOptions(productId).then((o) => {
       if (cancelled) return
       if (o) setOptions(o)
       else setFailed(true)
@@ -82,7 +82,7 @@ export function describeSelection(
   const preOrder = base.badge === "Pre-Order"
   const hasVariants = !!options?.variants.length
   const needsChoice = !!options && (hasVariants ? !sel.variant : options.legacySizes.length > 0 && !sel.legacySize)
-  const prices = hasVariants ? options!.variants.map((v) => v.price) : [base.price, Number(base.priceMax ?? base.price)]
+  const prices = hasVariants ? options.variants.map((v) => v.price) : [base.price, Number(base.priceMax ?? base.price)]
   const min = Math.min(...prices)
   const max = Math.max(...prices)
   const price = sel.variant ? sel.variant.price : min

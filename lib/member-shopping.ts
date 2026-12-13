@@ -30,7 +30,7 @@ export function isStoreLogin(account: ShopAccount): boolean {
 
 /** The person's own account: signed in with Google, or a Gmail address */
 export function isPersonalAccount(account: ShopAccount): boolean {
-  const providers = Array.isArray(account?.app_metadata?.providers) ? (account!.app_metadata!.providers as unknown[]) : []
+  const providers = Array.isArray(account?.app_metadata?.providers) ? (account.app_metadata.providers as unknown[]) : []
   return account?.app_metadata?.provider === "google" || providers.includes("google") || /@gmail\.com$/i.test(account?.email ?? "")
 }
 

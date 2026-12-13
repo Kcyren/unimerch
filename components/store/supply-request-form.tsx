@@ -268,7 +268,7 @@ export function SupplyRequestForm({ module, storeId, basePath, catalog, collab, 
                     <div key={img.key} className="relative size-20 overflow-hidden rounded-xl border border-border bg-muted">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       {img.preview && <img src={img.preview} alt="" className="size-full object-cover" />}
-                      <button type="button" onClick={async () => { if (await confirmAction("Remove this photo from the request?")) setImages((all) => all.filter((x) => x.key !== img.key)) }} aria-label="Remove photo"
+                      <button type="button" onClick={() => { void (async () => { if (await confirmAction("Remove this photo from the request?")) setImages((all) => all.filter((x) => x.key !== img.key)) })() }} aria-label="Remove photo"
                         className="absolute right-1 top-1 rounded-full bg-black/60 p-0.5 text-white"><X className="size-3" /></button>
                     </div>
                   ))}
@@ -291,7 +291,7 @@ export function SupplyRequestForm({ module, storeId, basePath, catalog, collab, 
                     {docs.map((d) => (
                       <li key={d.key} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm">
                         <FileText className="size-4 shrink-0 text-primary" /><span className="min-w-0 flex-1 truncate">{d.file?.name ?? d.existing?.name}</span>
-                        <button type="button" onClick={async () => { if (await confirmAction("Remove this document from the request?")) setDocs((all) => all.filter((x) => x.key !== d.key)) }} aria-label="Remove document" className="rounded-md p-1 text-muted-foreground hover:bg-muted"><X className="size-4" /></button>
+                        <button type="button" onClick={() => { void (async () => { if (await confirmAction("Remove this document from the request?")) setDocs((all) => all.filter((x) => x.key !== d.key)) })() }} aria-label="Remove document" className="rounded-md p-1 text-muted-foreground hover:bg-muted"><X className="size-4" /></button>
                       </li>
                     ))}
                   </ul>

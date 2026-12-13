@@ -51,7 +51,7 @@ export function NameChange({ currentName }: { currentName: string }) {
       </div>
 
       {editing && (
-        <form onSubmit={save} className="space-y-3 rounded-xl border border-border bg-muted/30 p-3">
+        <form onSubmit={(e) => { void save(e) }} className="space-y-3 rounded-xl border border-border bg-muted/30 p-3">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="new-name">Name</Label>
             <Input id="new-name" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} autoFocus

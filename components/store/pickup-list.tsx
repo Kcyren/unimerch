@@ -75,7 +75,7 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
 
   // Back online: load the live list again
   useEffect(() => {
-    const again = () => startTransition(() => { load() })
+    const again = () => startTransition(() => { void load() })
     window.addEventListener("online", again)
     return () => window.removeEventListener("online", again)
   }, [load])
@@ -108,14 +108,14 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
     } finally { setLooking(false) }
   }, [ctx.module])
   const closeScanner = useCallback(() => setScanning(false), [])
-  const onScan = useCallback((text: string) => { find(text, true) }, [find])
+  const onScan = useCallback((text: string) => { void find(text, true) }, [find])
 
-  useEffect(() => { startTransition(() => { load() }) }, [load])
+  useEffect(() => { startTransition(() => { void load() }) }, [load])
   // Opened from a QR scanned with the phone's own camera (/pickup/<token>)
   useEffect(() => {
     const t = params.get("scan")
     if (!t) return
-    startTransition(() => { find(t) })
+    startTransition(() => { void find(t) })
     router.replace(window.location.pathname, { scroll: false })
   }, [params, find, router])
 
@@ -166,7 +166,7 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
   function claimed() {
     const next = open?.fromScan
     setOpen(null)
-    load()
+    void load()
     if (next) setScanning(true) // next person in line
   }
 
@@ -179,7 +179,7 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
           {looking ? <Loader2 className="size-5 animate-spin" /> : <QrCode className="size-5" />}Scan QR
         </Button>
         <Button variant="outline" className="h-11 gap-1.5" disabled={!shown.length}
-          onClick={() => downloadPickupListExcel(shown, { store: storeName, view }).catch((e) => toast({ title: "Download failed", description: (e as Error).message, variant: "error" }))}>
+          onClick={() => { void downloadPickupListExcel(shown, { store: storeName, view }).catch((e) => toast({ title: "Download failed", description: (e as Error).message, variant: "error" })) }}>
           <FileSpreadsheet className="size-4" />Excel
         </Button>
         <Button variant="outline" className="h-11 gap-1.5" disabled={!shown.length} onClick={() => setPrinting({ rows: shown, view })}>
@@ -188,7 +188,7 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
         <Button variant="outline" className="h-11 gap-1.5" aria-expanded={showReport} onClick={() => setShowReport((s) => !s)}>
           <BarChart3 className="size-4" />Report
         </Button>
-        <Button variant="ghost" className="h-11" onClick={() => load()} aria-label="Refresh list"><RefreshCw className="size-4" /></Button>
+        <Button variant="ghost" className="h-11" onClick={() => { void load() }} aria-label="Refresh list"><RefreshCw className="size-4" /></Button>
       </div>
 
       {offlineAt && (
@@ -198,7 +198,7 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
         </p>
       )}
       {showReport && <PickupReportPanel module={ctx.module} />}
-      {ctx.storeId && <PickupSessions storeId={ctx.storeId} onChanged={load} />}
+      {ctx.storeId && <PickupSessions storeId={ctx.storeId} onChanged={() => { void load() }} />}
 
       {refused && (
         <div role="alert" className="mt-4 flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
@@ -213,7 +213,7 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
         </p>
       )}
 
-      <RescheduleRequests module={ctx.module} onChanged={load} />
+      <RescheduleRequests module={ctx.module} onChanged={() => { void load() }} />
 
       <div className="relative mt-4">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />

@@ -26,7 +26,7 @@ export function RemitRoyaltyForm({ storeId, amount }: { storeId: string; amount:
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    loadBaoPaymentOptions().then((o) => {
+    void loadBaoPaymentOptions().then((o) => {
       setOptions(o)
       setMethod(o?.gcash_enabled ? "gcash" : o?.manual_enabled ? "manual" : null)
     })
@@ -110,7 +110,7 @@ export function RemitRoyaltyForm({ storeId, amount }: { storeId: string; amount:
       <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Notes for BAO (optional)"
         className="w-full resize-none rounded-lg border border-input bg-background px-3 py-2 text-sm" />
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-      <Button className="w-full gap-2" onClick={submit} disabled={busy || !file || !method}>
+      <Button className="w-full gap-2" onClick={() => { void submit() }} disabled={busy || !file || !method}>
         {busy ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}Send remittance to BAO
       </Button>
     </div>

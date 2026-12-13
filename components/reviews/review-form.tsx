@@ -128,7 +128,7 @@ export function ReviewForm({ orderId, productId, sellerId, productName, refundPe
   const shown = hover || rating
   const room = MAX_PHOTOS - photos.length - files.length
   return (
-    <form onSubmit={save} className="space-y-2 rounded-xl border border-gold/30 bg-gold/5 p-3">
+    <form onSubmit={(e) => { void save(e) }} className="space-y-2 rounded-xl border border-gold/30 bg-gold/5 p-3">
       <fieldset>
         <legend className="mb-1 text-xs font-medium">Rate {productName}</legend>
         <div className="flex items-center gap-1" onMouseLeave={() => setHover(0)}>

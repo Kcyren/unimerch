@@ -29,7 +29,7 @@ export function BrowserAlertsToggle() {
     if (permission !== "granted") { setState(permission === "denied" ? "denied" : "off"); return }
     try { localStorage.setItem(BROWSER_ALERTS_KEY, "on") } catch {}
     setState("on")
-    showSystemNotification("Browser alerts are on", "You'll see order and message alerts here while UniMerch is open.", null)
+    void showSystemNotification("Browser alerts are on", "You'll see order and message alerts here while UniMerch is open.", null)
   }
 
   return (
@@ -44,7 +44,7 @@ export function BrowserAlertsToggle() {
       </div>
       <label className="relative shrink-0 cursor-pointer">
         <input type="checkbox" role="switch" checked={state === "on"} disabled={state === "unsupported" || state === "denied"}
-          onChange={(e) => toggle(e.target.checked)} className="peer sr-only" aria-label="Browser alerts" />
+          onChange={(e) => { void toggle(e.target.checked) }} className="peer sr-only" aria-label="Browser alerts" />
         <div className="h-6 w-11 rounded-full bg-muted transition-colors peer-checked:bg-primary peer-disabled:opacity-50 peer-focus-visible:ring-2 peer-focus-visible:ring-primary/30" />
         <div className="absolute left-0.5 top-0.5 size-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5" />
       </label>

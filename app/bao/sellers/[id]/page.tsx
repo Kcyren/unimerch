@@ -39,7 +39,7 @@ export default async function SellerDetailPage({ params }: { params: Promise<{ i
   if (productsRes.error) {
     // before scripts/15 (no pulled_reason column)
     const { data } = await supabase.from("products").select("id, name, category, price, stock, status, image_url, is_restricted, has_logo, is_royalty_product, royalty_amount").eq("seller_id", id)
-    products = (data ?? []) as ProductRow[]
+    products = (data ?? [])
   }
   const { data: violationRows } = await supabase.from("store_violations").select("reason, severity, product_name, created_at").eq("store_id", id).order("created_at", { ascending: false }).limit(20)
   const violations = (violationRows ?? []) as { reason: string; severity: string; product_name: string | null; created_at: string }[]

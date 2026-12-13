@@ -31,7 +31,7 @@ export function ContactSellerButton({ storeId }: { storeId: string }) {
     <div className="relative">
       <button
         type="button"
-        onClick={open}
+        onClick={() => { void open() }}
         disabled={busy}
         className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-1.5 text-sm font-semibold text-foreground hover:border-primary/40 hover:bg-primary/5 disabled:opacity-60"
       >

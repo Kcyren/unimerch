@@ -77,7 +77,7 @@ export function NewSessionForm({ storeId, defaultPlace, defaultCapacity = 50, on
       <p className="text-[11px] text-muted-foreground">Days when the shop is busy at that time are skipped.</p>
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       <div className="flex gap-2">
-        <Button type="button" size="sm" onClick={save} disabled={busy || !day || !starts || !ends || !(Number(capacity) > 0)} className="gap-1">
+        <Button type="button" size="sm" onClick={() => { void save() }} disabled={busy || !day || !starts || !ends || !(Number(capacity) > 0)} className="gap-1">
           {busy ? <Loader2 className="size-3.5 animate-spin" /> : <CalendarPlus className="size-3.5" />}Save session
         </Button>
         {onCancel && <Button type="button" size="sm" variant="ghost" onClick={onCancel}>Cancel</Button>}
@@ -98,7 +98,7 @@ export function PickupSessions({ storeId, onChanged }: { storeId: string; onChan
     setSessions(await loadSessions(storeId, 60))
   }, [storeId])
   useEffect(() => {
-    startTransition(() => { load() })
+    startTransition(() => { void load() })
     createClient().from("seller_profiles").select("pickup_location").eq("id", storeId).maybeSingle()
       .then(({ data }) => setPlace((data?.pickup_location as string | null) ?? null), () => {})
   }, [load, storeId])
@@ -119,8 +119,8 @@ export function PickupSessions({ storeId, onChanged }: { storeId: string; onChan
         {!adding && <Button type="button" size="sm" variant="outline" onClick={() => setAdding(true)} className="gap-1"><CalendarPlus className="size-3.5" />Add session</Button>}
       </div>
       <p className="mt-1 text-xs text-muted-foreground">Each date can have its own hours, place and limit. Use the weekly pattern for your usual days, then change or add any date below.</p>
-      <WeeklyPattern storeId={storeId} defaultPlace={place} onCreated={() => { load(); onChanged?.() }} />
-      {adding && <div className="mt-3"><NewSessionForm storeId={storeId} defaultPlace={place} onSaved={(d) => { setAdding(false); setWeek(monday(d)); load(); onChanged?.() }} onCancel={() => setAdding(false)} /></div>}
+      <WeeklyPattern storeId={storeId} defaultPlace={place} onCreated={() => { void load(); onChanged?.() }} />
+      {adding && <div className="mt-3"><NewSessionForm storeId={storeId} defaultPlace={place} onSaved={(d) => { setAdding(false); setWeek(monday(d)); void load(); onChanged?.() }} onCancel={() => setAdding(false)} /></div>}
       {sessions === undefined ? <div className="flex justify-center py-4"><Loader2 className="size-5 animate-spin text-primary" /></div>
         : sessions.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">No sessions yet. Without sessions, buyers choose any free day.</p>
         : (() => {
@@ -161,11 +161,11 @@ export function PickupSessions({ storeId, onChanged }: { storeId: string; onChan
                               </span>
                               <span className="flex gap-0.5">
                                 <button type="button" onClick={() => setEditing(editing === s.id ? null : s.id)} aria-label={`Change session ${sessionWhen(s)}`} aria-expanded={editing === s.id} className="rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground"><Pencil className="size-4" /></button>
-                                <button type="button" onClick={() => cancel(s)} aria-label={`Cancel session ${sessionWhen(s)}`} className="rounded-full p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><X className="size-4" /></button>
+                                <button type="button" onClick={() => { void cancel(s) }} aria-label={`Cancel session ${sessionWhen(s)}`} className="rounded-full p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><X className="size-4" /></button>
                               </span>
                             </div>
                             {s.booked > s.capacity && <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">Over the limit: booked buyers keep their time; nobody new can book.</p>}
-                            {editing === s.id && <EditSession session={s} others={sessions} onDone={() => { setEditing(null); load(); onChanged?.() }} />}
+                            {editing === s.id && <EditSession session={s} others={sessions} onDone={() => { setEditing(null); void load(); onChanged?.() }} />}
                           </li>
                         )
                       })}

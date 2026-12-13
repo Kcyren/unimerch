@@ -16,7 +16,7 @@ import type { ModuleKey } from "@/lib/modules"
 
 export const dayLabel = (ymd: string) => new Date(`${ymd}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { timeZone: "Asia/Manila", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
-const kindOf = (path: string | null) => (path?.toLowerCase().endsWith(".pdf") ? "pdf" : "image") as "pdf" | "image"
+const kindOf = (path: string | null) => (path?.toLowerCase().endsWith(".pdf") ? "pdf" : "image")
 
 /**
  * One order at the counter: who the buyer is, what to hand over, and "Mark as claimed".
@@ -133,7 +133,7 @@ export function PickupCard({ row, module, warning, onClose, onClaimed }: {
 
       {!claimed && (
         <div className="mt-3 border-t border-border pt-3">
-          <Button type="button" variant="outline" size="sm" onClick={toggleDocs} aria-expanded={showDocs} className="gap-1.5">
+          <Button type="button" variant="outline" size="sm" onClick={() => { void toggleDocs() }} aria-expanded={showDocs} className="gap-1.5">
             {loadingDocs ? <Loader2 className="size-3.5 animate-spin" /> : showDocs ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
             {showDocs ? "Hide I.D. & COR" : "Show I.D. & COR"}
           </Button>
@@ -167,7 +167,7 @@ export function PickupCard({ row, module, warning, onClose, onClaimed }: {
               <AlertTriangle className="size-3.5" />Collect {peso(row.balance)} before handing over.
             </p>
           )}
-          <Button type="button" onClick={claim} disabled={busy} className="h-11 w-full gap-1.5 bg-emerald-700 text-base text-white hover:bg-emerald-800">
+          <Button type="button" onClick={() => { void claim() }} disabled={busy} className="h-11 w-full gap-1.5 bg-emerald-700 text-base text-white hover:bg-emerald-800">
             {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
             {row.balance > 0 ? `Collected ${peso(row.balance)} · Mark claimed` : "Mark as claimed"}
           </Button>
@@ -218,7 +218,7 @@ function ProxyPanel({ row, module, ready, onClaimed }: { row: PickupRow; module:
             The name and I.D. number above match this person&apos;s I.D.
           </label>
           {error && <p role="alert" className="text-xs font-medium text-destructive">{error}</p>}
-          <Button type="button" onClick={handOver} disabled={busy || pin.length !== 6 || !matches} className="h-10 w-full gap-1.5 bg-orange-700 text-white hover:bg-orange-800">
+          <Button type="button" onClick={() => { void handOver() }} disabled={busy || pin.length !== 6 || !matches} className="h-10 w-full gap-1.5 bg-orange-700 text-white hover:bg-orange-800">
             {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
             {row.balance > 0 ? `Collected ${peso(row.balance)} · Hand to ${p.fullName.split(" ")[0]}` : `Hand to ${p.fullName.split(" ")[0]}`}
           </Button>

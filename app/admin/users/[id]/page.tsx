@@ -51,7 +51,7 @@ async function MissingProfile({ ctx, id }: { ctx: Awaited<ReturnType<typeof requ
         <CardContent className="space-y-3 pt-5 text-sm">
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
             <dt className="text-muted-foreground">Email</dt><dd className="break-all font-medium">{u.email ?? "—"}</dd>
-            <dt className="text-muted-foreground">Signed in with</dt><dd>{((u.app_metadata?.providers as string[] | undefined) ?? [u.app_metadata?.provider ?? "email"]).join(", ")}</dd>
+            <dt className="text-muted-foreground">Signed in with</dt><dd>{((u.app_metadata?.providers) ?? [u.app_metadata?.provider ?? "email"]).join(", ")}</dd>
             <dt className="text-muted-foreground">Created</dt><dd>{formatDateTime(u.created_at)}</dd>
             <dt className="text-muted-foreground">Last sign-in</dt><dd>{u.last_sign_in_at ? formatDateTime(u.last_sign_in_at) : "—"}</dd>
           </dl>
@@ -96,7 +96,7 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
   const openAsk = asks.find((a) => a.status === "open") ?? null
   const lastAsk = asks[0] ?? null
   const askLabel = (items: string[]) => items.includes("id") && items.includes("cor") ? "I.D. and COR" : items.includes("cor") ? "COR" : "I.D."
-  const buyerAccess = access.error ? null : (access.data as { allowed: boolean; set_by: string | null; set_at: string } | null)
+  const buyerAccess = access.error ? null : (access.data)
   const pendingAccess = ((accessRequests.data ?? []) as { id: string; want: boolean; reason: string | null; status: string; created_at: string }[])
     .find((r) => r.status === "pending") ?? null
   const dashboardsOfUser = ((memberships.data ?? []) as unknown as { is_main: boolean; permissions: string[] | null; dashboards: { id: string; module: ModuleKey; name: string } | null }[])

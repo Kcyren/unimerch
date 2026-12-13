@@ -81,7 +81,7 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
     const load = async () => {
       // Everything in one request; older databases (missing columns) fall back to what exists
       const full = await supabase.from("seller_profiles").select(ALL_COLUMNS).eq("id", storeId).maybeSingle()
-      let row: Record<string, unknown> | null = full.data as Record<string, unknown> | null
+      let row: Record<string, unknown> | null = full.data
       if (full.error) {
         const pick = async (cols: string) => {
           const { data, error: err } = await supabase.from("seller_profiles").select(cols).eq("id", storeId).maybeSingle()
@@ -103,7 +103,7 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
       setInitial(JSON.stringify(next))
       setLoaded(true)
     }
-    load()
+    void load()
   }, [storeId])
 
   const dirty = useMemo(() => loaded && JSON.stringify(shop) !== initial, [loaded, shop, initial])
@@ -179,7 +179,7 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
   return (
     <ManagementShell ctx={ctx}>
       <div className="mx-auto max-w-3xl">
-        <button type="button" onClick={cancel} className="mb-3 inline-flex items-center gap-1.5 rounded-lg py-1 text-sm font-medium text-muted-foreground hover:text-foreground">
+        <button type="button" onClick={() => { void cancel() }} className="mb-3 inline-flex items-center gap-1.5 rounded-lg py-1 text-sm font-medium text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-4" /> Back to storefront
         </button>
         <h1 className="font-serif text-2xl font-semibold tracking-tight sm:text-3xl">Edit storefront</h1>
@@ -225,9 +225,9 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
               {!brandingAvailable && <Notice>Run <code>scripts/11_storefront.sql</code> in Supabase to enable logo, banner and theme settings.</Notice>}
               <div className="grid gap-5 sm:grid-cols-[9rem_1fr]">
                 <ImageField label="Logo" hint="Square, at least 256 × 256" url={shop.logo_url ?? null} kind="logo" shape="square"
-                  disabled={!brandingAvailable} uploading={uploading} onUpload={upload} onRemove={() => set({ logo_url: null })} />
+                  disabled={!brandingAvailable} uploading={uploading} onUpload={(kind, file) => { void upload(kind, file) }} onRemove={() => set({ logo_url: null })} />
                 <ImageField label="Banner" hint="Wide, about 1500 × 400" url={shop.banner_url ?? null} kind="banner" shape="wide"
-                  disabled={!brandingAvailable} uploading={uploading} onUpload={(k, f) => { setTheme({ bannerPosition: null }); return upload(k, f) }} onRemove={() => set({ banner_url: null })} />
+                  disabled={!brandingAvailable} uploading={uploading} onUpload={(k, f) => { setTheme({ bannerPosition: null }); void upload(k, f) }} onRemove={() => set({ banner_url: null })} />
               </div>
               {/* Choose which part of the cover shows, in the same shapes buyers see (stored in theme) */}
               {shop.banner_url && brandingAvailable && (
@@ -365,7 +365,7 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
                         value={shop.gcash_number ?? ""} onChange={(e) => set({ gcash_number: e.target.value })} />
                     </div>
                     <ImageField label="GCash QR code" url={shop.gcash_qr_url ?? null} kind="gcash" shape="qr"
-                      uploading={uploading} onUpload={upload} onRemove={() => set({ gcash_qr_url: null })} />
+                      uploading={uploading} onUpload={(kind, file) => { void upload(kind, file) }} onRemove={() => set({ gcash_qr_url: null })} />
                   </div>
                 </div>
               )}
@@ -383,8 +383,8 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
                   : <><Check className="size-4 text-emerald-700 dark:text-emerald-400" />All changes saved</>}
               </p>
               <div className="flex gap-2">
-                <Button type="button" variant="outline" onClick={cancel} disabled={saving}>Cancel</Button>
-                <Button type="button" onClick={handleSave} disabled={saving || !dirty || !!uploading} className="gap-2">
+                <Button type="button" variant="outline" onClick={() => { void cancel() }} disabled={saving}>Cancel</Button>
+                <Button type="button" onClick={() => { void handleSave() }} disabled={saving || !dirty || !!uploading} className="gap-2">
                   {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
                   {saving ? "Saving…" : "Save changes"}
                 </Button>
@@ -444,7 +444,7 @@ function ImageField({ label, hint, url, kind, shape, disabled = false, uploading
       {url && !busy && (
         <div className="mt-2 flex gap-2">
           <Button type="button" size="sm" variant="outline" className="gap-1.5" disabled={disabled} onClick={() => ref.current?.click()}><Upload className="size-3.5" />Replace</Button>
-          <Button type="button" size="sm" variant="ghost" className="gap-1.5 text-destructive hover:text-destructive" disabled={disabled} onClick={async () => { if (await confirmAction(`Remove ${label}?`)) onRemove() }}><X className="size-3.5" />Remove</Button>
+          <Button type="button" size="sm" variant="ghost" className="gap-1.5 text-destructive hover:text-destructive" disabled={disabled} onClick={() => { void (async () => { if (await confirmAction(`Remove ${label}?`)) onRemove() })() }}><X className="size-3.5" />Remove</Button>
         </div>
       )}
     </div>

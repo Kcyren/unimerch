@@ -216,7 +216,7 @@ async function lookupPickupImpl(module: ModuleKey, input: string): Promise<Picku
   if (token) {
     const { data, error } = await service.from("orders").select(`${ORDER_COLUMNS}, pickup_scan_alerted_at`).eq("pickup_token", token).maybeSingle()
     if (error) throw new Error(error.message.includes("pickup_token") ? MIGRATION : error.message)
-    order = data as OrderRow | null
+    order = data
   } else {
     // Typed order number (the first 8 characters): only this store's orders
     const code = text.replace(/^#/, "").toLowerCase()
@@ -225,7 +225,7 @@ async function lookupPickupImpl(module: ModuleKey, input: string): Promise<Picku
       .gte("id", `${code}${"0".repeat(8 - code.length)}-0000-0000-0000-000000000000`)
       .lte("id", `${code}${"f".repeat(8 - code.length)}-ffff-ffff-ffff-ffffffffffff`).limit(2)
     if ((data ?? []).length > 1) return { ok: false, reason: "invalid", message: "More than one order starts with that number. Type all 8 characters, or scan the QR." }
-    order = ((data ?? [])[0] as OrderRow | undefined) ?? null
+    order = ((data ?? [])[0]) ?? null
     if (!order) return { ok: false, reason: "invalid", message: "No order of your store has that number." }
   }
 

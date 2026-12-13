@@ -64,7 +64,7 @@ export function GoogleOneTap() {
         client_id: clientId!,
         nonce: hashedNonce,
         use_fedcm_for_prompt: true,
-        callback: async ({ credential }) => {
+        callback: ({ credential }) => { void (async () => {
           const supabase = createClient()
           const { error } = await supabase.auth.signInWithIdToken({
             provider: "google",
@@ -76,7 +76,7 @@ export function GoogleOneTap() {
             router.push("/auth/save-login")
             router.refresh()
           }
-        },
+        })() },
       })
       window.google.accounts.id.prompt()
       initialized.current = true
@@ -86,7 +86,7 @@ export function GoogleOneTap() {
     const interval = setInterval(() => {
       if (window.google) {
         clearInterval(interval)
-        init()
+        void init()
       }
     }, 200)
 

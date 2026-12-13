@@ -40,7 +40,7 @@ export function SalesExportPanel({ module, from: initialFrom, to: initialTo, bao
   useEffect(() => {
     if (!bao) return
     let off = false
-    getExportStores().then((r) => { if (!off && r.ok) setStores(r.data) })
+    void getExportStores().then((r) => { if (!off && r.ok) setStores(r.data) })
     return () => { off = true }
   }, [bao])
 
@@ -114,11 +114,11 @@ export function SalesExportPanel({ module, from: initialFrom, to: initialTo, bao
       )}
 
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" onClick={excel} disabled={!!busy}
+        <button type="button" onClick={() => { void excel() }} disabled={!!busy}
           className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60">
           {busy === "excel" ? <Loader2 className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4" />}Download Excel
         </button>
-        <button type="button" onClick={pdf} disabled={!!busy}
+        <button type="button" onClick={() => { void pdf() }} disabled={!!busy}
           className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-semibold hover:bg-muted disabled:opacity-60">
           {busy === "pdf" ? <Loader2 className="size-4 animate-spin" /> : <Printer className="size-4" />}Print / Save as PDF
         </button>

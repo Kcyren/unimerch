@@ -53,9 +53,9 @@ export function Inbox({ perspective, storeId, basePath, initialId, emptyHint, he
     const channel = supabase
       .channel(`inbox-${perspective}-${storeId ?? "me"}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "conversations", ...(perspective === "store" && storeId ? { filter: `seller_id=eq.${storeId}` } : {}) },
-        () => load())
+        () => { void load() })
       .subscribe()
-    return () => { supabase.removeChannel(channel) }
+    return () => { void supabase.removeChannel(channel) }
   }, [load, perspective, storeId])
 
   function select(id: string | null) {
@@ -148,7 +148,7 @@ export function Inbox({ perspective, storeId, basePath, initialId, emptyHint, he
       {/* Thread */}
       <section className={cn("flex min-h-0 min-w-0 flex-1 flex-col", !activeId && "hidden lg:flex")}>
         {activeId ? (
-          <ConversationThread key={activeId} conversationId={activeId} perspective={perspective} onActivity={load} onBack={() => select(null)} />
+          <ConversationThread key={activeId} conversationId={activeId} perspective={perspective} onActivity={() => { void load() }} onBack={() => select(null)} />
         ) : (
           <div className="flex h-full flex-col items-center justify-center p-8 text-center text-sm text-muted-foreground">
             <MessageCircle className="mb-3 size-10 text-muted-foreground/30" />

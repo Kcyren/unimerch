@@ -50,7 +50,7 @@ export function BackupPanel() {
       <div className="mt-3 flex flex-wrap items-end gap-2">
         <label className="text-xs font-medium text-muted-foreground">From<Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="mt-1 h-9" /></label>
         <label className="text-xs font-medium text-muted-foreground">To<Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="mt-1 h-9" /></label>
-        <Button type="button" disabled={busy || !from || !to} onClick={download} className="h-9 gap-1.5">
+        <Button type="button" disabled={busy || !from || !to} onClick={() => { void download() }} className="h-9 gap-1.5">
           {busy ? <Loader2 className="size-4 animate-spin" /> : <Archive className="size-4" />}Download backup
         </Button>
       </div>

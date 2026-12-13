@@ -60,7 +60,7 @@ export function BusyDays({ storeId, card = false }: { storeId: string; card?: bo
     }
     setSaved("Saved. Buyers with an open order at your shop were notified.")
     setStart(""); setEnd(""); setStartTime(""); setEndTime(""); setNote("")
-    load()
+    void load()
   }
 
   async function cancel(id: string) {
@@ -96,7 +96,7 @@ export function BusyDays({ storeId, card = false }: { storeId: string; card?: bo
               <Input id="busy_end_time" type="time" value={endTime} disabled={!withTimes} onChange={(e) => setEndTime(e.target.value)} className={field} /></div>
             <div className="sm:col-span-2 xl:col-span-1"><Label htmlFor="busy_note" className="text-xs">Reason <span className="text-muted-foreground">(optional)</span></Label>
               <Input id="busy_note" value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Inventory, holiday, office closed" className={field} /></div>
-            <Button type="button" size="sm" className="h-9 sm:col-span-2 sm:justify-self-end sm:px-8 xl:col-span-1 xl:px-3" disabled={busy || !start} onClick={add}>
+            <Button type="button" size="sm" className="h-9 sm:col-span-2 sm:justify-self-end sm:px-8 xl:col-span-1 xl:px-3" disabled={busy || !start} onClick={() => { void add() }}>
               {busy && <Loader2 className="mr-1 size-3 animate-spin" />}Add
             </Button>
           </div>
@@ -110,7 +110,7 @@ export function BusyDays({ storeId, card = false }: { storeId: string; card?: bo
                   {(r.start_time || r.end_time) && <Clock className="size-3 text-muted-foreground" />}
                   <span className="font-medium">{periodLabel(r)}</span>
                   {r.note && <span className="text-muted-foreground">· {r.note}</span>}
-                  <button type="button" onClick={() => cancel(r.id)} aria-label={`Remove busy time ${periodLabel(r)}`} className="rounded-full p-0.5 hover:bg-muted"><X className="size-3" /></button>
+                  <button type="button" onClick={() => { void cancel(r.id) }} aria-label={`Remove busy time ${periodLabel(r)}`} className="rounded-full p-0.5 hover:bg-muted"><X className="size-3" /></button>
                 </li>
               ))}
             </ul>

@@ -40,7 +40,7 @@ export function SpecialSizeRequest({ productId, productName, signedIn, sizes }: 
     if (!signedIn) return
     const { data, error: err } = await createClient().from("special_size_requests")
       .select("id, size, color, quantity, status, price, store_note, created_at").eq("product_id", productId).order("created_at", { ascending: false }).limit(5)
-    setMine(err ? null : (data ?? []) as Req[])
+    setMine(err ? null : (data ?? []))
   }, [productId, signedIn])
   useEffect(() => { startTransition(() => { void load() }) }, [load])
 
@@ -83,13 +83,13 @@ export function SpecialSizeRequest({ productId, productName, signedIn, sizes }: 
               <span className={cn("rounded-full px-2 py-0.5 font-semibold", STATUS[r.status]?.tone)}>{STATUS[r.status]?.label ?? r.status}</span>
               {r.status === "accepted" && r.price != null && <span className="text-emerald-800 dark:text-emerald-300">₱{Number(r.price).toLocaleString()} each · choose it above (marked &quot;special&quot;)</span>}
               {r.store_note && <span className="text-muted-foreground">“{r.store_note}”</span>}
-              {r.status === "pending" && <button type="button" onClick={() => cancel(r.id)} className="text-muted-foreground underline hover:text-foreground">Cancel</button>}
+              {r.status === "pending" && <button type="button" onClick={() => { void cancel(r.id) }} className="text-muted-foreground underline hover:text-foreground">Cancel</button>}
             </li>
           ))}
         </ul>
       )}
       <Dialog open={open} onClose={() => setOpen(false)} title="Request a Size" size="sm" description={`${productName}: the store checks if it can be made and tells you the price.`}
-        footer={<div className="flex w-full justify-end gap-2"><Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button><Button disabled={busy} onClick={send} className="gap-1.5">{busy && <Loader2 className="size-4 animate-spin" />}Send Request</Button></div>}>
+        footer={<div className="flex w-full justify-end gap-2"><Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button><Button disabled={busy} onClick={() => { void send() }} className="gap-1.5">{busy && <Loader2 className="size-4 animate-spin" />}Send Request</Button></div>}>
         <div className="space-y-3 text-sm">
           {sizes.length > 0 && (
             <label className="block text-xs font-medium">Based on (optional)

@@ -68,7 +68,7 @@ export default function ForgotPasswordPage({ searchParams }: { searchParams: Pro
                 <AlertTriangle className="mt-0.5 size-4 shrink-0" />That reset link has expired or was already used. Send yourself a new one.
               </p>
             )}
-            <form onSubmit={submit} className="mt-6 flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
+            <form onSubmit={(e) => { void submit(e) }} className="mt-6 flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
               <div className="flex flex-col gap-2">
                 <Label htmlFor="email">Email</Label>
                 <Input id="email" type="email" inputMode="email" autoComplete="email" placeholder="you@sorsu.edu.ph" required value={email} onChange={(e) => setEmail(e.target.value)} />

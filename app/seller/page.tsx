@@ -47,8 +47,8 @@ export default async function SellerPage() {
             <CardHeader className="pb-2"><CardTitle className="font-serif text-sm">Quick Links</CardTitle></CardHeader>
             <CardContent className="space-y-2">
               {[["Add a Product", "/seller/products"], ["View Orders", "/seller/orders"], ["Shop Settings", "/seller/shop"]].map(([label, href]) => (
-                <a key={href as string} href={href as string} className="flex items-center gap-2 rounded-lg border border-border p-3 text-sm font-medium hover:bg-muted/40 transition-colors">
-                  {label as string}
+                <a key={href} href={href} className="flex items-center gap-2 rounded-lg border border-border p-3 text-sm font-medium hover:bg-muted/40 transition-colors">
+                  {label}
                 </a>
               ))}
             </CardContent>

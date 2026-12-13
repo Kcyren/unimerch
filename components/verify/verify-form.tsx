@@ -234,7 +234,7 @@ export function VerifyForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-6" noValidate>
+    <form onSubmit={(e) => { void handleSubmit(e) }} className="flex flex-col gap-6" noValidate>
       {error && (
         <Alert variant="destructive">
           <AlertCircle className="size-4" />
@@ -445,7 +445,7 @@ function DocPicker({
             type="button"
             variant="ghost"
             size="icon"
-            onClick={async () => { if (await confirmAction("Remove this file?")) { onClear(); if (inputRef.current) inputRef.current.value = "" } }}
+            onClick={() => { void (async () => { if (await confirmAction("Remove this file?")) { onClear(); if (inputRef.current) inputRef.current.value = "" } })() }}
             aria-label="Remove file"
           >
             <X className="size-4" />

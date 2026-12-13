@@ -51,7 +51,7 @@ export function RefundDialog({ orderId, open, onClose, onDone, prefill }: {
   useEffect(() => {
     if (!open) return
     const supabase = createClient()
-    Promise.all([
+    void Promise.all([
       supabase.from("orders").select("total, amount_paid, refunded_amount, status, payment_method").eq("id", orderId).maybeSingle(),
       supabase.from("order_items").select("id, product_name, variant, quantity, unit_price").eq("order_id", orderId),
       supabase.from("order_refunds").select("id, amount, method, reason, created_at, items").eq("order_id", orderId).order("created_at"),
@@ -117,7 +117,7 @@ export function RefundDialog({ orderId, open, onClose, onDone, prefill }: {
           <span className="text-sm font-semibold">Give back {Number.isFinite(value) ? peso(value) : "—"}</span>
           <div className="flex gap-2">
             <Button type="button" variant="ghost" onClick={onClose}>Close</Button>
-            <Button type="button" onClick={save} disabled={busy} className="gap-1.5 bg-orange-700 text-white hover:bg-orange-800">
+            <Button type="button" onClick={() => { void save() }} disabled={busy} className="gap-1.5 bg-orange-700 text-white hover:bg-orange-800">
               {busy ? <Loader2 className="size-4 animate-spin" /> : <RotateCcw className="size-4" />}Record refund
             </Button>
           </div>

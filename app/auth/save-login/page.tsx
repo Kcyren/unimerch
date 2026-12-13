@@ -21,7 +21,7 @@ function SaveLogin() {
   useEffect(() => {
     let off = false
     const go = () => { router.replace(next); router.refresh() }
-    ;(async () => {
+    ;void (async () => {
       const supabase = createClient()
       const { data: { user } } = await supabase.auth.getUser()
       if (off) return

@@ -66,7 +66,7 @@ export function StoreBanners({ ctx }: { ctx: DashboardCtx }) {
     setLoading(false)
   }, [storeId])
 
-  useEffect(() => { const t = setTimeout(load, 0); return () => clearTimeout(t) }, [load])
+  useEffect(() => { const t = setTimeout(() => { void load() }, 0); return () => clearTimeout(t) }, [load])
 
   function startNew() {
     const start = new Date()
@@ -119,7 +119,7 @@ export function StoreBanners({ ctx }: { ctx: DashboardCtx }) {
     setBusy(false)
     if (err) { setError(err.message); return }
     setDraft(null)
-    load()
+    void load()
   }
 
   async function remove(b: Banner) {
@@ -130,7 +130,7 @@ export function StoreBanners({ ctx }: { ctx: DashboardCtx }) {
     // Remove the image file too when it lives in our bucket
     const marker = "/store-banners/"
     if (b.image_url?.includes(marker)) await supabase.storage.from("store-banners").remove([b.image_url.split(marker)[1]])
-    load()
+    void load()
   }
 
   return (
@@ -143,7 +143,7 @@ export function StoreBanners({ ctx }: { ctx: DashboardCtx }) {
       {error && <p className="mt-3 rounded-lg bg-destructive/10 p-3 text-sm text-destructive" role="alert">{error}</p>}
 
       {draft && (
-        <form onSubmit={save} className="mt-4 space-y-4 rounded-2xl border border-primary/15 bg-card p-5 shadow-sm">
+        <form onSubmit={(e) => { void save(e) }} className="mt-4 space-y-4 rounded-2xl border border-primary/15 bg-card p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <h2 className="font-serif text-base font-semibold">{draft.id ? "Edit banner" : "New banner"}</h2>
             <button type="button" onClick={() => setDraft(null)} className="rounded-lg p-1 text-muted-foreground hover:bg-muted" aria-label="Close"><X className="size-4" /></button>
@@ -204,9 +204,9 @@ export function StoreBanners({ ctx }: { ctx: DashboardCtx }) {
               <div className="flex gap-2">
                 <label className={cn("inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted", busy && "pointer-events-none opacity-60")}>
                   {busy ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}{draft.image_url ? "Replace image" : "Upload image"}
-                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={upload} className="sr-only" />
+                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { void upload(e) }} className="sr-only" />
                 </label>
-                {draft.image_url && <Button type="button" variant="ghost" size="sm" onClick={async () => { if (await confirmAction("Remove this banner image?")) setDraft({ ...draft, image_url: null }) }}>Remove image</Button>}
+                {draft.image_url && <Button type="button" variant="ghost" size="sm" onClick={() => { void (async () => { if (await confirmAction("Remove this banner image?")) setDraft({ ...draft, image_url: null }) })() }}>Remove image</Button>}
               </div>
             </div>
           </div>
@@ -249,7 +249,7 @@ export function StoreBanners({ ctx }: { ctx: DashboardCtx }) {
                 </div>
                 <div className="flex gap-1">
                   <Button size="sm" variant="outline" onClick={() => edit(b)} className="gap-1"><Pencil className="size-3.5" />Edit</Button>
-                  <Button size="sm" variant="outline" onClick={() => remove(b)} className="gap-1 border-destructive/30 text-destructive hover:bg-destructive/5"><Trash2 className="size-3.5" />Delete</Button>
+                  <Button size="sm" variant="outline" onClick={() => { void remove(b) }} className="gap-1 border-destructive/30 text-destructive hover:bg-destructive/5"><Trash2 className="size-3.5" />Delete</Button>
                 </div>
               </div>
             )

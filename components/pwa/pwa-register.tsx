@@ -16,7 +16,7 @@ export function PwaRegister() {
     if (process.env.NODE_ENV === "production") {
       navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => {})
     } else {
-      navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister()))
+      void navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => { void r.unregister() }))
     }
     return stop
   }, [])

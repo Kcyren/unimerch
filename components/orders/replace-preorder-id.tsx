@@ -126,7 +126,7 @@ export function ReplacePreorderId({ orderId, storeId, userId, reason, savedIdPat
           Also save this I.D. photo for next time
         </label>
       )}
-      <Button type="button" disabled={busy || !ready} className="mt-3 w-full gap-1.5" onClick={send}>
+      <Button type="button" disabled={busy || !ready} className="mt-3 w-full gap-1.5" onClick={() => { void send() }}>
         {busy ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}Send to the shop
       </Button>
       <p className="mt-2 text-[11px] text-amber-900/80 dark:text-amber-200/80">

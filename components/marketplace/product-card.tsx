@@ -159,7 +159,7 @@ export function ProductCard({ product, readOnly = false }: { product: Product; r
           {onSale ? (
             <span className="flex flex-wrap items-baseline gap-x-1.5">
               <span className="text-sm font-bold text-rose-600 sm:text-base dark:text-rose-400">
-                {priceRangeLabel(salePrice(product.price, sale!.sale.percent_off), undefined, product.priceMax != null ? salePrice(product.priceMax, sale!.sale.percent_off) : null)}
+                {priceRangeLabel(salePrice(product.price, sale.sale.percent_off), undefined, product.priceMax != null ? salePrice(product.priceMax, sale.sale.percent_off) : null)}
               </span>
               <span className="text-[11px] text-muted-foreground line-through">{priceRangeLabel(product.price, undefined, product.priceMax)}</span>
             </span>

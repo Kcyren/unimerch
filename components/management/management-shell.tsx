@@ -231,7 +231,7 @@ export function ManagementShell({
             {ctx.isMain && <Crown className="size-3 text-gold" />}{roleLabel}
           </p>
         </div>
-        <Button variant="ghost" size="icon" onClick={signOutToLogin} aria-label="Sign out"
+        <Button variant="ghost" size="icon" onClick={() => { void signOutToLogin() }} aria-label="Sign out"
           className="text-primary-foreground/80 hover:bg-primary-foreground/10 hover:text-primary-foreground">
           <LogOut className="size-4" />
         </Button>

@@ -80,7 +80,7 @@ export function LoginForm({ defaultEmail = "", savedSessionExpired = false }: { 
   if (askSave) return <SaveLoginPrompt account={askSave} onDone={finish} />
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-3.5 sm:gap-4" noValidate>
+    <form onSubmit={(e) => { void handleSubmit(e) }} className="flex flex-col gap-3.5 sm:gap-4" noValidate>
       {error && (
         <Alert variant="destructive">
           <AlertCircle className="size-4" />
@@ -93,7 +93,7 @@ export function LoginForm({ defaultEmail = "", savedSessionExpired = false }: { 
           <Label>Saved accounts</Label>
           <div className="divide-y divide-border rounded-xl border border-border">
             {saved.slice(currentAccountsPage * accountsPageSize, (currentAccountsPage + 1) * accountsPageSize).map((a) => (
-              <SavedAccountRow key={a.email} account={a} disabled={loading} onPick={async () => {
+              <SavedAccountRow key={a.email} account={a} disabled={loading} onPick={() => { void (async () => {
                 setError(null)
                 setLoading(true)
                 try {
@@ -113,7 +113,7 @@ export function LoginForm({ defaultEmail = "", savedSessionExpired = false }: { 
                 } finally {
                   setLoading(false)
                 }
-              }} />
+              })() }} />
             ))}
           </div>
           {accountsPages > 1 && (

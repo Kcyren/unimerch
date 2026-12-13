@@ -40,11 +40,11 @@ export function RefundReportPanel() {
       supabase.rpc("bao_refund_summary", { p_from: r.from, p_to: r.to }),
       supabase.from("seller_profiles").select("id, org_name, campus").order("org_name"),
     ])
-    setStores((s ?? []) as Store[])
+    setStores((s ?? []))
     if (err) { setError(/bao_refund_summary/.test(err.message) ? "Run scripts/83_moderation_reminders_report.sql in Supabase to turn on the refund report." : err.message); setRows([]); return }
     setRows(((data ?? []) as Row[]).map((x) => ({ ...x, amount: Number(x.amount), royalty_credit: Number(x.royalty_credit) })))
   }, [range, ranges])
-  useEffect(() => { startTransition(() => { load() }) }, [load])
+  useEffect(() => { startTransition(() => { void load() }) }, [load])
 
   const storeById = useMemo(() => new Map(stores.map((s) => [s.id, s])), [stores])
   const inCampus = campus ? stores.filter((s) => (campus === "none" ? !s.campus : s.campus === campus)) : stores
@@ -90,7 +90,7 @@ export function RefundReportPanel() {
           <h2 className="flex items-center gap-2 font-serif text-base font-semibold"><RotateCcw className="size-4 text-orange-700 dark:text-orange-300" />Refunds by store</h2>
           <p className="text-xs text-muted-foreground">Money stores gave back to buyers. Royalty already remitted on those sales is credited on the store&apos;s next remittance.</p>
         </div>
-        <Button size="sm" variant="outline" disabled={!shown.length} onClick={excel} className="gap-1.5"><FileSpreadsheet className="size-4" />Excel</Button>
+        <Button size="sm" variant="outline" disabled={!shown.length} onClick={() => { void excel() }} className="gap-1.5"><FileSpreadsheet className="size-4" />Excel</Button>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <select value={range} onChange={(e) => setRange(e.target.value)} aria-label="Period" className={select}>

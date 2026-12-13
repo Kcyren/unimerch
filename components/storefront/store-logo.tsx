@@ -100,7 +100,7 @@ export function StoreLogo({ logoUrl, storeName, manageStoreId }: { logoUrl: stri
 
       {manage && (
         <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1} aria-label="Upload a shop logo"
-          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) upload(f) }} />
+          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f) }} />
       )}
 
       {menu && logoUrl && (
@@ -108,7 +108,7 @@ export function StoreLogo({ logoUrl, storeName, manageStoreId }: { logoUrl: stri
           style={{ top: menu.top, left: menu.left }}>
           <button type="button" role="menuitem" className={item} onClick={() => { setMenu(null); setViewing(true) }}><Eye className="size-4 text-muted-foreground" />View logo</button>
           <button type="button" role="menuitem" className={item} onClick={() => { setMenu(null); fileRef.current?.click() }}><Upload className="size-4 text-muted-foreground" />Change logo</button>
-          <button type="button" role="menuitem" className={`${item} text-destructive`} onClick={remove}><Trash2 className="size-4" />Remove logo</button>
+          <button type="button" role="menuitem" className={`${item} text-destructive`} onClick={() => { void remove() }}><Trash2 className="size-4" />Remove logo</button>
         </div>
       )}
 

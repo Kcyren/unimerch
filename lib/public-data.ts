@@ -28,7 +28,7 @@ type Supabase = Parameters<typeof findProducts>[0]
 function visitor(): Supabase {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
   const key = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)!
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }) as unknown as Supabase
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
 }
 
 function shared<A extends unknown[], R>(name: string, fn: (...args: A) => Promise<R>): (...args: A) => Promise<R> {

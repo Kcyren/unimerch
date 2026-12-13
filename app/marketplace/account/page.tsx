@@ -44,7 +44,7 @@ export default function AccountPage() {
 
   useEffect(() => {
     const supabase = createClient()
-    supabase.auth.getUser().then(async ({ data: { user } }) => {
+    void supabase.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) { router.push("/auth/login"); return }
       const { data } = await supabase.from("profiles").select("full_name, affiliation, student_employee_id, course, department, contact, birthday, avatar_url, is_identity_verified, campus, account_status").eq("id", user.id).maybeSingle()
       // Details typed at sign-up live in auth metadata until the profile is saved once.
@@ -91,7 +91,7 @@ export default function AccountPage() {
       return
     }
     setConfirmFields(null)
-    setProfile((p) => ({ ...p!, ...(form as Partial<Profile>) }))
+    setProfile((p) => ({ ...p!, ...(form) }))
     if (result.reverification) {
       setVerify({ verified: false, status: "pending", reason: null })
       setSaveNotice("Saved. Your verified status was removed and a re-verification request was sent to the Verification Admin.")
@@ -172,7 +172,7 @@ export default function AccountPage() {
           {profile?.department && <p className="mt-1 text-sm text-primary-foreground/70">{collegeLabel(profile.department, { short: true })}{profile.course ? ` · ${programLabel(profile.course, { short: true })}` : ""}</p>}
           <p className="mt-0.5 text-xs text-primary-foreground/80">{profile?.email}</p>
           {profile?.avatar_url && (
-            <button type="button" onClick={removePhoto} disabled={photoBusy} className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-primary-foreground/70 hover:text-primary-foreground hover:underline disabled:opacity-50">
+            <button type="button" onClick={() => { void removePhoto() }} disabled={photoBusy} className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-primary-foreground/70 hover:text-primary-foreground hover:underline disabled:opacity-50">
               <Trash2 className="size-3" />Remove photo
             </button>
           )}
@@ -234,7 +234,7 @@ export default function AccountPage() {
             </div>
             <div className="flex gap-3 pt-2">
               <Button variant="outline" className="flex-1" onClick={() => { setEditing(false); setSaveError(null) }}>Cancel</Button>
-              <Button disabled={saving} className="flex-1 gap-2 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => handleSave(false)}>
+              <Button disabled={saving} className="flex-1 gap-2 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => { void handleSave(false) }}>
                 {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}Save
               </Button>
             </div>
@@ -264,7 +264,7 @@ export default function AccountPage() {
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground/50" />
               </Link>
             ))}
-            <button onClick={signOutToLogin} className="flex w-full items-center gap-4 rounded-xl border border-destructive/20 bg-card p-4 shadow-sm transition-all hover:border-destructive/40 hover:bg-destructive/5 hover:shadow-md active:scale-[0.99]">
+            <button onClick={() => { void signOutToLogin() }} className="flex w-full items-center gap-4 rounded-xl border border-destructive/20 bg-card p-4 shadow-sm transition-all hover:border-destructive/40 hover:bg-destructive/5 hover:shadow-md active:scale-[0.99]">
               <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-destructive/10"><LogOut className="size-4 text-destructive" /></div>
               <div className="flex-1 min-w-0 text-left"><p className="text-sm font-medium text-destructive">Sign Out</p><p className="text-xs text-muted-foreground">Sign out of your account</p></div>
               <ChevronRight className="size-4 shrink-0 text-muted-foreground/50" />
@@ -284,7 +284,7 @@ export default function AccountPage() {
             </ul>
             <div className="mt-5 flex gap-3">
               <Button variant="outline" className="flex-1" onClick={() => setConfirmFields(null)}>Keep my details</Button>
-              <Button disabled={saving} className="flex-1 gap-2 bg-amber-700 text-white hover:bg-amber-800" onClick={() => handleSave(true)}>
+              <Button disabled={saving} className="flex-1 gap-2 bg-amber-700 text-white hover:bg-amber-800" onClick={() => { void handleSave(true) }}>
                 {saving && <Loader2 className="size-4 animate-spin" />}Save &amp; re-verify
               </Button>
             </div>

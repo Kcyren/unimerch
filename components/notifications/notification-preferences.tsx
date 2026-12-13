@@ -22,7 +22,7 @@ export function NotificationPreferences() {
 
   useEffect(() => {
     const supabase = createClient()
-    supabase.auth.getUser().then(async ({ data: { user } }) => {
+    void supabase.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return
       setUserId(user.id)
       // promotions arrives with scripts/54
@@ -57,7 +57,7 @@ export function NotificationPreferences() {
             <p className="text-xs text-muted-foreground">{desc}</p>
           </div>
           <label className="relative shrink-0 cursor-pointer">
-            <input type="checkbox" checked={prefs[key]} disabled={!userId} onChange={(e) => toggle(key, e.target.checked)} className="peer sr-only" aria-label={label} />
+            <input type="checkbox" checked={prefs[key]} disabled={!userId} onChange={(e) => { void toggle(key, e.target.checked) }} className="peer sr-only" aria-label={label} />
             <div className="h-6 w-11 rounded-full bg-muted transition-colors peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-primary/30" />
             <div className="absolute left-0.5 top-0.5 size-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5" />
           </label>

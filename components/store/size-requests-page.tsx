@@ -47,7 +47,7 @@ export function SizeRequestsPage({ ctx }: { ctx: DashboardCtx }) {
     if (error) { setMissing(/special_size_requests/.test(error.message)); setRows([]); return }
     const list = (data ?? []) as unknown as Req[]
     setRows(list)
-    if (list.length) getSizeRequestBuyers(ctx.module, list.map((r) => r.id)).then((res) => { try { setBuyers(unwrap(res)) } catch { /* names are optional */ } })
+    if (list.length) void getSizeRequestBuyers(ctx.module, list.map((r) => r.id)).then((res) => { try { setBuyers(unwrap(res)) } catch { /* names are optional */ } })
   }, [storeId, ctx.module])
   useEffect(() => { startTransition(() => { void load() }) }, [load])
 
@@ -151,7 +151,7 @@ function AnswerDialog({ req, accept, onClose, onDone }: { req: Req; accept: bool
   const what = `${req.size}${req.color ? ` / ${req.color}` : ""} × ${req.quantity}`
   return (
     <Dialog open onClose={onClose} title={accept ? "Accept Size Request" : "Decline Size Request"} size="sm" description={`${req.products?.name ?? "Product"}: ${what}`}
-      footer={<div className="flex w-full justify-end gap-2"><Button variant="ghost" onClick={onClose}>Cancel</Button><Button disabled={busy} onClick={save} className="gap-1.5">{busy && <Loader2 className="size-4 animate-spin" />}{accept ? "Accept" : "Decline"}</Button></div>}>
+      footer={<div className="flex w-full justify-end gap-2"><Button variant="ghost" onClick={onClose}>Cancel</Button><Button disabled={busy} onClick={() => { void save() }} className="gap-1.5">{busy && <Loader2 className="size-4 animate-spin" />}{accept ? "Accept" : "Decline"}</Button></div>}>
       <div className="space-y-3 text-sm">
         {accept && (
           <>

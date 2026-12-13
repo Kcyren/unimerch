@@ -36,7 +36,7 @@ export function RequestRefund({ orderId, storeId, userId, className }: { orderId
   useEffect(() => {
     const supabase = createClient()
     supabase.from("refund_requests").select("id, status, store_note").eq("order_id", orderId).order("created_at", { ascending: false }).limit(1).maybeSingle()
-      .then(({ data, error: err }) => setReq(err ? undefined : ((data as Req | null) ?? null)))
+      .then(({ data, error: err }) => setReq(err ? undefined : ((data) ?? null)))
     supabase.from("order_items").select("id, product_name, variant, quantity").eq("order_id", orderId).then(({ data }) => setItems((data ?? []) as Item[]))
   }, [orderId])
 

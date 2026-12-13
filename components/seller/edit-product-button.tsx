@@ -226,14 +226,14 @@ export function EditProductButton({ product, storeId, module, royaltyEligible = 
         <div className="mt-1 rounded-md bg-sky-100/80 p-1.5 text-[10px] text-sky-900 dark:bg-sky-500/15 dark:text-sky-200">
           <p className="font-semibold">Edit request waiting for BAO</p>
           <p className="line-clamp-2">Reason: {pendingEdit.reason}</p>
-          <button type="button" disabled={cancelling} className="mt-0.5 font-semibold underline disabled:opacity-60" onClick={async () => {
+          <button type="button" disabled={cancelling} className="mt-0.5 font-semibold underline disabled:opacity-60" onClick={() => { void (async () => {
             if (!(await confirmAction("Cancel this edit request?"))) return
             setCancelling(true)
             const res = await cancelProductEdit(product.id, module)
             setCancelling(false)
             if (!res.ok) window.alert(res.error)
             router.refresh()
-          }}>{cancelling ? "Cancelling…" : "Cancel request"}</button>
+          })() }}>{cancelling ? "Cancelling…" : "Cancel request"}</button>
         </div>
       )}
       {open && createPortal(
@@ -347,7 +347,7 @@ export function EditProductButton({ product, storeId, module, royaltyEligible = 
                       <div key={p.url} className="relative aspect-square overflow-hidden rounded-lg border border-border bg-muted">
                         <Image src={p.url} alt={`Photo ${i + 1}`} fill className="object-cover" sizes="96px" unoptimized={!!p.file} />
                         {i === 0 && <span className="absolute inset-x-0 bottom-0 bg-black/55 py-0.5 text-center text-[10px] font-semibold text-white">Cover</span>}
-                        <button type="button" onClick={async () => { if (await confirmAction("Remove this product photo?")) setPhotos((prev) => prev.filter((_, j) => j !== i)) }} aria-label={`Remove photo ${i + 1}`}
+                        <button type="button" onClick={() => { void (async () => { if (await confirmAction("Remove this product photo?")) setPhotos((prev) => prev.filter((_, j) => j !== i)) })() }} aria-label={`Remove photo ${i + 1}`}
                           className="absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"><X className="size-3.5" /></button>
                       </div>
                     ))}
@@ -423,7 +423,7 @@ export function EditProductButton({ product, storeId, module, royaltyEligible = 
 
                 <div className="flex gap-2">
                   <Button type="button" variant="outline" className="flex-1" onClick={() => setOpen(false)} disabled={saving}>Cancel</Button>
-                  <Button type="button" className="flex-1 gap-2" onClick={save} disabled={saving || (needsRequest && !!pendingEdit)}>
+                  <Button type="button" className="flex-1 gap-2" onClick={() => { void save() }} disabled={saving || (needsRequest && !!pendingEdit)}>
                     {saving && <Loader2 className="size-4 animate-spin" />}
                     {needsRequest ? "Send edit request" : resubmits ? "Save & send to BAO" : "Save changes"}
                   </Button>

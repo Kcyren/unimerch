@@ -15,7 +15,7 @@ const SERVICE = () => process.env.SUPABASE_SERVICE_ROLE_KEY!
 type Who = "BUYER" | "SELLER" | "GUEST"
 const tokens: Partial<Record<Who, { token: string; id: string }>> = {}
 async function login(who: Who) {
-  if (tokens[who]) return tokens[who]!
+  if (tokens[who]) return tokens[who]
   const res = await safeFetch(`${URL_()}/auth/v1/token?grant_type=password`, {
     method: "POST", headers: { apikey: ANON(), "Content-Type": "application/json" },
     body: JSON.stringify({ email: process.env[`TEST_${who}_EMAIL`], password: process.env[`TEST_${who}_PASSWORD`] }),

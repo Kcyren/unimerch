@@ -57,11 +57,11 @@ export function StorageCleanup() {
       )}
       {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "mt-2 text-xs text-emerald-700 dark:text-emerald-400" : "mt-2 text-xs text-destructive"}>{msg.text}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={check} disabled={busy !== null} className="gap-1.5">
+        <Button type="button" variant="outline" size="sm" onClick={() => { void check() }} disabled={busy !== null} className="gap-1.5">
           {busy === "check" && <Loader2 className="size-3.5 animate-spin" />}Check for unused photos
         </Button>
         {found && found.count > 0 && (
-          <Button type="button" size="sm" onClick={remove} disabled={busy !== null} className="gap-1.5 bg-destructive text-white hover:bg-destructive/90">
+          <Button type="button" size="sm" onClick={() => { void remove() }} disabled={busy !== null} className="gap-1.5 bg-destructive text-white hover:bg-destructive/90">
             {busy === "delete" ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}Delete {found.count}
           </Button>
         )}

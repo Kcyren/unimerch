@@ -97,11 +97,11 @@ export function QrScanner({ onResult, onClose }: { onResult: (text: string) => v
             }
           }
         } catch { /* a bad frame: try the next one */ }
-        timer = window.setTimeout(tick, 90) // ~10 reads a second, one at a time
+        timer = window.setTimeout(() => { void tick() }, 90) // ~10 reads a second, one at a time
       }
-      tick()
+      void tick()
     }
-    start()
+    void start()
 
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose() }
     window.addEventListener("keydown", onKey)

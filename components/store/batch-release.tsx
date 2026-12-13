@@ -39,9 +39,9 @@ export function BatchRelease({ storeId, onDone }: { storeId: string; onDone: () 
     setQueue((data ?? []) as QueueRow[])
     const { data: b } = await supabase.from("preorder_batches").select("id, product_name, arrived_label, released_count, offered_count, waiting_count, created_at")
       .eq("store_id", storeId).order("created_at", { ascending: false }).limit(8)
-    setBatches((b ?? []) as Batch[])
+    setBatches((b ?? []))
   }, [storeId])
-  useEffect(() => { if (open) startTransition(() => { load() }) }, [open, load])
+  useEffect(() => { if (open) startTransition(() => { void load() }) }, [open, load])
 
   const products = useMemo(() => {
     const m = new Map<string, { name: string; rows: QueueRow[] }>()
@@ -69,14 +69,14 @@ export function BatchRelease({ storeId, onDone }: { storeId: string; onDone: () 
   useEffect(() => {
     if (!product || arrivedKey === "{}") return
     let off = false
-    const t = setTimeout(async () => {
+    const t = setTimeout(() => { void (async () => {
       setChecking(true); setError(null)
       const { data, error: err } = await createClient().rpc("release_preorder_batch", { p_product: product, p_arrived: JSON.parse(arrivedKey), p_preview: true, p_note: null })
       if (off) return
       setChecking(false)
       if (err) { setError(err.message); return }
       setPreview(data as Result)
-    }, 450)
+    })() }, 450)
     return () => { off = true; clearTimeout(t) }
   }, [product, arrivedKey])
 
@@ -210,7 +210,7 @@ export function BatchRelease({ storeId, onDone }: { storeId: string; onDone: () 
                 {rows.length > 0 && (
                   <div className="mt-4">
                     <p className="text-sm font-semibold">3. Release and notify the buyers</p>
-                    <Button disabled={busy || checking || !preview} onClick={doRelease} className="mt-1 gap-1 w-full sm:w-auto">
+                    <Button disabled={busy || checking || !preview} onClick={() => { void doRelease() }} className="mt-1 gap-1 w-full sm:w-auto">
                       {busy ? <Loader2 className="size-4 animate-spin" /> : null}Release &amp; notify
                     </Button>
                     <p className="mt-1 text-[11px] text-muted-foreground">Nothing changes and no one is notified until you press this.</p>

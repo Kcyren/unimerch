@@ -85,10 +85,10 @@ export function StoreCollections({ module, collections, unavailable = false }: {
                     <button type="button" aria-label={`Move ${c.name} up`} disabled={pending || i === 0} onClick={() => run(() => moveStoreCollection(module, c.id, -1))} className="shrink-0 rounded p-2 sm:p-1 text-muted-foreground hover:bg-muted disabled:opacity-30"><ArrowUp className="size-3.5" /></button>
                     <button type="button" aria-label={`Move ${c.name} down`} disabled={pending || i === collections.length - 1} onClick={() => run(() => moveStoreCollection(module, c.id, 1))} className="shrink-0 rounded p-2 sm:p-1 text-muted-foreground hover:bg-muted disabled:opacity-30"><ArrowDown className="size-3.5" /></button>
                     <button type="button" aria-label={`Rename ${c.name}`} onClick={() => setRenaming({ id: c.id, name: c.name })} className="shrink-0 rounded p-2 sm:p-1 text-muted-foreground hover:bg-muted"><Pencil className="size-3.5" /></button>
-                    <button type="button" aria-label={`Delete ${c.name}`} disabled={pending} onClick={async () => {
+                    <button type="button" aria-label={`Delete ${c.name}`} disabled={pending} onClick={() => { void (async () => {
                       if (!(await confirmAction(`Delete the category "${c.name}"? Its products stay in your store.`))) return
                       run(() => deleteStoreCollection(module, c.id), () => setOpenId(null), "Category deleted")
-                    }} className="shrink-0 rounded p-2 sm:p-1 text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="size-3.5" /></button>
+                    })() }} className="shrink-0 rounded p-2 sm:p-1 text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="size-3.5" /></button>
                   </>
                 )}
               </li>
@@ -118,14 +118,14 @@ function CollectionDetail({ module, collection, pending, run }: {
   useEffect(() => {
     if (!adding) return
     let active = true
-    const t = setTimeout(async () => {
+    const t = setTimeout(() => { void (async () => {
       setSearching(true)
       const res = await searchStoreProducts(module, query)
       if (!active) return
       setSearching(false)
       if (res.ok) setResults(res.data)
       else toast({ title: res.error, variant: "error" })
-    }, 250)
+    })() }, 250)
     return () => { active = false; clearTimeout(t) }
   }, [adding, query, module])
 

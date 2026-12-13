@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
 
 function useInstallState() {
   // "installed" on the server so nothing install-related flashes before hydration
-  return useSyncExternalStore(subscribeInstall, getInstallState, () => "installed" as InstallState)
+  return useSyncExternalStore(subscribeInstall, getInstallState, () => "installed")
 }
 
 /** Settings row: install button (Chrome/Edge/Android) or Add-to-Home-Screen steps (iPhone/iPad). */
@@ -28,7 +28,7 @@ export function InstallAppRow() {
         {state === "installed" ? (
           <span className="flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="size-4" />Installed</span>
         ) : state === "ready" ? (
-          <Button size="sm" onClick={() => promptInstall()} className="gap-1.5"><Download className="size-4" />Install app</Button>
+          <Button size="sm" onClick={() => { void promptInstall() }} className="gap-1.5"><Download className="size-4" />Install app</Button>
         ) : (
           <Button size="sm" variant="outline" onClick={() => setShowSteps((s) => !s)} aria-expanded={showSteps}>How to install</Button>
         )}
@@ -43,7 +43,7 @@ export function InstallAppMenuItem({ onDone }: { onDone?: () => void }) {
   const state = useInstallState()
   if (state !== "ready") return null
   return (
-    <button type="button" onClick={() => { onDone?.(); promptInstall() }}
+    <button type="button" onClick={() => { onDone?.(); void promptInstall() }}
       className="group flex w-full items-center gap-3 px-5 py-3 text-sm text-primary-foreground/80 transition-colors hover:bg-primary-foreground/8 hover:text-primary-foreground">
       <Download className="size-5 shrink-0 text-gold/60 group-hover:text-gold/80" />
       <span className="flex-1 text-left font-medium">Install app</span>

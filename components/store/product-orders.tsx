@@ -59,7 +59,7 @@ export function ProductOrders({ storeId, onDone }: { storeId: string; onDone: ()
   }, [storeId])
   useEffect(() => {
     if (!open) return
-    startTransition(() => { load(); loadSess() })
+    startTransition(() => { void load(); void loadSess() })
     createClient().from("seller_profiles").select("pickup_location, org_name").eq("id", storeId).maybeSingle()
       .then(({ data }) => { setPlace((data?.pickup_location as string | null) ?? null); setStore((data?.org_name as string | null) ?? "") }, () => {})
   }, [open, load, loadSess, storeId])
@@ -245,7 +245,7 @@ export function ProductOrders({ storeId, onDone }: { storeId: string; onDone: ()
                               <Button type="button" size="sm" variant="outline" onClick={() => setParts((ps) => [...ps, { session: "", count: "" }])} className="gap-1"><Plus className="size-3.5" />Add another session</Button>
                               {!making && <Button type="button" size="sm" variant="ghost" onClick={() => setMaking(true)} className="gap-1"><CalendarPlus className="size-3.5" />New session</Button>}
                             </div>
-                            {making && <NewSessionForm storeId={storeId} defaultPlace={place} defaultCapacity={Math.max(row.ready_to_mark, 1)} onSaved={() => { setMaking(false); loadSess() }} onCancel={() => setMaking(false)} />}
+                            {making && <NewSessionForm storeId={storeId} defaultPlace={place} defaultCapacity={Math.max(row.ready_to_mark, 1)} onSaved={() => { setMaking(false); void loadSess() }} onCancel={() => setMaking(false)} />}
                             {sessions?.length === 0 && !making && <p className="text-xs text-muted-foreground">No sessions yet: add one with <b>New session</b>.</p>}
 
                             {total > 0 && (
@@ -272,7 +272,7 @@ export function ProductOrders({ storeId, onDone }: { storeId: string; onDone: ()
                           </div>
                         )}
 
-                        <Button className="mt-3 gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800" disabled={busy !== null || !canMark} onClick={markReady}>
+                        <Button className="mt-3 gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800" disabled={busy !== null || !canMark} onClick={() => { void markReady() }}>
                           {busy === "ready" ? <Loader2 className="size-4 animate-spin" /> : <PackageCheck className="size-4" />}
                           {mode === "all" ? `Notify all ${row.ready_to_mark}` : `Notify ${total || ""} & book`.replace("  ", " ")}
                         </Button>
@@ -321,7 +321,7 @@ export function ProductOrders({ storeId, onDone }: { storeId: string; onDone: ()
                           : <>Goes to every buyer with an open order of this product.</>}
                         {" "}They get a notification and see it on their order page. It doesn&apos;t change anyone&apos;s pick-up time.
                       </span>
-                      <Button disabled={busy !== null || message.trim().length < 5 || (tools && counts[audience] === 0)} onClick={send} className="gap-1.5 self-end sm:self-auto">
+                      <Button disabled={busy !== null || message.trim().length < 5 || (tools && counts[audience] === 0)} onClick={() => { void send() }} className="gap-1.5 self-end sm:self-auto">
                         {busy === "message" ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}Send
                       </Button>
                     </div>

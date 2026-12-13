@@ -38,7 +38,7 @@ export function LiveAlerts() {
     let cancelled = false
     const pending = timers.current
 
-    currentUserId().then((userId) => {
+    void currentUserId().then((userId) => {
       // Unmounted before the user loaded (e.g. React's dev double-mount): don't subscribe at all
       if (!userId || cancelled) return
       channel = supabase
@@ -52,7 +52,7 @@ export function LiveAlerts() {
           if (n.href && n.href.split("#")[0] === window.location.pathname + window.location.search) return
 
           if (document.visibilityState !== "visible" && browserAlertsOn()) {
-            showSystemNotification(n.title, n.body, n.href, n.id)
+            void showSystemNotification(n.title, n.body, n.href, n.id)
           }
           setAlerts((list) => [n, ...list].slice(0, 3))
           pending.set(n.id, setTimeout(() => dismiss(n.id), SHOW_MS))
@@ -62,7 +62,7 @@ export function LiveAlerts() {
 
     return () => {
       cancelled = true
-      if (channel) supabase.removeChannel(channel)
+      if (channel) void supabase.removeChannel(channel)
       pending.forEach(clearTimeout)
       pending.clear()
     }

@@ -33,7 +33,7 @@ export function RunningSales() {
     const { error: err } = await createClient().rpc("end_store_sale", { p_sale: s.id, p_reason: reason.trim() || null })
     setBusy(null)
     if (err) { setError(err.message); return }
-    load()
+    void load()
   }
 
   if (sales.length === 0) return null
@@ -53,7 +53,7 @@ export function RunningSales() {
               <span className="text-xs text-muted-foreground">
                 {s.product_ids.length} product{s.product_ids.length === 1 ? "" : "s"} · until {fmt(s.ends_at)}{audience ? ` · for ${audience}` : ""}
               </span>
-              <button type="button" onClick={() => end(s)} disabled={busy === s.id}
+              <button type="button" onClick={() => { void end(s) }} disabled={busy === s.id}
                 className="ml-auto inline-flex items-center gap-1 rounded-lg border border-destructive/30 px-2.5 py-1 text-xs font-semibold text-destructive hover:bg-destructive/5 disabled:opacity-60">
                 {busy === s.id ? <Loader2 className="size-3.5 animate-spin" /> : <StopCircle className="size-3.5" />}End sale
               </button>

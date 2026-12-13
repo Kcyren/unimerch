@@ -62,7 +62,7 @@ export default async function OrganizationsPage({ searchParams }: { searchParams
       ...d,
       seller_profiles: shopById.get(d.store_id) ?? null,
       dashboard_members: (members ?? []).filter((m) => m.dashboard_id === d.id).map((m) => ({ user_id: m.user_id, is_main: m.is_main })),
-    })) as unknown as OrgRow[]
+    }))
   }
   const { data: classifications, error: classificationError } = await supabase.from("seller_royalty_classifications").select("store_id, is_organization")
   const types = new Map((classifications ?? []).map((r) => [r.store_id, r.is_organization]))

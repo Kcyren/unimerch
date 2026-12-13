@@ -100,7 +100,7 @@ export function ConversationThread({ conversationId, perspective, onActivity, on
 
     const messagesQuery = supabase.from("conversation_messages").select(MESSAGE_COLUMNS).eq("conversation_id", conversationId)
       .order("created_at", { ascending: false }).limit(300)
-    Promise.all([messagesQuery, Promise.resolve().then(loadDetails)]).then(([{ data, error: err }]) => {
+    void Promise.all([messagesQuery, Promise.resolve().then(loadDetails)]).then(([{ data, error: err }]) => {
       if (cancelled) return
       if (err) setError(chatSetupError(err.message))
       const rows = ((data ?? []) as ChatMessage[]).reverse()
@@ -110,8 +110,8 @@ export function ConversationThread({ conversationId, perspective, onActivity, on
         return [...rows, ...prev.filter((m) => !ids.has(m.id))]
       })
       setLoading(false)
-      loadProducts([...new Set(rows.filter((m) => m.product_id).map((m) => m.product_id as string))])
-      markRead()
+      void loadProducts([...new Set(rows.filter((m) => m.product_id).map((m) => m.product_id as string))])
+      void markRead()
     })
 
     const channel = supabase
@@ -119,23 +119,23 @@ export function ConversationThread({ conversationId, perspective, onActivity, on
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "conversation_messages", filter: `conversation_id=eq.${conversationId}` }, (payload) => {
         const m = payload.new as ChatMessage
         upsert(m)
-        if (m.product_id) loadProducts([m.product_id])
-        if (m.kind === "system") loadDetails()
-        if (m.kind !== "system" && m.from_store !== asStore) markRead()
+        if (m.product_id) void loadProducts([m.product_id])
+        if (m.kind === "system") void loadDetails()
+        if (m.kind !== "system" && m.from_store !== asStore) void markRead()
         else onActivityRef.current?.()
       })
       // Read receipts flip is_read on our own messages
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "conversation_messages", filter: `conversation_id=eq.${conversationId}` },
         (payload) => upsert(payload.new as ChatMessage))
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "conversations", filter: `id=eq.${conversationId}` },
-        () => loadDetails())
+        () => { void loadDetails() })
       .subscribe()
 
-    const onVisible = () => { if (document.visibilityState === "visible") markRead() }
+    const onVisible = () => { if (document.visibilityState === "visible") void markRead() }
     document.addEventListener("visibilitychange", onVisible)
     return () => {
       cancelled = true
-      supabase.removeChannel(channel)
+      void supabase.removeChannel(channel)
       document.removeEventListener("visibilitychange", onVisible)
     }
   }, [conversationId, asStore, loadDetails, loadProducts, markRead])
@@ -270,7 +270,7 @@ export function ConversationThread({ conversationId, perspective, onActivity, on
         {details && (
           <>
             <span className={cn("hidden shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold sm:inline", STATUS_STYLE[details.status])}>{STATUS_LABEL[details.status]}</span>
-            <Button type="button" variant="ghost" size="sm" onClick={toggleClosed} disabled={statusBusy} className="shrink-0 gap-1 text-xs"
+            <Button type="button" variant="ghost" size="sm" onClick={() => { void toggleClosed() }} disabled={statusBusy} className="shrink-0 gap-1 text-xs"
               title={details.status === "closed" ? "Reopen conversation" : "Close conversation"}>
               {statusBusy ? <Loader2 className="size-3.5 animate-spin" /> : details.status === "closed" ? <LockOpen className="size-3.5" /> : <Lock className="size-3.5" />}
               <span className="hidden sm:inline">{details.status === "closed" ? "Reopen" : "Close"}</span>
@@ -367,7 +367,7 @@ export function ConversationThread({ conversationId, perspective, onActivity, on
           {picker.length === 0 ? <p className="p-3 text-center text-xs text-muted-foreground">Loading products…</p> : (
             <div className="grid gap-1 sm:grid-cols-2">
               {picker.map((p) => (
-                <button key={p.id} type="button" onClick={() => shareProduct(p)} className="flex items-center gap-2 rounded-lg p-1.5 text-left hover:bg-muted">
+                <button key={p.id} type="button" onClick={() => { void shareProduct(p) }} className="flex items-center gap-2 rounded-lg p-1.5 text-left hover:bg-muted">
                   <div className="relative size-9 shrink-0 overflow-hidden rounded-md bg-muted">
                     {p.image_url && <Image src={p.image_url} alt="" fill className="object-cover" sizes="36px" />}
                   </div>
@@ -383,13 +383,13 @@ export function ConversationThread({ conversationId, perspective, onActivity, on
       )}
 
       {/* Composer */}
-      <form onSubmit={sendText} className="flex items-end gap-1.5 border-t border-border bg-card p-2 sm:gap-2">
-        <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={sendImage} className="hidden" />
+      <form onSubmit={(e) => { void sendText(e) }} className="flex items-end gap-1.5 border-t border-border bg-card p-2 sm:gap-2">
+        <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={(e) => { void sendImage(e) }} className="hidden" />
         <Button type="button" variant="ghost" size="icon" onClick={() => fileRef.current?.click()} disabled={uploading || !details} className="shrink-0" aria-label="Send a photo">
           {uploading ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}
         </Button>
         {asStore && (
-          <Button type="button" variant="ghost" size="icon" onClick={openPicker} disabled={!details} className="shrink-0" aria-label="Share a product">
+          <Button type="button" variant="ghost" size="icon" onClick={() => { void openPicker() }} disabled={!details} className="shrink-0" aria-label="Share a product">
             <ShoppingBag className="size-4" />
           </Button>
         )}

@@ -48,8 +48,8 @@ export function BalancePayment({ orderId, storeId, total, paid, status, pickupLo
       supabase.from("order_payments").select("id, amount, status, review_note, created_at").eq("order_id", orderId).order("created_at", { ascending: false }),
       storeId ? supabase.from("seller_profiles").select("gcash_qr_url, qr_status").eq("id", storeId).maybeSingle() : Promise.resolve({ data: null }),
     ])
-    if (pays.error) { setUnavailable(true); setPayments([]) } else setPayments((pays.data ?? []) as Payment[])
-    const s = store.data as { gcash_qr_url: string | null; qr_status: string | null } | null
+    if (pays.error) { setUnavailable(true); setPayments([]) } else setPayments((pays.data ?? []))
+    const s = store.data
     setStoreQr(s?.qr_status === "active" ? s.gcash_qr_url : null)
   }, [orderId, storeId])
   useEffect(() => { void Promise.resolve().then(load) }, [load])
@@ -153,7 +153,7 @@ export function BalancePayment({ orderId, storeId, total, paid, status, pickupLo
                 <ReceiptScan files={files} expected={{ amount: balance, number: account?.number ?? null, name: account?.account_name ?? null }}
                   onScanned={(fields, isBusy) => { setScanned(fields); setScanning(isBusy) }} />
                 {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-                <Button type="button" onClick={send} disabled={busy || !file || scanning} className="w-full gap-1.5">
+                <Button type="button" onClick={() => { void send() }} disabled={busy || !file || scanning} className="w-full gap-1.5">
                   {busy ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}Send {peso(balance)} payment
                 </Button>
               </div>

@@ -132,7 +132,7 @@ export function PhotoCropper({ src, name = "photo", onCancel, onDone }: {
         <div className="mt-4 flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={() => { setZoom(1); setPos({ x: 0, y: 0 }) }}>Reset</Button>
           <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
-          <Button type="button" onClick={save} disabled={!img || busy} className="gap-1.5">{busy && <Loader2 className="size-4 animate-spin" />}Use this crop</Button>
+          <Button type="button" onClick={() => { void save() }} disabled={!img || busy} className="gap-1.5">{busy && <Loader2 className="size-4 animate-spin" />}Use this crop</Button>
         </div>
       </div>
     </div>

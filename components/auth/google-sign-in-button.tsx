@@ -28,7 +28,7 @@ export function GoogleSignInButton() {
     <div className="flex flex-col gap-1.5">
       <button
         type="button"
-        onClick={handleClick}
+        onClick={() => { void handleClick() }}
         disabled={loading}
         className="flex h-11 w-full items-center justify-center gap-2.5 rounded-lg border border-input bg-background text-sm font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-60"
       >

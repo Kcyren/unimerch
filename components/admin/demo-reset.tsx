@@ -23,7 +23,7 @@ export function DemoReset() {
         <p className="text-xs text-muted-foreground">Clears the sample accounts&apos; orders, notifications and test leftovers so the next demo starts fresh. Sample accounts, stores and products stay.</p>
       </div>
       <Button type="button" variant="outline" disabled={pending} className="gap-1.5"
-        onClick={async () => {
+        onClick={() => { void (async () => {
           if (!(await confirmAction({ title: "Reset the demo?", message: "All orders by the sample accounts are deleted. This only works on the test database.", confirmLabel: "Reset demo", cancelLabel: "Keep" }))) return
           startTransition(async () => {
             const { data, error } = await createClient().rpc("demo_reset")
@@ -31,7 +31,7 @@ export function DemoReset() {
             toast({ title: "Demo reset", description: String(data ?? "Done."), variant: "success" })
             router.refresh()
           })
-        }}>
+        })() }}>
         {pending ? <Loader2 className="size-4 animate-spin" /> : <RefreshCcw className="size-4" />}Reset demo
       </Button>
     </section>

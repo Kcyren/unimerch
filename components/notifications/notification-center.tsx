@@ -58,12 +58,12 @@ export function NotificationCenter() {
 
   useEffect(() => {
     const supabase = createClient()
-    const first = setTimeout(() => load(0), 0)
+    const first = setTimeout(() => { void load(0) }, 0)
     // New notifications appear without a refresh (scripts/25 adds the table to Realtime)
     const channel = supabase.channel("notification-center")
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications" }, () => load(0))
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications" }, () => { void load(0) })
       .subscribe()
-    return () => { clearTimeout(first); supabase.removeChannel(channel) }
+    return () => { clearTimeout(first); void supabase.removeChannel(channel) }
   }, [load])
 
   function switchTab(id: TabId) {
@@ -115,7 +115,7 @@ export function NotificationCenter() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="scrollbar-none flex gap-1 overflow-x-auto rounded-xl border border-border bg-muted/40 p-1" role="tablist" aria-label="Notification type">
-          {[...TABS.map((t) => ({ id: t.id as TabId, label: t.label })), { id: "unread" as TabId, label: "Unread" }].map((t) => (
+          {[...TABS.map((t) => ({ id: t.id, label: t.label })), { id: "unread" as TabId, label: "Unread" }].map((t) => (
             <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => switchTab(t.id)}
               className={cn("shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
                 tab === t.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
@@ -124,10 +124,10 @@ export function NotificationCenter() {
           ))}
         </div>
         <div className="flex gap-1">
-          <Button type="button" variant="ghost" size="sm" onClick={markAllRead} disabled={busy || !unreadShown} className="gap-1 text-xs">
+          <Button type="button" variant="ghost" size="sm" onClick={() => { void markAllRead() }} disabled={busy || !unreadShown} className="gap-1 text-xs">
             {busy ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCheck className="size-3.5" />}Mark all read
           </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={clearRead} disabled={busy} className="gap-1 text-xs text-muted-foreground">
+          <Button type="button" variant="ghost" size="sm" onClick={() => { void clearRead() }} disabled={busy} className="gap-1 text-xs text-muted-foreground">
             <Trash2 className="size-3.5" />Clear read
           </Button>
         </div>
@@ -153,7 +153,7 @@ export function NotificationCenter() {
             const Icon = KIND_ICON[n.kind] ?? Bell
             return (
               <li key={n.id} className={cn("group flex items-start gap-3 border-b border-border p-4 last:border-0", !n.read_at && "bg-primary/5")}>
-                <button type="button" onClick={() => open(n)} className="flex min-w-0 flex-1 items-start gap-3 text-left">
+                <button type="button" onClick={() => { void open(n) }} className="flex min-w-0 flex-1 items-start gap-3 text-left">
                   <span className="relative flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
                     <Icon className="size-4 text-primary" />
                     {!n.read_at && <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-primary ring-2 ring-card" aria-label="Unread" />}
@@ -164,7 +164,7 @@ export function NotificationCenter() {
                     <span className="mt-1 block text-[11px] text-muted-foreground">{when(n.created_at)}</span>
                   </span>
                 </button>
-                <button type="button" onClick={() => remove(n.id)} aria-label="Delete notification"
+                <button type="button" onClick={() => { void remove(n.id) }} aria-label="Delete notification"
                   className="shrink-0 rounded-lg p-1.5 text-muted-foreground/60 hover:bg-muted hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100">
                   <Trash2 className="size-4" />
                 </button>
@@ -176,7 +176,7 @@ export function NotificationCenter() {
 
       {more && !loading && (
         <div className="mt-4 text-center">
-          <Button type="button" variant="outline" size="sm" onClick={() => load(items.length)}>Load more</Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => { void load(items.length) }}>Load more</Button>
         </div>
       )}
     </div>

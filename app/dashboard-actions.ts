@@ -29,7 +29,7 @@ async function authorize(dashboardId: string, scope: "main" | "appoint") {
 
   const { data: dashboard } = await supabase.from("dashboards").select("id, module, name").eq("id", dashboardId).maybeSingle()
   if (!dashboard) throw new Error("Dashboard not found")
-  return { supabase, actorId: user.id, dashboard: dashboard as { id: string; module: ModuleKey; name: string } }
+  return { supabase, actorId: user.id, dashboard: dashboard }
 }
 
 function cleanPermissions(module: ModuleKey, raw: FormDataEntryValue[]) {

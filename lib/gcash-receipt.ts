@@ -139,8 +139,8 @@ function readDateTime(all: string): string | null {
   const dates: D[] = []
   const add = (re: RegExp, pick: (m: RegExpExecArray) => [number, number, number]) => {
     for (const m of all.matchAll(re)) {
-      const [y, mo, d] = pick(m as RegExpExecArray)
-      if (y >= 2020 && y <= 2100 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31) dates.push({ y, m: mo, d, start: m.index!, end: m.index! + m[0].length })
+      const [y, mo, d] = pick(m)
+      if (y >= 2020 && y <= 2100 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31) dates.push({ y, m: mo, d, start: m.index, end: m.index + m[0].length })
     }
   }
   add(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*(\d{1,2})(?:,\s*|\s+)(\d{4})/gi, (m) => [Number(m[3]), mon(m[1]), Number(m[2])])

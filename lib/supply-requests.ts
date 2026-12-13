@@ -37,7 +37,7 @@ export async function listSupplyRequests(storeId?: string): Promise<{ requests: 
   if (storeId) q = q.eq("requester_store_id", storeId)
   const { data, error } = await q
   if (error) return { requests: [], error: /supply_request/.test(error.message) ? SUPPLY_SETUP : error.message }
-  return { requests: await withNames((data ?? []) as unknown as Row[]), error: null }
+  return { requests: await withNames(data ?? []), error: null }
 }
 
 /** One request with its items; private proposal documents get short-lived links. */
@@ -47,7 +47,7 @@ export async function getSupplyRequest(id: string): Promise<{ request: SupplyReq
   const { data, error } = await supabase.from("supply_requests").select("*, supply_request_items(*)").eq("id", id).maybeSingle()
   if (error) return { request: null, error: /supply_request/.test(error.message) ? SUPPLY_SETUP : error.message }
   if (!data) return { request: null, error: null }
-  const [request] = await withNames([data as unknown as Row])
+  const [request] = await withNames([data])
   request.attachments = await Promise.all(request.attachments.map(async (a) => {
     if (!a.path) return a
     const { data: signed } = await supabase.storage.from("supply-requests").createSignedUrl(a.path, 60 * 30)
@@ -72,7 +72,7 @@ export async function mainCatalog(): Promise<PickProduct[]> {
   if (!mainStore) return []
   const { data } = await supabase.from("products").select("id, name, price, image_url, has_logo")
     .eq("seller_id", mainStore as string).eq("status", "approved").order("name").limit(500)
-  return toPickProducts((data ?? []) as { id: string; name: string; price: number; image_url: string | null; has_logo: boolean }[])
+  return toPickProducts((data ?? []))
 }
 
 /** An organization's collaboration products (their stock is ordered from the Main office). */
@@ -81,5 +81,5 @@ export async function collabProducts(storeId: string): Promise<PickProduct[]> {
   const { data, error } = await supabase.from("products").select("id, name, price, image_url, has_logo")
     .eq("seller_id", storeId).eq("supply_office_collab", true).neq("status", "draft").order("name")
   if (error) return []
-  return toPickProducts((data ?? []) as { id: string; name: string; price: number; image_url: string | null; has_logo: boolean }[])
+  return toPickProducts((data ?? []))
 }

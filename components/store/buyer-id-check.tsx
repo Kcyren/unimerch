@@ -84,7 +84,7 @@ export function BuyerIdCheck({
 
   return (
     <>
-      <button type="button" onClick={show}
+      <button type="button" onClick={() => { void show() }}
         className={cn("inline-flex items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-semibold",
           checked ? "border-emerald-300 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/15" : "border-amber-300 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/15")}>
         {checked ? <BadgeCheck className="size-3.5" /> : <IdCard className="size-3.5" />}
@@ -149,7 +149,7 @@ export function BuyerIdCheck({
                         <span className="mt-0.5 block font-medium">{info.idRequestedAt ? timeLeft(info.idRequestedAt) : "No reply in time. The order is paid, so decide: refund it or keep waiting."}</span>
                       </span>
                     </p>
-                    <button type="button" onClick={remind} disabled={asking}
+                    <button type="button" onClick={() => { void remind() }} disabled={asking}
                       className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-400/60 px-3 font-semibold hover:bg-amber-100 disabled:opacity-50 dark:hover:bg-amber-500/15">
                       {asking ? <Loader2 className="size-3.5 animate-spin" /> : <BellRing className="size-3.5" />}Send a reminder
                     </button>
@@ -160,7 +160,7 @@ export function BuyerIdCheck({
                     {info.docRequest && info.idStatus === "pending" && (info.orderIdPath || info.orderCorPath) && (
                       <div className="rounded-xl border border-emerald-300/60 bg-emerald-50 p-3 text-xs text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
                         <p className="font-semibold">The buyer sent {WHAT[info.docRequest as DocKind] ?? "the documents"} you asked for.</p>
-                        <button type="button" onClick={accept} disabled={asking}
+                        <button type="button" onClick={() => { void accept() }} disabled={asking}
                           className="mt-2 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">
                           {asking ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}Accept — it matches
                         </button>
@@ -183,7 +183,7 @@ export function BuyerIdCheck({
                       <textarea value={askReason} onChange={(e) => setAskReason(e.target.value)} rows={2} maxLength={300} aria-label="Message to the buyer"
                         placeholder={DEFAULT_REASON[askDocs]}
                         className="mt-2 w-full rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs" />
-                      <button type="button" onClick={askForDocs} disabled={asking}
+                      <button type="button" onClick={() => { void askForDocs() }} disabled={asking}
                         className="mt-2 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-primary/40 text-sm font-semibold text-primary hover:bg-primary/5 disabled:opacity-50">
                         {asking ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}Ask for {WHAT[askDocs]}
                       </button>

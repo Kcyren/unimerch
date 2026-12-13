@@ -119,7 +119,7 @@ export function BurgerDrawer({
 
         <div className="border-t border-primary-foreground/10 px-5 py-4 flex items-center justify-between">
           <p className="text-xs text-primary-foreground/70">UniMerch v1.0 · Bulan Campus</p>
-          <button onClick={signOutToLogin}
+          <button onClick={() => { void signOutToLogin() }}
             className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-primary-foreground/60 transition-colors hover:bg-primary-foreground/10 hover:text-primary-foreground">
             <LogOut className="size-4" /> Sign out
           </button>

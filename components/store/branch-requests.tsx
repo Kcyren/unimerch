@@ -240,7 +240,7 @@ function RequestRow({ r, mode, branchName }: { r: BranchRequest; mode: "branch" 
               <Button size="sm" onClick={() => setOpen(true)} className="gap-1.5">{restock ? "Review & send" : "Review return"}</Button>
             ) : (
               <Button size="sm" variant="ghost" disabled={pending} className="h-7 px-2 text-xs text-muted-foreground"
-                onClick={async () => { if (await confirmAction("Withdraw this request?")) run(async () => unwrap(await withdrawBranchRequest(r.id)), "Request withdrawn") }}>Withdraw</Button>
+                onClick={() => { void (async () => { if (await confirmAction("Withdraw this request?")) run(async () => unwrap(await withdrawBranchRequest(r.id)), "Request withdrawn") })() }}>Withdraw</Button>
             )}
           </div>
         )}

@@ -31,8 +31,8 @@ export function SupplyRequestChat({ requestId, asMain, otherParty }: { requestId
 
   // Check for new messages every 15 seconds while the page is open
   useEffect(() => {
-    const first = setTimeout(load, 0)
-    const t = setInterval(load, 15000)
+    const first = setTimeout(() => { void load() }, 0)
+    const t = setInterval(() => { void load() }, 15000)
     return () => { clearTimeout(first); clearInterval(t) }
   }, [load])
   useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight }) }, [messages.length])
@@ -47,7 +47,7 @@ export function SupplyRequestChat({ requestId, asMain, otherParty }: { requestId
     setSending(false)
     if (err) { setError(err.message); return }
     setInput("")
-    load()
+    void load()
   }
 
   return (
@@ -68,7 +68,7 @@ export function SupplyRequestChat({ requestId, asMain, otherParty }: { requestId
           })}
       </div>
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-      <form onSubmit={send} className="flex gap-2">
+      <form onSubmit={(e) => { void send(e) }} className="flex gap-2">
         <input value={input} onChange={(e) => setInput(e.target.value)} maxLength={2000} aria-label="Message"
           placeholder={`Message ${otherParty}`} className="h-10 min-w-0 flex-1 rounded-xl border border-input bg-background px-3 text-sm" />
         <Button type="submit" disabled={sending || !input.trim()} className="gap-1.5">{sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}Send</Button>

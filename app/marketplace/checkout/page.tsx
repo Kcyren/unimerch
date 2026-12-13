@@ -107,7 +107,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
   useEffect(() => {
     let active = true
     const supabase = createClient()
-    supabase.auth.getUser().then(async ({ data: { user } }) => {
+    void supabase.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return
       const { data } = await supabase.from("profiles").select("is_identity_verified").eq("id", user.id).maybeSingle()
       if (active) setVerifiedBuyer(!!data?.is_identity_verified)
@@ -155,7 +155,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
 
   useEffect(() => {
     const supabase = createClient()
-    supabase.auth.getUser().then(async ({ data: { user } }) => {
+    void supabase.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return
       const { data } = await supabase
         .from("profiles")
@@ -200,7 +200,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
     type Row = { id: string; org_name: string | null; pickup_location?: string | null; store_hours?: string | null; claim_window_days?: number | null; preorder_penalty?: number | null; preorder_downpayment?: number | null }
     const load = async (columns: string) => (await supabase.from("seller_profiles").select(columns).in("id", ids)) as unknown as { data: Row[] | null; error: unknown }
     // store_hours / claim_window_days arrive with scripts/22, preorder_penalty with scripts/29, preorder_downpayment with scripts/33
-    load("id, org_name, pickup_location, store_hours, claim_window_days, preorder_penalty, preorder_downpayment").then(async ({ data, error }) => {
+    void load("id, org_name, pickup_location, store_hours, claim_window_days, preorder_penalty, preorder_downpayment").then(async ({ data, error }) => {
       const rows = error
         ? (await load("id, org_name, pickup_location, store_hours, claim_window_days, preorder_penalty")).data ?? (await load("id, org_name, pickup_location, store_hours, claim_window_days")).data ?? (await load("id, org_name")).data
         : data
@@ -222,7 +222,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
     const ids = [...new Set(items.map((i) => i.sellerId).filter((id): id is string => !!id))]
     if (ids.length === 0) return
     const supabase = createClient()
-    supabase.auth.getUser().then(async ({ data: { user } }) => {
+    void supabase.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return
       const { data, error } = await supabase.from("buyer_penalties").select("store_id, amount, seller_profiles(org_name)")
         .eq("buyer_id", user.id).in("status", ["unpaid", "pending_review"]).in("store_id", ids)
@@ -856,7 +856,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
                   <p className="text-muted-foreground">{halfNow ? "Pay now (50% down payment)" : "Pay now"} · Total {peso2(subtotal)}</p>
                   <p className="text-xl font-bold text-gold">{peso2(dueNow)}</p>
                 </div>
-                <Button onClick={handlePlaceOrder} size="lg" disabled={!canPlace} className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90">
+                <Button onClick={() => { void handlePlaceOrder() }} size="lg" disabled={!canPlace} className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90">
                   {submitting ? <><Loader2 className="size-4 animate-spin" /> Placing Order...</> : <>{placeLabel}<ChevronRight className="size-4" /></>}
                 </Button>
               </div>
@@ -912,7 +912,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
               )}
 
               <Button
-                onClick={handlePlaceOrder}
+                onClick={() => { void handlePlaceOrder() }}
                 size="lg"
                 className="mt-5 w-full gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
                 disabled={!canPlace}
@@ -936,7 +936,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
             <p className="text-lg font-bold text-gold">{peso2(dueNow)}</p>
           </div>
           <Button
-            onClick={handlePlaceOrder}
+            onClick={() => { void handlePlaceOrder() }}
             disabled={!canPlace}
             className="rounded-full bg-gold px-6 font-semibold text-primary hover:bg-gold/80"
           >

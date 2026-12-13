@@ -31,7 +31,7 @@ export function MessageSellerButton({ productId, className, label = "Message Sel
 
   return (
     <div className={cn("space-y-1", className)}>
-      <Button type="button" variant="outline" onClick={open} disabled={busy} className={cn("w-full gap-2 border-primary/30 text-primary hover:bg-primary/5", compact && "h-9 text-xs")}>
+      <Button type="button" variant="outline" onClick={() => { void open() }} disabled={busy} className={cn("w-full gap-2 border-primary/30 text-primary hover:bg-primary/5", compact && "h-9 text-xs")}>
         {busy ? <Loader2 className="size-4 animate-spin" /> : <MessageCircle className="size-4" />}
         {label}
       </Button>

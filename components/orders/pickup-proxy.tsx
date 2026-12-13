@@ -45,7 +45,7 @@ export function PickupProxy({ orderId, code }: { orderId: string; code: string }
   const fetchProxy = () => createClient().from("pickup_proxies")
     .select("kind, full_name, id_number, relation, status").eq("order_id", orderId).maybeSingle()
   useEffect(() => {
-    fetchProxy().then(({ data, error: err }) => setProxy(err ? undefined : ((data as Proxy | null) ?? null)))
+    fetchProxy().then(({ data, error: err }) => setProxy(err ? undefined : ((data) ?? null)))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per order
   }, [orderId])
 
@@ -90,7 +90,7 @@ export function PickupProxy({ orderId, code }: { orderId: string; code: string }
       if (err) { setError(err.message); return }
       setPin(String(data)); setShowPin(true); setPinMissing(false); setEditing(false); setConfirmWho(null)
       const { data: p } = await fetchProxy()
-      setProxy((p as Proxy | null) ?? null)
+      setProxy((p) ?? null)
       router.refresh() // a changed person gets a new QR
     })
   }
@@ -102,7 +102,7 @@ export function PickupProxy({ orderId, code }: { orderId: string; code: string }
       if (err) { setError(err.message); return }
       setPin(null); setShowPin(false)
       const { data: p } = await fetchProxy()
-      setProxy((p as Proxy | null) ?? null)
+      setProxy((p) ?? null)
     })
   }
 
@@ -117,7 +117,7 @@ export function PickupProxy({ orderId, code }: { orderId: string; code: string }
         <Users className="size-3.5 shrink-0" />Pasalo
         {live && (
           <span className={cn("min-w-0 max-w-24 truncate rounded-full px-1.5 text-[10px] font-bold",
-            proxy!.status === "locked" ? "bg-destructive/10 text-destructive" : proxy!.status === "pending" ? "bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300" : "bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300")}>
+            proxy.status === "locked" ? "bg-destructive/10 text-destructive" : proxy.status === "pending" ? "bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300" : "bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300")}>
             {firstName}
           </span>
         )}
@@ -139,18 +139,18 @@ export function PickupProxy({ orderId, code }: { orderId: string; code: string }
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-semibold">PIN</span>
                     <span className="font-mono text-xl font-bold tracking-[0.3em]" aria-live="polite">{showPin && pin ? pin : "••••••"}</span>
-                    <Button type="button" size="sm" variant="ghost" onClick={reveal} className="ml-auto gap-1">
+                    <Button type="button" size="sm" variant="ghost" onClick={() => { void reveal() }} className="ml-auto gap-1">
                       {showPin ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}{showPin ? "Hide" : "Show PIN"}
                     </Button>
                   </div>
                   {pinMissing && <p className="mt-1 text-xs text-muted-foreground">This PIN can&apos;t be shown again. Tap Change person to make a new one.</p>}
                   {showPin && pin && (
                     <div className="mt-2 flex flex-wrap gap-2">
-                      <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => { navigator.clipboard?.writeText(message); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>
+                      <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => { void navigator.clipboard?.writeText(message); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>
                         <Copy className="size-3.5" />{copied ? "Copied" : "Copy message"}
                       </Button>
                       {"share" in navigator && (
-                        <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => navigator.share({ text: message }).catch(() => {})}><Share2 className="size-3.5" />Share</Button>
+                        <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => { void navigator.share({ text: message }).catch(() => {}) }}><Share2 className="size-3.5" />Share</Button>
                       )}
                     </div>
                   )}
@@ -163,7 +163,7 @@ export function PickupProxy({ orderId, code }: { orderId: string; code: string }
               {!editing && (
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Button type="button" size="sm" variant="outline" onClick={() => setEditing(true)}>Change person</Button>
-                  <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={revoke} className="text-destructive">Cancel pasalo</Button>
+                  <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => { void revoke() }} className="text-destructive">Cancel pasalo</Button>
                 </div>
               )}
             </div>

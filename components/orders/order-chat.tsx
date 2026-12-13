@@ -41,7 +41,7 @@ export function OrderChat({ orderId, asStore = false, otherParty, className }: {
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "order_messages", filter: `order_id=eq.${orderId}` },
         (payload) => add(payload.new as Message))
       .subscribe()
-    return () => { supabase.removeChannel(channel) }
+    return () => { void supabase.removeChannel(channel) }
   }, [orderId])
 
   useEffect(() => {
@@ -98,7 +98,7 @@ export function OrderChat({ orderId, asStore = false, otherParty, className }: {
         )}
       </div>
       {error && <p className="border-t border-border bg-destructive/5 px-3 py-2 text-xs text-destructive">{error}</p>}
-      <form onSubmit={send} className="flex items-center gap-2 border-t border-border p-2">
+      <form onSubmit={(e) => { void send(e) }} className="flex items-center gap-2 border-t border-border p-2">
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}

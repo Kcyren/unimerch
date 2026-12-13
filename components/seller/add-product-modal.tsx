@@ -404,7 +404,7 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
           </ol>
         </div>
 
-        <form ref={formRef} onSubmit={(e) => { e.preventDefault(); if (step < STEPS.length - 1) goTo(step + 1); else handleSubmit(e, false) }}
+        <form ref={formRef} onSubmit={(e) => { e.preventDefault(); if (step < STEPS.length - 1) goTo(step + 1); else void handleSubmit(e, false) }}
           className="flex min-h-0 flex-1 scroll-pb-24 flex-col gap-5 overflow-y-auto p-5 sm:p-6" noValidate>
           <h3 ref={headingRef} tabIndex={-1} className="font-serif text-base font-semibold outline-none">{STEPS[step]}</h3>
           {error && (
@@ -556,11 +556,11 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
                   const on = (wantsOptions ?? (hasVariants ? true : null)) === value
                   return (
                     <button key={label} id={value ? "p-options-yes" : "p-options-no"} type="button" role="radio" aria-checked={on}
-                      onClick={async () => {
+                      onClick={() => { void (async () => {
                         if (!value && hasVariants && !(await confirmAction("Remove the designs, colors and sizes you added?"))) return
                         if (!value) setVariantRows([])
                         setWantsOptions(value)
-                      }}
+                      })() }}
                       className={cn("min-h-11 rounded-xl border-2 px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-primary",
                         on ? "border-primary bg-primary/5 text-foreground" : "border-border text-muted-foreground hover:border-primary/40")}>
                       {label}
@@ -688,7 +688,7 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
             {step > 0
               ? <Button type="button" variant="outline" className="min-h-10" onClick={() => goTo(step - 1)}>Back</Button>
               : <Button type="button" variant="outline" className="min-h-10" onClick={() => { setOpen(false); reset() }}>Cancel</Button>}
-            <Button type="button" variant="ghost" disabled={loading} className="min-h-10 gap-2" onClick={(e) => handleSubmit(e, true)}>
+            <Button type="button" variant="ghost" disabled={loading} className="min-h-10 gap-2" onClick={(e) => { void handleSubmit(e, true) }}>
               {loading ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} Save draft
             </Button>
             <Button type="submit" disabled={loading} className="ml-auto min-h-10 gap-2 bg-primary px-5 text-primary-foreground hover:bg-primary/90">

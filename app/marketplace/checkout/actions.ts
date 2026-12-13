@@ -179,7 +179,7 @@ async function submitOrderImpl(args: {
         : Number(product.royalty_amount ?? 0)
     const line = (quantity: number, paid: number, saleId?: string) => ({
       product_id: product.id,
-      seller_id: product.seller_id as string,
+      seller_id: product.seller_id,
       quantity,
       unit_price: paid,
       original_price: linePrice,
@@ -298,7 +298,7 @@ async function submitOrderImpl(args: {
       throw new Error(msg)
     }
 
-    let rows: Record<string, unknown>[] = storeItems.map(({ pre_order: _p, ...item }) => ({ ...item, order_id: order!.id }))
+    let rows: Record<string, unknown>[] = storeItems.map(({ pre_order: _p, ...item }) => ({ ...item, order_id: order.id }))
     let { error: itemsError } = await supabase.from("order_items").insert(rows)
     if (itemsError && /original_price|royalty_amount/.test(itemsError.message)) {
       // Older database without these columns (scripts 13 / 15 not run yet)
@@ -310,7 +310,7 @@ async function submitOrderImpl(args: {
       if (cleanupError) throw new Error(`${itemsError.message} The incomplete order could not be removed: ${cleanupError.message}`)
       throw new Error(itemsError.message)
     }
-    orderIds.push(order!.id)
+    orderIds.push(order.id)
   }
 
   return { orderIds }

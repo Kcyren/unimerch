@@ -206,7 +206,7 @@ export function DownloadProductList({ product, store, lines, sizes }: { product:
     } finally { setBusy(false) }
   }
   return (
-    <Button type="button" size="sm" variant="outline" onClick={download} disabled={busy || lines.length === 0} className="gap-1.5">
+    <Button type="button" size="sm" variant="outline" onClick={() => { void download() }} disabled={busy || lines.length === 0} className="gap-1.5">
       {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}Download buyer list (Excel)
     </Button>
   )

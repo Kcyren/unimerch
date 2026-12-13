@@ -71,7 +71,7 @@ export function VariantGroupPhoto({ label, group, onApply, confirmRemovals, gall
                 className="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-card px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary/10">
                 <Crop className="size-3.5" />Adjust / crop
               </button>
-              <button type="button" onClick={() => apply({ imageFile: null, imageUrl: null, preview: null })}
+              <button type="button" onClick={() => { void apply({ imageFile: null, imageUrl: null, preview: null }) }}
                 className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-destructive hover:bg-destructive/10">
                 Remove photo
               </button>
@@ -87,7 +87,7 @@ export function VariantGroupPhoto({ label, group, onApply, confirmRemovals, gall
           const on = !!current && samePhoto(current, photo)
           return (
             <button key={index} type="button" aria-label={`${on ? "Chosen: " : "Use "}photo ${index + 1} for ${label}`}
-              aria-pressed={on} onClick={() => apply(photo)}
+              aria-pressed={on} onClick={() => { void apply(photo) }}
               className={cn("relative size-14 overflow-hidden rounded-lg transition",
                 on ? "ring-[3px] ring-primary ring-offset-2 ring-offset-card" : "border border-border opacity-80 hover:opacity-100 hover:ring-2 hover:ring-primary/40")}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -100,7 +100,7 @@ export function VariantGroupPhoto({ label, group, onApply, confirmRemovals, gall
             </button>
           )
         })}
-        <input ref={fileRef} type="file" accept="image/*" className="sr-only" onChange={async (e) => {
+        <input ref={fileRef} type="file" accept="image/*" className="sr-only" onChange={(e) => { void (async () => {
           const file = e.target.files?.[0]
           e.target.value = ""
           if (!file) return
@@ -110,12 +110,12 @@ export function VariantGroupPhoto({ label, group, onApply, confirmRemovals, gall
           if (confirmRemovals && group.some((row) => row.imageFile || row.imageUrl) && !(await confirmAction(`Replace existing photos for ${label}? This applies to every matching variant when saved.`))) return
           const added = onUploadPhoto ? onUploadPhoto(file) : { file, preview: URL.createObjectURL(file) }
           if (added) onApply({ imageFile: added.file, imageUrl: null, preview: added.preview })
-        }} />
+        })() }} />
         <button type="button" onClick={() => fileRef.current?.click()} aria-label={`Upload photo for ${label}`}
           className="flex size-14 flex-col items-center justify-center gap-0.5 rounded-lg border-2 border-dashed border-primary/30 text-primary hover:border-primary/60 hover:bg-primary/5">
           <ImagePlus className="size-4" /><span className="text-[10px] font-medium">Upload</span>
         </button>
-        {!current && group.some((row) => row.imageFile || row.imageUrl) && <button type="button" onClick={() => apply({ imageFile: null, imageUrl: null, preview: null })} className="text-xs text-destructive hover:underline">Remove group photos</button>}
+        {!current && group.some((row) => row.imageFile || row.imageUrl) && <button type="button" onClick={() => { void apply({ imageFile: null, imageUrl: null, preview: null }) }} className="text-xs text-destructive hover:underline">Remove group photos</button>}
       </div>
       {uploadError && <p role="alert" className="text-xs text-destructive">{uploadError}</p>}
       {cropping && currentSrc && (

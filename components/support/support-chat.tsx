@@ -78,9 +78,9 @@ export function SupportChat({ asAdmin = false, initialId = null, initialOrder = 
     void Promise.resolve().then(load)
     const supabase = createClient()
     const channel = supabase.channel(`support-threads-${asAdmin ? "admin" : "me"}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "support_threads" }, () => load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "support_threads" }, () => { void load() })
       .subscribe()
-    return () => { supabase.removeChannel(channel) }
+    return () => { void supabase.removeChannel(channel) }
   }, [load, asAdmin])
 
   const errorBox = error && <p className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>
@@ -88,7 +88,7 @@ export function SupportChat({ asAdmin = false, initialId = null, initialOrder = 
   // ---------- Admin: list of requests, open first ----------
   if (asAdmin) {
     const active = threads.find((t) => t.id === activeId) ?? null
-    if (active) return <ThreadView key={active.id} thread={active} asAdmin onBack={() => { setActiveId(null); load() }} onChanged={load} />
+    if (active) return <ThreadView key={active.id} thread={active} asAdmin onBack={() => { setActiveId(null); void load() }} onChanged={() => { void load() }} />
     const real = threads.filter((t) => !isEmpty(t))
     const open = real.filter((t) => t.status === "open")
     const solved = real.filter((t) => t.status === "resolved")
@@ -107,7 +107,7 @@ export function SupportChat({ asAdmin = false, initialId = null, initialOrder = 
   const viewing = activeId && activeId !== current?.id ? threads.find((t) => t.id === activeId) ?? null : null
 
   if (viewing) {
-    return <ThreadView key={viewing.id} thread={viewing} asAdmin={false} onBack={() => setActiveId(null)} onChanged={load} />
+    return <ThreadView key={viewing.id} thread={viewing} asAdmin={false} onBack={() => setActiveId(null)} onChanged={() => { void load() }} />
   }
 
   return (
@@ -116,10 +116,10 @@ export function SupportChat({ asAdmin = false, initialId = null, initialOrder = 
       {loading ? (
         <div className="flex h-60 items-center justify-center rounded-2xl border border-border bg-card"><Loader2 className="size-5 animate-spin text-muted-foreground" /></div>
       ) : current ? (
-        <ThreadView key={current.id} thread={current} asAdmin={false} onChanged={load}
+        <ThreadView key={current.id} thread={current} asAdmin={false} onChanged={() => { void load() }}
           initialInput={initialOrder && current.order_id !== initialOrder ? `About order ${orderNo(initialOrder)}: ` : ""} />
       ) : (
-        <NewChat initialOrder={initialOrder} onCreated={(t) => { setThreads((p) => [t, ...p.filter((x) => x.id !== t.id)]); setActiveId(null); load() }} />
+        <NewChat initialOrder={initialOrder} onCreated={(t) => { setThreads((p) => [t, ...p.filter((x) => x.id !== t.id)]); setActiveId(null); void load() }} />
       )}
 
       <div className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4">
@@ -182,7 +182,7 @@ function NewChat({ onCreated, initialOrder = null }: { onCreated: (t: ThreadRow)
   const [topic, setTopic] = useState<string | null>(initialOrder ? "Order problem" : null)
   const [orders, setOrders] = useState<OrderOption[]>([])
   const [orderId, setOrderId] = useState<string>(initialOrder ?? "")
-  useEffect(() => { let off = false; myOrders().then((o) => { if (!off) setOrders(o) }); return () => { off = true } }, [])
+  useEffect(() => { let off = false; void myOrders().then((o) => { if (!off) setOrders(o) }); return () => { off = true } }, [])
   const [input, setInput] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -245,7 +245,7 @@ function NewChat({ onCreated, initialOrder = null }: { onCreated: (t: ThreadRow)
         )}
       </div>
       {error && <p className="border-t border-border bg-destructive/5 px-4 py-2 text-xs text-destructive" role="alert">{error}</p>}
-      <form onSubmit={send} className="flex items-end gap-2 border-t border-border bg-card p-2">
+      <form onSubmit={(e) => { void send(e) }} className="flex items-end gap-2 border-t border-border bg-card p-2">
         <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={2} maxLength={2000}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit() } }}
           placeholder="Describe your problem… Include order numbers if you have them." aria-label="Your message"
@@ -273,7 +273,7 @@ function ThreadView({ thread, asAdmin, onBack, onChanged, initialInput = "" }: {
   useEffect(() => {
     if (!asAdmin) return
     let cancelled = false
-    getSupportUser(thread.user_id).then((res) => { if (!cancelled && res.ok) setWho(res.data) })
+    void getSupportUser(thread.user_id).then((res) => { if (!cancelled && res.ok) setWho(res.data) })
     return () => { cancelled = true }
   }, [asAdmin, thread.user_id])
   // Admin: the order this chat is about
@@ -281,7 +281,7 @@ function ThreadView({ thread, asAdmin, onBack, onChanged, initialInput = "" }: {
   useEffect(() => {
     if (!asAdmin || !thread.order_id) return
     let cancelled = false
-    getSupportOrder(thread.order_id).then((res) => { if (!cancelled && res.ok) setOrder(res.data) })
+    void getSupportOrder(thread.order_id).then((res) => { if (!cancelled && res.ok) setOrder(res.data) })
     return () => { cancelled = true }
   }, [asAdmin, thread.order_id])
 
@@ -306,7 +306,7 @@ function ThreadView({ thread, asAdmin, onBack, onChanged, initialInput = "" }: {
         setStatus("open")
       })
       .subscribe()
-    return () => { cancelled = true; supabase.removeChannel(channel) }
+    return () => { cancelled = true; void supabase.removeChannel(channel) }
   }, [thread.id])
 
   useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight }) }, [messages.length])
@@ -371,13 +371,13 @@ function ThreadView({ thread, asAdmin, onBack, onChanged, initialInput = "" }: {
         </div>
         {status === "resolved" ? (
           asAdmin && (
-            <button type="button" onClick={() => setResolved(false)}
+            <button type="button" onClick={() => { void setResolved(false) }}
               className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs font-medium hover:bg-muted">
               <RotateCcw className="size-3.5" />Reopen
             </button>
           )
         ) : messages.length > 0 && (
-          <button type="button" onClick={() => setResolved(true)}
+          <button type="button" onClick={() => { void setResolved(true) }}
             className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs font-medium hover:bg-muted">
             <CheckCircle2 className="size-3.5" />Mark as solved
           </button>
@@ -412,7 +412,7 @@ function ThreadView({ thread, asAdmin, onBack, onChanged, initialInput = "" }: {
             : <button type="button" onClick={onChanged} className="rounded-lg bg-primary px-3 py-1.5 font-semibold text-primary-foreground hover:bg-primary/90">Start a new chat</button>}
         </div>
       ) : (
-        <form onSubmit={send} className="flex items-end gap-2 border-t border-border bg-card p-2">
+        <form onSubmit={(e) => { void send(e) }} className="flex items-end gap-2 border-t border-border bg-card p-2">
           <input value={input} onChange={(e) => setInput(e.target.value)} placeholder={asAdmin ? "Reply to the user…" : "Write a message…"} maxLength={2000} aria-label="Message"
             className="h-10 min-w-0 flex-1 rounded-xl border border-input bg-background px-3 text-sm focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20" />
           <button type="submit" disabled={!input.trim()} aria-label="Send" className="inline-flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground disabled:opacity-50"><Send className="size-4" /></button>

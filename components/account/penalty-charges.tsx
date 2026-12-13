@@ -61,7 +61,7 @@ export function PenaltyCharges() {
 
   useEffect(() => {
     let live = true
-    fetchPenalties().then((list) => { if (live) setPenalties(list) })
+    void fetchPenalties().then((list) => { if (live) setPenalties(list) })
     return () => { live = false }
   }, [])
 
@@ -94,7 +94,7 @@ export function PenaltyCharges() {
             </div>
             {p.status === "unpaid" && (
               paying === p.id
-                ? <PayOnline penalty={p} onDone={() => { setPaying(null); load() }} onCancel={() => setPaying(null)} />
+                ? <PayOnline penalty={p} onDone={() => { setPaying(null); void load() }} onCancel={() => setPaying(null)} />
                 : (
                   <div className="mt-3 space-y-2">
                     <p className="flex items-start gap-2 rounded-lg bg-muted/50 p-2.5 text-xs text-muted-foreground">
@@ -174,7 +174,7 @@ function PayOnline({ penalty, onDone, onCancel }: { penalty: Penalty; onDone: ()
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       <div className="flex gap-2">
         <Button size="sm" variant="outline" className="flex-1" onClick={onCancel} disabled={busy}>Cancel</Button>
-        <Button size="sm" className="flex-1 gap-1.5" onClick={submit} disabled={busy || !file}>
+        <Button size="sm" className="flex-1 gap-1.5" onClick={() => { void submit() }} disabled={busy || !file}>
           {busy && <Loader2 className="size-3.5 animate-spin" />}Send receipt
         </Button>
       </div>

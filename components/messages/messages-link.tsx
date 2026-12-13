@@ -16,14 +16,15 @@ export function MessagesLink() {
 
   useEffect(() => {
     const supabase = createClient()
-    const first = setTimeout(load, 0)
+    const refresh = () => { void load() }
+    const first = setTimeout(refresh, 0)
     // Any message insert or read-receipt we can see changes the count
     const channel = supabase
       .channel("header-unread-messages")
-      .on("postgres_changes", { event: "*", schema: "public", table: "conversation_messages" }, () => load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "conversation_messages" }, refresh)
       .subscribe()
-    window.addEventListener("focus", load)
-    return () => { clearTimeout(first); supabase.removeChannel(channel); window.removeEventListener("focus", load) }
+    window.addEventListener("focus", refresh)
+    return () => { clearTimeout(first); void supabase.removeChannel(channel); window.removeEventListener("focus", refresh) }
   }, [load])
 
   return (

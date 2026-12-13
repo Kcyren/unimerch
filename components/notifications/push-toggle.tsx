@@ -89,7 +89,7 @@ export function PushToggle() {
       {state === "on" || state === "off" ? (
         <label className="relative shrink-0 cursor-pointer">
           <input type="checkbox" className="peer sr-only" checked={state === "on"} disabled={busy} aria-label="Phone notifications"
-            onChange={(e) => (e.target.checked ? turnOn() : turnOff())} />
+            onChange={(e) => { void (e.target.checked ? turnOn() : turnOff()) }} />
           <div className="h-6 w-11 rounded-full bg-muted transition-colors peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-primary/30" />
           <div className="absolute left-0.5 top-0.5 size-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5" />
         </label>

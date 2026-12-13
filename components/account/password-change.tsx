@@ -43,7 +43,7 @@ export function PasswordChange({ afterSave }: { afterSave?: string }) {
   }
 
   return (
-    <form onSubmit={save} className="space-y-3">
+    <form onSubmit={(e) => { void save(e) }} className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="new-pw">New password</Label>

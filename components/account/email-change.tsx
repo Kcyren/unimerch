@@ -62,7 +62,7 @@ export function EmailChange({ currentEmail, instant, googleSignIn = false }: { c
       </div>
 
       {editing && (
-        <form onSubmit={save} className="space-y-3 rounded-xl border border-border bg-muted/30 p-3">
+        <form onSubmit={(e) => { void save(e) }} className="space-y-3 rounded-xl border border-border bg-muted/30 p-3">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="new-email">New login email</Label>
             <Input id="new-email" type="email" inputMode="email" autoComplete="email" required placeholder="you@sorsu.edu.ph"

@@ -53,10 +53,10 @@ export function AcceptTermsForm({ next }: { next: string }) {
         <span>I have read and agree to the Terms and Conditions and Privacy Policy.</span>
       </label>
       {error && <p role="alert" className="mt-3 text-xs text-destructive">{error}</p>}
-      <Button className="mt-4 w-full" size="lg" disabled={!agreed || busy !== null} onClick={accept}>
+      <Button className="mt-4 w-full" size="lg" disabled={!agreed || busy !== null} onClick={() => { void accept() }}>
         {busy === "accept" && <Loader2 className="size-4 animate-spin" />}Agree and continue
       </Button>
-      <Button variant="ghost" className="mt-2 w-full text-muted-foreground" disabled={busy !== null} onClick={decline}>
+      <Button variant="ghost" className="mt-2 w-full text-muted-foreground" disabled={busy !== null} onClick={() => { void decline() }}>
         {busy === "decline" && <Loader2 className="size-4 animate-spin" />}Decline and sign out
       </Button>
     </div>

@@ -51,7 +51,7 @@ export function GcashImport({ storeId, onDone }: { storeId: string; onDone: () =
     createClient().from("store_gcash_accounts").select("id, number, account_name, position").eq("store_id", storeId).order("position")
       .then(({ data, error: err }) => {
         if (err) { setAccounts([]); setError("GCash import isn’t set up yet: run scripts/96_gcash_auto_match.sql in Supabase."); return }
-        setAccounts((data ?? []) as Account[])
+        setAccounts((data ?? []))
         if (data?.length) setAccountId(data[0].id)
       })
   }, [open, accounts, storeId])
@@ -224,7 +224,7 @@ export function GcashImport({ storeId, onDone }: { storeId: string; onDone: () =
                 <p className="mt-1 pl-5">Example: Dela Cruz → <span className="font-mono">delacruz{account ? account.number.slice(-4) : "4567"}</span>. The password is only used on this device to open the file. It is never saved or sent.</p>
               </div>
               {/* The main step of this window: a full, solid button; says what's still missing until it can run */}
-              <Button type="button" size="lg" className="h-11 w-full gap-2 text-base font-semibold shadow-sm" disabled={!file || !password.trim() || !account || reading} onClick={read}>
+              <Button type="button" size="lg" className="h-11 w-full gap-2 text-base font-semibold shadow-sm" disabled={!file || !password.trim() || !account || reading} onClick={() => { void read() }}>
                 {reading ? <Loader2 className="size-5 animate-spin" /> : <Upload className="size-5" />}{reading ? "Opening the file…" : "Open and read the file"}
               </Button>
               {!reading && (!file || !password.trim() || !account) && (
@@ -261,7 +261,7 @@ export function GcashImport({ storeId, onDone }: { storeId: string; onDone: () =
                   {statement.corrections.map((c) => <li key={c}>Note: {c}</li>)}
                 </ul>
               )}
-              <Button type="button" className="mt-3 w-full gap-2" disabled={importing || credits.length === 0} onClick={runImport}>
+              <Button type="button" className="mt-3 w-full gap-2" disabled={importing || credits.length === 0} onClick={() => { void runImport() }}>
                 {importing ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
                 {importing ? "Checking every payment…" : `Check ${credits.length} payment${credits.length === 1 ? "" : "s"} against your orders`}
               </Button>

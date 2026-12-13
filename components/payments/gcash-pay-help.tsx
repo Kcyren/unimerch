@@ -44,17 +44,17 @@ export function GcashPayHelp({ qrUrl, number, amount, label }: { qrUrl: string; 
   return (
     <div className="flex w-full max-w-xs flex-col gap-2">
       <div className={cn("grid gap-2", number ? "grid-cols-2" : "grid-cols-1")}>
-        <button type="button" onClick={download} disabled={saving} className={btn}>
+        <button type="button" onClick={() => { void download() }} disabled={saving} className={btn}>
           <Download className="size-3.5" />{saving ? "Saving…" : "Download QR"}
         </button>
         {number && (
-          <button type="button" onClick={() => copy("number", number.replace(/\s+/g, ""))} className={btn} aria-label={`Copy GCash number ${number}`}>
+          <button type="button" onClick={() => { void copy("number", number.replace(/\s+/g, "")) }} className={btn} aria-label={`Copy GCash number ${number}`}>
             {copied === "number" ? <><Check className="size-3.5 text-emerald-600" />Copied</> : <><Copy className="size-3.5" />Copy number</>}
           </button>
         )}
       </div>
       {amountText && (
-        <button type="button" onClick={() => copy("amount", amountText)} className={btn} aria-label={`Copy amount ₱${amountText}`}>
+        <button type="button" onClick={() => { void copy("amount", amountText) }} className={btn} aria-label={`Copy amount ₱${amountText}`}>
           {copied === "amount" ? <><Check className="size-3.5 text-emerald-600" />Copied ₱{amountText}</> : <><Copy className="size-3.5" />Copy amount ₱{amountText}</>}
         </button>
       )}

@@ -40,7 +40,7 @@ export function StorePenalties({ storeId, module }: { storeId: string; module: M
 
   useEffect(() => {
     let live = true
-    fetchPenalties().then((result) => { if (live) show(result) })
+    void fetchPenalties().then((result) => { if (live) show(result) })
     return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per store
   }, [storeId])
@@ -52,7 +52,7 @@ export function StorePenalties({ storeId, module }: { storeId: string; module: M
     const { error } = await supabase.from("buyer_penalties").update({ ...patch, cleared_by: user?.id ?? null }).eq("id", id)
     setBusy(null)
     if (error) alert(error.message)
-    else load()
+    else void load()
   }
   const paidNow = (method: string) => ({ status: "paid", payment_method: method, paid_at: new Date().toISOString() })
 
@@ -89,22 +89,22 @@ export function StorePenalties({ storeId, module }: { storeId: string; module: M
               )}
               <div className="mt-2 flex flex-wrap gap-2">
                 {p.status === "unpaid" ? (
-                  <Button size="sm" disabled={busy === p.id} onClick={() => update(p.id, paidNow("cash"))} className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
+                  <Button size="sm" disabled={busy === p.id} onClick={() => { void update(p.id, paidNow("cash")) }} className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
                     {busy === p.id ? <Loader2 className="size-3 animate-spin" /> : <Banknote className="size-3" />}Paid in Cash
                   </Button>
                 ) : (
                   <>
-                    <Button size="sm" disabled={busy === p.id} onClick={() => update(p.id, paidNow(p.payment_method ?? "gcash"))} className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
+                    <Button size="sm" disabled={busy === p.id} onClick={() => { void update(p.id, paidNow(p.payment_method ?? "gcash")) }} className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
                       {busy === p.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Confirm Payment
                     </Button>
                     <Button size="sm" variant="outline" disabled={busy === p.id}
-                      onClick={() => update(p.id, { status: "unpaid", receipt_url: null, reference_number: null, payment_method: null })}>
+                      onClick={() => { void update(p.id, { status: "unpaid", receipt_url: null, reference_number: null, payment_method: null }) }}>
                       Reject Receipt
                     </Button>
                   </>
                 )}
                 <Button size="sm" variant="ghost" disabled={busy === p.id} className="ml-auto text-xs"
-                  onClick={async () => { if (await confirmAction("Waive this penalty? The buyer can order again.")) update(p.id, { status: "waived", paid_at: new Date().toISOString() }) }}>
+                  onClick={() => { void (async () => { if (await confirmAction("Waive this penalty? The buyer can order again.")) void update(p.id, { status: "waived", paid_at: new Date().toISOString() }) })() }}>
                   Waive
                 </Button>
               </div>

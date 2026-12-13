@@ -160,7 +160,7 @@ export function SignUpForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
+    <form onSubmit={(e) => { void handleSubmit(e) }} className="flex flex-col gap-5" noValidate>
       {error && (
         <Alert variant="destructive">
           <AlertCircle className="size-4" />

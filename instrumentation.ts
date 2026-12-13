@@ -12,7 +12,7 @@ export const onRequestError: Instrumentation.onRequestError = async (err, reques
     where: "server",
     url: request.path,
     method: request.method,
-    digest: typeof err === "object" && err !== null && "digest" in err ? String((err as { digest: unknown }).digest) : undefined,
+    digest: typeof err === "object" && err !== null && "digest" in err ? String((err).digest) : undefined,
     tags: { route: context.routePath, kind: context.routeType },
   })
 }

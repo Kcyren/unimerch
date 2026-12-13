@@ -87,7 +87,7 @@ Eligible organization logo products and new orders will use ${royaltyRate}%. Exi
               <p className="text-xs text-muted-foreground">The rate applies to eligible organization logo sales. Existing orders keep their recorded rate.</p>
             </div>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-            <Button onClick={handleSave} disabled={loading || saving || savedRate === null} className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90">
+            <Button onClick={() => { void handleSave() }} disabled={loading || saving || savedRate === null} className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90">
               {loading || saving ? <Loader2 className="size-4 animate-spin" /> : saved ? <Check className="size-4" /> : <SettingsIcon className="size-4" />}
               {saved ? "Saved" : "Save rate"}
             </Button>

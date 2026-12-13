@@ -30,7 +30,7 @@ async function createCashierBranchImpl(formData: FormData) {
   if (!(campus in CAMPUS_LABELS)) throw new Error("Choose the campus this Supply Office branch belongs to.")
   if (!["campus", "department", "centralized"].includes(scope)) throw new Error("Choose what the branch serves.")
   if (scope === "department" && !getCollege(department)) throw new Error("Select the college this branch serves.")
-  if (!STORE_CAMPUSES.includes(campus as Campus)) throw new Error("Choose the branch's campus.")
+  if (!STORE_CAMPUSES.includes(campus)) throw new Error("Choose the branch's campus.")
   if (!email) throw new Error("Enter the Main Admin's email.")
 
   const name = cashierBranchName(campus, scope, department)

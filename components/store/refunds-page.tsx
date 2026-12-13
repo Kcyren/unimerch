@@ -83,7 +83,7 @@ export function RefundsPage({ ctx }: { ctx: DashboardCtx }) {
       [x.id, (await supabase.storage.from("preorder-ids").createSignedUrl(x.photo_path!, 600)).data?.signedUrl ?? ""] as const))
     setPhotos(Object.fromEntries(urls.filter(([, u]) => u)))
   }, [storeId, ctx.module])
-  useEffect(() => { startTransition(() => { load() }) }, [load])
+  useEffect(() => { startTransition(() => { void load() }) }, [load])
 
   const counts = useMemo(() => {
     const c: Record<ReqFilter, number> = { all: 0, pending: 0, approved: 0, declined: 0 }
@@ -108,7 +108,7 @@ export function RefundsPage({ ctx }: { ctx: DashboardCtx }) {
     setBusy(null)
     if (error) { toast({ title: "Not saved", description: error.message, variant: "error" }); return }
     toast({ title: "Request declined. The buyer was told why.", variant: "success" })
-    setDeclining(null); load()
+    setDeclining(null); void load()
   }
 
   async function downloadExcel() {
@@ -218,7 +218,7 @@ export function RefundsPage({ ctx }: { ctx: DashboardCtx }) {
                             <div className="mt-2 flex flex-wrap items-center gap-2">
                               <Input autoFocus value={notes[r.id] ?? ""} onChange={(e) => setNotes((n) => ({ ...n, [r.id]: e.target.value }))} maxLength={300}
                                 placeholder="Tell the buyer why (e.g. item was already used)" aria-label="Note to buyer" className="h-9 min-w-0 flex-1 text-xs" />
-                              <Button size="sm" variant="outline" disabled={busy === r.id || (notes[r.id] ?? "").trim().length < 3} onClick={() => decline(r)}
+                              <Button size="sm" variant="outline" disabled={busy === r.id || (notes[r.id] ?? "").trim().length < 3} onClick={() => { void decline(r) }}
                                 className="border-destructive/30 text-destructive hover:bg-destructive/5">Send &amp; decline</Button>
                               <Button size="sm" variant="ghost" onClick={() => setDeclining(null)}>Back</Button>
                             </div>
@@ -250,7 +250,7 @@ export function RefundsPage({ ctx }: { ctx: DashboardCtx }) {
             <>
               <div className="mt-3 flex items-center justify-between gap-2">
                 <p className="text-xs text-muted-foreground">Newest first. Includes refunds you gave without a request.</p>
-                <Button size="sm" variant="outline" disabled={given.length === 0} onClick={downloadExcel} className="gap-1.5"><FileSpreadsheet className="size-4" />Excel</Button>
+                <Button size="sm" variant="outline" disabled={given.length === 0} onClick={() => { void downloadExcel() }} className="gap-1.5"><FileSpreadsheet className="size-4" />Excel</Button>
               </div>
               {given.length === 0 ? (
                 <p className="mt-3 rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">No refunds given yet.</p>
@@ -282,7 +282,7 @@ export function RefundsPage({ ctx }: { ctx: DashboardCtx }) {
       )}
 
       {refundFor && (
-        <RefundDialog orderId={refundFor.orderId} prefill={refundFor.prefill} open onClose={() => setRefundFor(null)} onDone={load} />
+        <RefundDialog orderId={refundFor.orderId} prefill={refundFor.prefill} open onClose={() => setRefundFor(null)} onDone={() => { void load() }} />
       )}
     </ManagementShell>
   )

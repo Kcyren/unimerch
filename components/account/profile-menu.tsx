@@ -126,14 +126,14 @@ export function ProfileMenu({ name, email, subtitle, avatarUrl, initials, items,
           </button>
           {switching && (
             <div className="border-t border-border bg-muted/30">
-              {saved.map((a) => <SavedAccountRow key={a.email} account={a} compact disabled={switchBusy} onPick={() => switchTo(a)} />)}
-              <button type="button" role="menuitem" disabled={switchBusy} onClick={() => switchTo()}
+              {saved.map((a) => <SavedAccountRow key={a.email} account={a} compact disabled={switchBusy} onPick={() => { void switchTo(a) }} />)}
+              <button type="button" role="menuitem" disabled={switchBusy} onClick={() => { void switchTo() }}
                 className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-primary hover:bg-muted">
                 <Plus className="size-4" />Use another account
               </button>
             </div>
           )}
-          <button type="button" role="menuitem" onClick={signOutToLogin}
+          <button type="button" role="menuitem" onClick={() => { void signOutToLogin() }}
             className="flex w-full items-center gap-2.5 border-t border-border px-3 py-2.5 text-left text-sm font-medium text-destructive hover:bg-destructive/5">
             <LogOut className="size-4" />Sign out
           </button>

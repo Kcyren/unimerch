@@ -27,7 +27,7 @@ export function PickupReportPanel({ module }: { module: ModuleKey }) {
     const res = await getPickupReport(module, manilaDay(-days), manilaDay())
     if (res.ok) setData(res.data); else setError(res.error)
   }, [module, days])
-  useEffect(() => { startTransition(() => { load() }) }, [load])
+  useEffect(() => { startTransition(() => { void load() }) }, [load])
 
   const done = data ? data.on_time + data.late : 0
   const tiles: { label: string; value: number | undefined; note?: string; tone?: string }[] = data ? [

@@ -42,7 +42,7 @@ export function AppHeader({
 
         <div className="flex items-center gap-3">
           <NotificationBell />
-          <Button variant="ghost" size="icon" onClick={signOutToLogin} aria-label="Sign out">
+          <Button variant="ghost" size="icon" onClick={() => { void signOutToLogin() }} aria-label="Sign out">
             <LogOut className="size-4" />
           </Button>
           <ProfileMenu name={fullName} email={email}

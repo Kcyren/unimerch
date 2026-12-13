@@ -19,7 +19,7 @@ export function InfiniteProductGrid({ initial }: { initial: Product[] }) {
   useEffect(() => {
     const el = sentinel.current
     if (!el || done || loadError) return
-    const observer = new IntersectionObserver(async ([entry]) => {
+    const observer = new IntersectionObserver(([entry]) => { void (async () => {
       if (!entry.isIntersecting || busy.current) return
       busy.current = true
       setLoading(true)
@@ -38,7 +38,7 @@ export function InfiniteProductGrid({ initial }: { initial: Product[] }) {
         setLoading(false)
         busy.current = false
       }
-    }, { rootMargin: "600px" })
+    })() }, { rootMargin: "600px" })
     observer.observe(el)
     return () => observer.disconnect()
   }, [done, loadError])

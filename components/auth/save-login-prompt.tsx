@@ -42,8 +42,8 @@ export function SaveLoginPrompt({ account, onDone, viaGoogle = false }: { accoun
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <div className="flex gap-2">
-        <Button type="button" variant="outline" className="flex-1" disabled={busy} onClick={() => remember(false)}>Maybe later</Button>
-        <Button type="button" className="flex-1" disabled={busy} onClick={() => remember(true)}>Yes, save</Button>
+        <Button type="button" variant="outline" className="flex-1" disabled={busy} onClick={() => { void remember(false) }}>Maybe later</Button>
+        <Button type="button" className="flex-1" disabled={busy} onClick={() => { void remember(true) }}>Yes, save</Button>
       </div>
     </div>
   )

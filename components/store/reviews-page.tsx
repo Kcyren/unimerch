@@ -64,7 +64,7 @@ export function ReviewsPage({ ctx }: { ctx: DashboardCtx }) {
     }
     getReviewerNames(ctx.module, rows.map((r) => r.id)).then(unwrap).then(setNames).catch(() => {})
   }, [storeId, ctx.module])
-  useEffect(() => { startTransition(() => { load() }) }, [load])
+  useEffect(() => { startTransition(() => { void load() }) }, [load])
 
   // Hidden reviews (by the admin) are listed but don't count in the averages
   const all = useMemo(() => (reviews ?? []).filter((r) => !r.hidden_at), [reviews])
@@ -235,7 +235,7 @@ function ReviewCard({ review: r, name, productName, storeName, onSaved, report, 
             placeholder={r.rating >= 4 ? "Thank the buyer (e.g. Salamat! Enjoy your shirt.)" : "Say sorry and how you'll fix it (e.g. Message us and we'll exchange the size.)"}
             className="w-full resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20" />
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" disabled={busy || text.trim().length < 2} onClick={() => save(text)} className="gap-1.5">
+            <Button size="sm" disabled={busy || text.trim().length < 2} onClick={() => { void save(text) }} className="gap-1.5">
               {busy && <Loader2 className="size-3.5 animate-spin" />}Post reply
             </Button>
             <Button size="sm" variant="ghost" onClick={() => { setEditing(false); setText(r.seller_reply ?? "") }}>Cancel</Button>
@@ -247,7 +247,7 @@ function ReviewCard({ review: r, name, productName, storeName, onSaved, report, 
           <div className="flex items-center gap-2">
             <p className="flex items-center gap-1.5 text-xs font-semibold"><Store className="size-3.5 text-primary" />Reply from {storeName}</p>
             <button type="button" onClick={() => setEditing(true)} className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"><Pencil className="size-3" />Edit</button>
-            <button type="button" disabled={busy} onClick={() => save("")} className="inline-flex items-center gap-1 text-xs font-medium text-destructive hover:underline"><Trash2 className="size-3" />Remove</button>
+            <button type="button" disabled={busy} onClick={() => { void save("") }} className="inline-flex items-center gap-1 text-xs font-medium text-destructive hover:underline"><Trash2 className="size-3" />Remove</button>
           </div>
           <p className="mt-0.5 whitespace-pre-line text-muted-foreground">{r.seller_reply}</p>
         </div>
@@ -268,7 +268,7 @@ function ReviewCard({ review: r, name, productName, storeName, onSaved, report, 
           footer={
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" onClick={() => setReporting(false)}>Cancel</Button>
-              <Button type="button" disabled={busy} onClick={sendReport} className="gap-1.5">{busy && <Loader2 className="size-4 animate-spin" />}Send report</Button>
+              <Button type="button" disabled={busy} onClick={() => { void sendReport() }} className="gap-1.5">{busy && <Loader2 className="size-4 animate-spin" />}Send report</Button>
             </div>
           }>
           <fieldset className="space-y-1.5 text-sm">

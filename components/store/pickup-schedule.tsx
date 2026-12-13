@@ -53,7 +53,7 @@ export function WeeklyPattern({ storeId, defaultPlace, onCreated }: { storeId: s
   const load = useCallback(async () => {
     const { data, error: err } = await createClient().from("pickup_weekly_pattern")
       .select("id, weekday, starts, ends, capacity, location").eq("store_id", storeId).order("weekday").order("starts")
-    setRows(err ? null : ((data ?? []) as Pattern[]))
+    setRows(err ? null : ((data ?? [])))
   }, [storeId])
   useEffect(() => { void Promise.resolve().then(load) }, [load])
   // The store's pick-up place arrives after the first render: use it as the starting place
@@ -93,7 +93,7 @@ export function WeeklyPattern({ storeId, defaultPlace, onCreated }: { storeId: s
 
   async function remove(p: Pattern) {
     await createClient().from("pickup_weekly_pattern").delete().eq("id", p.id)
-    load()
+    void load()
   }
 
   async function createSessions(how: "ask" | "add" | "without" = "ask") {
@@ -138,7 +138,7 @@ export function WeeklyPattern({ storeId, defaultPlace, onCreated }: { storeId: s
               </span>
               <span className="flex gap-1">
                 {g.map((p) => (
-                  <button key={p.id} type="button" onClick={() => remove(p)} aria-label={`Remove ${DAYS[p.weekday - 1]} ${show12(p.starts)}`}
+                  <button key={p.id} type="button" onClick={() => { void remove(p) }} aria-label={`Remove ${DAYS[p.weekday - 1]} ${show12(p.starts)}`}
                     className="inline-flex items-center gap-0.5 rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
                     {DAYS[p.weekday - 1]}<Trash2 className="size-3" />
                   </button>
@@ -307,7 +307,7 @@ export function EditSession({ session, others, onDone }: { session: PickupSessio
       )}
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       <div className="flex gap-2">
-        <Button type="button" size="sm" className="gap-1" onClick={save} disabled={busy}>{busy ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}Save</Button>
+        <Button type="button" size="sm" className="gap-1" onClick={() => { void save() }} disabled={busy}>{busy ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}Save</Button>
         <Button type="button" size="sm" variant="ghost" onClick={onDone}>Close</Button>
       </div>
     </div>

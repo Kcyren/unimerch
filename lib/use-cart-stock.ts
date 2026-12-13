@@ -48,8 +48,8 @@ export function useCartStock(items: CartItem[]) {
       }
       setProblems(next)
     }
-    check()
-    const again = () => { if (document.visibilityState === "visible") check() }
+    void check()
+    const again = () => { if (document.visibilityState === "visible") void check() }
     document.addEventListener("visibilitychange", again)
     return () => { cancelled = true; document.removeEventListener("visibilitychange", again) }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` captures the cart lines and quantities

@@ -93,7 +93,7 @@ export function StoreSales({ ctx }: { ctx: DashboardCtx }) {
     setProducts(((prods ?? []) as Product[]).map((p) => ({ ...p, price: Number(p.price), price_max: p.price_max == null ? null : Number(p.price_max) })))
   }, [storeId])
 
-  useEffect(() => { const t = setTimeout(load, 0); return () => clearTimeout(t) }, [load])
+  useEffect(() => { const t = setTimeout(() => { void load() }, 0); return () => clearTimeout(t) }, [load])
 
   function startNew() {
     const start = new Date()
@@ -156,7 +156,7 @@ export function StoreSales({ ctx }: { ctx: DashboardCtx }) {
         }
       }
       if (drop.length) {
-        const { error: err } = await supabase.from("store_sale_products").delete().eq("sale_id", id!).in("product_id", drop)
+        const { error: err } = await supabase.from("store_sale_products").delete().eq("sale_id", id).in("product_id", drop)
         if (err) throw err
       }
       await supabase.rpc("announce_store_sale", { p_sale: id, p_changed: !!draft.id })
@@ -164,7 +164,7 @@ export function StoreSales({ ctx }: { ctx: DashboardCtx }) {
       await supabase.rpc("notify_sale_followers").then(() => {}, () => {})
       setNotice(draft.id ? "Sale updated. BAO was notified." : "Sale saved. BAO was notified, and buyers see it once it starts.")
       setDraft(null)
-      load()
+      void load()
     } catch (err) {
       setError(err instanceof Error ? err.message : String((err as { message?: string })?.message ?? err))
     } finally {
@@ -180,7 +180,7 @@ export function StoreSales({ ctx }: { ctx: DashboardCtx }) {
       ? await supabase.from("store_sales").delete().eq("id", s.id)
       : await supabase.rpc("end_store_sale", { p_sale: s.id, p_reason: null })
     if (err) { setError(err.message); return }
-    load()
+    void load()
   }
 
   const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products])
@@ -200,7 +200,7 @@ export function StoreSales({ ctx }: { ctx: DashboardCtx }) {
       {notice && <p role="status" className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">{notice}</p>}
 
       {draft && (
-        <SaleForm draft={draft} setDraft={setDraft} products={products} busy={busy} onSubmit={save} onCancel={() => setDraft(null)} onView={setViewing}
+        <SaleForm draft={draft} setDraft={setDraft} products={products} busy={busy} onSubmit={(e) => { void save(e) }} onCancel={() => setDraft(null)} onView={setViewing}
           takenBy={(productId) => sales.find((s) => s.id !== draft.id && s.product_ids.includes(productId) && saleStatus(s, now || undefined) !== "ended"
             && new Date(s.starts_at) < new Date(draft.ends_at) && new Date(draft.starts_at) < new Date(s.ends_at))?.name ?? null} />
       )}
@@ -248,7 +248,7 @@ export function StoreSales({ ctx }: { ctx: DashboardCtx }) {
                         {g !== "ended" && (
                           <div className="flex gap-1">
                             <Button size="sm" variant="outline" onClick={() => edit(s)}>Edit</Button>
-                            <Button size="sm" variant="outline" onClick={() => endNow(s)} className="gap-1 border-destructive/30 text-destructive hover:bg-destructive/5">
+                            <Button size="sm" variant="outline" onClick={() => { void endNow(s) }} className="gap-1 border-destructive/30 text-destructive hover:bg-destructive/5">
                               {g === "scheduled" ? <><Trash2 className="size-3.5" />Delete</> : <><StopCircle className="size-3.5" />End now</>}
                             </Button>
                           </div>

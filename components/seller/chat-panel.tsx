@@ -49,7 +49,7 @@ export function SellerChatPanel({ products, storeId, teamIds }: { products: Prod
         .order("created_at", { ascending: true })
       setMessages(data ?? [])
     }
-    loadMessages()
+    void loadMessages()
 
     // Subscribe to new messages
     const channel = supabase
@@ -59,7 +59,7 @@ export function SellerChatPanel({ products, storeId, teamIds }: { products: Prod
       )
       .subscribe()
 
-    return () => { supabase.removeChannel(channel) }
+    return () => { void supabase.removeChannel(channel) }
   }, [selectedProduct])
 
   useEffect(() => {
@@ -157,7 +157,7 @@ export function SellerChatPanel({ products, storeId, teamIds }: { products: Prod
               <div ref={bottomRef} />
             </div>
 
-            <form onSubmit={sendMessage} className="flex items-center gap-2 border-t border-border p-3">
+            <form onSubmit={(e) => { void sendMessage(e) }} className="flex items-center gap-2 border-t border-border p-3">
               <input
                 value={input}
                 onChange={(e) => setInput(e.target.value)}

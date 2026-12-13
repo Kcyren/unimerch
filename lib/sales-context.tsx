@@ -45,7 +45,7 @@ export function SalesProvider({ sales: initial, buyer, live = false, children }:
     let cancelled = false
     const refresh = () => {
       if (document.visibilityState !== "visible") return
-      loadAllRunningSales(createClient(), { upcomingHours: UPCOMING_HOURS }).then((rows) => {
+      void loadAllRunningSales(createClient(), { upcomingHours: UPCOMING_HOURS }).then((rows) => {
         if (!cancelled) { setSales(rows); setNow(Date.now()) }
       })
     }

@@ -99,7 +99,7 @@ export async function leaveCurrentAccount() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   if (!url) throw new Error("Missing Supabase URL.")
   const key = `sb-${new URL(url).hostname.split(".")[0]}-auth-token`
-  supabase.auth.stopAutoRefresh()
+  void supabase.auth.stopAutoRefresh()
   for (const pair of document.cookie.split("; ")) {
     const name = decodeURIComponent(pair.split("=")[0])
     if (name === key || (name.startsWith(`${key}.`) && /^\d+$/.test(name.slice(key.length + 1)))) {

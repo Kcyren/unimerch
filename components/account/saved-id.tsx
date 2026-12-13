@@ -20,7 +20,7 @@ export function SavedId({ userId, initialPath }: { userId: string; initialPath: 
 
   useEffect(() => {
     let active = true
-    idPhotoUrl(createClient(), path).then((url) => { if (active) setPreview(url) })
+    void idPhotoUrl(createClient(), path).then((url) => { if (active) setPreview(url) })
     return () => { active = false }
   }, [path])
 
@@ -71,7 +71,7 @@ export function SavedId({ userId, initialPath }: { userId: string; initialPath: 
         <Button type="button" size="sm" variant={path ? "outline" : "default"} disabled={busy} className="gap-1.5" onClick={() => fileRef.current?.click()}>
           {busy ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}{path ? "Replace" : "Upload I.D."}
         </Button>
-        {path && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={remove}>Remove</Button>}
+        {path && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => { void remove() }}>Remove</Button>}
       </div>
     </div>
   )

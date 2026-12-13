@@ -50,7 +50,7 @@ export function PhoneVerification({ onVerified, compact = false }: { onVerified?
 
   useEffect(() => {
     const supabase = createClient()
-    supabase.auth.getUser().then(async ({ data: { user } }) => {
+    void supabase.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return
       setUserId(user.id)
       const { data } = await supabase.from("profiles").select("contact, contact_verified").eq("id", user.id).maybeSingle()
@@ -138,7 +138,7 @@ export function PhoneVerification({ onVerified, compact = false }: { onVerified?
       )}
 
       {editing && !pending && (
-        <form onSubmit={sendCode} className="space-y-2">
+        <form onSubmit={(e) => { void sendCode(e) }} className="space-y-2">
           <label htmlFor="new-phone" className="text-xs font-medium text-muted-foreground">Mobile number</label>
           <div className="flex gap-2">
             <Input id="new-phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="09XX XXX XXXX" value={number} onChange={(e) => setNumber(e.target.value)} />
@@ -151,7 +151,7 @@ export function PhoneVerification({ onVerified, compact = false }: { onVerified?
       )}
 
       {pending && (
-        <form onSubmit={confirm} className="space-y-2">
+        <form onSubmit={(e) => { void confirm(e) }} className="space-y-2">
           <label htmlFor="otp" className="text-xs font-medium text-muted-foreground">6-digit code sent to {toLocal(pending)}</label>
           <div className="flex gap-2">
             <Input id="otp" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} placeholder="123456"
@@ -161,7 +161,7 @@ export function PhoneVerification({ onVerified, compact = false }: { onVerified?
             </Button>
           </div>
           <div className="flex gap-4 text-xs">
-            <button type="button" disabled={cooldown > 0 || busy} onClick={() => sendCode(undefined, pending)}
+            <button type="button" disabled={cooldown > 0 || busy} onClick={() => { void sendCode(undefined, pending) }}
               className="text-primary hover:underline disabled:text-muted-foreground disabled:no-underline">
               {cooldown > 0 ? `Resend code in ${cooldown}s` : "Resend code"}
             </button>

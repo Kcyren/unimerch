@@ -77,7 +77,7 @@ export async function getBuyerOrders(supabase: Supabase, opts: { buyerId: string
   if (rows.length === 0) return []
 
   // Store (seller) of each order
-  const storeIds = [...new Set(rows.map((o) => o.seller_id ?? o.order_items[0]?.seller_id).filter(Boolean) as string[])]
+  const storeIds = [...new Set(rows.map((o) => o.seller_id ?? o.order_items[0]?.seller_id).filter(Boolean))]
   let stores: unknown[] | null = []
   if (storeIds.length) {
     const full = await supabase.from("seller_profiles").select("id, org_name, logo_url, pickup_location, pickup_notes").in("id", storeIds)

@@ -101,7 +101,7 @@ export async function BranchInventoryPage({ ctx, tab, branchId }: { ctx: Dashboa
               </nav>
               <StockList items={[...branchItems.values()]} empty="This branch has no products yet."
                 action={(p, s) => (
-                  <StockControl module="supply_office" productId={p.id} variantId={s?.id} current={s ? s.stock : p.stock} branchStoreId={selected!.store_id}
+                  <StockControl module="supply_office" productId={p.id} variantId={s?.id} current={s ? s.stock : p.stock} branchStoreId={selected.store_id}
                     product={{ name: p.name, image: p.image, size: s?.name ?? null }} />
                 )} />
             </section>

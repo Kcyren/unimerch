@@ -23,7 +23,7 @@ export function RescheduleRequests({ module, onChanged }: { module: ModuleKey; o
     const res = await getRescheduleRequests(module)
     if (res.ok) setItems(res.data)
   }, [module])
-  useEffect(() => { startTransition(() => { load() }) }, [load])
+  useEffect(() => { startTransition(() => { void load() }) }, [load])
 
   async function decide(r: RescheduleRequest, approve: boolean) {
     setBusy(r.id)
@@ -61,10 +61,10 @@ export function RescheduleRequests({ module, onChanged }: { module: ModuleKey; o
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <Input value={notes[r.id] ?? ""} onChange={(e) => setNotes((n) => ({ ...n, [r.id]: e.target.value }))}
                 placeholder="Note to buyer (needed to decline)" aria-label={`Note to ${r.buyerName ?? "buyer"}`} className="h-9 min-w-0 flex-1 text-xs" maxLength={500} />
-              <Button size="sm" disabled={busy === r.id} onClick={() => decide(r, true)} className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
+              <Button size="sm" disabled={busy === r.id} onClick={() => { void decide(r, true) }} className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
                 {busy === r.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Approve
               </Button>
-              <Button size="sm" variant="outline" disabled={busy === r.id || (notes[r.id] ?? "").trim().length < 3} onClick={() => decide(r, false)}
+              <Button size="sm" variant="outline" disabled={busy === r.id || (notes[r.id] ?? "").trim().length < 3} onClick={() => { void decide(r, false) }}
                 className="gap-1 border-destructive/30 text-destructive hover:bg-destructive/5">
                 <X className="size-3" />Decline
               </Button>

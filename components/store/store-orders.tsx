@@ -462,7 +462,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
     await Promise.all([
       restrictedOrderIds(ctx.module, ids).then(unwrap).catch(() => [] as string[])
         .then((restrictedIds) => setRestricted(new Set(restrictedIds))),
-      getOrderBuyers(ctx.module, ids).then(unwrap).then((b) => { setBuyersState("ready"); return b }).catch(() => { setBuyersState("failed"); return {} as Record<string, OrderBuyer> })
+      getOrderBuyers(ctx.module, ids).then(unwrap).then((b) => { setBuyersState("ready"); return b }).catch(() => { setBuyersState("failed"); return {} })
         // Keep what's already showing if a refresh fails
         .then((buyerInfo) => setBuyers((prev) => ({ ...prev, ...buyerInfo }))),
     ])
@@ -470,7 +470,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
 
   useEffect(() => {
     startTransition(() => {
-      load()
+      void load()
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- load once
   }, [])
@@ -561,9 +561,9 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
               <span className="hidden text-xs text-primary-foreground/80 sm:block">Scan the buyer&apos;s QR or search today&apos;s pick-up list</span>
             </span>
           </Link>
-          <BatchRelease storeId={ctx.storeId} onDone={load} />
-          <ProductOrders storeId={ctx.storeId} onDone={load} />
-          <GcashImport storeId={ctx.storeId} onDone={load} />
+          <BatchRelease storeId={ctx.storeId} onDone={() => { void load() }} />
+          <ProductOrders storeId={ctx.storeId} onDone={() => { void load() }} />
+          <GcashImport storeId={ctx.storeId} onDone={() => { void load() }} />
         </div>
       )}
       {ctx.storeId && <div className="mt-4"><BusyDays storeId={ctx.storeId} card /></div>}
@@ -576,7 +576,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
 
       {ctx.storeId && <StorePenalties storeId={ctx.storeId} module={ctx.module} />}
       {ctx.storeId && <RefundRequestsNotice storeId={ctx.storeId} href={`${MODULES[ctx.module].basePath}/refunds`} refreshKey={orders} />}
-      {refundFor && <RefundDialog orderId={refundFor.orderId} prefill={refundFor.prefill} open onClose={() => setRefundFor(null)} onDone={load} />}
+      {refundFor && <RefundDialog orderId={refundFor.orderId} prefill={refundFor.prefill} open onClose={() => setRefundFor(null)} onDone={() => { void load() }} />}
 
       {/* Type: available stock and pre-orders are kept apart */}
       <div role="group" aria-label="Order type" className="mt-6 flex gap-1 rounded-xl border border-border bg-muted/40 p-1">
@@ -621,7 +621,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
       </div>
       <div className="mt-2 flex justify-end">
         <Button type="button" size="sm" variant="outline" className="gap-1.5" disabled={filteredOrders.length === 0 || exporting}
-          onClick={async () => {
+          onClick={() => { void (async () => {
             setExporting(true)
             try {
               const label = STEPS.find(([st]) => st === statusFilter)?.[1] ?? "All Active"
@@ -630,7 +630,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                 : `Transaction History (${historyStatus === "all" ? "" : `${historyStatus}, `}${historyDays === 0 ? "today" : historyDays >= 3650 ? "all time" : `last ${historyDays} days`})`)
               await downloadOrdersExcel(filteredOrders, buyers, { store: ctx.dashboardName, view: query ? `${view} matching "${search.trim()}"` : view })
             } finally { setExporting(false) }
-          }}>
+          })() }}>
           {exporting ? <Loader2 className="size-3.5 animate-spin" /> : <FileSpreadsheet className="size-3.5" />}Download this list ({filteredOrders.length})
         </Button>
       </div>
@@ -764,7 +764,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                 </div>
               )}
 
-              {balancePays[o.id] && <BalancePaymentReview payment={balancePays[o.id]} onDone={() => load()} />}
+              {balancePays[o.id] && <BalancePaymentReview payment={balancePays[o.id]} onDone={() => { void load() }} />}
 
               {/* 3 · Details: items, buyer, payment, receipt */}
               {open && (
@@ -805,12 +805,12 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                           </div>
                         </>
                       ) : buyersState === "failed" ? (
-                        <p className="text-xs text-muted-foreground">Buyer details couldn&apos;t load. <button type="button" onClick={() => load()} className="font-semibold text-primary hover:underline">Try again</button></p>
+                        <p className="text-xs text-muted-foreground">Buyer details couldn&apos;t load. <button type="button" onClick={() => { void load() }} className="font-semibold text-primary hover:underline">Try again</button></p>
                       ) : buyersState === "loading" ? (
                         <p className="text-xs text-muted-foreground">Loading buyer…</p>
                       ) : (
                         // Loaded, but nothing for this order (a walk-in, or an order that came in after the list loaded)
-                        <p className="text-xs text-muted-foreground">No buyer details. <button type="button" onClick={() => load()} className="font-semibold text-primary hover:underline">Refresh</button></p>
+                        <p className="text-xs text-muted-foreground">No buyer details. <button type="button" onClick={() => { void load() }} className="font-semibold text-primary hover:underline">Refresh</button></p>
                       )}
                     </div>
 
@@ -829,7 +829,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                           <Input placeholder="Reference # from receipt" defaultValue={o.reference_number ?? ""} className="h-8 flex-1 text-xs"
                             aria-label="Reference number" onChange={(e) => setRefNums((r) => ({ ...r, [o.id]: e.target.value }))} />
                           <Button size="sm" variant="outline" className="h-8 text-xs" disabled={updating === o.id}
-                            onClick={() => setStatus(o.id, o.status, refNums[o.id] ?? o.reference_number ?? "")}>
+                            onClick={() => { void setStatus(o.id, o.status, refNums[o.id] ?? o.reference_number ?? "") }}>
                             Save
                           </Button>
                         </div>
@@ -885,21 +885,21 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                     {o.is_preorder ? (
                       <>
                         {o.status === "pending" && o.id_status !== "approved" && (
-                          <PreorderIdReview orderId={o.id} idPath={o.buyer_id_path ?? null} idStatus={o.id_status} onDone={load} />
+                          <PreorderIdReview orderId={o.id} idPath={o.buyer_id_path ?? null} idStatus={o.id_status} onDone={() => { void load() }} />
                         )}
                         {(o.status !== "pending" || o.id_status === "approved") && balance > 0 && (
                           <RecordPayment key={`${o.status}-${o.amount_paid}`} order={o} busy={updating === o.id} blocked={needsIdCheck(o.id)}
-                            onRecord={(status, amountPaid) => setStatus(o.id, status, undefined, amountPaid)} />
+                            onRecord={(status, amountPaid) => { void setStatus(o.id, status, undefined, amountPaid) }} />
                         )}
                         {/* Only paid pre-orders (half or full) are on the waitlist and can be marked ready */}
                         {(o.status === "paid" || o.status === "partially_paid") && (
-                          <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "ready_for_pickup")}
+                          <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => { void setStatus(o.id, "ready_for_pickup") }}
                             className="gap-1 bg-primary text-primary-foreground hover:bg-primary/90">
                             {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Package className="size-3" />}Mark Ready for Pick Up
                           </Button>
                         )}
                         {o.status === "ready_for_pickup" && balance <= 0 && (
-                          <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id) || !!shortages[o.id]} onClick={() => setStatus(o.id, "completed")}
+                          <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id) || !!shortages[o.id]} onClick={() => { void setStatus(o.id, "completed") }}
                             className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
                             {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Picked Up · Complete
                           </Button>
@@ -916,28 +916,28 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                         {/* Walk-in: paid in cash at the counter, like a register */}
                         {o.payment_method === "cash" && (o.status === "pending" || o.status === "partially_paid") && (
                           <CounterPayment order={o} busy={updating === o.id} blocked={needsIdCheck(o.id)}
-                            onPaid={(status, amountPaid) => setStatus(o.id, status, undefined, amountPaid)} />
+                            onPaid={(status, amountPaid) => { void setStatus(o.id, status, undefined, amountPaid) }} />
                         )}
                         {o.status === "pending" && o.payment_method !== "cash" && (
                           <>
-                            <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "paid")}
+                            <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => { void setStatus(o.id, "paid") }}
                               className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
                               {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Payment Received
                             </Button>
-                            <Button size="sm" variant="outline" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "partially_paid")}
+                            <Button size="sm" variant="outline" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => { void setStatus(o.id, "partially_paid") }}
                               className="gap-1 border-blue-300 dark:border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/15">
                               Partially Paid
                             </Button>
                           </>
                         )}
                         {(o.status === "paid" || (o.status === "partially_paid" && o.payment_method !== "cash")) && (
-                          <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "ready_for_pickup")}
+                          <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => { void setStatus(o.id, "ready_for_pickup") }}
                             className="gap-1 bg-primary text-primary-foreground hover:bg-primary/90">
                             {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Package className="size-3" />}Mark Ready for Pick Up
                           </Button>
                         )}
                         {o.status === "ready_for_pickup" && (
-                          <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => setStatus(o.id, "completed")}
+                          <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => { void setStatus(o.id, "completed") }}
                             className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
                             {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Picked Up · Complete
                           </Button>
@@ -959,12 +959,12 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                     </ToolButton>
                   )}
                   {!!o.is_preorder && o.status === "ready_for_pickup" && (!!o.pickup_date || pickupMissed(o)) && (
-                    <ToolButton tone="day" hint="Let the buyer choose a new pick-up day" disabled={updating === o.id} onClick={() => updateOrder(o.id, { pickup_date: null, pickup_deadline: null })}>
+                    <ToolButton tone="day" hint="Let the buyer choose a new pick-up day" disabled={updating === o.id} onClick={() => { void updateOrder(o.id, { pickup_date: null, pickup_deadline: null }) }}>
                       <CalendarClock className="size-3.5" />New pick-up day
                     </ToolButton>
                   )}
                   <ToolButton tone="cancel" hint="Cancel: the buyer is notified and the items go back to stock" disabled={updating === o.id}
-                    onClick={async () => { if (await confirmAction({ title: `Cancel order #${o.id.slice(0, 8)}?`, message: (o.amount_paid ?? 0) > 0 ? `The buyer is notified and the items go back to stock. They paid ₱${Number(o.amount_paid).toLocaleString()}: hand it back to them. This can't be undone.` : "The buyer is notified and the items go back to stock. This can't be undone.", confirmLabel: "Cancel order", cancelLabel: "Keep order" })) setStatus(o.id, "cancelled") }}>
+                    onClick={() => { void (async () => { if (await confirmAction({ title: `Cancel order #${o.id.slice(0, 8)}?`, message: (o.amount_paid ?? 0) > 0 ? `The buyer is notified and the items go back to stock. They paid ₱${Number(o.amount_paid).toLocaleString()}: hand it back to them. This can't be undone.` : "The buyer is notified and the items go back to stock. This can't be undone.", confirmLabel: "Cancel order", cancelLabel: "Keep order" })) void setStatus(o.id, "cancelled") })() }}>
                     <X className="size-3.5" />Cancel order
                   </ToolButton>
                 </div>

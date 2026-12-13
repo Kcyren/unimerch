@@ -33,7 +33,7 @@ export function PreorderOffer({ orderId, status }: { orderId: string; status: st
     supabase.rpc("expire_preorder_offers").then(() =>
       supabase.from("preorder_offers").select("id, status, lines, expires_at, new_order").eq("order_id", orderId)
         .order("created_at", { ascending: false }).limit(1).maybeSingle()
-        .then(({ data }) => setOffer((data as Offer | null) ?? null)), () => {})
+        .then(({ data }) => setOffer((data) ?? null)), () => {})
     if (waitingInLine) {
       supabase.rpc("preorder_queue_position", { p_order: orderId }).then(({ data }) => setPlaces((data ?? []) as Place[]), () => {})
     }

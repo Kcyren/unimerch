@@ -74,7 +74,7 @@ export function RescheduleRequest({ orderId, storeId, userId, canAsk }: { orderI
         ? await supabase.rpc("request_reschedule_session", { p_order: orderId, p_session: sessionId, p_reason: reason.trim(), p_proof: proof })
         : await supabase.rpc("request_reschedule", { p_order: orderId, p_date: date, p_reason: reason.trim(), p_proof: proof })
       if (err) { setError(err.message); return }
-      setReqs([{ id: "new", requested_date: useSessions ? sessions!.find((x) => x.id === sessionId)!.day : date, status: "pending", seller_note: null, created_at: new Date().toISOString() }, ...reqs!])
+      setReqs([{ id: "new", requested_date: useSessions ? sessions.find((x) => x.id === sessionId)!.day : date, status: "pending", seller_note: null, created_at: new Date().toISOString() }, ...reqs!])
       setDate(""); setReason(""); setFile(null)
       setOpen(false)
       router.refresh()
@@ -128,10 +128,10 @@ export function RescheduleRequest({ orderId, storeId, userId, canAsk }: { orderI
               {useSessions ? (
                 <div role="group" aria-label="New pick-up session">
                   <p className="mb-1.5 text-xs font-medium">New pick-up session</p>
-                  {sessions!.every((x) => x.seats_left === 0)
+                  {sessions.every((x) => x.seats_left === 0)
                     ? <p role="status" className="text-xs text-amber-800 dark:text-amber-300">No seats left in any session right now. Message the shop.</p>
-                    : <SessionPicker sessions={sessions!} selectedId={sessionId} onSelect={setSessionId} disabled={pending} />}
-                  {sessionId && (() => { const x = sessions!.find((y) => y.id === sessionId); return x ? <p className="mt-2 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">Chosen: <b>{sessionText(x)}</b></p> : null })()}
+                    : <SessionPicker sessions={sessions} selectedId={sessionId} onSelect={setSessionId} disabled={pending} />}
+                  {sessionId && (() => { const x = sessions.find((y) => y.id === sessionId); return x ? <p className="mt-2 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">Chosen: <b>{sessionText(x)}</b></p> : null })()}
                 </div>
               ) : (
                 <label className="block text-xs font-medium">New pick-up day

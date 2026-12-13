@@ -29,7 +29,7 @@ export function useSaleQuote(lines: QuoteLine[]) {
     let cancelled = false
     const ids = key ? key.split(",") : []
     const supabase = createClient()
-    ;(async () => {
+    ;void (async () => {
       try {
       const [found, { data: { user } }] = await Promise.all([loadRunningSales(supabase, ids), supabase.auth.getUser()])
       const profile = user

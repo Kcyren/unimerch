@@ -148,7 +148,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     let channel: ReturnType<typeof supabase.channel> | null = null
     let cancelled = false
 
-    currentUserId().then(async (userId) => {
+    void currentUserId().then(async (userId) => {
       if (!userId || cancelled) return
       const { data: row, error } = await supabase.from("user_carts").select("items").eq("user_id", userId).maybeSingle()
       if (error || cancelled) return // table not created yet: stay local-only
@@ -180,7 +180,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       cancelled = true
-      if (channel) supabase.removeChannel(channel)
+      if (channel) void supabase.removeChannel(channel)
     }
   }, [])
 

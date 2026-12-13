@@ -69,7 +69,7 @@ export function GcashAccounts({ storeId, onAvailable }: { storeId: string; onAva
     setBusy(null)
     if (error) { setMsg({ i, ok: false, text: error.message.includes("duplicate") ? "This number is already added." : error.message }); return }
     setMsg({ i, ok: true, text: "Saved." })
-    load()
+    void load()
   }
 
   async function remove(i: number) {
@@ -81,7 +81,7 @@ export function GcashAccounts({ storeId, onAvailable }: { storeId: string; onAva
       setBusy(null)
       if (error) { setMsg({ i, ok: false, text: error.message }); return }
     }
-    load()
+    void load()
   }
 
   function add() {
@@ -111,7 +111,7 @@ export function GcashAccounts({ storeId, onAvailable }: { storeId: string; onAva
 
       {rows.map((a, i) => (
         <AccountCard key={a.id ?? `new-${i}`} a={a} storeId={storeId} busy={busy === i} msg={msg?.i === i ? msg : null}
-          onChange={(p) => update(i, p)} onSave={() => save(i)} onRemove={() => remove(i)} />
+          onChange={(p) => update(i, p)} onSave={() => { void save(i) }} onRemove={() => { void remove(i) }} />
       ))}
 
       {rows.length < 3 ? (
@@ -180,7 +180,7 @@ function AccountCard({ a, storeId, busy, msg, onChange, onSave, onRemove }: {
             {a.qr_url ? <Image src={a.qr_url} alt={`QR code of GCash ${a.number}`} fill className="object-contain" sizes="160px" />
               : <QrCode className="size-10 text-muted-foreground" aria-hidden />}
           </div>
-          <input ref={fileRef} type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadQr(f); e.target.value = "" }} />
+          <input ref={fileRef} type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadQr(f); e.target.value = "" }} />
           <Button type="button" size="sm" variant="outline" className="gap-1.5" disabled={uploading} onClick={() => fileRef.current?.click()}>
             {uploading ? <Loader2 className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />}{a.qr_url ? "Replace QR" : "Upload QR"}
           </Button>

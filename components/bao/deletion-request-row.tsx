@@ -27,11 +27,11 @@ export function DeletionRequestRow({ id, name, category, storeName, stock, reaso
         {stock > 0 && <p className="text-xs text-destructive">Cannot delete while {stock} items remain in stock.</p>}
         {error && <p role="alert" className="mt-1 text-xs text-destructive">{error}</p>}
       </div>
-      <button type="button" disabled={pending} onClick={() => run(false)}
+      <button type="button" disabled={pending} onClick={() => { void run(false) }}
         className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-60">
         Keep product
       </button>
-      <button type="button" disabled={pending || stock > 0} onClick={() => run(true)}
+      <button type="button" disabled={pending || stock > 0} onClick={() => { void run(true) }}
         className="rounded-lg bg-destructive px-3 py-1.5 text-xs font-semibold text-white hover:bg-destructive/90 disabled:opacity-60">
         Confirm delete
       </button>

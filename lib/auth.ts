@@ -35,8 +35,8 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   return {
     id: claims.sub,
     email: typeof claims.email === "string" ? claims.email : null,
-    user_metadata: (claims.user_metadata ?? {}) as Record<string, unknown>,
-    app_metadata: (claims.app_metadata ?? {}) as Record<string, unknown>,
+    user_metadata: (claims.user_metadata ?? {}),
+    app_metadata: (claims.app_metadata ?? {}),
   }
 })
 
@@ -61,7 +61,7 @@ export const getProfileRow = cache(async (userId: string): Promise<ProfileRow | 
     .select("full_name, role, affiliation, verification_status, is_identity_verified, campus, account_status, department, course, avatar_url")
     .eq("id", userId)
     .maybeSingle()
-  return error ? null : (data as ProfileRow | null)
+  return error ? null : (data)
 })
 
 function toProfile(data: ProfileRow): Profile {
