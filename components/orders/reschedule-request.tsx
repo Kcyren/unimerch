@@ -22,6 +22,35 @@ const pretty = (ymd: string) => new Date(`${ymd}T00:00:00`).toLocaleDateString(u
 
 export const RESCHEDULE_HELP = "Can't come on your pick-up day (sick, class, travel)? Ask the shop for a new day, even after the day has passed. Your pick-up QR keeps working."
 
+function RescheduleAnswer({ latest }: { latest: Req | undefined }) {
+  return (
+    latest && (
+      <p role="status" className={cn("rounded-lg p-2.5 text-xs",
+        latest.status === "declined" ? "bg-destructive/5 text-destructive" : latest.status === "approved" ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300" : "bg-sky-50 text-sky-800 dark:bg-sky-500/10 dark:text-sky-300")}>
+        {latest.status === "pending" && <>You asked for <b>{pretty(latest.requested_date)}</b>. Waiting for the shop to answer.</>}
+        {latest.status === "approved" && <>New day approved: <b>{pretty(latest.requested_date)}</b>.{latest.seller_note && <> Shop: {latest.seller_note}</>}</>}
+        {latest.status === "declined" && <>Your request for {pretty(latest.requested_date)} wasn&apos;t approved{latest.seller_note ? `: ${latest.seller_note}` : "."}</>}
+      </p>
+    )
+  )
+}
+
+function rescheduleStatusLabel(waiting: boolean, latest: Req | undefined) {
+  const chip = waiting ? "Waiting" : latest?.status === "approved" ? "Approved" : latest?.status === "declined" ? "Declined" : null
+  return chip
+}
+
+function StatusChip({ chip }: { chip: "Waiting" | "Approved" | "Declined" | null }) {
+  return (
+    chip && (
+      <span className={cn("shrink-0 rounded-full px-1.5 text-[10px] font-bold",
+        chip === "Waiting" ? "bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300"
+          : chip === "Approved" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300"
+          : "bg-destructive/10 text-destructive")}>{chip}</span>
+    )
+  )
+}
+
 /**
  * "Request reschedule" (scripts/75): a button in the order's action row. It opens a small window to
  * ask the shop for a new pick-up day, with a reason and an optional photo (e.g. a medical note). The
@@ -83,18 +112,13 @@ export function RescheduleRequest({ orderId, storeId, userId, canAsk }: { orderI
     })
   }
 
-  const chip = waiting ? "Waiting" : latest?.status === "approved" ? "Approved" : latest?.status === "declined" ? "Declined" : null
+  const chip = rescheduleStatusLabel(waiting, latest)
 
   return (
     <span className="relative flex">
       <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)} className="h-10 w-full min-w-0 justify-center gap-1.5 pr-8 text-xs sm:text-sm border-violet-200 bg-violet-50 text-violet-800 hover:bg-violet-100 hover:text-violet-900 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-200 dark:hover:bg-violet-500/20">
         <CalendarClock className="size-3.5 shrink-0" /><span className="truncate">Request reschedule</span>
-        {chip && (
-          <span className={cn("shrink-0 rounded-full px-1.5 text-[10px] font-bold",
-            chip === "Waiting" ? "bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300"
-              : chip === "Approved" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300"
-              : "bg-destructive/10 text-destructive")}>{chip}</span>
-        )}
+        <StatusChip chip={chip} />
       </Button>
       <InfoTip text={RESCHEDULE_HELP} label="What is Request reschedule?" className="absolute right-1 top-1/2 -translate-y-1/2" />
 
@@ -106,14 +130,7 @@ export function RescheduleRequest({ orderId, storeId, userId, canAsk }: { orderI
           </div>
         ) : undefined}>
         <div className="space-y-3 text-sm">
-          {latest && (
-            <p role="status" className={cn("rounded-lg p-2.5 text-xs",
-              latest.status === "declined" ? "bg-destructive/5 text-destructive" : latest.status === "approved" ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300" : "bg-sky-50 text-sky-800 dark:bg-sky-500/10 dark:text-sky-300")}>
-              {latest.status === "pending" && <>You asked for <b>{pretty(latest.requested_date)}</b>. Waiting for the shop to answer.</>}
-              {latest.status === "approved" && <>New day approved: <b>{pretty(latest.requested_date)}</b>.{latest.seller_note && <> Shop: {latest.seller_note}</>}</>}
-              {latest.status === "declined" && <>Your request for {pretty(latest.requested_date)} wasn&apos;t approved{latest.seller_note ? `: ${latest.seller_note}` : "."}</>}
-            </p>
-          )}
+          <RescheduleAnswer latest={latest} />
           {!canSend && !waiting && approvedCount >= 2 && <p className="text-xs text-muted-foreground">This order was already moved twice. Message the shop for anything else.</p>}
           {canSend && (
             <>

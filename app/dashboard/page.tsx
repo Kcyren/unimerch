@@ -16,8 +16,7 @@ import { BadgeCheck, ShoppingBag, ShieldCheck, ArrowRight, Building2, Crown } fr
 import type { Affiliation, UserRole, VerificationStatus } from "@/lib/roles"
 import { firstFilled } from "@/lib/first-filled"
 
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
-  const { denied } = await searchParams
+async function loadSignedInProfile() {
   const supabase = await createClient()
   const user = await getCurrentUser()
   if (!user) redirect("/auth/login")
@@ -35,6 +34,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     verification_status:  (profile.verification_status ?? "unverified") as VerificationStatus,
     is_identity_verified: profile.is_identity_verified ?? false,
   }
+  return { user, resolved }
+}
+
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
+  const { denied } = await searchParams
+  const { user, resolved } = await loadSignedInProfile()
 
   // Management dashboards this user has been assigned to (users are people, dashboards are modules).
   const [dashboards, buyerAccess] = await Promise.all([getMyMemberships(user.id), getMyBuyerAccess(user.id)])

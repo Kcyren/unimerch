@@ -50,10 +50,12 @@ async function submit(variantRows, basePrice = 0) {
     "@/lib/sell-until": load("lib/sell-until.ts", () => ({})),
     ...smallHelpers(),
   }
-  const actions = load("app\\seller\\products\\actions.ts", (name) => {
+  const requireModule = (name) => {
     if (!(name in modules)) throw new Error(`Unexpected import: ${name}`)
     return modules[name]
-  })
+  }
+  modules["@/app/seller/products/update-product"] = load("app/seller/products/update-product.ts", requireModule)
+  const actions = load("app/seller/products/actions.ts", requireModule)
   try {
     await actions.publishDraft("p", "seller")
     return { updated }

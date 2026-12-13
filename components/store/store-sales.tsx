@@ -18,6 +18,7 @@ import { SALE_BUYER_TYPES, salePrice, saleStatus, type StoreSale } from "@/lib/s
 import { saleAudience, saleUnitsUsed } from "@/lib/sales-data"
 import { confirmAction } from "@/components/ui/confirm"
 import { noop } from "@/lib/noop"
+import type { SupabaseClient } from "@supabase/supabase-js"
 
 type Product = { id: string; name: string; image_url: string | null; price: number; price_max: number | null; badge: string }
 type Sale = StoreSale & { product_ids: string[]; used?: number }
@@ -53,6 +54,41 @@ const STATUS_STYLE = {
   live: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300",
   scheduled: "bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300",
   ended: "bg-muted text-muted-foreground",
+}
+
+function errorText(err: unknown) {
+  return err instanceof Error ? err.message : String((err as { message?: string } | null)?.message ?? err)
+}
+
+type SaleNumbers = { percent: number; starts: Date; ends: Date; perBuyer: number | null; total: number | null }
+
+/** What is wrong with the sale, if anything */
+function saleProblem(draft: Draft, { percent, starts, ends, perBuyer, total }: SaleNumbers): string | null {
+  if (draft.name.trim().length < 2) return "Name the sale, e.g. Anniversary Sale."
+  if (!(percent >= 1 && percent <= 90)) return "The discount must be from 1% to 90%."
+  if (!(ends > starts)) return "The end must be after the start."
+  if (ends.getTime() - starts.getTime() > MAX_DAYS * 86_400_000) return `A sale can run for at most ${MAX_DAYS} days.`
+  if (ends.getTime() <= Date.now()) return "The end must be in the future."
+  if (draft.products.length === 0) return "Choose at least one product."
+  const badLimit = [perBuyer, total].some((limit) => limit !== null && !(limit >= 1))
+  return badLimit ? "Limits must be at least 1, or left empty." : null
+}
+
+/** Products on a sale: adds the new ones, removes the dropped ones */
+async function saveSaleProducts(supabase: SupabaseClient, { saleId, isNew, before, products }: { saleId: string; isNew: boolean; before: string[]; products: string[] }) {
+  const add = products.filter((p) => !before.includes(p))
+  const drop = before.filter((p) => !products.includes(p))
+  if (add.length) {
+    const { error: err } = await supabase.from("store_sale_products").insert(add.map((product_id) => ({ sale_id: saleId, product_id })))
+    if (err) {
+      if (isNew) await supabase.from("store_sales").delete().eq("id", saleId) // don't leave an empty new sale behind
+      throw err
+    }
+  }
+  if (drop.length) {
+    const { error: err } = await supabase.from("store_sale_products").delete().eq("sale_id", saleId).in("product_id", drop)
+    if (err) throw err
+  }
 }
 
 /**
@@ -118,13 +154,8 @@ export function StoreSales({ ctx }: { ctx: DashboardCtx }) {
     const starts = new Date(draft.starts_at), ends = new Date(draft.ends_at)
     const limit = (v: string) => (v.trim() ? Math.round(Number(v)) : null)
     const perBuyer = limit(draft.max_per_buyer), total = limit(draft.max_units)
-    if (draft.name.trim().length < 2) return setError("Name the sale, e.g. Anniversary Sale.")
-    if (!(percent >= 1 && percent <= 90)) return setError("The discount must be from 1% to 90%.")
-    if (!(ends > starts)) return setError("The end must be after the start.")
-    if (ends.getTime() - starts.getTime() > MAX_DAYS * 86_400_000) return setError(`A sale can run for at most ${MAX_DAYS} days.`)
-    if (ends.getTime() <= Date.now()) return setError("The end must be in the future.")
-    if (draft.products.length === 0) return setError("Choose at least one product.")
-    if ((perBuyer != null && !(perBuyer >= 1)) || (total != null && !(total >= 1))) return setError("Limits must be at least 1, or left empty.")
+    const problem = saleProblem(draft, { percent, starts, ends, perBuyer, total })
+    if (problem) { setError(problem); return }
 
     setBusy(true); setError(null)
     const supabase = createClient()
@@ -145,21 +176,7 @@ export function StoreSales({ ctx }: { ctx: DashboardCtx }) {
         if (err) throw err
         id = data.id as string
       }
-      // Products: add the new ones, remove the dropped ones
-      const before = new Set(sales.find((s) => s.id === id)?.product_ids ?? [])
-      const add = draft.products.filter((p) => !before.has(p))
-      const drop = [...before].filter((p) => !draft.products.includes(p))
-      if (add.length) {
-        const { error: err } = await supabase.from("store_sale_products").insert(add.map((product_id) => ({ sale_id: id, product_id })))
-        if (err) {
-          if (!draft.id) await supabase.from("store_sales").delete().eq("id", id) // don't leave an empty new sale behind
-          throw err
-        }
-      }
-      if (drop.length) {
-        const { error: err } = await supabase.from("store_sale_products").delete().eq("sale_id", id).in("product_id", drop)
-        if (err) throw err
-      }
+      await saveSaleProducts(supabase, { saleId: id, isNew: !draft.id, before: sales.find((s) => s.id === id)?.product_ids ?? [], products: draft.products })
       await supabase.rpc("announce_store_sale", { p_sale: id, p_changed: !!draft.id })
       // A sale that starts now alerts the shop's followers straight away (scripts/54; ignored until it runs)
       await supabase.rpc("notify_sale_followers").then(noop, noop)
@@ -167,7 +184,7 @@ export function StoreSales({ ctx }: { ctx: DashboardCtx }) {
       setDraft(null)
       void load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String((err as { message?: string } | null)?.message ?? err))
+      setError(errorText(err))
     } finally {
       setBusy(false)
     }

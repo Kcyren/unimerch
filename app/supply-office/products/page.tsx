@@ -20,6 +20,13 @@ import { loadProductDemand } from "@/lib/product-demand"
 import { ProductDemandSummary } from "@/components/seller/product-demand"
 import { loadPendingEdits } from "@/lib/product-edits"
 import { lookUp } from "@/lib/look-up"
+import type { SupabaseClient } from "@supabase/supabase-js"
+import type { PostgrestError } from "@supabase/supabase-js"
+import type { ProductType, ProductTab } from "@/lib/product-status"
+import type { DashboardCtx } from "@/lib/modules"
+import type { ForwardRefExoticComponent } from "react"
+import type { LucideProps } from "lucide-react"
+import type { RefAttributes } from "react"
 
 const PAGE_SIZE = 10
 const STATUS_STYLES = {
@@ -30,34 +37,19 @@ const STATUS_STYLES = {
   pulled:   { label: "Hidden", icon: XCircle, color: "bg-destructive/90 text-destructive-foreground" },
 }
 
-export default async function SupplyOfficeProductsPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string; tab?: string; type?: string }> }) {
-  // Dashboard header search (?q=) filters products by name; ?tab= picks the status tab
-  const { q, page: pageRaw, tab: tabRaw, type: typeRaw } = await searchParams
-  const term = (q ?? "").trim().replace(/[%,()]/g, "")
-  const tab = parseProductTab(tabRaw)
-  const type = parseProductType(typeRaw)
-  const ctx = await requireDashboard("supply_office", "products")
-  const sellerId = ctx.storeId ?? ""
-  const supabase = await createClient()
-  await supabase.rpc("notify_ended_sales") // scripts/40; ignored until it is run
+function SizeGuideOrNote({ product }: { product: any }) {
+  return (
+    "size_guide" in product && (product.badge !== "Interest Check" ? <SizeGuideButton productId={product.id} productName={product.name} guide={product.size_guide ?? null} />
+      // Interest checks have no size guide: keep the space so the buttons line up across the row
+      : <span aria-hidden className="invisible mt-1.5 block rounded-lg border py-1 text-[10px]">&nbsp;</span>)
+  )
+}
 
-  // Light list (state only) for the tab counts; full rows for the page being shown
-  const { data: lite, error: liteError } = await supabase.from("products").select("id, status, badge, sell_until")
-    .eq("seller_id", sellerId).ilike("name", `%${term}%`)
-    .order("created_at", { ascending: false }).order("id", { ascending: false })
-  const all = (lite ?? []) as { id: string; status: string; badge: string | null; sell_until: string | null }[]
-  const now = new Date()
-  const ofType = type === "all" ? all : all.filter((p) => productType(p) === type)
-  const inTab = tab === "all" ? ofType : ofType.filter((p) => productTab(p, now) === tab)
-  const requestedPage = Number(pageRaw)
-  const pages = Math.max(1, Math.ceil(inTab.length / PAGE_SIZE))
-  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, pages) : 1
-  const pageIds = inTab.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((p) => p.id)
-  const { data: products, error: productsError } = pageIds.length
-    ? await supabase.from("products").select("*").in("id", pageIds)
-      .order("created_at", { ascending: false }).order("id", { ascending: false })
-    : { data: [], error: null }
+function StatusLabel({ product, s }: { product: any; s: { label: any; icon: ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>>; color: string; } }) {
+  return <span className="truncate">{product.status === "approved" && product.sell_until && new Date(product.sell_until) <= new Date() ? "Sale ended" : s.label}</span>
+}
 
+async function loadProductDetails({ products, supabase, sellerId, liteError, productsError, type, term, tab, ctx, all, ofType, pages, page }: { products: any[] | never[] | null; supabase: SupabaseClient; sellerId: string; liteError: PostgrestError | null; productsError: PostgrestError | null; type: ProductType; term: string; tab: ProductTab; ctx: DashboardCtx; all: { id: string; status: string; badge: string | null; sell_until: string | null }[]; ofType: { id: string; status: string; badge: string | null; sell_until: string | null }[]; pages: number; page: number }) {
   const items = products ?? []
   const draftVariants = await loadVariants(supabase, items.filter((product) => product.status === "draft").map((product) => product.id))
   const { demand, error: demandError } = await loadProductDemand(supabase, sellerId, items.map((p) => p.id))
@@ -113,7 +105,7 @@ export default async function SupplyOfficeProductsPage({ searchParams }: { searc
                 <div key={product.id} className="flex flex-col overflow-hidden rounded-xl border border-primary/10 bg-card shadow-sm">
                   <div className="relative aspect-square w-full overflow-hidden bg-muted">
                     <ProductCardImages name={product.name} images={images} />
-                    <div className={cn("absolute inset-x-0 bottom-0 flex items-center gap-1 px-2 py-1 text-[10px] font-bold backdrop-blur-sm", s.color)}><Icon className="size-3 shrink-0" /><span className="truncate">{product.status === "approved" && product.sell_until && new Date(product.sell_until) <= new Date() ? "Sale ended" : s.label}</span></div>
+                    <div className={cn("absolute inset-x-0 bottom-0 flex items-center gap-1 px-2 py-1 text-[10px] font-bold backdrop-blur-sm", s.color)}><Icon className="size-3 shrink-0" /><StatusLabel product={product} s={s} /></div>
                   </div>
                   <div className="flex flex-1 flex-col gap-1 p-3">
                     <p className="line-clamp-2 min-h-[2.5em] text-xs font-medium leading-tight text-foreground">{product.name}</p>
@@ -129,9 +121,7 @@ export default async function SupplyOfficeProductsPage({ searchParams }: { searc
                       <EditProductButton product={product} pendingEdit={pendingEdits.get(product.id) ?? null} storeId={sellerId} module="supply_office" />
                       <EditVariantsButton productId={product.id} status={product.status} reviewed={false} productName={product.name} productImage={product.image_url} productImages={images} storeId={sellerId} module="supply_office" preOrder={product.badge === "Pre-Order"}
                         basePrice={Number(product.price)} legacySizes={Array.isArray(product.variations) ? product.variations : []} />
-                      {"size_guide" in product && (product.badge !== "Interest Check" ? <SizeGuideButton productId={product.id} productName={product.name} guide={product.size_guide ?? null} />
-                        // Interest checks have no size guide: keep the space so the buttons line up across the row
-                        : <span aria-hidden className="invisible mt-1.5 block rounded-lg border py-1 text-[10px]">&nbsp;</span>)}
+                      <SizeGuideOrNote product={product} />
                       {canSellAgain(product) && <SellAgainButton productId={product.id} productName={product.name} module="supply_office" inventoryHref="/supply-office/inventory" royalty={false} />}
                       {product.status === "draft" && (
                         <ActionForm action={publishDraft.bind(null, product.id, "supply_office")}>
@@ -161,4 +151,35 @@ export default async function SupplyOfficeProductsPage({ searchParams }: { searc
       </div>
     </ManagementShell>
   )
+}
+
+export default async function SupplyOfficeProductsPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string; tab?: string; type?: string }> }) {
+  // Dashboard header search (?q=) filters products by name; ?tab= picks the status tab
+  const { q, page: pageRaw, tab: tabRaw, type: typeRaw } = await searchParams
+  const term = (q ?? "").trim().replace(/[%,()]/g, "")
+  const tab = parseProductTab(tabRaw)
+  const type = parseProductType(typeRaw)
+  const ctx = await requireDashboard("supply_office", "products")
+  const sellerId = ctx.storeId ?? ""
+  const supabase = await createClient()
+  await supabase.rpc("notify_ended_sales") // scripts/40; ignored until it is run
+
+  // Light list (state only) for the tab counts; full rows for the page being shown
+  const { data: lite, error: liteError } = await supabase.from("products").select("id, status, badge, sell_until")
+    .eq("seller_id", sellerId).ilike("name", `%${term}%`)
+    .order("created_at", { ascending: false }).order("id", { ascending: false })
+  const all = (lite ?? []) as { id: string; status: string; badge: string | null; sell_until: string | null }[]
+  const now = new Date()
+  const ofType = type === "all" ? all : all.filter((p) => productType(p) === type)
+  const inTab = tab === "all" ? ofType : ofType.filter((p) => productTab(p, now) === tab)
+  const requestedPage = Number(pageRaw)
+  const pages = Math.max(1, Math.ceil(inTab.length / PAGE_SIZE))
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, pages) : 1
+  const pageIds = inTab.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((p) => p.id)
+  const { data: products, error: productsError } = pageIds.length
+    ? await supabase.from("products").select("*").in("id", pageIds)
+      .order("created_at", { ascending: false }).order("id", { ascending: false })
+    : { data: [], error: null }
+
+  return await loadProductDetails({ products, supabase, sellerId, liteError, productsError, type, term, tab, ctx, all, ofType, pages, page })
 }

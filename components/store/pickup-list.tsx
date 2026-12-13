@@ -29,6 +29,43 @@ const TAB_LABELS: Record<Tab, string> = { today: "Today", week: "This week", nod
 const manilaDay = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })
 const addDays = (ymd: string, n: number) => { const d = new Date(`${ymd}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
 
+function filterPickups({ query, rows, groups, tab, batchId, today, weekEnd }: { query: string; rows: PickupRow[] | null; groups: Record<Tab, PickupRow[]>; tab: Tab; batchId: string; today: string; weekEnd: string }) {
+  const q = query.trim().toLowerCase().replace(/^#/, "")
+  const searching = q.length > 0
+  const listed = searching
+    ? (rows ?? []).filter((r) => (r.buyerName ?? "").toLowerCase().includes(q) || (r.idNumber ?? "").toLowerCase().includes(q) || r.code.toLowerCase().startsWith(q)
+        || (r.proxy ? r.proxy.fullName.toLowerCase().includes(q) || r.proxy.idNumber.toLowerCase().includes(q) : false))
+    : groups[tab]
+  // Pre-order deliveries (scripts/77): print and hand over one batch at a time
+  const batchOptions = [...new Map((rows ?? []).flatMap((r) => (r.batch ? [[r.batch.id, r.batch.label] as const] : []))).entries()]
+  const batch = batchOptions.find(([id]) => id === batchId)
+  const shown = batch ? listed.filter((r) => r.batch?.id === batch[0]) : listed
+  const view = (searching ? `Search "${query.trim()}"` : tab === "today" ? `Today (${dayLabel(today)})` : tab === "week" ? `${dayLabel(today)} – ${dayLabel(weekEnd)}` : TAB_LABELS[tab]) + (batch ? ` · ${batch[1]}` : "")
+  return { searching, batchOptions, shown, view }
+}
+
+function PickupRowText({ r }: { r: PickupRow }) {
+  return (
+    <span className="min-w-0 flex-1">
+      <span className="flex items-center gap-1 truncate text-sm font-semibold">
+        {surnameFirst(r.buyerName)}{r.verified && <BadgeCheck className="size-3.5 shrink-0 text-emerald-600" aria-label="Verified" />}
+      </span>
+      <span className="block truncate text-xs text-muted-foreground">
+        <span className="font-mono">{r.idNumber ?? "no I.D. no."}</span> · #{r.code} · {r.items.reduce((n, i) => n + i.quantity, 0)} item{r.items.reduce((n, i) => n + i.quantity, 0) === 1 ? "" : "s"}
+      </span>
+      {r.proxy && r.proxy.status !== "used" && <span className="block truncate text-xs font-medium text-orange-700 dark:text-orange-300">Pasalo: {r.proxy.fullName}{r.proxy.status === "pending" ? " (not accepted yet)" : r.proxy.status === "locked" ? " (locked)" : ""}</span>}
+    </span>
+  )
+}
+
+function PickupCount({ rows, shown, searching, view }: { rows: PickupRow[] | null; shown: PickupRow[]; searching: boolean; view: string }) {
+  return (
+    <p className="mt-3 text-xs text-muted-foreground" aria-live="polite">
+      {rows === null ? "Loading…" : `${shown.length} ${searching ? "found" : "order" + (shown.length === 1 ? "" : "s")} · ${view}`}
+    </p>
+  )
+}
+
 /**
  * Pick-ups (scripts/74): who comes today / this week, a search that copes with hundreds of
  * buyers, the QR scanner, and an Excel / printable list for working offline.
@@ -92,7 +129,7 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
     const token = t.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/)?.[0]
     const ready = (rowsRef.current ?? []).filter((r) => r.status === "ready_for_pickup")
     const local = token
-      ? ready.find((r) => r.token === token)
+      ? new Map(ready.map((r) => [r.token, r])).get(token)
       : /^#?[0-9a-f]{6,8}$/.test(t) ? (() => { const hits = ready.filter((r) => r.code.toLowerCase().startsWith(t.replace(/^#/, ""))); return hits.length === 1 ? hits[0] : undefined })() : undefined
     if (local) { beep("ok"); setOpen({ row: local, fromScan }); return }
     // Anything else (another store, already claimed, unknown) is checked by the server, which also tells the buyer
@@ -104,7 +141,7 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
       else { beep("error"); setRefused(res.message) }
     } catch (e) {
       beep("error")
-      setRefused(navigator.onLine === false ? "No connection, and this QR isn't on the list saved on this phone. Check the person's I.D. against the printed list." : (e as Error).message)
+      setRefused(!navigator.onLine ? "No connection, and this QR isn't on the list saved on this phone. Check the person's I.D. against the printed list." : (e as Error).message)
     } finally { setLooking(false) }
   }, [ctx.module])
   const closeScanner = useCallback(() => setScanning(false), [])
@@ -150,17 +187,7 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
   }, [rows, today, weekEnd])
 
   // Searching looks through every order on the page, not only the open tab
-  const q = query.trim().toLowerCase().replace(/^#/, "")
-  const searching = q.length > 0
-  const listed = searching
-    ? (rows ?? []).filter((r) => (r.buyerName ?? "").toLowerCase().includes(q) || (r.idNumber ?? "").toLowerCase().includes(q) || r.code.toLowerCase().startsWith(q)
-        || (r.proxy ? r.proxy.fullName.toLowerCase().includes(q) || r.proxy.idNumber.toLowerCase().includes(q) : false))
-    : groups[tab]
-  // Pre-order deliveries (scripts/77): print and hand over one batch at a time
-  const batchOptions = [...new Map((rows ?? []).flatMap((r) => (r.batch ? [[r.batch.id, r.batch.label] as const] : []))).entries()]
-  const batch = batchOptions.find(([id]) => id === batchId)
-  const shown = batch ? listed.filter((r) => r.batch?.id === batch[0]) : listed
-  const view = (searching ? `Search "${query.trim()}"` : tab === "today" ? `Today (${dayLabel(today)})` : tab === "week" ? `${dayLabel(today)} – ${dayLabel(weekEnd)}` : TAB_LABELS[tab]) + (batch ? ` · ${batch[1]}` : "")
+  const { searching, batchOptions, shown, view } = filterPickups({ query, rows, groups, tab, batchId, today, weekEnd })
   const storeName = ctx.dashboardName
 
   function claimed() {
@@ -244,9 +271,7 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
         </label>
       )}
 
-      <p className="mt-3 text-xs text-muted-foreground" aria-live="polite">
-        {rows === null ? "Loading…" : `${shown.length} ${searching ? "found" : "order" + (shown.length === 1 ? "" : "s")} · ${view}`}
-      </p>
+      <PickupCount rows={rows} shown={shown} searching={searching} view={view} />
 
       {rows === null ? (
         <div className="flex justify-center py-12"><Loader2 className="size-6 animate-spin text-primary" /></div>
@@ -266,15 +291,7 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
                 </p>
               )}
               <button type="button" onClick={() => setOpen({ row: r })} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/50">
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1 truncate text-sm font-semibold">
-                    {surnameFirst(r.buyerName)}{r.verified && <BadgeCheck className="size-3.5 shrink-0 text-emerald-600" aria-label="Verified" />}
-                  </span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    <span className="font-mono">{r.idNumber ?? "no I.D. no."}</span> · #{r.code} · {r.items.reduce((n, i) => n + i.quantity, 0)} item{r.items.reduce((n, i) => n + i.quantity, 0) === 1 ? "" : "s"}
-                  </span>
-                  {r.proxy && r.proxy.status !== "used" && <span className="block truncate text-xs font-medium text-orange-700 dark:text-orange-300">Pasalo: {r.proxy.fullName}{r.proxy.status === "pending" ? " (not accepted yet)" : r.proxy.status === "locked" ? " (locked)" : ""}</span>}
-                </span>
+                <PickupRowText r={r} />
                 <span className="shrink-0 text-right text-xs">
                   {r.status === "completed"
                     ? <span className="font-semibold text-emerald-700 dark:text-emerald-400">Claimed</span>

@@ -11,77 +11,79 @@ import { ShieldCheck, Info, BadgeCheck, Clock } from "lucide-react"
 import { BackLink } from "@/components/navigation/history-nav"
 import { DocumentViewer } from "@/components/admin/document-viewer"
 import { firstFilled } from "@/lib/first-filled"
+import type { Profile } from "@/lib/profile"
+import type { CurrentUser } from "@/lib/auth"
+import type { SupabaseClient } from "@supabase/supabase-js"
 
-export default async function VerifyPage({ searchParams }: { searchParams: Promise<{ update?: string }> }) {
-  const wantsUpdate = (await searchParams).update === "1"
-  const supabase = await createClient()
-  const user = await getCurrentUser()
+function VerifiedCard({ corOnly, approvedDocs, affiliation }: { corOnly: boolean; approvedDocs: { idUrl: string | null; corUrl: string | null; idPath: string | null; corPath: string | null; when: string | null } | null; affiliation: Affiliation }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 font-serif text-lg">
+          <BadgeCheck className="size-5 text-primary" />
+          You&apos;re verified
+        </CardTitle>
+        <CardDescription>Your identity has been confirmed. Restricted items are unlocked.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <p className="text-sm font-semibold">Your documents</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <MyDoc label={corOnly ? "School I.D. (not added yet)" : "School I.D."} url={approvedDocs?.idUrl ?? null} path={approvedDocs?.idPath ?? null} />
+          {(!!approvedDocs?.corPath || affiliation === "student") && <MyDoc label="Certificate of Registration (COR)" url={approvedDocs?.corUrl ?? null} path={approvedDocs?.corPath ?? null} />}
+        </div>
+        {approvedDocs?.when && <p className="text-xs text-muted-foreground">Approved {new Date(approvedDocs.when).toLocaleDateString("en-PH", { month: "long", day: "numeric", year: "numeric" })}. Only you, the Verification Admin and shops checking an order can see them.</p>}
+      </CardContent>
+    </Card>
+  )
+}
 
-  if (!user) redirect("/auth/login")
+function SubmitCard({ latestRequest, canResubmit, user, affiliation, resolvedProfile, studentEmployeeId, department, campus, course, birthday }: { latestRequest: any; canResubmit: boolean; user: CurrentUser; affiliation: Affiliation; resolvedProfile: Profile | { full_name: any; role: UserRole; affiliation: Affiliation; verification_status: VerificationStatus; is_identity_verified: any }; studentEmployeeId: any; department: any; campus: any; course: any; birthday: any }) {
+  return (
+    <Card className="mt-6">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 font-serif text-lg">
+          <ShieldCheck className="size-5 text-primary" />
+          {latestRequest?.status === "rejected" || latestRequest?.status === "needs_resubmission"
+            ? "Resubmit your document"
+            : "Submit your document"}
+        </CardTitle>
+        <CardDescription>
+          Uploads are stored privately and only visible to Admin staff reviewing your request.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {latestRequest?.review_reason && (
+          <div className="mb-4 flex items-start gap-3 rounded-lg border border-destructive/20 bg-destructive/5 p-4 text-sm">
+            <Info className="mt-0.5 size-4 shrink-0 text-destructive" />
+            <p>
+              <span className="font-medium text-destructive">Reviewer note:</span> {latestRequest.review_reason}
+            </p>
+          </div>
+        )}
+        {canResubmit && (
+          <VerifyForm
+            userId={user.id}
+            defaultAffiliation={affiliation}
+            defaultFullName={resolvedProfile.full_name}
+            defaultStudentId={studentEmployeeId}
+            defaultDepartment={department}
+            defaultCampus={campus}
+            defaultCourse={course}
+            defaultBirthday={birthday}
+            previous={latestRequest && ["rejected", "needs_resubmission"].includes(latestRequest.status) ? {
+              id: latestRequest.id as string,
+              documentUrl: (latestRequest.document_url as string | null) ?? null,
+              corUrl: (latestRequest.cor_url as string | null) ?? null,
+              fixItems: Array.isArray(latestRequest.fix_items) ? (latestRequest.fix_items as string[]) : [],
+            } : null}
+          />
+        )}
+      </CardContent>
+    </Card>
+  )
+}
 
-  const { data: profile, error } = await supabase
-    .from("profiles")
-    .select("full_name, role, affiliation, verification_status, is_identity_verified, student_employee_id, department, course, campus, birthday")
-    .eq("id", user.id)
-    .maybeSingle()
-
-  const resolvedProfile = error || !profile ? profileFromUser(user) : {
-    full_name: profile.full_name ?? null,
-    role: (profile.role ?? "buyer") as UserRole,
-    affiliation: (profile.affiliation ?? "external") as Affiliation,
-    verification_status: (profile.verification_status ?? "unverified") as VerificationStatus,
-    is_identity_verified: profile.is_identity_verified ?? false,
-  }
-  const studentEmployeeId = firstFilled(!error && profile?.student_employee_id, null)
-  const department = firstFilled(!error && profile?.department, null)
-  const campus = firstFilled(!error && profile?.campus, null)
-  const course = firstFilled(!error && profile?.course, null)
-  const birthday = firstFilled(!error && profile?.birthday, null)
-
-  const { data: latestRequest } = await supabase
-    .from("verification_requests")
-    .select("*") // fix_items arrives with scripts/49
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle()
-
-  // Verified: the documents that were approved, to view (private files, short-lived links)
-  const verified = resolvedProfile.is_identity_verified === true || resolvedProfile.verification_status === "approved"
-  let approvedDocs: { idUrl: string | null; corUrl: string | null; idPath: string | null; corPath: string | null; when: string | null } | null = null
-  if (verified) {
-    const { data: approved } = await supabase.from("verification_requests").select("document_url, cor_url, updated_at")
-      .eq("user_id", user.id).eq("status", "approved").order("updated_at", { ascending: false }).limit(1).maybeSingle()
-    const sign = async (path: string | null) => path ? (await supabase.storage.from("verification-docs").createSignedUrl(path, 600)).data?.signedUrl ?? null : null
-    approvedDocs = {
-      idPath: (approved?.document_url as string | null) ?? null, corPath: (approved?.cor_url as string | null) ?? null,
-      idUrl: await sign((approved?.document_url as string | null) ?? null), corUrl: await sign((approved?.cor_url as string | null) ?? null),
-      when: (approved?.updated_at as string | null) ?? null,
-    }
-  }
-  // The Verification Admin asked for newer documents (scripts/73); missing table = nothing asked
-  const { data: openAsk } = verified
-    ? await supabase.from("verification_doc_requests").select("items, reason, created_at")
-        .eq("user_id", user.id).eq("status", "open").maybeSingle()
-    : { data: null }
-  const asked = (openAsk?.items as string[] | undefined) ?? []
-  const askedLabel = asked.includes("id") && asked.includes("cor") ? "I.D. and COR" : asked.includes("cor") ? "COR" : "I.D."
-  // While answering it, documents the admin didn't ask for can be kept
-  // First-years verified with the COR only (no I.D. yet) add their I.D. the same way, keeping the COR
-  const corOnly = !!approvedDocs && !approvedDocs.idPath && !!approvedDocs.corPath
-  const { data: approvedRow } = openAsk || corOnly
-    ? await supabase.from("verification_requests").select("id, document_url, cor_url")
-        .eq("user_id", user.id).eq("status", "approved").order("updated_at", { ascending: false }).limit(1).maybeSingle()
-    : { data: null }
-  const keepFrom = (openAsk || corOnly) && approvedRow ? {
-    id: approvedRow.id as string, documentUrl: (approvedRow.document_url as string | null) ?? null,
-    corUrl: (approvedRow.cor_url as string | null) ?? null, fixItems: openAsk ? asked : ["id"],
-  } : null
-  const affiliation = resolvedProfile.affiliation
-  const status = resolvedProfile.verification_status
-  const canResubmit = !latestRequest || ["rejected", "needs_resubmission"].includes(latestRequest.status)
-  const isPendingReview = latestRequest && ["pending", "under_review"].includes(latestRequest.status)
-
+function VerifyContent({ resolvedProfile, user, status, verified, corOnly, approvedDocs, affiliation, openAsk, isPendingReview, wantsUpdate, askedLabel, latestRequest, keepFrom, studentEmployeeId, department, campus, course, birthday, canResubmit }: { resolvedProfile: Profile | { full_name: any; role: UserRole; affiliation: Affiliation; verification_status: VerificationStatus; is_identity_verified: any }; user: CurrentUser; status: VerificationStatus; verified: boolean; corOnly: boolean; approvedDocs: { idUrl: string | null; corUrl: string | null; idPath: string | null; corPath: string | null; when: string | null } | null; affiliation: Affiliation; openAsk: { items: any; reason: any; created_at: any } | null; isPendingReview: any; wantsUpdate: boolean; askedLabel: "I.D. and COR" | "COR" | "I.D."; latestRequest: any; keepFrom: { id: string; documentUrl: string | null; corUrl: string | null; fixItems: string[] } | null; studentEmployeeId: any; department: any; campus: any; course: any; birthday: any; canResubmit: boolean }) {
   return (
     <div className="min-h-screen bg-background">
       <AppHeader fullName={resolvedProfile.full_name ?? null} email={user.email ?? ""} />
@@ -102,23 +104,7 @@ export default async function VerifyPage({ searchParams }: { searchParams: Promi
 
         {verified ? (
           <div className="mt-6 space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 font-serif text-lg">
-                  <BadgeCheck className="size-5 text-primary" />
-                  You&apos;re verified
-                </CardTitle>
-                <CardDescription>Your identity has been confirmed. Restricted items are unlocked.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <p className="text-sm font-semibold">Your documents</p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <MyDoc label={corOnly ? "School I.D. (not added yet)" : "School I.D."} url={approvedDocs?.idUrl ?? null} path={approvedDocs?.idPath ?? null} />
-                  {(!!approvedDocs?.corPath || affiliation === "student") && <MyDoc label="Certificate of Registration (COR)" url={approvedDocs?.corUrl ?? null} path={approvedDocs?.corPath ?? null} />}
-                </div>
-                {approvedDocs?.when && <p className="text-xs text-muted-foreground">Approved {new Date(approvedDocs.when).toLocaleDateString("en-PH", { month: "long", day: "numeric", year: "numeric" })}. Only you, the Verification Admin and shops checking an order can see them.</p>}
-              </CardContent>
-            </Card>
+            <VerifiedCard corOnly={corOnly} approvedDocs={approvedDocs} affiliation={affiliation} />
 
             {corOnly && !openAsk && !isPendingReview && !wantsUpdate && (
               <div role="status" className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-700 dark:bg-amber-950/30">
@@ -202,51 +188,95 @@ export default async function VerifyPage({ searchParams }: { searchParams: Promi
             </CardHeader>
           </Card>
         ) : (
-          <Card className="mt-6">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 font-serif text-lg">
-                <ShieldCheck className="size-5 text-primary" />
-                {latestRequest?.status === "rejected" || latestRequest?.status === "needs_resubmission"
-                  ? "Resubmit your document"
-                  : "Submit your document"}
-              </CardTitle>
-              <CardDescription>
-                Uploads are stored privately and only visible to Admin staff reviewing your request.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {latestRequest?.review_reason && (
-                <div className="mb-4 flex items-start gap-3 rounded-lg border border-destructive/20 bg-destructive/5 p-4 text-sm">
-                  <Info className="mt-0.5 size-4 shrink-0 text-destructive" />
-                  <p>
-                    <span className="font-medium text-destructive">Reviewer note:</span> {latestRequest.review_reason}
-                  </p>
-                </div>
-              )}
-              {canResubmit && (
-                <VerifyForm
-                  userId={user.id}
-                  defaultAffiliation={affiliation}
-                  defaultFullName={resolvedProfile.full_name}
-                  defaultStudentId={studentEmployeeId}
-                  defaultDepartment={department}
-                  defaultCampus={campus}
-                  defaultCourse={course}
-                  defaultBirthday={birthday}
-                  previous={latestRequest && ["rejected", "needs_resubmission"].includes(latestRequest.status) ? {
-                    id: latestRequest.id as string,
-                    documentUrl: (latestRequest.document_url as string | null) ?? null,
-                    corUrl: (latestRequest.cor_url as string | null) ?? null,
-                    fixItems: Array.isArray(latestRequest.fix_items) ? (latestRequest.fix_items as string[]) : [],
-                  } : null}
-                />
-              )}
-            </CardContent>
-          </Card>
+          <SubmitCard latestRequest={latestRequest} canResubmit={canResubmit} user={user} affiliation={affiliation} resolvedProfile={resolvedProfile} studentEmployeeId={studentEmployeeId} department={department} campus={campus} course={course} birthday={birthday} />
         )}
       </main>
     </div>
   )
+}
+
+async function loadVerifyProfile(supabase: SupabaseClient, user: CurrentUser) {
+  const { data: profile, error } = await supabase
+    .from("profiles")
+    .select("full_name, role, affiliation, verification_status, is_identity_verified, student_employee_id, department, course, campus, birthday")
+    .eq("id", user.id)
+    .maybeSingle()
+
+  const resolvedProfile = error || !profile ? profileFromUser(user) : {
+    full_name: profile.full_name ?? null,
+    role: (profile.role ?? "buyer") as UserRole,
+    affiliation: (profile.affiliation ?? "external") as Affiliation,
+    verification_status: (profile.verification_status ?? "unverified") as VerificationStatus,
+    is_identity_verified: profile.is_identity_verified ?? false,
+  }
+  const studentEmployeeId = firstFilled(!error && profile?.student_employee_id, null)
+  const department = firstFilled(!error && profile?.department, null)
+  const campus = firstFilled(!error && profile?.campus, null)
+  const course = firstFilled(!error && profile?.course, null)
+  const birthday = firstFilled(!error && profile?.birthday, null)
+  return { resolvedProfile, studentEmployeeId, department, campus, course, birthday }
+}
+
+async function describeRequest({ openAsk, approvedDocs, supabase, user, resolvedProfile, latestRequest, verified, wantsUpdate, studentEmployeeId, department, campus, course, birthday }: { openAsk: { items: any; reason: any; created_at: any } | null; approvedDocs: { idUrl: string | null; corUrl: string | null; idPath: string | null; corPath: string | null; when: string | null } | null; supabase: SupabaseClient; user: CurrentUser; resolvedProfile: Profile | { full_name: any; role: UserRole; affiliation: Affiliation; verification_status: VerificationStatus; is_identity_verified: any }; latestRequest: any; verified: boolean; wantsUpdate: boolean; studentEmployeeId: any; department: any; campus: any; course: any; birthday: any }) {
+  const asked = (openAsk?.items as string[] | undefined) ?? []
+  const askedLabel = asked.includes("id") && asked.includes("cor") ? "I.D. and COR" : asked.includes("cor") ? "COR" : "I.D."
+  // While answering it, documents the admin didn't ask for can be kept
+  // First-years verified with the COR only (no I.D. yet) add their I.D. the same way, keeping the COR
+  const corOnly = !!approvedDocs && !approvedDocs.idPath && !!approvedDocs.corPath
+  const { data: approvedRow } = openAsk || corOnly
+    ? await supabase.from("verification_requests").select("id, document_url, cor_url")
+        .eq("user_id", user.id).eq("status", "approved").order("updated_at", { ascending: false }).limit(1).maybeSingle()
+    : { data: null }
+  const keepFrom = (openAsk || corOnly) && approvedRow ? {
+    id: approvedRow.id as string, documentUrl: (approvedRow.document_url as string | null) ?? null,
+    corUrl: (approvedRow.cor_url as string | null) ?? null, fixItems: openAsk ? asked : ["id"],
+  } : null
+  const affiliation = resolvedProfile.affiliation
+  const status = resolvedProfile.verification_status
+  const canResubmit = !latestRequest || ["rejected", "needs_resubmission"].includes(latestRequest.status)
+  const isPendingReview = latestRequest && ["pending", "under_review"].includes(latestRequest.status)
+
+  return (
+    <VerifyContent resolvedProfile={resolvedProfile} user={user} status={status} verified={verified} corOnly={corOnly} approvedDocs={approvedDocs} affiliation={affiliation} openAsk={openAsk} isPendingReview={isPendingReview} wantsUpdate={wantsUpdate} askedLabel={askedLabel} latestRequest={latestRequest} keepFrom={keepFrom} studentEmployeeId={studentEmployeeId} department={department} campus={campus} course={course} birthday={birthday} canResubmit={canResubmit} />
+  )
+}
+
+export default async function VerifyPage({ searchParams }: { searchParams: Promise<{ update?: string }> }) {
+  const wantsUpdate = (await searchParams).update === "1"
+  const supabase = await createClient()
+  const user = await getCurrentUser()
+
+  if (!user) redirect("/auth/login")
+
+  const { resolvedProfile, studentEmployeeId, department, campus, course, birthday } = await loadVerifyProfile(supabase, user)
+
+  const { data: latestRequest } = await supabase
+    .from("verification_requests")
+    .select("*") // fix_items arrives with scripts/49
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  // Verified: the documents that were approved, to view (private files, short-lived links)
+  const verified = resolvedProfile.is_identity_verified === true || resolvedProfile.verification_status === "approved"
+  let approvedDocs: { idUrl: string | null; corUrl: string | null; idPath: string | null; corPath: string | null; when: string | null } | null = null
+  if (verified) {
+    const { data: approved } = await supabase.from("verification_requests").select("document_url, cor_url, updated_at")
+      .eq("user_id", user.id).eq("status", "approved").order("updated_at", { ascending: false }).limit(1).maybeSingle()
+    const sign = async (path: string | null) => path ? (await supabase.storage.from("verification-docs").createSignedUrl(path, 600)).data?.signedUrl ?? null : null
+    approvedDocs = {
+      idPath: (approved?.document_url as string | null) ?? null, corPath: (approved?.cor_url as string | null) ?? null,
+      idUrl: await sign((approved?.document_url as string | null) ?? null), corUrl: await sign((approved?.cor_url as string | null) ?? null),
+      when: (approved?.updated_at as string | null) ?? null,
+    }
+  }
+  // The Verification Admin asked for newer documents (scripts/73); missing table = nothing asked
+  const { data: openAsk } = verified
+    ? await supabase.from("verification_doc_requests").select("items, reason, created_at")
+        .eq("user_id", user.id).eq("status", "open").maybeSingle()
+    : { data: null }
+  return await describeRequest({ openAsk, approvedDocs, supabase, user, resolvedProfile, latestRequest, verified, wantsUpdate, studentEmployeeId, department, campus, course, birthday })
 }
 
 /** One of the person's own approved documents: a photo, a PDF, or an Open link */

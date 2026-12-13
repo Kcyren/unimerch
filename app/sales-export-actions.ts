@@ -74,8 +74,7 @@ function splitOptions(options: Record<string, string> | null, size: string | nul
 
 const PAYMENT: Record<string, string> = { gcash: "GCash", bank: "Bank transfer", bank_transfer: "Bank transfer", cash: "Cash (walk-in)", walk_in: "Cash (walk-in)" }
 
-async function salesExportImpl(input: { module: ModuleKey; from: string; to: string; storeId?: string | null; campus?: string | null }): Promise<SalesExport> {
-  const isBao = input.module === "bao"
+async function readExportRequest(isBao: boolean, input: { module: ModuleKey; from: string; to: string; storeId?: string | null; campus?: string | null }) {
   if (!isBao && !STORE_MODULES.includes(input.module)) throw new Error("This dashboard has no sales to download.")
   const { supabase, storeId: ownStore } = await assertDashboard(input.module, isBao ? "reports" : "orders")
   // Stores only ever get their own sales; BAO may choose a store and/or campus
@@ -94,6 +93,33 @@ async function salesExportImpl(input: { module: ModuleKey; from: string; to: str
   else if (input.campus) storesQuery = input.campus === "sorsogon_city_main" ? storesQuery.in("campus", ["sorsogon_city_main", "sorsogon_city_baribag"]) : storesQuery.eq("campus", input.campus)
   const { data: stores, error: storeError } = await storesQuery
   if (storeError) throw new Error(`Could not load stores: ${storeError.message}`)
+  return { supabase, storeFilter, start, end, stores }
+}
+
+function toExportLine({ o, r, kept, s, parts, unit, owes }: { o: OrderPart; r: Row; kept: number; s: { id: any; org_name: any; campus: any } | undefined; parts: { design: string; color: string; size: string }; unit: number; owes: boolean }) {
+  return {
+    date: o.created_at,
+    orderNo: `#${r.order_id.slice(0, 8)}`,
+    status: o.status,
+    partlyRefunded: kept < 1,
+    payment: PAYMENT[o.payment_method ?? ""] ?? (o.payment_method ?? ""),
+    storeId: r.seller_id,
+    store: (s?.org_name as string | undefined) ?? "Store",
+    campus: s?.campus ? lookUp(CAMPUS_LABELS, s.campus) ?? String(s.campus) : "",
+    product: r.product_name,
+    ...parts,
+    variant: r.variant ?? "",
+    qty: r.quantity,
+    unitPrice: unit,
+    total: unit * r.quantity,
+    royaltyRate: owes && r.royalty_percentage != null ? Number(r.royalty_percentage) : null,
+    royalty: owes ? Number(r.royalty_amount ?? 0) * r.quantity * kept : 0,
+  }
+}
+
+async function salesExportImpl(input: { module: ModuleKey; from: string; to: string; storeId?: string | null; campus?: string | null }): Promise<SalesExport> {
+  const isBao = input.module === "bao"
+  const { supabase, storeFilter, start, end, stores } = await readExportRequest(isBao, input)
   const storeById = new Map(stores.map((s) => [s.id as string, s]))
   const storeIds = [...storeById.keys()]
   if (storeIds.length === 0) return { lines: [], storeName: null, from: input.from, to: input.to, capped: false }
@@ -134,24 +160,7 @@ async function salesExportImpl(input: { module: ModuleKey; from: string; to: str
     const unit = Number(r.unit_price) * kept
     // A store's own file shows only royalty that store owes (older collaboration sales may name another store)
     const owes = royalty && (isBao || !r.royalty_store_id || r.royalty_store_id === r.seller_id)
-    return {
-      date: o.created_at,
-      orderNo: `#${r.order_id.slice(0, 8)}`,
-      status: o.status,
-      partlyRefunded: kept < 1,
-      payment: PAYMENT[o.payment_method ?? ""] ?? (o.payment_method ?? ""),
-      storeId: r.seller_id,
-      store: (s?.org_name as string | undefined) ?? "Store",
-      campus: s?.campus ? lookUp(CAMPUS_LABELS, s.campus) ?? String(s.campus) : "",
-      product: r.product_name,
-      ...parts,
-      variant: r.variant ?? "",
-      qty: r.quantity,
-      unitPrice: unit,
-      total: unit * r.quantity,
-      royaltyRate: owes && r.royalty_percentage != null ? Number(r.royalty_percentage) : null,
-      royalty: owes ? Number(r.royalty_amount ?? 0) * r.quantity * kept : 0,
-    }
+    return toExportLine({ o, r, kept, s, parts, unit, owes })
   }).sort((a, b) => a.date.localeCompare(b.date))
 
   const storeName = storeFilter ? ((storeById.get(storeFilter)?.org_name as string | undefined) ?? null) : null

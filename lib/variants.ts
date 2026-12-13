@@ -139,6 +139,20 @@ function cleanOptions(raw: unknown): Record<string, string> {
   return out
 }
 
+function checkVariantRow({ r, name, size, color, options }: { r: Record<string, unknown> | null; name: string; size: string; color: string | null; options: Record<string, string> }) {
+  const price = Number(r?.price)
+  const stock = Number(r?.stock)
+  if (!Number.isFinite(price) || price < 0) throw new Error(`Enter a valid price for ${name}.`)
+  if (!Number.isInteger(stock) || stock < 0) throw new Error(`Enter a valid stock for ${name}.`)
+  return {
+    id: typeof r?.id === "string" ? r.id : undefined,
+    size, color, price: Math.round(price * 100) / 100, stock,
+    sku: String(r?.sku ?? "").trim().slice(0, 60) || null,
+    imageUrl: typeof r?.imageUrl === "string" && r.imageUrl ? r.imageUrl : null,
+    options,
+  }
+}
+
 /** Server side: the seller's variant rows from the form, cleaned and checked (throws a readable message). */
 export function parseVariantInputs(raw: unknown): VariantInput[] {
   const list = Array.isArray(raw) ? raw : []
@@ -153,17 +167,7 @@ export function parseVariantInputs(raw: unknown): VariantInput[] {
     const name = variantName(size, color)
     if (seen.has(name.toLowerCase())) throw new Error(`"${name}" is listed twice.`)
     seen.add(name.toLowerCase())
-    const price = Number(r?.price)
-    const stock = Number(r?.stock)
-    if (!Number.isFinite(price) || price < 0) throw new Error(`Enter a valid price for ${name}.`)
-    if (!Number.isInteger(stock) || stock < 0) throw new Error(`Enter a valid stock for ${name}.`)
-    return {
-      id: typeof r?.id === "string" ? r.id : undefined,
-      size, color, price: Math.round(price * 100) / 100, stock,
-      sku: String(r?.sku ?? "").trim().slice(0, 60) || null,
-      imageUrl: typeof r?.imageUrl === "string" && r.imageUrl ? r.imageUrl : null,
-      options,
-    }
+    return checkVariantRow({ r, name, size, color, options })
   })
 }
 

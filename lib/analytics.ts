@@ -38,6 +38,57 @@ type Row = {
   orders: { created_at: string; status: string; total?: number | string; refunded_amount?: number | string | null } | { created_at: string; status: string; total?: number | string; refunded_amount?: number | string | null }[] | null
 }
 
+type SaleOrder = { created_at: string; status: string; total?: number | string; refunded_amount?: number | string | null }
+type SalesOptions = { storeId?: string | null; from?: Date | null; to?: Date | null; requireComplete?: boolean }
+
+function toSaleLine(r: Row, o: SaleOrder, ownStore: boolean): SaleLine {
+  const collab = !!r.royalty_store_id && r.royalty_store_id !== r.seller_id
+  // Part of the order refunded: keep only the share the store kept
+  const kept = o.total != null && Number(o.total) > 0 ? Math.max(0, 1 - Number(o.refunded_amount ?? 0) / Number(o.total)) : 1
+  return {
+    orderId: r.order_id, createdAt: o.created_at, status: o.status, storeId: r.seller_id,
+    productId: r.product_id, productName: r.product_name, quantity: r.quantity,
+    unitPrice: Number(r.unit_price) * kept,
+    royaltyPerUnit: (collab && ownStore ? 0 : Number(r.royalty_amount ?? 0)) * kept,
+    royaltyPercentage: r.royalty_percentage != null ? Number(r.royalty_percentage) : null,
+    collab,
+  }
+}
+
+const PAGE = 1000
+const MAX_PAGES = 20
+type SalesResult = { data: unknown[] | null; error: { message: string } | null }
+
+/** A report that must be exact: every page arrived, and their rows add up to the count */
+function checkAllPages(pages: SalesResult[], total: number) {
+  const failed = pages.find((result) => result.error)
+  if (failed?.error) throw new Error(`Could not load all sales: ${failed.error.message}`)
+  if (pages.reduce((sum, result) => sum + (result.data?.length ?? 0), 0) !== total) {
+    throw new Error("Could not load all sales for this period. Please try again or choose a shorter period.")
+  }
+}
+
+/** How many sales there are, from the first page; a report that must be exact refuses to guess */
+function countSales(first: SalesResult & { count: number | null }, requireComplete: boolean) {
+  if (requireComplete && first.count === null) {
+    throw new Error("Could not verify the total number of sales. Please try again.")
+  }
+  const total = first.count ?? first.data?.length ?? 0
+  if (requireComplete && total > MAX_PAGES * PAGE) {
+    throw new Error("Too many sales for this report period. Choose a shorter period and try again.")
+  }
+  return total
+}
+
+function toSaleLines(rows: Row[], opts: SalesOptions): SaleLine[] {
+  return rows.flatMap((r) => {
+    const o = Array.isArray(r.orders) ? r.orders.at(0) : r.orders
+    if (o) return [toSaleLine(r, o, !!opts.storeId)]
+    if (opts.requireComplete) throw new Error("Could not load an order for this report. Please try again.")
+    return []
+  })
+}
+
 /**
  * Every sold line, optionally for one store and/or a date range. Cancelled and fully refunded orders
  * are left out; a partly refunded order's lines are scaled down by the share given back (scripts/81),
@@ -45,10 +96,8 @@ type Row = {
  */
 export async function loadSales(
   supabase: Supabase,
-  opts: { storeId?: string | null; from?: Date | null; to?: Date | null; requireComplete?: boolean } = {},
+  opts: SalesOptions = {},
 ): Promise<SaleLine[]> {
-  const page = 1000
-  const maxPages = 20
   // 2: royalty amount + rate + owner (scripts/32), 1: amount only (scripts/15), 0: neither
   let level = 2
   const royaltyCols = ["", ", royalty_amount", ", royalty_amount, royalty_percentage, royalty_store_id"]
@@ -59,7 +108,7 @@ export async function loadSales(
   const fetchPage = (index: number, withCount: boolean) => {
     const cols = `order_id, product_id, product_name, quantity, unit_price, seller_id${royaltyCols[level]}, orders!inner(created_at, status${refunds ? ", total, refunded_amount" : ""})`
     let q = supabase.from("order_items").select(cols, withCount ? { count: "exact" } : undefined)
-      .not("orders.status", "in", "(cancelled,refunded)").order("id").range(index * page, index * page + page - 1)
+      .not("orders.status", "in", "(cancelled,refunded)").order("id").range(index * PAGE, index * PAGE + PAGE - 1)
     if (opts.storeId) q = q.eq("seller_id", opts.storeId)
     if (opts.from) q = q.gte("orders.created_at", opts.from.toISOString())
     if (opts.to) q = q.lt("orders.created_at", new Date(opts.to.getTime() + 1).toISOString())
@@ -79,43 +128,12 @@ export async function loadSales(
   }
 
   // The remaining pages are fetched together instead of one after another
-  if (opts.requireComplete && first.count === null) {
-    throw new Error("Could not verify the total number of sales. Please try again.")
-  }
-  const total = first.count ?? first.data.length
-  if (opts.requireComplete && total > maxPages * page) {
-    throw new Error("Too many sales for this report period. Choose a shorter period and try again.")
-  }
-  const pageCount = Math.min(maxPages, Math.ceil(total / page))
+  const total = countSales(first, !!opts.requireComplete)
+  const pageCount = Math.min(MAX_PAGES, Math.ceil(total / PAGE))
   const rest = await Promise.all(Array.from({ length: Math.max(0, pageCount - 1) }, (_, i) => fetchPage(i + 1, false)))
-  const failed = rest.find((result) => result.error)
-  if (opts.requireComplete && failed?.error) throw new Error(`Could not load all sales: ${failed.error.message}`)
-  if (opts.requireComplete && [first, ...rest].reduce((sum, result) => sum + (result.data?.length ?? 0), 0) !== total) {
-    throw new Error("Could not load all sales for this period. Please try again or choose a shorter period.")
-  }
-
-  const lines: SaleLine[] = []
-  for (const result of [first, ...rest]) {
-    for (const r of (result.data ?? []) as unknown as Row[]) {
-      const o = Array.isArray(r.orders) ? r.orders[0] : r.orders
-      if (!o) {
-        if (opts.requireComplete) throw new Error("Could not load an order for this report. Please try again.")
-        continue
-      }
-      const collab = !!r.royalty_store_id && r.royalty_store_id !== r.seller_id
-      // Part of the order refunded: keep only the share the store kept
-      const kept = o.total != null && Number(o.total) > 0 ? Math.max(0, 1 - Number(o.refunded_amount ?? 0) / Number(o.total)) : 1
-      lines.push({
-        orderId: r.order_id, createdAt: o.created_at, status: o.status, storeId: r.seller_id,
-        productId: r.product_id, productName: r.product_name, quantity: r.quantity,
-        unitPrice: Number(r.unit_price) * kept,
-        royaltyPerUnit: (collab && opts.storeId ? 0 : Number(r.royalty_amount ?? 0)) * kept,
-        royaltyPercentage: r.royalty_percentage != null ? Number(r.royalty_percentage) : null,
-        collab,
-      })
-    }
-  }
-  return lines
+  const pages = [first, ...rest]
+  if (opts.requireComplete) checkAllPages(pages, total)
+  return pages.flatMap((result) => toSaleLines((result.data ?? []) as unknown as Row[], opts))
 }
 
 export type SalesTotals = {

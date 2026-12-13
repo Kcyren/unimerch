@@ -13,6 +13,20 @@ function samePhoto(a: Photo, b: Photo) {
   return a.imageFile ? a.imageFile === b.imageFile : !b.imageFile && a.imageUrl === b.imageUrl
 }
 
+function groupPhotos(group: VariantDraft[], savedPhotos: string[], gallery: { file: File; preview: string }[] | undefined) {
+  const first = group[0]
+  const mixed = group.some((row) => !samePhoto(row, first))
+  const current = !mixed && (first.imageFile || first.imageUrl) ? first : null
+  const all: Photo[] = [
+    ...savedPhotos.map((url) => ({ imageFile: null, imageUrl: url, preview: url })),
+    ...(gallery ?? []).map((photo) => ({ imageFile: photo.file, imageUrl: null, preview: photo.preview })),
+  ]
+  for (const row of group) {
+    if ((row.imageFile || row.imageUrl) && !all.some((photo) => samePhoto(photo, row))) all.push(row)
+  }
+  return { mixed, current, all }
+}
+
 export function VariantGroupPhoto({ label, group, onApply, confirmRemovals, gallery, savedPhotos, onUploadPhoto, onReplacePhoto, isTaken }: {
   label: string
   group: VariantDraft[]
@@ -29,16 +43,7 @@ export function VariantGroupPhoto({ label, group, onApply, confirmRemovals, gall
   const fileRef = useRef<HTMLInputElement>(null)
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [cropping, setCropping] = useState(false)
-  const first = group[0]
-  const mixed = group.some((row) => !samePhoto(row, first))
-  const current = !mixed && (first.imageFile || first.imageUrl) ? first : null
-  const all: Photo[] = [
-    ...savedPhotos.map((url) => ({ imageFile: null, imageUrl: url, preview: url })),
-    ...(gallery ?? []).map((photo) => ({ imageFile: photo.file, imageUrl: null, preview: photo.preview })),
-  ]
-  for (const row of group) {
-    if ((row.imageFile || row.imageUrl) && !all.some((photo) => samePhoto(photo, row))) all.push(row)
-  }
+  const { mixed, current, all } = groupPhotos(group, savedPhotos, gallery)
   const candidates = all.filter((photo) => !!(current && samePhoto(current, photo)) || group.some((row) => samePhoto(row, photo)) || !isTaken?.(photo))
   async function apply(photo: Photo) {
     const replacing = group.some((row) => (!!row.imageFile || !!row.imageUrl) && !samePhoto(row, photo))

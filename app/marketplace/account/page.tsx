@@ -31,6 +31,31 @@ type Profile = { full_name: string; affiliation: string; student_employee_id: st
 type EditableKey = "full_name" | "student_employee_id" | "course" | "department" | "campus" | "birthday"
 type VerifyInfo = { verified: boolean; status: string | null; reason: string | null }
 
+function ProfileCard({ profile, verify, removePhoto, photoBusy, photoError }: { profile: Profile; verify: VerifyInfo; removePhoto: () => Promise<void>; photoBusy: boolean; photoError: string | null }) {
+  return (
+    <div className="flex-1 min-w-0">
+      <h1 className="font-serif text-lg font-semibold text-primary-foreground">{firstFilled(profile.full_name, "Loading…")}</h1>
+      <VerifiedBadge verified={verify.verified} affiliation={profile.affiliation} className="mt-1" />
+      {profile.department && <p className="mt-1 text-sm text-primary-foreground/70">{collegeLabel(profile.department, { short: true })}{profile.course ? ` · ${programLabel(profile.course, { short: true })}` : ""}</p>}
+      <p className="mt-0.5 text-xs text-primary-foreground/80">{profile.email}</p>
+      {profile.avatar_url && (
+        <button type="button" onClick={() => { void removePhoto() }} disabled={photoBusy} className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-primary-foreground/70 hover:text-primary-foreground hover:underline disabled:opacity-50">
+          <Trash2 className="size-3" />Remove photo
+        </button>
+      )}
+      {photoError && <p role="alert" className="mt-1 text-[11px] text-red-200">{photoError}</p>}
+    </div>
+  )
+}
+
+function toVerifyState(data: { full_name: any; affiliation: any; student_employee_id: any; course: any; department: any; contact: any; birthday: any; avatar_url: any; is_identity_verified: any; campus: any; account_status: any } | null, vr: { status: any; review_reason: any } | null) {
+  return { verified: !!data?.is_identity_verified, status: vr?.status ?? null, reason: vr?.review_reason ?? null }
+}
+
+function toCampusFields(form: Partial<Profile>) {
+  return { campus: form.campus ?? "", college: form.department ?? "", program: form.course ?? "" }
+}
+
 export default function AccountPage() {
   const router = useRouter()
   const [profile, setProfile] = useState<Profile | null>(null)
@@ -54,7 +79,7 @@ export default function AccountPage() {
       const meta = (maybe(user.user_metadata) ?? {}) as Record<string, unknown>
       const str = (v: unknown) => (typeof v === "string" ? v : "")
       const { data: vr } = await supabase.from("verification_requests").select("status, review_reason").eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle()
-      setVerify({ verified: !!data?.is_identity_verified, status: vr?.status ?? null, reason: vr?.review_reason ?? null })
+      setVerify(toVerifyState(data, vr))
       setProfile({
         full_name: firstFilled(data?.full_name, str(meta.full_name)),
         affiliation: data?.affiliation ?? "external",
@@ -169,18 +194,7 @@ export default function AccountPage() {
           <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
             onChange={(e) => { void changePhoto(e.target.files?.[0] ?? null); e.target.value = "" }} />
         </div>
-        <div className="flex-1 min-w-0">
-          <h1 className="font-serif text-lg font-semibold text-primary-foreground">{firstFilled(profile.full_name, "Loading…")}</h1>
-          <VerifiedBadge verified={verify.verified} affiliation={profile.affiliation} className="mt-1" />
-          {profile.department && <p className="mt-1 text-sm text-primary-foreground/70">{collegeLabel(profile.department, { short: true })}{profile.course ? ` · ${programLabel(profile.course, { short: true })}` : ""}</p>}
-          <p className="mt-0.5 text-xs text-primary-foreground/80">{profile.email}</p>
-          {profile.avatar_url && (
-            <button type="button" onClick={() => { void removePhoto() }} disabled={photoBusy} className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-primary-foreground/70 hover:text-primary-foreground hover:underline disabled:opacity-50">
-              <Trash2 className="size-3" />Remove photo
-            </button>
-          )}
-          {photoError && <p role="alert" className="mt-1 text-[11px] text-red-200">{photoError}</p>}
-        </div>
+        <ProfileCard profile={profile} verify={verify} removePhoto={removePhoto} photoBusy={photoBusy} photoError={photoError} />
         <button onClick={() => { setForm(editableForm(profile)); setEditing(true); setSaveNotice(null) }} aria-label="Edit profile" title="Edit profile" className="shrink-0 rounded-lg p-2 text-primary-foreground/80 hover:bg-primary-foreground/10">
           <Edit2 className="size-4" />
         </button>
@@ -221,7 +235,7 @@ export default function AccountPage() {
             {profile.affiliation !== "external" && (
               <div className="flex flex-col gap-1.5">
                 <CampusCollegeProgramFields idPrefix="account" affiliation={profile.affiliation}
-                  value={{ campus: form.campus ?? "", college: form.department ?? "", program: form.course ?? "" }}
+                  value={toCampusFields(form)}
                   onChange={(v) => setForm((f) => ({ ...f, campus: v.campus, department: v.college, course: v.program }))} />
                 {verify.verified && <p className="text-xs text-amber-700 dark:text-amber-300">Changing your college or program requires re-verification — except when you&apos;re just picking the official entry for what you typed before.</p>}
               </div>

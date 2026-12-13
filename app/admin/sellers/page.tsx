@@ -17,6 +17,7 @@ import { updateSellerClassification } from "./actions"
 import { STORE_CAMPUSES, effectiveCampus } from "@/lib/campus-catalog"
 import { ConfirmSubmit } from "@/components/ui/confirm"
 import { lookUp } from "@/lib/look-up"
+import type { DashboardCtx } from "@/lib/modules"
 
 type OrgRow = {
   id: string
@@ -27,15 +28,24 @@ type OrgRow = {
   dashboard_members: { user_id: string; is_main: boolean }[]
 }
 
-/** Seller organizations: each is a store + its own Seller Dashboard with a Main Admin and members. */
-export default async function OrganizationsPage({ searchParams }: { searchParams: Promise<{ created?: string; q?: string; campus?: string; type?: string }> }) {
-  const ctx = await requireDashboard("verification", "organizations")
-  const { created, q: rawQ = "", campus: rawCampus = "", type: rawType = "" } = await searchParams
-  // Search by seller name, category or Main Admin; filter by campus and seller type
-  const q = rawQ.trim().slice(0, 60)
-  const campusFilter = STORE_CAMPUSES.includes(rawCampus as Campus) ? rawCampus : ""
-  const typeFilter = ["organization", "other", "unclassified"].includes(rawType) ? rawType : ""
-  const filtering = Boolean(q || campusFilter || typeFilter)
+function OrganizationCardHeader({ shop, o, status }: { shop: { org_name: string; category: string | null; campus: string | null; status: string } | null; o: OrgRow; status: string }) {
+  return (
+    <div className="flex items-start gap-3">
+      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"><Store className="size-5 text-primary" /></div>
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-semibold text-foreground">{shop?.org_name ?? o.name}</p>
+        <p className="text-xs text-muted-foreground">{shop?.category ?? "Organization"}</p>
+        <p className="text-xs text-muted-foreground">{lookUp(CAMPUS_LABELS, shop?.campus) ?? "No campus"}</p>
+      </div>
+      <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize",
+        status === "active" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" : "bg-destructive/10 text-destructive")}>
+        {status}
+      </span>
+    </div>
+  )
+}
+
+async function loadOrganizations({ q, campusFilter, typeFilter, ctx, created, filtering }: { q: string; campusFilter: string; typeFilter: string; ctx: DashboardCtx; created: string | undefined; filtering: boolean }) {
   const supabase = await createClient()
 
   const { data, error: joinedError } = await supabase
@@ -134,18 +144,7 @@ export default async function OrganizationsPage({ searchParams }: { searchParams
           const main = o.dashboard_members.find((m) => m.is_main)
           return (
             <div key={o.id} className="flex flex-col rounded-2xl border border-border bg-card p-4 shadow-sm">
-              <div className="flex items-start gap-3">
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"><Store className="size-5 text-primary" /></div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold text-foreground">{shop?.org_name ?? o.name}</p>
-                  <p className="text-xs text-muted-foreground">{shop?.category ?? "Organization"}</p>
-                  <p className="text-xs text-muted-foreground">{lookUp(CAMPUS_LABELS, shop?.campus) ?? "No campus"}</p>
-                </div>
-                <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize",
-                  status === "active" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" : "bg-destructive/10 text-destructive")}>
-                  {status}
-                </span>
-              </div>
+              <OrganizationCardHeader shop={shop} o={o} status={status} />
 
               {!classificationError && <ActionForm action={updateSellerClassification} className="mt-3 flex flex-wrap gap-2"
                 confirmMessage="Update this seller's classification and campus? This changes royalty for future sales only. Changing campus clears the current college.">
@@ -207,4 +206,16 @@ export default async function OrganizationsPage({ searchParams }: { searchParams
       </div>
     </ManagementShell>
   )
+}
+
+/** Seller organizations: each is a store + its own Seller Dashboard with a Main Admin and members. */
+export default async function OrganizationsPage({ searchParams }: { searchParams: Promise<{ created?: string; q?: string; campus?: string; type?: string }> }) {
+  const ctx = await requireDashboard("verification", "organizations")
+  const { created, q: rawQ = "", campus: rawCampus = "", type: rawType = "" } = await searchParams
+  // Search by seller name, category or Main Admin; filter by campus and seller type
+  const q = rawQ.trim().slice(0, 60)
+  const campusFilter = STORE_CAMPUSES.includes(rawCampus as Campus) ? rawCampus : ""
+  const typeFilter = ["organization", "other", "unclassified"].includes(rawType) ? rawType : ""
+  const filtering = Boolean(q || campusFilter || typeFilter)
+  return await loadOrganizations({ q, campusFilter, typeFilter, ctx, created, filtering })
 }

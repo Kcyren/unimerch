@@ -57,7 +57,7 @@ export function StoreBanners({ ctx }: { ctx: DashboardCtx }) {
     const query = (columns: string) => createClient().from("store_banners")
       .select(columns).eq("seller_id", storeId).order("starts_at", { ascending: false })
     let { data, error: err } = await query(`${COLUMNS}, image_position`)
-    const placed = !(err && err.message.includes("image_position"))
+    const placed = !err?.message.includes("image_position")
     if (!placed) ({ data, error: err } = await query(COLUMNS))
     setCanPlace(placed)
     if (err) setError(err.message.includes("store_banners") ? "Banners aren't set up yet. Run scripts/26_reviews_banners_cart.sql in Supabase." : err.message)

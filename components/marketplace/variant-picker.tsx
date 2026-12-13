@@ -74,6 +74,14 @@ export function usePurchaseOptions(productId: string, given?: PurchaseOptions) {
 /** The buyer's current choice: a variant (by id) or a legacy size name. */
 export type Selection = { variant: Variant | null; legacySize: string | null }
 
+function selectionStock({ sel, min, options, preOrder, base, hasVariants }: { sel: Selection; min: number; options: PurchaseOptions | null; preOrder: boolean; base: { price: number; priceMax?: number | null; image: string; badge: CartItem["badge"] }; hasVariants: boolean }) {
+  const price = sel.variant ? sel.variant.price : min
+  const stock = sel.variant ? sel.variant.stock : options?.stock ?? 0
+  const maxQty = preOrder ? 99 : Math.max(0, stock)
+  const soldOut = base.badge === "Sold Out" || (!preOrder && !!options && (sel.variant ? sel.variant.stock < 1 : hasVariants ? options.variants.every((v) => v.stock < 1) : stock < 1))
+  return { price, stock, maxQty, soldOut }
+}
+
 /** Everything the page shows for the current choice — price, stock, SKU, image, availability. */
 export function describeSelection(
   base: { price: number; priceMax?: number | null; image: string; badge: CartItem["badge"] },
@@ -86,10 +94,7 @@ export function describeSelection(
   const prices = hasVariants ? options.variants.map((v) => v.price) : [base.price, Number(base.priceMax ?? base.price)]
   const min = Math.min(...prices)
   const max = Math.max(...prices)
-  const price = sel.variant ? sel.variant.price : min
-  const stock = sel.variant ? sel.variant.stock : options?.stock ?? 0
-  const maxQty = preOrder ? 99 : Math.max(0, stock)
-  const soldOut = base.badge === "Sold Out" || (!preOrder && !!options && (sel.variant ? sel.variant.stock < 1 : hasVariants ? options.variants.every((v) => v.stock < 1) : stock < 1))
+  const { price, stock, maxQty, soldOut } = selectionStock({ sel, min, options, preOrder, base, hasVariants })
   return {
     hasVariants, needsChoice, preOrder, soldOut, maxQty, price,
     /** A price range is showing because the sizes are priced differently and none is picked yet */
@@ -143,7 +148,7 @@ export function VariantPicker({
     const names = optionNames(options.variants)
     const chosen = selection.variant ? selection.variant.options : partial
     const buyable = (v: Variant) => preOrder || v.stock > 0
-    function choose(name: string, value: string) {
+    const choose = (name: string, value: string) => {
       const next = changeOption(names, chosen, name, value)
       const matches = (v: Variant, want: Record<string, string>) => Object.entries(want).every(([k, x]) => v.options[k] === x)
       const candidates = options.variants.filter((v) => matches(v, next))

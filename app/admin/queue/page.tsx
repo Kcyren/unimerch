@@ -35,7 +35,7 @@ export default async function VerificationQueuePage({ searchParams }: { searchPa
   const qs = (next: Record<string, string>) => {
     const p = new URLSearchParams({ tab, ...(q ? { q } : {}), ...(as ? { as } : {}), ...next })
     for (const [k, v] of [...p]) if (!v) p.delete(k)
-    return `/admin/queue?${p}`
+    return `/admin/queue?${p.toString()}`
   }
   const active = TABS.find((t) => t.key === tab) ?? TABS[0]
   const supabase = await createClient()

@@ -54,6 +54,14 @@ export function QuantityStepper({ value, max, onChange }: { value: number; max: 
   )
 }
 
+function ChosenSizeLabel({ options, sel }: { options: PurchaseOptions; sel: Selection }) {
+  return (
+    <p className={cn("mb-2 text-xs font-semibold text-muted-foreground", usesOptionRows(options) && "hidden")}>
+      Size {sel.variant || sel.legacySize ? <span className="text-foreground">· {sel.variant?.name ?? sel.legacySize}</span> : <span className="text-amber-700 dark:text-amber-300">· choose one</span>}
+    </p>
+  )
+}
+
 /**
  * Shopee-style "Add to Cart" / "Buy Now" sheet: shows the price range until a size is picked, then
  * that size's exact price, stock, SKU and image; set the quantity and confirm. Adds the exact
@@ -136,9 +144,7 @@ export function ProductOptionsSheet({
           <>
             {(d.hasVariants || options.legacySizes.length > 0) && (
               <div className="mt-4 border-t border-border pt-3">
-                <p className={cn("mb-2 text-xs font-semibold text-muted-foreground", usesOptionRows(options) && "hidden")}>
-                  Size {sel.variant || sel.legacySize ? <span className="text-foreground">· {sel.variant?.name ?? sel.legacySize}</span> : <span className="text-amber-700 dark:text-amber-300">· choose one</span>}
-                </p>
+                <ChosenSizeLabel options={options} sel={sel} />
                 <VariantPicker options={options} selection={sel} preOrder={d.preOrder} onPreview={setPreview} onSelect={(s) => { setSel(s); setPreview(null); setQuantity(1) }} />
               </div>
             )}

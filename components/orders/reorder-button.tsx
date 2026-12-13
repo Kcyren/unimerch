@@ -9,8 +9,21 @@ import { lineKey, useCart, type CartItem } from "@/lib/cart-context"
 import { cn } from "@/lib/utils"
 import { loadVariants } from "@/lib/variants"
 import { firstFilled } from "@/lib/first-filled"
+import type { Variant } from "@/lib/variants"
 
 type ReorderItem = { productId: string | null; variant: string | null; quantity: number }
+
+function findReorderItem(item: ReorderItem, byId: Map<any, { id: any; seller_id: any; name: any; price: any; image_url: any; badge: any; stock: any }>, variantsByProduct: Map<string, Variant[]> | null) {
+  const p = item.productId ? byId.get(item.productId) : undefined
+  const variants = p ? variantsByProduct?.get(p.id) ?? [] : []
+  const variant = variants.find((v) => v.name === item.variant)
+  const stock = variant ? variant.stock : p?.stock ?? 0
+  return { p, variants, variant, stock }
+}
+
+function reorderVariantName(variant: Variant | undefined, item: ReorderItem) {
+  return variant?.name ?? item.variant ?? undefined
+}
 
 /** Puts a past order's items back in the cart at today's price, skipping anything no longer sold. */
 export function ReorderButton({ items, storeName, className }: { items: ReorderItem[]; storeName: string; className?: string }) {
@@ -35,10 +48,7 @@ export function ReorderButton({ items, storeName, className }: { items: ReorderI
     const added: string[] = []
     // Each added line goes to the top of the cart, so add in reverse to keep the order's own order
     for (const item of [...items].reverse()) {
-      const p = item.productId ? byId.get(item.productId) : undefined
-      const variants = p ? variantsByProduct?.get(p.id) ?? [] : []
-      const variant = variants.find((v) => v.name === item.variant)
-      const stock = variant ? variant.stock : p?.stock ?? 0
+      const { p, variants, variant, stock } = findReorderItem(item, byId, variantsByProduct)
       // Skip what's gone: the product, or the size that was bought
       if (!p || p.badge === "Sold Out" || (variants.length && !variant) || (p.badge !== "Pre-Order" && stock < 1)) { skipped++; continue }
       const quantity = p.badge === "Pre-Order" ? item.quantity : Math.min(item.quantity, stock)
@@ -46,7 +56,7 @@ export function ReorderButton({ items, storeName, className }: { items: ReorderI
         id: p.id, sellerId: p.seller_id, name: p.name, seller: storeName,
         price: variant ? variant.price : Number(p.price),
         image: firstFilled(variant?.imageUrl, p.image_url ?? "/placeholder.jpg"), badge: p.badge as CartItem["badge"], quantity,
-        variant: variant?.name ?? item.variant ?? undefined, variantId: variant?.id, sku: variant?.sku ?? undefined,
+        variant: reorderVariantName(variant, item), variantId: variant?.id, sku: variant?.sku ?? undefined,
       }
       addItem(line)
       added.push(lineKey(line))

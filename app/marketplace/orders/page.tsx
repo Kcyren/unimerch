@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils"
 import { PagedRows } from "@/components/ui/paged-rows"
 import { noop } from "@/lib/noop"
 import { must } from "@/lib/must"
+import type { BuyerOrderItem, BuyerOrder } from "@/lib/orders"
 
 type Row = { status: string; pickupDate: string | null; isPreorder: boolean }
 /** One tab per step, in the order an order moves through them; an order moves on as soon as it's updated */
@@ -31,6 +32,30 @@ const PAY = [
   ["full", "Pay in full", (o: Row) => o.status === "pending", "No orders waiting for payment or a payment check."],
   ["partial", "Partial paid", (o: Row) => o.status === "partially_paid", "No part-paid orders."],
 ] as const
+
+function OrderSummaryRow({ first, order, count }: { first: BuyerOrderItem | undefined; order: BuyerOrder; count: number }) {
+  return (
+    <div className="mt-3 flex items-center gap-3">
+      <div className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-muted">
+        {first?.image ? <Image src={first.image} alt="" fill className="object-cover" sizes="56px" /> : <Package className="m-auto mt-4 size-6 text-muted-foreground/40" />}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium">{first?.name}{order.items.length > 1 ? ` + ${order.items.length - 1} more` : ""}</p>
+        <p className="text-xs text-muted-foreground">{count} item{count === 1 ? "" : "s"} · {formatOrderTime(order.createdAt)}</p>
+        {order.pickupLocation && (
+          <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground"><MapPin className="size-3 shrink-0" />{order.pickupLocation}</p>
+        )}
+      </div>
+      <div className="text-right">
+        <p className="font-bold text-gold">{peso(order.total)}</p>
+        {order.amountPaid != null && order.amountPaid > 0 && order.amountPaid < order.total && !["cancelled", "refunded", "completed"].includes(order.status) && (
+          <p className="text-[11px] font-semibold text-blue-700 dark:text-blue-300">{peso(order.total - order.amountPaid)} left · Pay now</p>
+        )}
+        <ChevronRight className="ml-auto size-4 text-muted-foreground/50" />
+      </div>
+    </div>
+  )
+}
 
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ tab?: string; pay?: string }> }) {
   const { tab: rawTab, pay: rawPay } = await searchParams
@@ -58,7 +83,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const href = (tabId: string, payId?: string) => {
     const q = new URLSearchParams({ tab: tabId })
     if (payId && payId !== "all") q.set("pay", payId)
-    return `/marketplace/orders?${q}`
+    return `/marketplace/orders?${q.toString()}`
   }
   // Pre-orders whose I.D. the shop couldn't accept (scripts/50): flagged so the buyer notices
   const { data: idFixRows } = await supabase.from("orders").select("id").eq("buyer_id", user.id).eq("status", "pending").eq("id_status", "rejected")
@@ -133,25 +158,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                       <OrderStatusBadge status={order.status} preOrder={order.items.some((i) => i.preOrder)} />
                     </span>
                   </div>
-                  <div className="mt-3 flex items-center gap-3">
-                    <div className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-muted">
-                      {first?.image ? <Image src={first.image} alt="" fill className="object-cover" sizes="56px" /> : <Package className="m-auto mt-4 size-6 text-muted-foreground/40" />}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">{first?.name}{order.items.length > 1 ? ` + ${order.items.length - 1} more` : ""}</p>
-                      <p className="text-xs text-muted-foreground">{count} item{count === 1 ? "" : "s"} · {formatOrderTime(order.createdAt)}</p>
-                      {order.pickupLocation && (
-                        <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground"><MapPin className="size-3 shrink-0" />{order.pickupLocation}</p>
-                      )}
-                    </div>
-                    <div className="text-right">
-                      <p className="font-bold text-gold">{peso(order.total)}</p>
-                      {order.amountPaid != null && order.amountPaid > 0 && order.amountPaid < order.total && !["cancelled", "refunded", "completed"].includes(order.status) && (
-                        <p className="text-[11px] font-semibold text-blue-700 dark:text-blue-300">{peso(order.total - order.amountPaid)} left · Pay now</p>
-                      )}
-                      <ChevronRight className="ml-auto size-4 text-muted-foreground/50" />
-                    </div>
-                  </div>
+                  <OrderSummaryRow first={first} order={order} count={count} />
                 </Link>
                 {isPast && (
                   <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-4 py-2.5">

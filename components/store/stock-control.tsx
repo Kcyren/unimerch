@@ -21,6 +21,27 @@ const MODES: { value: Mode; label: string; help: string; field: string; placehol
 
 export type StockProduct = { name: string; image?: string | null; size?: string | null }
 
+function previewStockChange(mode: Mode, quantity: string, current: number) {
+  const def = must(MODES.find((m) => m.value === mode))
+  const qty = quantity.trim() === "" ? null : Number(quantity)
+  const valid = qty !== null && Number.isInteger(qty) && (mode === "set" ? qty >= 0 : qty >= 1) && !(mode === "remove" && qty > current)
+  const preview = !valid ? null : mode === "add" ? current + qty : mode === "remove" ? current - qty : qty
+  const problem =
+    qty === null ? null
+    : !Number.isInteger(qty) ? "Enter a whole number."
+    : mode === "remove" && qty > current ? `Only ${current} in stock — you can't remove ${qty}.`
+    : mode === "set" ? (qty < 0 ? "The total can't be negative." : null)
+    : qty < 1 ? "Enter 1 or more." : null
+  return { def, qty, valid, preview, problem }
+}
+
+function StockProductHeader({ product, current }: { product: StockProduct | undefined; current: number }) {
+  return (
+    <ProductHeader image={product?.image} name={product?.name ?? "Product"}
+      detail={<>{product?.size ? <span className="font-medium text-foreground">Size {product.size} · </span> : null}{current} in stock now</>} />
+  )
+}
+
 /**
  * Updating the stock of a product (or one size) in plain terms: add units, remove units, or set the
  * counted total — in a pop-up that shows the product, with a preview of the new total before saving.
@@ -46,16 +67,7 @@ export function StockControl({ module, productId, variantId, current, branchStor
     return () => clearTimeout(t)
   }, [done])
 
-  const def = must(MODES.find((m) => m.value === mode))
-  const qty = quantity.trim() === "" ? null : Number(quantity)
-  const valid = qty !== null && Number.isInteger(qty) && (mode === "set" ? qty >= 0 : qty >= 1) && !(mode === "remove" && qty > current)
-  const preview = !valid ? null : mode === "add" ? current + qty : mode === "remove" ? current - qty : qty
-  const problem =
-    qty === null ? null
-    : !Number.isInteger(qty) ? "Enter a whole number."
-    : mode === "remove" && qty > current ? `Only ${current} in stock — you can't remove ${qty}.`
-    : mode === "set" ? (qty < 0 ? "The total can't be negative." : null)
-    : qty < 1 ? "Enter 1 or more." : null
+  const { def, qty, valid, preview, problem } = previewStockChange(mode, quantity, current)
   const step = (d: number) => setQuantity(String(Math.max(mode === "set" ? 0 : 1, (qty ?? (mode === "set" ? current : 0)) + d)))
 
   function close() {
@@ -96,8 +108,7 @@ export function StockControl({ module, productId, variantId, current, branchStor
       <Dialog open={open} onClose={close} size="sm"
         title={collab ? "Correct collaboration stock" : "Update stock"}
         description={collab ? "Take damaged units out or set a recount. New stock is sent as a stock order." : undefined}
-        header={<ProductHeader image={product?.image} name={product?.name ?? "Product"}
-          detail={<>{product?.size ? <span className="font-medium text-foreground">Size {product.size} · </span> : null}{current} in stock now</>} />}
+        header={<StockProductHeader product={product} current={current} />}
         footer={<>
           <Button type="button" variant="outline" className="flex-1" onClick={close} disabled={pending}>Cancel</Button>
           <Button type="button" className="flex-1 gap-1.5" disabled={!valid || preview === current || pending} onClick={() => save()}>

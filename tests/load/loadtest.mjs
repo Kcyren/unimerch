@@ -10,7 +10,7 @@
  * 3. rush   – 30 buyers try to buy the last 5 pieces of an item at the same moment. Exactly 5 orders
  *             should go through and the rest should be told it's out of stock. Its orders are deleted after.
  */
-import { loadTestEnv, safeFetch } from "../support/safe.cjs"
+import { loadTestEnv, must, safeFetch } from "../support/safe.cjs"
 
 loadTestEnv()
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
@@ -68,7 +68,7 @@ async function browse() {
   ]
   let i = 0
   const rows = []
-  for (const users of [10, 50, 100, 200]) rows.push(await swarm(users, 15, () => steps[i++ % steps.length]()))
+  for (const users of [10, 50, 100, 200]) rows.push(await swarm(users, 15, () => { const step = must(steps.at(i++ % steps.length), "step"); return step() }))
   table("1. Browsing: database reads (product list, product, reviews)", rows)
 }
 

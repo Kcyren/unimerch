@@ -15,6 +15,36 @@ type QueueRow = { product_id: string; product_name: string; variant_id: string |
 type Result = { ready: number; offers: number; waiting: number; arrived?: string; batch_id?: string }
 type Batch = { id: string; product_name: string | null; arrived_label: string | null; released_count: number; offered_count: number; waiting_count: number; created_at: string }
 
+function ReleasePreview({ rows, arrived, checking, preview, sessions, sessionId }: { rows: QueueRow[]; arrived: any; checking: boolean; preview: Result | null; sessions: PickupSession[] | null; sessionId: string }) {
+  return (
+    rows.length > 0 && (
+      <div className="mt-4" role="status" aria-live="polite">
+        <p className="text-sm font-semibold">2. Check what will happen</p>
+        {Object.keys(arrived).length === 0 ? (
+          <p className="mt-1 rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">Type a number under <b>Arrived now</b>. You&apos;ll see here who gets their order before anyone is notified.</p>
+        ) : checking || !preview ? (
+          <p className="mt-1 flex items-center gap-2 rounded-lg bg-muted p-3 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" />Working it out…</p>
+        ) : (
+          <ul className="mt-1 space-y-1 rounded-lg bg-muted p-3 text-sm">
+            <li><b className="text-emerald-700 dark:text-emerald-400">{preview.ready} order{preview.ready === 1 ? "" : "s"}</b> {preview.ready === 1 ? "becomes" : "become"} ready for pick-up.{" "}
+              {(() => {
+                const s = sessions?.find((x) => x.id === sessionId)
+                if (!s || preview.ready === 0) return "The buyers are told to choose a pick-up day."
+                const seats = Math.min(preview.ready, s.seats_left)
+                return seats >= preview.ready
+                  ? `All of them are booked into ${sessionText(s)}.`
+                  : `The first ${seats} in line are booked into ${sessionText(s)} (${s.seats_left} seat${s.seats_left === 1 ? "" : "s"} left); the other ${preview.ready - seats} choose a pick-up day.`
+              })()}</li>
+            {preview.offers > 0 && <li><b className="text-amber-700 dark:text-amber-400">{preview.offers} buyer{preview.offers === 1 ? "" : "s"}</b> {preview.offers === 1 ? "only gets" : "only get"} part of their order now. They choose: take what arrived, or wait for the rest (2 days to answer).</li>}
+            <li><b>{preview.waiting} order{preview.waiting === 1 ? "" : "s"}</b> {preview.waiting === 1 ? "keeps" : "keep"} waiting in line. The buyers are told their place.</li>
+            {preview.arrived && <li className="text-xs text-muted-foreground">Arrived: {preview.arrived}</li>}
+          </ul>
+        )}
+      </div>
+    )
+  )
+}
+
 /**
  * "Stock arrived" (scripts/77): the store enters what arrived per size. Paid pre-orders are served
  * oldest first: whole orders become ready, orders that only partly fit get a 2-day "take now or wait"
@@ -183,31 +213,7 @@ export function BatchRelease({ storeId, onDone }: { storeId: string; onDone: () 
                     </select>
                   </label>
                 )}
-                {rows.length > 0 && (
-                  <div className="mt-4" role="status" aria-live="polite">
-                    <p className="text-sm font-semibold">2. Check what will happen</p>
-                    {Object.keys(arrived).length === 0 ? (
-                      <p className="mt-1 rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">Type a number under <b>Arrived now</b>. You&apos;ll see here who gets their order before anyone is notified.</p>
-                    ) : checking || !preview ? (
-                      <p className="mt-1 flex items-center gap-2 rounded-lg bg-muted p-3 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" />Working it out…</p>
-                    ) : (
-                      <ul className="mt-1 space-y-1 rounded-lg bg-muted p-3 text-sm">
-                        <li><b className="text-emerald-700 dark:text-emerald-400">{preview.ready} order{preview.ready === 1 ? "" : "s"}</b> {preview.ready === 1 ? "becomes" : "become"} ready for pick-up.{" "}
-                          {(() => {
-                            const s = sessions?.find((x) => x.id === sessionId)
-                            if (!s || preview.ready === 0) return "The buyers are told to choose a pick-up day."
-                            const seats = Math.min(preview.ready, s.seats_left)
-                            return seats >= preview.ready
-                              ? `All of them are booked into ${sessionText(s)}.`
-                              : `The first ${seats} in line are booked into ${sessionText(s)} (${s.seats_left} seat${s.seats_left === 1 ? "" : "s"} left); the other ${preview.ready - seats} choose a pick-up day.`
-                          })()}</li>
-                        {preview.offers > 0 && <li><b className="text-amber-700 dark:text-amber-400">{preview.offers} buyer{preview.offers === 1 ? "" : "s"}</b> {preview.offers === 1 ? "only gets" : "only get"} part of their order now. They choose: take what arrived, or wait for the rest (2 days to answer).</li>}
-                        <li><b>{preview.waiting} order{preview.waiting === 1 ? "" : "s"}</b> {preview.waiting === 1 ? "keeps" : "keep"} waiting in line. The buyers are told their place.</li>
-                        {preview.arrived && <li className="text-xs text-muted-foreground">Arrived: {preview.arrived}</li>}
-                      </ul>
-                    )}
-                  </div>
-                )}
+                <ReleasePreview rows={rows} arrived={arrived} checking={checking} preview={preview} sessions={sessions} sessionId={sessionId} />
                 {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
                 {rows.length > 0 && (
                   <div className="mt-4">

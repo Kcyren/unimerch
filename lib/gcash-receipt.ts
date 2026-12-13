@@ -173,22 +173,7 @@ const TIME_BEFORE_DATE = /(\d{1,2}):(\d{2})(?::\d{2})?(?:\s*([AP])\.?\s?M\b\.?)?
 /** Any of SENDING_BANKS (keep the two in step), then maybe its account number */
 const BANK_NAME = /\b(MariBank|ShopeePay|Maya|PayMaya|GoTyme|SeaBank|Tonik|CIMB|UnionBank|BPI|BDO|Metrobank|Landbank|PNB|RCBC|Security\s*Bank|China\s*Bank|Chinabank|EastWest|PSBank|AUB|Bank\s*of\s*Commerce|DBP|UCPB|Robinsons\s*Bank|Sterling\s*Bank|Coins\.ph|GrabPay|Komo|OwnBank|Western\s*Union|Wise|Remitly|MoneyGram|WorldRemit|Xoom|Ria|Palawan|Cebuana|M\s*Lhuillier|LBC)\b\s*:?\s*([\d*•xX\s-]{4,24}\d)?/i
 
-export function parseReceiptText(text: string): ReceiptFields {
-  // A receipt is short: a very long text (a photo of something else) is cut so reading it stays quick
-  const lines = text.slice(0, 20_000).split(/\r?\n/).map((l) => l.trim().slice(0, 500)).filter(Boolean)
-  const all = lines.join("\n")
-  const flat = all.replace(/\s+/g, " ")
-
-  // Paid from a bank or e-wallet: its name (the one written first: the app's own name is at the top)
-  const bankMatch = flat.match(BANK_NAME)
-  let bank = bankMatch ? SENDING_BANKS.find((b) => bankKey(b) === bankKey(bankMatch[1])) ?? null : null
-  if (!bank && /\b(InstaPay|PESONet)\b/i.test(flat)) bank = "Bank"
-
-  const amount = readAmount(lines)
-  const ref = readRef(lines, bank != null)
-  const paidAt = readDateTime(all)
-
-  // The number it was sent to: not the one after "from" (Transaction Details: "Transfer from 0917… to 0935…")
+function readPhoneNumbers(lines: string[], bank: string | null, bankMatch: RegExpMatchArray | null) {
   let toNumber: string | null = null
   let numberLine = -1
   lines.forEach((l, i) => {
@@ -221,6 +206,26 @@ export function parseReceiptText(text: string): ReceiptFields {
       if (d.length >= 4) fromLast4 = d.slice(-4)
     }
   }
+  return { toNumber, toName, fromLast4 }
+}
+
+export function parseReceiptText(text: string): ReceiptFields {
+  // A receipt is short: a very long text (a photo of something else) is cut so reading it stays quick
+  const lines = text.slice(0, 20_000).split(/\r?\n/).map((l) => l.trim().slice(0, 500)).filter(Boolean)
+  const all = lines.join("\n")
+  const flat = all.replace(/\s+/g, " ")
+
+  // Paid from a bank or e-wallet: its name (the one written first: the app's own name is at the top)
+  const bankMatch = flat.match(BANK_NAME)
+  let bank = bankMatch ? SENDING_BANKS.find((b) => bankKey(b) === bankKey(bankMatch[1])) ?? null : null
+  if (!bank && /\b(InstaPay|PESONet)\b/i.test(flat)) bank = "Bank"
+
+  const amount = readAmount(lines)
+  const ref = readRef(lines, bank != null)
+  const paidAt = readDateTime(all)
+
+  // The number it was sent to: not the one after "from" (Transaction Details: "Transfer from 0917… to 0935…")
+  let { toNumber, toName, fromLast4 } = readPhoneNumbers(lines, bank, bankMatch)
 
   return { amount, ref, paidAt, toNumber, toName, bank, fromLast4 }
 }

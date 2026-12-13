@@ -1,13 +1,11 @@
 "use client"
 
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react"
+import { useEffect, useRef, useState, useTransition } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { ManagementShell } from "@/components/management/management-shell"
 import { MODULES, type DashboardCtx } from "@/lib/modules"
 import Link from "next/link"
-import { BuyerIdCheck } from "@/components/store/buyer-id-check"
 import { getOrderBuyers, restrictedOrderIds, type OrderBuyer } from "@/app/store-order-actions"
-import { ReportBuyerButton } from "@/components/store/report-buyer-button"
 import { PageHeading } from "@/components/management/dashboard-ui"
 import { BusyDays } from "@/components/store/busy-days"
 import { BatchRelease } from "@/components/store/batch-release"
@@ -19,297 +17,18 @@ import { Button } from "@/components/ui/button"
 import { PagedRows } from "@/components/ui/paged-rows"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
-import { ShoppingCart, Package, Receipt, Check, Loader2, AlertTriangle, BadgeCheck, MessageCircle, Banknote, Search, CalendarClock, RotateCcw, FileSpreadsheet, QrCode, ArrowRight, ChevronDown, X } from "lucide-react"
-import { OrderChat } from "@/components/orders/order-chat"
-import { PreorderIdReview } from "@/components/store/preorder-id-review"
+import { ShoppingCart, Loader2, AlertTriangle, Search, FileSpreadsheet, QrCode } from "lucide-react"
 import { StorePenalties } from "@/components/store/store-penalties"
 import { unwrap } from "@/lib/action-result"
 import { confirmAction } from "@/components/ui/confirm"
 import { toast } from "@/components/ui/toaster"
 import { downloadOrdersExcel } from "@/components/store/orders-export"
-import { BalancePaymentReview, type PendingBalancePayment } from "@/components/store/balance-payment-review"
-import { halfOf } from "@/lib/gcash-match"
+import { type PendingBalancePayment } from "@/components/store/balance-payment-review"
 import { noop } from "@/lib/noop"
 import { lookUp } from "@/lib/look-up"
-import { firstFilled } from "@/lib/first-filled"
-
-/** One product line of an order, with the photo and price saved at checkout */
-type OrderLine = { name: string; variant: string | null; quantity: number; unitPrice: number; image: string | null }
-
-/** "Seal / Maroon / L" → Design, Color, Size shown separately */
-function variantFields(variant: string | null): [string, string][] {
-  const parts = (variant ?? "").split("/").map((p) => p.trim()).filter(Boolean)
-  if (parts.length === 0) return []
-  if (parts.length === 1) return [[/^(\d*X*[SML]|XXS|\d+X?L|free ?size|\d+)$/i.test(parts[0]) ? "Size" : "Option", parts[0]]]
-  if (parts.length === 2) return [["Color", parts[0]], ["Size", parts[1]]]
-  return [["Design", parts[0]], ["Color", parts[1]], ["Size", parts.slice(2).join(" / ")]]
-}
-
-type Order = {
-  id: string; status: string; total: number; payment_method: string
-  created_at: string; receipt_url: string | null; reference_number: string | null
-  amount_paid: number | null; buyer_id: string
-  items: OrderLine[]
-  /** GCash check against the store's GCash history (scripts/96) */
-  match_status?: "unchecked" | "matched" | "mismatch" | "not_found"; match_note?: string | null; receipt_ref?: string | null; receipt_amount?: number | null; receipt_paid_at?: string | null
-  /** Pre-orders (scripts/29): pick-up day the buyer chose and its deadline, I.D. photo and the
-   *  shop's I.D. check, and full / half online payment */
-  is_preorder?: boolean; pickup_date?: string | null; pickup_deadline?: string | null
-  id_status?: string | null; buyer_id_path?: string | null; payment_plan?: string | null
-}
-
-const STATUS_COLORS: Record<string, string> = {
-  pending:          "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
-  paid:             "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
-  partially_paid:   "bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300",
-  ready_for_pickup: "bg-primary/10 text-primary",
-  completed:        "bg-muted text-muted-foreground",
-  cancelled:        "bg-destructive/10 text-destructive",
-  refunded:         "bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300",
-}
-const STATUS_LABELS: Record<string, string> = {
-  pending: "Pending", paid: "Payment Received", partially_paid: "Partially Paid",
-  ready_for_pickup: "For Pick Up", completed: "Completed", cancelled: "Cancelled", refunded: "Returned / Refunded",
-}
-
-const PAYMENT_LABELS: Record<string, string> = { cash: "Walk-in (cash)", gcash: "GCash", bank: "Bank transfer" }
-
-const peso = (n: number) => `₱${n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
-
-const balanceOf = (o: Order) => Math.max(0, o.total - (o.amount_paid ?? 0))
-/** A pre-order counts as paid (served first) once any payment is recorded */
-const preorderPaid = (o: Order) => (o.amount_paid ?? 0) > 0 || o.status === "paid" || o.status === "partially_paid"
-const pickupMissed = (o: Order) => o.status === "ready_for_pickup" && !!o.pickup_deadline && new Date(o.pickup_deadline) < new Date()
-const shortDay = (ymd: string) => new Date(`${ymd}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })
-const deadlineDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { timeZone: "Asia/Manila", weekday: "short", month: "short", day: "numeric" })
-
-const orderDate = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })
-
-/** Small product photo; a box icon when the item has none */
-function ItemThumb({ item, className }: { item: OrderLine; className?: string }) {
-  return (
-    <div className={cn("flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted", className)}>
-      {item.image
-        // eslint-disable-next-line @next/next/no-img-element
-        ? <img src={item.image} alt={item.name} loading="lazy" className="size-full object-cover" />
-        : <Package className="size-1/2 text-muted-foreground/50" />}
-    </div>
-  )
-}
-
-/** Overlapping photos of the first few items, for compact lists */
-function ThumbStack({ items }: { items: OrderLine[] }) {
-  return (
-    <div className="flex shrink-0 -space-x-3">
-      {items.slice(0, 3).map((item, i) => <ItemThumb key={i} item={item} className="size-10 ring-2 ring-card" />)}
-      {items.length > 3 && (
-        <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-xs font-semibold text-muted-foreground ring-2 ring-card">+{items.length - 3}</span>
-      )}
-    </div>
-  )
-}
-
-/** What the store should do next with an order, shown above its buttons */
-function nextStep(o: Order, needsId: boolean): string | null {
-  if (needsId) return "Restricted item: open the buyer's I.D. below and confirm it before anything else."
-  if (o.is_preorder) return preorderStep(o)
-  const balance = o.total - (o.amount_paid ?? 0)
-  switch (o.status) {
-    case "pending": return o.payment_method === "cash" ? "Waiting for the buyer to pay at the counter." : "Check the payment receipt, then mark the order paid."
-    case "partially_paid": return `Balance of ${peso(balance)} still due.`
-    case "paid": return "Paid. Prepare the items, then tap Mark Ready for Pick Up. The buyer is notified."
-    case "ready_for_pickup": return o.pickup_date && o.payment_method === "cash" && balance > 0
-      ? `Collect ${peso(balance)} when the buyer comes, then tap Picked Up · Complete.` : "Hand the items over when the buyer comes (scan their QR on Pick-ups), then tap Picked Up · Complete."
-  }
-  return null
-}
-
-/** Pre-orders: I.D. → payment → ready → buyer's pick-up day → completed */
-function preorderStep(o: Order): string | null {
-  const balance = balanceOf(o)
-  switch (o.status) {
-    case "pending":
-      if (o.id_status === "rejected") return "I.D. needs fixing: waiting for the buyer to send a new one."
-      if (o.id_status !== "approved") return "Check the buyer's I.D. first."
-      return o.payment_method === "cash"
-        ? "Walk-in: record the payment when the buyer pays at the counter (half or full) to put them on the waitlist."
-        : `Check the receipt (${o.payment_plan === "half" ? `half: ${peso(halfOf(o.total))}` : `full: ${peso(o.total)}`}), then record the payment.`
-    case "partially_paid": return `Half paid (${peso(balance)} still due), waiting for stock. When the size arrives, tap Mark Ready for Pick Up, or use Pre-order stock arrived for many orders at once.`
-    case "paid": return "Paid in full, waiting for stock. When the size arrives, tap Mark Ready for Pick Up, or use Pre-order stock arrived for many orders at once."
-    case "ready_for_pickup":
-      if (pickupMissed(o)) return "The buyer missed their pick-up day. Tap More to give a new pick-up day or to refund."
-      if (!o.pickup_date) return `Ready. Waiting for the buyer to choose a pick-up day${o.pickup_deadline ? ` (by ${deadlineDay(o.pickup_deadline)})` : ""}. Nothing to do yet.`
-      return balance > 0
-        ? `Picks up on ${shortDay(o.pickup_date)}. Collect the ${peso(balance)} balance with Receive Payment, then hand the items over.`
-        : `Picks up on ${shortDay(o.pickup_date)}. Scan their QR on Pick-ups or hand the items over here, then tap Picked Up · Complete.`
-  }
-  return null
-}
-
-/**
- * Small tools on an order card (receipt, refund, new pick-up day, cancel): quiet text buttons on the
- * left of the action row, so the main step on the right stands out. Hover/long-press shows what each does.
- */
-const TOOL_TONES = {
-  plain: "text-muted-foreground hover:bg-muted hover:text-foreground",
-  refund: "text-orange-700 hover:bg-orange-50 hover:text-orange-800 dark:text-orange-300 dark:hover:bg-orange-500/10",
-  day: "text-blue-700 hover:bg-blue-50 hover:text-blue-800 dark:text-blue-300 dark:hover:bg-blue-500/10",
-  cancel: "text-destructive hover:bg-destructive/5",
-}
-function ToolButton({ children, onClick, disabled, tone = "plain", hint }: {
-  children: ReactNode; onClick: () => void; disabled?: boolean; tone?: keyof typeof TOOL_TONES; hint: string
-}) {
-  return (
-    <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={onClick} title={hint}
-      className={cn("h-8 gap-1 px-2.5 text-xs font-semibold", TOOL_TONES[tone])}>{children}</Button>
-  )
-}
-
-const SectionLabel = ({ children }: { children: ReactNode }) =>
-  <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{children}</p>
-
-/**
- * Walk-in counter, like a cash register: the buyer comes to the counter with their order number,
- * pays in cash, and the cashier records it — handing the items over right away, or preparing them.
- */
-function CounterPayment({ order, busy, blocked, onPaid }: {
-  order: Order
-  busy: boolean
-  blocked: boolean
-  onPaid: (status: "completed" | "paid" | "partially_paid", amountPaid: number) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const [cash, setCash] = useState("")
-  const received = Number.parseFloat(cash)
-  const due = order.total - (order.amount_paid ?? 0)
-  const valid = Number.isFinite(received) && received > 0
-  const change = valid ? received - due : 0
-  const paidTotal = (order.amount_paid ?? 0) + Math.min(valid ? received : 0, due)
-
-  if (!open) {
-    return (
-      <Button size="sm" disabled={busy || blocked} onClick={() => setOpen(true)} className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
-        <Banknote className="size-3.5" />Receive Payment
-      </Button>
-    )
-  }
-  return (
-    <div className="w-full rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 dark:border-emerald-500/20 dark:bg-emerald-500/5">
-      <div className="grid grid-cols-3 gap-3 text-sm">
-        <div>
-          <p className="text-[11px] text-muted-foreground">Amount due</p>
-          <p className="font-serif text-lg font-bold text-foreground">{peso(due)}</p>
-        </div>
-        <label className="block">
-          <span className="text-[11px] text-muted-foreground">Cash received</span>
-          <Input type="number" inputMode="decimal" min="0" step="0.01" autoFocus value={cash} onChange={(e) => setCash(e.target.value)}
-            placeholder={String(due)} className="mt-0.5 h-8 text-sm font-semibold" />
-        </label>
-        <div>
-          <p className="text-[11px] text-muted-foreground">{valid && change < 0 ? "Short by" : "Change"}</p>
-          <p className={cn("font-serif text-lg font-bold", valid && change < 0 ? "text-destructive" : "text-emerald-700 dark:text-emerald-400")}>
-            {valid ? peso(Math.abs(change)) : "—"}
-          </p>
-        </div>
-      </div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {valid && change >= 0 ? (
-          <>
-            <Button size="sm" disabled={busy} onClick={() => onPaid("completed", order.total)} className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
-              {busy ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Paid &amp; Release Items
-            </Button>
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => onPaid("paid", order.total)} className="gap-1">
-              <Package className="size-3" />Paid — Prepare Items
-            </Button>
-          </>
-        ) : valid ? (
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => onPaid("partially_paid", paidTotal)} className="gap-1 border-blue-300 dark:border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/15">
-            Record Partial Payment ({peso(paidTotal)} of {peso(order.total)})
-          </Button>
-        ) : (
-          <p className="text-xs text-muted-foreground">Enter the cash the buyer handed over.</p>
-        )}
-        <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setOpen(false); setCash("") }} className="ml-auto text-xs">Close</Button>
-      </div>
-    </div>
-  )
-}
-
-/**
- * Pre-order payments: cash handed over at the counter, or an online transfer checked against the
- * receipt. Full → Payment Received (or, once ready, fully paid / released); less → Partially Paid.
- */
-function RecordPayment({ order, busy, blocked, onRecord }: {
-  order: Order
-  busy: boolean
-  blocked: boolean
-  onRecord: (status: "completed" | "paid" | "partially_paid" | "ready_for_pickup", amountPaid: number) => void
-}) {
-  const online = order.payment_method !== "cash"
-  const ready = order.status === "ready_for_pickup"
-  const due = balanceOf(order)
-  // An online "half now" pre-order: the receipt should show half the total
-  const suggested = online && order.status === "pending" && order.payment_plan === "half" ? halfOf(order.total) : due
-  const [open, setOpen] = useState(false)
-  const [amount, setAmount] = useState("")
-  const received = amount === "" ? suggested : Number.parseFloat(amount)
-  const valid = Number.isFinite(received) && received > 0
-  const full = valid && received >= due
-  const paidTotal = Math.min(order.total, (order.amount_paid ?? 0) + (valid ? received : 0))
-
-  if (!open) {
-    return (
-      <Button size="sm" disabled={busy || blocked} onClick={() => setOpen(true)} className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
-        <Banknote className="size-3.5" />{online ? "Record Payment" : "Receive Payment"}
-      </Button>
-    )
-  }
-  return (
-    <div className="w-full rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 dark:border-emerald-500/20 dark:bg-emerald-500/5">
-      <div className="grid grid-cols-3 gap-3 text-sm">
-        <div>
-          <p className="text-[11px] text-muted-foreground">Balance</p>
-          <p className="font-serif text-lg font-bold text-foreground">{peso(due)}</p>
-        </div>
-        <label className="block">
-          <span className="text-[11px] text-muted-foreground">{online ? "Amount on receipt" : "Cash received"}</span>
-          <Input type="number" inputMode="decimal" min="0" step="0.01" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)}
-            placeholder={String(suggested)} className="mt-0.5 h-8 text-sm font-semibold" />
-        </label>
-        <div>
-          <p className="text-[11px] text-muted-foreground">{full ? (online ? "Fully paid" : "Change") : "Balance after"}</p>
-          <p className={cn("font-serif text-lg font-bold", full ? "text-emerald-700 dark:text-emerald-400" : "text-blue-600 dark:text-blue-400")}>
-            {!valid ? "—" : full ? (online ? "✓" : peso(received - due)) : peso(order.total - paidTotal)}
-          </p>
-        </div>
-      </div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {!valid ? (
-          <p className="text-xs text-muted-foreground">Enter the amount {online ? "on the receipt" : "the buyer handed over"}.</p>
-        ) : full && ready ? (
-          <>
-            <Button size="sm" disabled={busy} onClick={() => onRecord("completed", order.total)} className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
-              {busy ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Fully Paid &amp; Release Items
-            </Button>
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => onRecord("ready_for_pickup", order.total)} className="gap-1">
-              Mark Fully Paid
-            </Button>
-          </>
-        ) : full ? (
-          <Button size="sm" disabled={busy} onClick={() => onRecord("paid", order.total)} className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
-            {busy ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Payment Received
-          </Button>
-        ) : (
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => onRecord(ready ? "ready_for_pickup" : "partially_paid", paidTotal)} className="gap-1 border-blue-300 dark:border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/15">
-            Partially Paid ({peso(paidTotal)} of {peso(order.total)})
-          </Button>
-        )}
-        <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setOpen(false); setAmount("") }} className="ml-auto text-xs">Close</Button>
-      </div>
-    </div>
-  )
-}
+import { type Order } from "@/components/store/order-steps"
+import { OrderCard } from "@/components/store/order-card"
+export { OrderCard } from "@/components/store/order-card"
 
 const DATE_FILTERS = [
   { label: "Today", days: 0 },
@@ -320,6 +39,43 @@ const DATE_FILTERS = [
 /** The steps of an active order, in the order it moves through them */
 const STEPS = [["all", "All Active"], ["pending", "Check Payment"], ["partially_paid", "Partial Paid"], ["paid", "To Prepare"], ["ready_for_pickup", "For Pick-up"]] as const
 const HISTORY_STATUSES = [["all", "All"], ["completed", "Completed"], ["refunded", "Refunded"], ["cancelled", "Cancelled"]] as const
+
+function isFiltered({ query, kind, productFilter, tab, statusFilter, historyDays, historyStatus }: { query: string; kind: "all" | "available" | "preorder"; productFilter: string; tab: "active" | "history"; statusFilter: string; historyDays: number; historyStatus: "completed" | "cancelled" | "refunded" | "all" }) {
+  return query || kind !== "all" || productFilter || (tab === "active" ? statusFilter !== "all" : historyDays !== 7 || historyStatus !== "all")
+}
+
+/** The order lines grouped back into orders */
+function groupOrders(data: unknown) {
+  type Row = Omit<Order, "items" | "total" | "amount_paid"> & { total: number | string; amount_paid: number | string | null; pickup_date?: string | null; buyer_id_path?: string | null; is_preorder?: boolean }
+  const map = new Map<string, Order>()
+  for (const item of (data ?? []) as unknown as { product_name: string; product_image_url: string | null; variant: string | null; quantity: number; unit_price: number; orders: Row | Row[] | null }[]) {
+    const o = Array.isArray(item.orders) ? item.orders[0] : item.orders
+    if (!o) continue
+    const cur: Order = map.get(o.id) ?? {
+      ...o, total: Number(o.total), amount_paid: o.amount_paid ? Number(o.amount_paid) : null, items: [],
+      // Since scripts/74 every ready order gets a pick-up day: only older rows (no is_preorder) go by the day / I.D.
+      is_preorder: o.is_preorder ?? (!!o.pickup_date || !!o.buyer_id_path),
+    }
+    cur.items.push({ name: item.product_name, variant: item.variant, quantity: item.quantity, unitPrice: Number(item.unit_price), image: item.product_image_url })
+    map.set(o.id, cur)
+  }
+  return map
+}
+
+/** Whether the search words are in the order number, the buyer's name or an item's name */
+function matchesSearch(o: Order, query: string, buyerName: string) {
+  return !query || o.id.toLowerCase().startsWith(query) || buyerName.toLowerCase().includes(query)
+    || o.items.some((l) => l.name.toLowerCase().includes(query))
+}
+
+/** History: "Refunded" also lists completed orders that were partly refunded */
+function matchesHistory(o: Order, { status, days, refundedAmount, now }: { status: string; days: number; refundedAmount: number; now: Date }) {
+  if (!["completed", "cancelled", "refunded"].includes(o.status)) return false
+  const statusFits = status === "all" || o.status === status || (status === "refunded" && refundedAmount > 0)
+  if (!statusFits) return false
+  const age = (now.getTime() - new Date(o.created_at).getTime()) / 86400000
+  return days === 0 ? age < 1 : age <= days
+}
 
 export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
   const [profile, setProfile] = useState<{ role: string; full_name: string | null; email: string } | null>(null)
@@ -361,7 +117,6 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
   const [refunded, setRefunded] = useState<Record<string, number>>({})
   const [refundFor, setRefundFor] = useState<{ orderId: string; prefill?: RefundPrefill | null } | null>(null)
   const [idChecked, setIdChecked] = useState<Set<string>>(new Set())
-  const needsIdCheck = (id: string) => restricted.has(id) && !idChecked.has(id)
 
   async function load() {
     const supabase = createClient()
@@ -400,19 +155,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
 
     if (err) { setError(err.message); setLoading(false); return }
 
-    type Row = Omit<Order, "items" | "total" | "amount_paid"> & { total: number | string; amount_paid: number | string | null; pickup_date?: string | null; buyer_id_path?: string | null; is_preorder?: boolean }
-    const map = new Map<string, Order>()
-    for (const item of (data ?? []) as unknown as { product_name: string; product_image_url: string | null; variant: string | null; quantity: number; unit_price: number; orders: Row | Row[] | null }[]) {
-      const o = Array.isArray(item.orders) ? item.orders[0] : item.orders
-      if (!o) continue
-      const cur: Order = map.get(o.id) ?? {
-        ...o, total: Number(o.total), amount_paid: o.amount_paid ? Number(o.amount_paid) : null, items: [],
-        // Since scripts/74 every ready order gets a pick-up day: only older rows (no is_preorder) go by the day / I.D.
-        is_preorder: o.is_preorder ?? (!!o.pickup_date || !!o.buyer_id_path),
-      }
-      cur.items.push({ name: item.product_name, variant: item.variant, quantity: item.quantity, unitPrice: Number(item.unit_price), image: item.product_image_url })
-      map.set(o.id, cur)
-    }
+    const map = groupOrders(data)
     // Newest first (order ids are random, so they can't be used for ordering)
     setOrders([...map.values()].sort((a, b) => b.created_at.localeCompare(a.created_at)))
     setLoading(false)
@@ -509,7 +252,6 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
   if (!profile) return <div className="flex min-h-screen items-center justify-center"><Loader2 className="size-6 animate-spin text-primary" /></div>
 
   const activeStatuses = ["pending", "paid", "partially_paid", "ready_for_pickup"]
-  const historyStatuses = ["completed", "cancelled", "refunded"]
   const now = new Date()
 
   // Pre-order queue: only paid pre-orders (half or full) are in it, in the order they were placed
@@ -523,21 +265,9 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
   const ofKind = (o: Order) => kind === "all" || (kind === "preorder" ? !!o.is_preorder : !o.is_preorder)
   const ofProduct = (o: Order) => !productFilter || o.items.some((l) => l.name === productFilter)
   const filteredOrders = orders.filter((o) => {
-    if (!ofKind(o) || !ofProduct(o)) return false
-    if (query && !o.id.toLowerCase().startsWith(query) && !(lookUp(buyers, o.id)?.name ?? "").toLowerCase().includes(query)
-      && !o.items.some((l) => l.name.toLowerCase().includes(query))) return false
-    if (tab === "active") {
-      if (!activeStatuses.includes(o.status)) return false
-      if (statusFilter !== "all" && o.status !== statusFilter) return false
-      return true
-    } else {
-      if (!historyStatuses.includes(o.status)) return false
-      // "Refunded" also lists completed orders that were partly refunded
-      if (historyStatus === "refunded" && o.status !== "refunded" && !((refunded[o.id] ?? 0) > 0)) return false
-      if (historyStatus !== "all" && historyStatus !== "refunded" && o.status !== historyStatus) return false
-      const diff = (now.getTime() - new Date(o.created_at).getTime()) / 86400000
-      return historyDays === 0 ? diff < 1 : diff <= historyDays
-    }
+    if (!ofKind(o) || !ofProduct(o) || !matchesSearch(o, query, lookUp(buyers, o.id)?.name ?? "")) return false
+    if (tab === "history") return matchesHistory(o, { status: historyStatus, days: historyDays, refundedAmount: lookUp(refunded, o.id) ?? 0, now })
+    return statusFilter === "all" ? activeStatuses.includes(o.status) : activeStatuses.includes(o.status) && o.status === statusFilter
   })
 
   // Pre-orders: first come, first served
@@ -668,320 +398,30 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
           <div className="rounded-2xl border border-dashed border-border bg-card p-10 text-center">
             <ShoppingCart className="mx-auto size-8 text-muted-foreground/40" />
             <p className="mt-3 text-sm text-muted-foreground">No orders to show.</p>
-            {(query || kind !== "all" || productFilter || (tab === "active" ? statusFilter !== "all" : historyDays !== 7 || historyStatus !== "all")) && (
+            {(isFiltered({ query, kind, productFilter, tab, statusFilter, historyDays, historyStatus })) && (
               <Button size="sm" variant="outline" className="mt-3" onClick={() => { setSearch(""); setKind("all"); setProductFilter(""); setStatusFilter("all"); setHistoryDays(7); setHistoryStatus("all") }}>Clear filters</Button>
             )}
           </div>
         ) : (
-          <PagedRows variant="plain" sizes pageSize={10} items={filteredOrders.map((o) => {
-            const buyer = lookUp(buyers, o.id)
-            const balance = balanceOf(o)
-            const partlyPaid = (o.amount_paid ?? 0) > 0 && balance > 0
-            const editRef = tab === "active" && o.payment_method !== "cash"
-              && (["pending", "paid", "partially_paid"].includes(o.status) || (!!o.is_preorder && o.status === "ready_for_pickup"))
-            const hint = tab === "active" ? nextStep(o, needsIdCheck(o.id)) : null
-            const open = expanded.has(o.id) || chatOpen === o.id
-            const tone = needsIdCheck(o.id) || pickupMissed(o) ? "warn" : o.status === "ready_for_pickup" ? "go" : "info"
-            const pickupLine = o.status === "ready_for_pickup"
-              ? pickupMissed(o) ? `Missed pick-up day${o.pickup_date ? ` (${shortDay(o.pickup_date)})` : ""}`
-                : o.pickup_date ? `Picks up ${shortDay(o.pickup_date)}` : "No pick-up day yet"
-              : null
-            return (
-            <div key={o.id} id={`order-${o.id}`} className="overflow-hidden rounded-2xl border border-primary/10 bg-card shadow-sm">
-              {/* 1 · Summary: tap to show or hide the details */}
-              <button type="button" onClick={() => toggleOpen(o.id)} aria-expanded={open} aria-controls={`order-details-${o.id}`}
-                className="flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-muted/30">
-                <ThumbStack items={o.items} />
-                <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-mono text-sm font-semibold text-foreground">#{o.id.slice(0, 8)}</span>
-                    <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-bold", STATUS_COLORS[o.status] ?? STATUS_COLORS.pending)}>
-                      {STATUS_LABELS[o.status] ?? o.status}
-                    </span>
-                    {o.is_preorder && (
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">Pre-order</span>
-                    )}
-                    {queue.has(o.id) && (
-                      <span title={preorderPaid(o) ? "Paid: served first" : "Unpaid: served after paid pre-orders"}
-                        className="rounded-full border border-primary/20 px-2 py-0.5 text-[10px] font-bold text-primary">Queue #{queue.get(o.id)}</span>
-                    )}
-                    {held[o.id] > 0 && (
-                      <span title="Only part arrived: waiting for the buyer to take these now or wait for all" className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800 dark:bg-sky-500/15 dark:text-sky-300">Partial offer · {held[o.id]} held</span>
-                    )}
-                    {refunded[o.id] > 0 && o.status !== "refunded" && (
-                      <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold text-orange-800 dark:bg-orange-500/15 dark:text-orange-300">Refunded {peso(refunded[o.id])}</span>
-                    )}
-                    {/* Pre-order I.D. check, visible without opening the details */}
-                    {o.is_preorder && o.id_status === "approved" && (
-                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">I.D. approved</span>
-                    )}
-                    {o.is_preorder && o.id_status === "pending" && (
-                      <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">I.D. not checked</span>
-                    )}
-                    {o.is_preorder && o.id_status === "rejected" && (
-                      <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800 dark:bg-sky-500/15 dark:text-sky-300">I.D. needs fixing</span>
-                    )}
-                  </span>
-                  <span className="mt-1 flex items-center gap-1 text-sm font-medium text-foreground">
-                    <span className="truncate">{buyer ? firstFilled(buyer.name, "No name") : buyersState === "loading" ? "Loading buyer…" : o.payment_method === "cash" ? "Walk-in buyer" : "Buyer"}</span>
-                    {buyer?.verified && <BadgeCheck className="size-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-label="Verified" />}
-                    {buyer && buyer.accountStatus !== "active" && (
-                      <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-semibold capitalize text-destructive">{buyer.accountStatus}</span>
-                    )}
-                  </span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {o.items.map((l) => `${l.name}${l.variant ? ` (${l.variant})` : ""} ×${l.quantity}`).join(", ")}
-                  </span>
-                  <span className="mt-0.5 block text-[11px] text-muted-foreground">
-                    {orderDate(o.created_at)} · {PAYMENT_LABELS[o.payment_method] ?? o.payment_method}
-                    {pickupLine && <> · <span className={cn("font-semibold", pickupMissed(o) ? "text-destructive" : o.pickup_date ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-300")}>{pickupLine}</span></>}
-                  </span>
-                </span>
-                <span className="flex shrink-0 flex-col items-end gap-1">
-                  <span className="font-serif text-lg font-bold leading-tight text-gold">{peso(o.total)}</span>
-                  {partlyPaid && !["cancelled", "refunded"].includes(o.status) && (
-                    <span className="text-[11px] font-medium text-blue-600 dark:text-blue-400">{peso(balance)} left</span>
-                  )}
-                  <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-primary">
-                    {open ? "Hide" : "Details"}<ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} aria-hidden />
-                  </span>
-                </span>
-              </button>
-
-              {/* 2 · What to do now, in one line */}
-              {hint && (
-                <p className={cn("flex items-start gap-2 border-t px-4 py-2 text-xs font-medium",
-                  tone === "warn" ? "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200"
-                    : tone === "go" ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200"
-                    : "border-border bg-muted/40 text-foreground")}>
-                  <ArrowRight className="mt-0.5 size-3.5 shrink-0" aria-hidden /><span><span className="font-bold">Next step:</span> {hint}</span>
-                </p>
-              )}
-
-              {/* Restricted items: the I.D. check has to be done first, so it is never hidden */}
-              {restricted.has(o.id) && tab === "active" && !idChecked.has(o.id) && (
-                <div className="border-t border-border px-4 py-2.5">
-                  <BuyerIdCheck orderId={o.id} module={ctx.module} checked={idChecked.has(o.id)}
-                    onChecked={() => setIdChecked((prev) => new Set(prev).add(o.id))} />
-                </div>
-              )}
-
-              {lookUp(balancePays, o.id) && <BalancePaymentReview payment={balancePays[o.id]} onDone={() => { void load() }} />}
-
-              {/* 3 · Details: items, buyer, payment, receipt */}
-              {open && (
-                <div id={`order-details-${o.id}`} className="border-t border-border">
-                  <ul className="divide-y divide-border px-4">
-                    {o.items.map((l, i) => (
-                      <li key={i} className="flex items-center gap-3 py-2.5">
-                        <ItemThumb item={l} className="size-12" />
-                        <div className="min-w-0 flex-1">
-                          <p className="line-clamp-2 text-sm font-medium leading-snug text-foreground">{l.name}</p>
-                          <dl className="mt-1 flex flex-wrap gap-x-5 gap-y-1">
-                            {[...variantFields(l.variant), ["Qty", String(l.quantity)], ["Price", peso(l.unitPrice)]].map(([k, v]) => (
-                              <div key={k}>
-                                <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">{k}</dt>
-                                <dd className="text-xs font-semibold text-foreground">{v}</dd>
-                              </div>
-                            ))}
-                          </dl>
-                        </div>
-                        <p className="shrink-0 text-sm font-semibold tabular-nums">{peso(l.unitPrice * l.quantity)}</p>
-                      </li>
-                    ))}
-                  </ul>
-
-                  <div className="grid gap-4 border-t border-border px-4 py-3 sm:grid-cols-2">
-                    <div className="min-w-0">
-                      <SectionLabel>Buyer</SectionLabel>
-                      {buyer ? (
-                        <>
-                          <p className="text-xs text-muted-foreground">{firstFilled(buyer.contact, "No contact number")}</p>
-                          <div className="mt-2 flex flex-wrap items-center gap-2">
-                            <button onClick={() => setChatOpen(chatOpen === o.id ? null : o.id)} aria-expanded={chatOpen === o.id}
-                              className="inline-flex items-center gap-1 rounded-lg border border-primary/30 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary/5">
-                              <MessageCircle className="size-3" />{chatOpen === o.id ? "Hide chat" : "Chat"}
-                            </button>
-                            <ReportBuyerButton orderId={o.id} module={ctx.module} buyerName={buyer.name} />
-                            {!restricted.has(o.id) && <BuyerIdCheck orderId={o.id} module={ctx.module} label="View buyer's I.D." />}
-                          </div>
-                        </>
-                      ) : buyersState === "failed" ? (
-                        <p className="text-xs text-muted-foreground">Buyer details couldn&apos;t load. <button type="button" onClick={() => { void load() }} className="font-semibold text-primary hover:underline">Try again</button></p>
-                      ) : buyersState === "loading" ? (
-                        <p className="text-xs text-muted-foreground">Loading buyer…</p>
-                      ) : (
-                        // Loaded, but nothing for this order (a walk-in, or an order that came in after the list loaded)
-                        <p className="text-xs text-muted-foreground">No buyer details. <button type="button" onClick={() => { void load() }} className="font-semibold text-primary hover:underline">Refresh</button></p>
-                      )}
-                    </div>
-
-                    <div className="min-w-0">
-                      <SectionLabel>Payment</SectionLabel>
-                      <p className="text-sm font-medium text-foreground">
-                        {PAYMENT_LABELS[o.payment_method] ?? o.payment_method}
-                        {o.payment_plan === "half" && <span className="font-normal text-muted-foreground"> · half now</span>}
-                      </p>
-                      {o.amount_paid != null && partlyPaid && (
-                        <p className="text-xs text-blue-600 dark:text-blue-400">Paid {peso(o.amount_paid)} of {peso(o.total)}</p>
-                      )}
-                      {!editRef && o.reference_number && <p className="text-xs text-muted-foreground">Ref # {o.reference_number}</p>}
-                      {editRef && (
-                        <div className="mt-1.5 flex items-center gap-2">
-                          <Input placeholder="Reference # from receipt" defaultValue={o.reference_number ?? ""} className="h-8 flex-1 text-xs"
-                            aria-label="Reference number" onChange={(e) => setRefNums((r) => ({ ...r, [o.id]: e.target.value }))} />
-                          <Button size="sm" variant="outline" className="h-8 text-xs" disabled={updating === o.id}
-                            onClick={() => { void setStatus(o.id, o.status, lookUp(refNums, o.id) ?? o.reference_number ?? "") }}>
-                            Save
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* GCash check (scripts/96): matched with the store's GCash history, or why it wasn't */}
-              {/* "Check it yourself" only while it is still unpaid; once the store marked it, the store has decided */}
-              {o.payment_method === "gcash" && (o.match_status === "matched" || ((o.match_status === "mismatch" || o.match_status === "not_found") && o.status === "pending")) && (
-                <div className={cn("flex items-start gap-2 border-t px-4 py-2 text-xs",
-                  o.match_status === "matched" ? "border-emerald-200 bg-emerald-50/60 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
-                    : "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200")}>
-                  {o.match_status === "matched" ? <BadgeCheck className="mt-px size-4 shrink-0" /> : <AlertTriangle className="mt-px size-4 shrink-0" />}
-                  <span>{o.match_status === "matched"
-                    ? <><span className="font-semibold">Matched with your GCash history</span>{o.receipt_ref ? ` (Ref ${o.receipt_ref})` : ""}</>
-                    : <><span className="font-semibold">Check this GCash payment yourself: </span>{o.match_note}</>}</span>
-                </div>
-              )}
-
-              {/* No screenshot: the buyer typed the Reference No. and amount (paid at a store, couldn't save it) */}
-              {o.payment_method === "gcash" && !o.receipt_url && o.receipt_ref && o.status === "pending" && o.match_status !== "matched" && (
-                <div className="flex items-start gap-2 border-t border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-                  <AlertTriangle className="mt-px size-4 shrink-0" />
-                  <span><span className="font-semibold">No screenshot — the buyer typed: </span>
-                    Ref No. <span className="font-mono">{o.receipt_ref}</span>{o.receipt_amount != null ? ` · ₱${Number(o.receipt_amount).toLocaleString("en-PH", { minimumFractionDigits: 2 })}` : ""}
-                    {o.receipt_paid_at ? ` · ${new Date(o.receipt_paid_at).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}.
-                    {" "}Find it in your GCash history before marking it paid.</span>
-                </div>
-              )}
-
-              {receiptOpen === o.id && o.receipt_url && (
-                <div className="border-t border-border px-4 py-3">
-                  <div className="max-h-64 overflow-hidden rounded-xl border border-border">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={o.receipt_url} alt="Receipt" className="max-h-64 w-full object-contain" />
-                  </div>
-                </div>
-              )}
-
-              {chatOpen === o.id && (
-                <div className="border-t border-border px-4 py-3">
-                  <OrderChat orderId={o.id} asStore otherParty={firstFilled(buyer?.name, "Buyer")} />
-                </div>
-              )}
-
-              {/* 4 · One row: small tools on the left, the main step on the right (on top on phones) */}
-              {tab === "active" && activeStatuses.includes(o.status) && (
-                <div className="flex flex-wrap items-center gap-x-1 gap-y-2 border-t border-border px-4 py-3">
-                  <div className="order-first flex w-full flex-wrap items-center gap-2 sm:order-last sm:ml-auto sm:w-auto sm:justify-end">
-                    {o.is_preorder ? (
-                      <>
-                        {o.status === "pending" && o.id_status !== "approved" && (
-                          <PreorderIdReview orderId={o.id} idPath={o.buyer_id_path ?? null} idStatus={o.id_status} onDone={() => { void load() }} />
-                        )}
-                        {(o.status !== "pending" || o.id_status === "approved") && balance > 0 && (
-                          <RecordPayment key={`${o.status}-${o.amount_paid}`} order={o} busy={updating === o.id} blocked={needsIdCheck(o.id)}
-                            onRecord={(status, amountPaid) => { void setStatus(o.id, status, undefined, amountPaid) }} />
-                        )}
-                        {/* Only paid pre-orders (half or full) are on the waitlist and can be marked ready */}
-                        {(o.status === "paid" || o.status === "partially_paid") && (
-                          <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => { void setStatus(o.id, "ready_for_pickup") }}
-                            className="gap-1 bg-primary text-primary-foreground hover:bg-primary/90">
-                            {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Package className="size-3" />}Mark Ready for Pick Up
-                          </Button>
-                        )}
-                        {o.status === "ready_for_pickup" && balance <= 0 && (
-                          <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id) || !!shortages[o.id]} onClick={() => { void setStatus(o.id, "completed") }}
-                            className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
-                            {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Picked Up · Complete
-                          </Button>
-                        )}
-                        {o.status === "ready_for_pickup" && shortages[o.id] && (
-                          <p role="status" className="flex basis-full items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-300">
-                            <AlertTriangle className="size-3.5 shrink-0" />{shortages[o.id]}{" "}
-                            <Link href={`${MODULES[ctx.module].basePath}/inventory`} className="font-semibold underline">Add stock</Link>
-                          </p>
-                        )}
-                      </>
-                    ) : (
-                      <>
-                        {/* Walk-in: paid in cash at the counter, like a register */}
-                        {o.payment_method === "cash" && (o.status === "pending" || o.status === "partially_paid") && (
-                          <CounterPayment order={o} busy={updating === o.id} blocked={needsIdCheck(o.id)}
-                            onPaid={(status, amountPaid) => { void setStatus(o.id, status, undefined, amountPaid) }} />
-                        )}
-                        {o.status === "pending" && o.payment_method !== "cash" && (
-                          <>
-                            <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => { void setStatus(o.id, "paid") }}
-                              className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
-                              {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Payment Received
-                            </Button>
-                            <Button size="sm" variant="outline" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => { void setStatus(o.id, "partially_paid") }}
-                              className="gap-1 border-blue-300 dark:border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/15">
-                              Partially Paid
-                            </Button>
-                          </>
-                        )}
-                        {(o.status === "paid" || (o.status === "partially_paid" && o.payment_method !== "cash")) && (
-                          <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => { void setStatus(o.id, "ready_for_pickup") }}
-                            className="gap-1 bg-primary text-primary-foreground hover:bg-primary/90">
-                            {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Package className="size-3" />}Mark Ready for Pick Up
-                          </Button>
-                        )}
-                        {o.status === "ready_for_pickup" && (
-                          <Button size="sm" disabled={updating === o.id || needsIdCheck(o.id)} onClick={() => { void setStatus(o.id, "completed") }}
-                            className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
-                            {updating === o.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Picked Up · Complete
-                          </Button>
-                        )}
-                      </>
-                    )}
-                  </div>
-                  {restricted.has(o.id) && idChecked.has(o.id) && (
-                    <BuyerIdCheck orderId={o.id} module={ctx.module} checked onChecked={() => setIdChecked((prev) => new Set(prev).add(o.id))} />
-                  )}
-                  {o.receipt_url && (
-                    <ToolButton hint="See the payment receipt the buyer uploaded" onClick={() => setReceiptOpen(receiptOpen === o.id ? null : o.id)}>
-                      <Receipt className="size-3.5" />{receiptOpen === o.id ? "Hide receipt" : "Receipt"}
-                    </ToolButton>
-                  )}
-                  {canRefund(o) && (
-                    <ToolButton tone="refund" hint="Give the buyer's money back, all or part" disabled={updating === o.id} onClick={() => refund(o)}>
-                      <RotateCcw className="size-3.5" />Refund
-                    </ToolButton>
-                  )}
-                  {!!o.is_preorder && o.status === "ready_for_pickup" && (!!o.pickup_date || pickupMissed(o)) && (
-                    <ToolButton tone="day" hint="Let the buyer choose a new pick-up day" disabled={updating === o.id} onClick={() => { void updateOrder(o.id, { pickup_date: null, pickup_deadline: null }) }}>
-                      <CalendarClock className="size-3.5" />New pick-up day
-                    </ToolButton>
-                  )}
-                  <ToolButton tone="cancel" hint="Cancel: the buyer is notified and the items go back to stock" disabled={updating === o.id}
-                    onClick={() => { void (async () => { if (await confirmAction({ title: `Cancel order #${o.id.slice(0, 8)}?`, message: (o.amount_paid ?? 0) > 0 ? `The buyer is notified and the items go back to stock. They paid ₱${Number(o.amount_paid).toLocaleString()}: hand it back to them. This can't be undone.` : "The buyer is notified and the items go back to stock. This can't be undone.", confirmLabel: "Cancel order", cancelLabel: "Keep order" })) void setStatus(o.id, "cancelled") })() }}>
-                    <X className="size-3.5" />Cancel order
-                  </ToolButton>
-                </div>
-              )}
-              {tab === "history" && o.status === "completed" && canRefund(o) && (
-                <div className="flex justify-end border-t border-border px-4 py-2.5">
-                  <Button size="sm" variant="outline" disabled={updating === o.id} onClick={() => refund(o)}
-                    className="gap-1 border-orange-300 text-orange-700 hover:bg-orange-50 dark:text-orange-300">
-                    <RotateCcw className="size-3" />Refund
-                  </Button>
-                </div>
-              )}
-            </div>
-            )
-          })} />
+          <PagedRows variant="plain" sizes pageSize={10} items={filteredOrders.map((o) => (
+            <OrderCard key={o.id} o={o} module={ctx.module}
+              state={{
+                buyer: lookUp(buyers, o.id), buyersState, queuePlace: queue.get(o.id), heldPieces: lookUp(held, o.id) ?? 0, refundedAmount: lookUp(refunded, o.id) ?? 0,
+                restricted: restricted.has(o.id), idChecked: idChecked.has(o.id), shortage: lookUp(shortages, o.id), balancePayment: lookUp(balancePays, o.id), typedReference: lookUp(refNums, o.id),
+                history: tab === "history", busy: updating === o.id, open: expanded.has(o.id) || chatOpen === o.id, chatOpen: chatOpen === o.id, receiptOpen: receiptOpen === o.id, refundable: canRefund(o),
+              }}
+              actions={{
+                toggle: () => toggleOpen(o.id),
+                toggleChat: () => setChatOpen(chatOpen === o.id ? null : o.id),
+                toggleReceipt: () => setReceiptOpen(receiptOpen === o.id ? null : o.id),
+                reload: () => { void load() },
+                markIdChecked: () => setIdChecked((prev) => new Set(prev).add(o.id)),
+                typeReference: (value) => setRefNums((r) => ({ ...r, [o.id]: value })),
+                setStatus: (status, reference, amountPaid) => { void setStatus(o.id, status, reference, amountPaid) },
+                refund: () => refund(o),
+                newPickupDay: () => { void updateOrder(o.id, { pickup_date: null, pickup_deadline: null }) },
+              }} />
+          ))} />
         )}
       </div>
     </ManagementShell>

@@ -7,6 +7,7 @@ import { AFFILIATION_LABELS, CAMPUS_LABELS } from "@/lib/roles"
 import { collegeLabel, programLabel } from "@/lib/campus-catalog"
 import { firstFilled } from "@/lib/first-filled"
 import { lookUp } from "@/lib/look-up"
+import type { SupabaseClient } from "@supabase/supabase-js"
 
 /** The text without spaces around it, or null when there is none */
 const textOf = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null)
@@ -43,10 +44,7 @@ function serviceClient() {
   return url && key ? createServiceClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } }) : null
 }
 
-async function supportUserImpl(userId: string): Promise<SupportUser> {
-  const { supabase } = await assertDashboard("verification")
-  const admin = serviceClient()
-  const problems: string[] = []
+async function loadSupportProfile({ admin, problems, userId, supabase }: { admin: SupabaseClient | null; problems: string[]; userId: string; supabase: SupabaseClient }) {
   if (!admin) problems.push("The server key (SUPABASE_SERVICE_ROLE_KEY) isn't set, so the email can't be shown.")
 
   // Profile: server key first, then the admin's own access
@@ -71,6 +69,18 @@ async function supportUserImpl(userId: string): Promise<SupportUser> {
     const meta = (data.user?.user_metadata ?? {}) as Record<string, unknown>
     metaName = textOf(meta.full_name) ?? textOf(meta.name)
   }
+  return { p, email, metaName }
+}
+
+function affiliationLabel(p: Record<string, unknown> | null) {
+  return p?.affiliation ? lookUp(AFFILIATION_LABELS, String(p.affiliation)) ?? String(p.affiliation) : null
+}
+
+async function supportUserImpl(userId: string): Promise<SupportUser> {
+  const { supabase } = await assertDashboard("verification")
+  const admin = serviceClient()
+  const problems: string[] = []
+  let { p, email, metaName } = await loadSupportProfile({ admin, problems, userId, supabase })
   return {
     profileMissing: !p,
     lookupError: problems.length ? problems.join(" ") : null,
@@ -78,7 +88,7 @@ async function supportUserImpl(userId: string): Promise<SupportUser> {
     name: firstFilled((p?.full_name as string | null)?.trim(), metaName, email, "Unnamed user"),
     email,
     avatarUrl: (p?.avatar_url as string | null) ?? null,
-    affiliation: p?.affiliation ? lookUp(AFFILIATION_LABELS, String(p.affiliation)) ?? String(p.affiliation) : null,
+    affiliation: affiliationLabel(p),
     campus: p?.campus ? lookUp(CAMPUS_LABELS, String(p.campus)) ?? String(p.campus) : null,
     course: firstFilled(programLabel(p?.course as string | null, { short: true }), collegeLabel(p?.department as string | null, { short: true }), null),
     contact: (p?.contact as string | null) ?? null,

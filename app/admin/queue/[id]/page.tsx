@@ -15,43 +15,44 @@ import { collegeLabel, programLabel } from "@/lib/campus-catalog"
 import { ConfirmSubmit } from "@/components/ui/confirm"
 import { lookUp } from "@/lib/look-up"
 import { firstFilled } from "@/lib/first-filled"
+import type { DashboardCtx } from "@/lib/modules"
 
-export default async function VerificationRequestPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params
-  const ctx = await requireDashboard("verification", "queue")
-  const supabase = await createClient()
+function RequestDetails({ applicant, request, isStudent, previous, sameId, idUrl, sameCor, corUrl }: { applicant: AdminProfile; request: any; isStudent: boolean; previous: any; sameId: boolean; idUrl: string | null; sameCor: boolean; corUrl: string | null }) {
+  return (
+    <div className="mt-5 grid gap-5 lg:grid-cols-2">
+      <div className="space-y-5">
+        <ProfileDetails profile={applicant} />
+        <div className="rounded-2xl border border-border bg-card p-5 text-sm">
+          <p className="mb-2 font-semibold text-foreground">Submitted on this request</p>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+            <dt className="text-muted-foreground">Name on request</dt><dd>{request.full_name}</dd>
+            <dt className="text-muted-foreground">I.D. number</dt><dd>{request.student_employee_id}</dd>
+            <dt className="text-muted-foreground">College</dt><dd>{firstFilled(collegeLabel(request.department), "—")}</dd>
+            <dt className="text-muted-foreground">Course / program</dt><dd>{firstFilled(programLabel(request.course), "—")}</dd>
+            <dt className="text-muted-foreground">Applying as</dt><dd>{lookUp(AFFILIATION_LABELS, request.claimed_affiliation) ?? request.claimed_affiliation}</dd>
+            {request.note && (<><dt className="text-muted-foreground">Note</dt><dd className="font-medium text-amber-700 dark:text-amber-300">{request.note}</dd></>)}
+            {request.review_reason && (<><dt className="text-muted-foreground">Reviewer note</dt><dd>{request.review_reason}</dd></>)}
+          </dl>
+        </div>
+      </div>
 
-  const { data: request } = await supabase
-    .from("verification_requests")
-    .select("*")
-    .eq("id", id)
-    .maybeSingle()
-  if (!request) notFound()
+      <div className="space-y-5">
+        {!request.document_url && request.cor_url && (
+          <p className="rounded-2xl border border-amber-300/60 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+            <strong>First-year student · COR only (no I.D. yet).</strong> Check the COR: name, I.D. number, college and program. Once approved,
+            the COR is their proof on orders until they add their I.D.
+          </p>
+        )}
+        <DocumentPreview label={`${isStudent ? "School I.D." : "School / employee I.D."}${previous ? (sameId ? " · same as last time" : " · new") : ""}`} url={idUrl} path={request.document_url} />
+        {(isStudent || request.cor_url) && (
+          <DocumentPreview label={`Certificate of Registration (COR)${previous ? (sameCor ? " · same as last time" : " · new") : ""}`} url={corUrl} path={request.cor_url} />
+        )}
+      </div>
+    </div>
+  )
+}
 
-  const [people, idUrl, corUrl, duplicates] = await Promise.all([
-    profilesById(supabase, [request.user_id]),
-    signedDocUrl(supabase, request.document_url),
-    signedDocUrl(supabase, request.cor_url),
-    findDuplicateGroups(supabase).catch(() => []),
-  ])
-  const applicant: AdminProfile = people.get(request.user_id) ?? {
-    id: request.user_id, full_name: request.full_name, role: "buyer", affiliation: null, student_employee_id: request.student_employee_id,
-    department: request.department, campus: null, contact: null, birthday: null, account_status: null,
-    is_identity_verified: false, verification_status: request.status, avatar_url: null, created_at: null,
-  }
-  const duplicate = duplicates.find((d) => d.idNumber === request.student_employee_id?.trim())
-  const others = duplicate?.accounts.filter((a) => a.userId !== request.user_id) ?? []
-  const isOpen = ["pending", "under_review"].includes(request.status)
-  const isStudent = request.claimed_affiliation === "student"
-  // Two different cases: an already verified person updating documents stays verified whatever the
-  // decision; someone not verified yet stays a guest until approved, and a resubmission comes back here
-  const alreadyVerified = !!applicant.is_identity_verified
-  // A resubmission (scripts/49): what the reviewer asked to fix last time, and what's new
-  const { data: previous } = request.previous_request
-    ? await supabase.from("verification_requests").select("*").eq("id", request.previous_request).maybeSingle()
-    : { data: null }
-  const prevFix: string[] = Array.isArray(previous?.fix_items) ? previous.fix_items : []
-  const sameId = !!previous && previous.document_url === request.document_url
+function compareWithPrevious({ previous, request, ctx, alreadyVerified, others, prevFix, sameId, isStudent, applicant, idUrl, corUrl, isOpen }: { previous: any; request: any; ctx: DashboardCtx; alreadyVerified: boolean; others: { userId: string; name: string | null; source: "profile" | "request"; status: string; verified: boolean }[]; prevFix: string[]; sameId: boolean; isStudent: boolean; applicant: AdminProfile; idUrl: string | null; corUrl: string | null; isOpen: boolean }) {
   const sameCor = !!previous && !!request.cor_url && previous.cor_url === request.cor_url
   const FIX_LABELS: Record<string, string> = { id: "School I.D.", cor: "COR", details: "Name / I.D. number / course" }
 
@@ -108,36 +109,7 @@ export default async function VerificationRequestPage({ params }: { params: Prom
         </div>
       )}
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-2">
-        <div className="space-y-5">
-          <ProfileDetails profile={applicant} />
-          <div className="rounded-2xl border border-border bg-card p-5 text-sm">
-            <p className="mb-2 font-semibold text-foreground">Submitted on this request</p>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-              <dt className="text-muted-foreground">Name on request</dt><dd>{request.full_name}</dd>
-              <dt className="text-muted-foreground">I.D. number</dt><dd>{request.student_employee_id}</dd>
-              <dt className="text-muted-foreground">College</dt><dd>{firstFilled(collegeLabel(request.department), "—")}</dd>
-              <dt className="text-muted-foreground">Course / program</dt><dd>{firstFilled(programLabel(request.course), "—")}</dd>
-              <dt className="text-muted-foreground">Applying as</dt><dd>{lookUp(AFFILIATION_LABELS, request.claimed_affiliation) ?? request.claimed_affiliation}</dd>
-              {request.note && (<><dt className="text-muted-foreground">Note</dt><dd className="font-medium text-amber-700 dark:text-amber-300">{request.note}</dd></>)}
-              {request.review_reason && (<><dt className="text-muted-foreground">Reviewer note</dt><dd>{request.review_reason}</dd></>)}
-            </dl>
-          </div>
-        </div>
-
-        <div className="space-y-5">
-          {!request.document_url && request.cor_url && (
-            <p className="rounded-2xl border border-amber-300/60 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-              <strong>First-year student · COR only (no I.D. yet).</strong> Check the COR: name, I.D. number, college and program. Once approved,
-              the COR is their proof on orders until they add their I.D.
-            </p>
-          )}
-          <DocumentPreview label={`${isStudent ? "School I.D." : "School / employee I.D."}${previous ? (sameId ? " · same as last time" : " · new") : ""}`} url={idUrl} path={request.document_url} />
-          {(isStudent || request.cor_url) && (
-            <DocumentPreview label={`Certificate of Registration (COR)${previous ? (sameCor ? " · same as last time" : " · new") : ""}`} url={corUrl} path={request.cor_url} />
-          )}
-        </div>
-      </div>
+      <RequestDetails applicant={applicant} request={request} isStudent={isStudent} previous={previous} sameId={sameId} idUrl={idUrl} sameCor={sameCor} corUrl={corUrl} />
 
       {isOpen && (
         <ActionForm action={decideVerification} className="sticky bottom-20 mt-6 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-4 shadow-lg lg:bottom-4">
@@ -172,4 +144,43 @@ export default async function VerificationRequestPage({ params }: { params: Prom
       )}
     </ManagementShell>
   )
+}
+
+export default async function VerificationRequestPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const ctx = await requireDashboard("verification", "queue")
+  const supabase = await createClient()
+
+  const { data: request } = await supabase
+    .from("verification_requests")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle()
+  if (!request) notFound()
+
+  const [people, idUrl, corUrl, duplicates] = await Promise.all([
+    profilesById(supabase, [request.user_id]),
+    signedDocUrl(supabase, request.document_url),
+    signedDocUrl(supabase, request.cor_url),
+    findDuplicateGroups(supabase).catch(() => []),
+  ])
+  const applicant: AdminProfile = people.get(request.user_id) ?? {
+    id: request.user_id, full_name: request.full_name, role: "buyer", affiliation: null, student_employee_id: request.student_employee_id,
+    department: request.department, campus: null, contact: null, birthday: null, account_status: null,
+    is_identity_verified: false, verification_status: request.status, avatar_url: null, created_at: null,
+  }
+  const duplicate = duplicates.find((d) => d.idNumber === request.student_employee_id?.trim())
+  const others = duplicate?.accounts.filter((a) => a.userId !== request.user_id) ?? []
+  const isOpen = ["pending", "under_review"].includes(request.status)
+  const isStudent = request.claimed_affiliation === "student"
+  // Two different cases: an already verified person updating documents stays verified whatever the
+  // decision; someone not verified yet stays a guest until approved, and a resubmission comes back here
+  const alreadyVerified = !!applicant.is_identity_verified
+  // A resubmission (scripts/49): what the reviewer asked to fix last time, and what's new
+  const { data: previous } = request.previous_request
+    ? await supabase.from("verification_requests").select("*").eq("id", request.previous_request).maybeSingle()
+    : { data: null }
+  const prevFix: string[] = Array.isArray(previous?.fix_items) ? previous.fix_items : []
+  const sameId = !!previous && previous.document_url === request.document_url
+  return compareWithPrevious({ previous, request, ctx, alreadyVerified, others, prevFix, sameId, isStudent, applicant, idUrl, corUrl, isOpen })
 }

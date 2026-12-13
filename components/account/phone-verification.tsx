@@ -31,6 +31,22 @@ function friendlyError(message: string) {
   return message
 }
 
+function CurrentPhone({ compact, current }: { compact: boolean; current: { contact: string; verified: boolean } }) {
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      {!compact && <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/8"><Phone className="size-4 text-primary" /></div>}
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-foreground">{current.contact || "No phone number"}</p>
+        {current.contact && (current.verified
+          ? <p className="flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400"><BadgeCheck className="size-3.5" />Verified by SMS</p>
+          : PHONE_OTP_ENABLED
+            ? <p className="flex items-center gap-1 text-xs text-amber-700 dark:text-amber-300"><ShieldAlert className="size-3.5" />Not verified</p>
+            : <p className="text-xs text-muted-foreground">SMS verification coming soon</p>)}
+      </div>
+    </div>
+  )
+}
+
 /**
  * Add or change the account's phone number. With PHONE_OTP_ENABLED, Supabase Auth texts a 6-digit
  * code to the new number and profiles.contact is updated only after it's confirmed
@@ -120,17 +136,7 @@ export function PhoneVerification({ onVerified, compact = false }: { onVerified?
     <div className="space-y-3">
       {!editing && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            {!compact && <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/8"><Phone className="size-4 text-primary" /></div>}
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-foreground">{current.contact || "No phone number"}</p>
-              {current.contact && (current.verified
-                ? <p className="flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400"><BadgeCheck className="size-3.5" />Verified by SMS</p>
-                : PHONE_OTP_ENABLED
-                  ? <p className="flex items-center gap-1 text-xs text-amber-700 dark:text-amber-300"><ShieldAlert className="size-3.5" />Not verified</p>
-                  : <p className="text-xs text-muted-foreground">SMS verification coming soon</p>)}
-            </div>
-          </div>
+          <CurrentPhone compact={compact} current={current} />
           <Button type="button" size="sm" variant="outline" onClick={() => { setEditing(true); setError(null); setNotice(null); setNumber(current.verified ? "" : current.contact) }}>
             {!current.contact ? "Add number" : current.verified || !PHONE_OTP_ENABLED ? "Change number" : "Verify number"}
           </Button>

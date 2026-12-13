@@ -22,6 +22,10 @@ import { untilLabel } from "@/lib/manila-time"
 import { BackInStockButton, SaveProductButton, SizeGuideBox, type SizeGuide } from "@/components/marketplace/product-extras"
 import { SpecialSizeRequest } from "@/components/marketplace/special-size-request"
 import { lookUp } from "@/lib/look-up"
+import type { User } from "@supabase/supabase-js"
+import type { Variant } from "@/lib/variants"
+import type { Storefront } from "@/lib/storefront"
+import type { SupabaseClient } from "@supabase/supabase-js"
 
 const BADGE_STYLES: Record<string, string> = {
   "Available":      "bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30",
@@ -30,7 +34,85 @@ const BADGE_STYLES: Record<string, string> = {
   "Sold Out":       "bg-muted text-muted-foreground border border-border",
 }
 
-export default async function ProductPage({ params }: { params: Promise<{ id: string }> }) {
+function ProductHeading({ product, perBuyer, slotsLeft, rating, sellerHref, sellerName, user, soldOut, variants }: { product: { id: any; name: any; description: any; category: any; price: any; final_price: any; is_royalty_product: any; image_url: any; images: any; badge: any; stock: any; seller_id: any; variations: any; sell_until: any }; perBuyer: { max: number; left: number | null } | null; slotsLeft: number | null; rating: { rating_avg: any; rating_count: any } | null; sellerHref: string; sellerName: string; user: User | null; soldOut: boolean; variants: Variant[] }) {
+  return (
+    <div>
+      <span className={cn("inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", lookUp(BADGE_STYLES, product.badge) ?? BADGE_STYLES.Available)}>
+        {product.badge}
+      </span>
+      <h1 className="mt-2 font-serif text-2xl font-semibold tracking-tight text-foreground">{product.name}</h1>
+      {product.sell_until && (
+        <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-foreground">
+          <Clock className="size-4 text-gold" />
+          {product.badge === "Interest Check" ? "Interest check open until" : product.badge === "Pre-Order" ? "Pre-orders open until" : "Available until"} {untilLabel(product.sell_until)}
+        </p>
+      )}
+      {perBuyer && (
+        <p className={cn("mt-1 text-sm", perBuyer.left === 0 ? "font-semibold text-destructive" : "text-muted-foreground")}>
+          Limit: {perBuyer.max} per buyer{perBuyer.left === 0 ? " · you've reached it" : perBuyer.left !== null && perBuyer.left < perBuyer.max ? ` · you can still get ${perBuyer.left}` : ""}
+        </p>
+      )}
+      {slotsLeft !== null && (
+        <p className={cn("mt-1 text-sm font-semibold", slotsLeft === 0 ? "text-destructive" : "text-amber-700 dark:text-amber-300")}>
+          {slotsLeft === 0 ? "Pre-orders are full" : `Only ${slotsLeft} pre-order slot${slotsLeft === 1 ? "" : "s"} left`}
+        </p>
+      )}
+      {rating && rating.rating_count > 0 && (
+        <a href="#reviews" className="mt-1 inline-flex items-center gap-1.5 text-sm hover:underline">
+          <Stars value={Number(rating.rating_avg)} size="xs" />
+          <span className="font-medium">{Number(rating.rating_avg).toFixed(1)}</span>
+          <span className="text-muted-foreground">({rating.rating_count} review{rating.rating_count === 1 ? "" : "s"})</span>
+        </a>
+      )}
+      {/* Buyers know the pick-up window and the penalty before they buy */}
+      {product.badge !== "Interest Check" && <div className="mt-3"><StorePickupRules storeId={product.seller_id} /></div>}
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+        <Link href={sellerHref} className="text-sm text-muted-foreground hover:text-primary hover:underline">Sold by {sellerName}</Link>
+        <SaveProductButton productId={product.id} signedIn={!!user} />
+      </div>
+      {soldOut && <div className="mt-3"><BackInStockButton productId={product.id} signedIn={!!user} /></div>}
+      {/* Pre-orders: ask the store for a size it doesn't list (scripts/92) */}
+      {product.badge === "Pre-Order" && <SpecialSizeRequest productId={product.id} productName={product.name} signedIn={!!user} sizes={variants.filter((v) => !/\(special\)/.test(v.name)).map((v) => v.name)} />}
+    </div>
+  )
+}
+
+function loadProductOptions(storefront: Storefront | null, product: { id: any; name: any; description: any; category: any; price: any; final_price: any; is_royalty_product: any; image_url: any; images: any; badge: any; stock: any; seller_id: any; variations: any; sell_until: any }, variantMap: Map<string, Variant[]> | null) {
+  const sellerName = storefront?.name ?? "Campus Seller"
+  const sellerHref = storefrontHref(product.seller_id)
+  // Buyers pay the listed price; the logo royalty is deducted from the seller's earnings and goes to BAO.
+  const displayPrice = Number(product.price)
+  const variations: string[] = Array.isArray(product.variations) ? product.variations : []
+  const variants = variantMap?.get(product.id) ?? []
+  // Sold out (every size): buyers can ask to be told when it's back (scripts/84)
+  const soldOut = product.badge !== "Interest Check" && product.badge !== "Pre-Order"
+    && (variants.length ? variants.every((v) => v.stock <= 0) : Number(product.stock ?? 0) <= 0)
+  return { sellerName, sellerHref, displayPrice, variations, variants, soldOut }
+}
+
+async function loadInterest(product: { id: any; name: any; description: any; category: any; price: any; final_price: any; is_royalty_product: any; image_url: any; images: any; badge: any; stock: any; seller_id: any; variations: any; sell_until: any }, user: User | null, supabase: SupabaseClient) {
+  const interestResult = product.badge === "Interest Check" && user
+    ? await supabase.from("product_interests").select("product_id").eq("product_id", product.id).eq("user_id", user.id).maybeSingle()
+    : null
+  if (interestResult?.error) throw new Error(`Could not load your interest: ${interestResult.error.message}`)
+  const interestCount = product.badge === "Interest Check" ? await getInterestCount(supabase, product.id) : null
+  const estimate = product.badge === "Interest Check" ? (await getEstimates(supabase, [product.id])).get(product.id) ?? null : null
+  return { interestResult, interestCount, estimate }
+}
+
+async function loadBuyerLimit({ product, supabase, user, perBuyer }: { product: { id: any; name: any; description: any; category: any; price: any; final_price: any; is_royalty_product: any; image_url: any; images: any; badge: any; stock: any; seller_id: any; variations: any; sell_until: any }; supabase: SupabaseClient; user: User | null; perBuyer: { max: number; left: number | null } | null }) {
+  if (product.badge !== "Interest Check") {
+    const { data: lim, error: limError } = await supabase.from("products").select("max_per_buyer").eq("id", product.id).maybeSingle()
+    if (!limError && lim?.max_per_buyer) {
+      const max = Number(lim.max_per_buyer)
+      const { data: had } = user ? await supabase.rpc("bought_by_me", { p_product: product.id }) : { data: null }
+      perBuyer = { max, left: typeof had === "number" ? Math.max(0, max - had) : null }
+    }
+  }
+  return perBuyer
+}
+
+async function loadProduct(params: Promise<{ id: string }>) {
   const { id } = await params
   const supabase = await createClient()
 
@@ -46,6 +128,23 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   if (productError) throw new Error(`Could not load product: ${productError.message}`)
   if (!product) notFound()
   if (product.sell_until && new Date(product.sell_until) <= new Date()) notFound()
+  return { supabase, product }
+}
+
+async function loadSlotsLeft(product: { id: any; name: any; description: any; category: any; price: any; final_price: any; is_royalty_product: any; image_url: any; images: any; badge: any; stock: any; seller_id: any; variations: any; sell_until: any }, supabase: SupabaseClient) {
+  let slotsLeft: number | null = null
+  if (product.badge === "Pre-Order") {
+    const { data: lim } = await supabase.from("products").select("preorder_limit").eq("id", product.id).maybeSingle()
+    if (lim?.preorder_limit) {
+      const { data: taken } = await supabase.rpc("preorder_taken", { p_product: product.id })
+      if (typeof taken === "number") slotsLeft = Math.max(0, Number(lim.preorder_limit) - taken)
+    }
+  }
+  return slotsLeft
+}
+
+export default async function ProductPage({ params }: { params: Promise<{ id: string }> }) {
+  const { supabase, product } = await loadProduct(params)
 
   // Everything else only needs the product, so it is fetched together rather than one after another.
   //  • The seller is the store that owns this product (products.seller_id) — never the viewer.
@@ -71,40 +170,13 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
     supabase.from("products").select("extra_categories").eq("id", product.id).maybeSingle(),
   ])
   if (relatedError) throw new Error(`Could not load related products: ${relatedError.message}`)
-  const interestResult = product.badge === "Interest Check" && user
-    ? await supabase.from("product_interests").select("product_id").eq("product_id", product.id).eq("user_id", user.id).maybeSingle()
-    : null
-  if (interestResult?.error) throw new Error(`Could not load your interest: ${interestResult.error.message}`)
-  const interestCount = product.badge === "Interest Check" ? await getInterestCount(supabase, product.id) : null
-  const estimate = product.badge === "Interest Check" ? (await getEstimates(supabase, [product.id])).get(product.id) ?? null : null
+  const { interestResult, interestCount, estimate } = await loadInterest(product, user, supabase)
   // Pre-order limit (scripts/48): how many slots are left. Ignored before the script.
-  let slotsLeft: number | null = null
-  if (product.badge === "Pre-Order") {
-    const { data: lim } = await supabase.from("products").select("preorder_limit").eq("id", product.id).maybeSingle()
-    if (lim?.preorder_limit) {
-      const { data: taken } = await supabase.rpc("preorder_taken", { p_product: product.id })
-      if (typeof taken === "number") slotsLeft = Math.max(0, Number(lim.preorder_limit) - taken)
-    }
-  }
+  let slotsLeft = await loadSlotsLeft(product, supabase)
   // Max per buyer (scripts/55): the limit and, signed in, how many this buyer can still get
   let perBuyer: { max: number; left: number | null } | null = null
-  if (product.badge !== "Interest Check") {
-    const { data: lim, error: limError } = await supabase.from("products").select("max_per_buyer").eq("id", product.id).maybeSingle()
-    if (!limError && lim?.max_per_buyer) {
-      const max = Number(lim.max_per_buyer)
-      const { data: had } = user ? await supabase.rpc("bought_by_me", { p_product: product.id }) : { data: null }
-      perBuyer = { max, left: typeof had === "number" ? Math.max(0, max - had) : null }
-    }
-  }
-  const sellerName = storefront?.name ?? "Campus Seller"
-  const sellerHref = storefrontHref(product.seller_id)
-  // Buyers pay the listed price; the logo royalty is deducted from the seller's earnings and goes to BAO.
-  const displayPrice = Number(product.price)
-  const variations: string[] = Array.isArray(product.variations) ? product.variations : []
-  const variants = variantMap?.get(product.id) ?? []
-  // Sold out (every size): buyers can ask to be told when it's back (scripts/84)
-  const soldOut = product.badge !== "Interest Check" && product.badge !== "Pre-Order"
-    && (variants.length ? variants.every((v) => v.stock <= 0) : Number(product.stock ?? 0) <= 0)
+  perBuyer = await loadBuyerLimit({ product, supabase, user, perBuyer })
+  const { sellerName, sellerHref, displayPrice, variations, variants, soldOut } = loadProductOptions(storefront, product, variantMap)
   // The store's size chart (scripts/84; none before it is run)
   const { data: guideRow } = await supabase.from("products").select("size_guide").eq("id", product.id).maybeSingle()
     .then((r) => r, () => ({ data: null }))
@@ -133,44 +205,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
         maxQty={perBuyer ? perBuyer.left ?? perBuyer.max : undefined}
         interest={product.badge === "Interest Check" ? <>{estimate && <p className="mb-2"><PriceEstimateTag estimate={estimate} /></p>}<InterestButton productId={product.id} signedIn={!!user} initialInterest={!!interestResult?.data} count={interestCount} /></> : undefined}
         header={
-          <div>
-            <span className={cn("inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", lookUp(BADGE_STYLES, product.badge) ?? BADGE_STYLES.Available)}>
-              {product.badge}
-            </span>
-            <h1 className="mt-2 font-serif text-2xl font-semibold tracking-tight text-foreground">{product.name}</h1>
-            {product.sell_until && (
-              <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-foreground">
-                <Clock className="size-4 text-gold" />
-                {product.badge === "Interest Check" ? "Interest check open until" : product.badge === "Pre-Order" ? "Pre-orders open until" : "Available until"} {untilLabel(product.sell_until)}
-              </p>
-            )}
-            {perBuyer && (
-              <p className={cn("mt-1 text-sm", perBuyer.left === 0 ? "font-semibold text-destructive" : "text-muted-foreground")}>
-                Limit: {perBuyer.max} per buyer{perBuyer.left === 0 ? " · you've reached it" : perBuyer.left !== null && perBuyer.left < perBuyer.max ? ` · you can still get ${perBuyer.left}` : ""}
-              </p>
-            )}
-            {slotsLeft !== null && (
-              <p className={cn("mt-1 text-sm font-semibold", slotsLeft === 0 ? "text-destructive" : "text-amber-700 dark:text-amber-300")}>
-                {slotsLeft === 0 ? "Pre-orders are full" : `Only ${slotsLeft} pre-order slot${slotsLeft === 1 ? "" : "s"} left`}
-              </p>
-            )}
-            {rating && rating.rating_count > 0 && (
-              <a href="#reviews" className="mt-1 inline-flex items-center gap-1.5 text-sm hover:underline">
-                <Stars value={Number(rating.rating_avg)} size="xs" />
-                <span className="font-medium">{Number(rating.rating_avg).toFixed(1)}</span>
-                <span className="text-muted-foreground">({rating.rating_count} review{rating.rating_count === 1 ? "" : "s"})</span>
-              </a>
-            )}
-            {/* Buyers know the pick-up window and the penalty before they buy */}
-            {product.badge !== "Interest Check" && <div className="mt-3"><StorePickupRules storeId={product.seller_id} /></div>}
-            <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-              <Link href={sellerHref} className="text-sm text-muted-foreground hover:text-primary hover:underline">Sold by {sellerName}</Link>
-              <SaveProductButton productId={product.id} signedIn={!!user} />
-            </div>
-            {soldOut && <div className="mt-3"><BackInStockButton productId={product.id} signedIn={!!user} /></div>}
-            {/* Pre-orders: ask the store for a size it doesn't list (scripts/92) */}
-            {product.badge === "Pre-Order" && <SpecialSizeRequest productId={product.id} productName={product.name} signedIn={!!user} sizes={variants.filter((v) => !/\(special\)/.test(v.name)).map((v) => v.name)} />}
-          </div>
+          <ProductHeading product={product} perBuyer={perBuyer} slotsLeft={slotsLeft} rating={rating} sellerHref={sellerHref} sellerName={sellerName} user={user} soldOut={soldOut} variants={variants} />
         }
         details={
           <>

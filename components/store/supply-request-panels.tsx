@@ -109,6 +109,40 @@ export function RequesterPanel({ request: r, module, basePath, storeId }: { requ
   )
 }
 
+function PaymentToReview({ r }: { r: SupplyRequest }) {
+  return (
+    r.status === "payment_review" ? (
+      <p className="text-xs text-muted-foreground">{r.payment_method === "bank" ? "Bank transfer" : "GCash"}{r.reference_number ? ` · ref ${r.reference_number}` : ""}{" · "}
+        {r.receipt_url && <a href={r.receipt_url} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">View receipt</a>}</p>
+    ) : <p className="text-xs text-muted-foreground">{r.payment_method === "cash" ? "They'll pay at the counter." : "Waiting for the requester to pay."} Mark it paid when you receive it.</p>
+  )
+}
+
+function PrepareButtons({ r, pending, advance }: { r: SupplyRequest; pending: boolean; advance: (step: "paid" | "reject_payment" | "preparing" | "ready" | "out_for_delivery" | "completed", ok: string) => void }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {r.status === "paid" && <Button variant="outline" disabled={pending} onClick={() => advance("preparing", "Marked as being prepared")}>Being prepared</Button>}
+      {(r.status === "paid" || r.status === "preparing") && (r.fulfilment === "delivery"
+        ? <Button disabled={pending} onClick={() => advance("out_for_delivery", "Requester told it's on the way")} className="gap-1.5"><Truck className="size-4" />Out for delivery</Button>
+        : <Button disabled={pending} onClick={() => advance("ready", "Requester told it's ready")} className="gap-1.5"><PackageCheck className="size-4" />Ready for pick-up</Button>)}
+      <Button disabled={pending} onClick={() => { void (async () => { if (await confirmAction("Mark it completed? Collab stock and marketplace drafts are added to the requester now.")) advance("completed", "Completed") })() }}
+        className="gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800"><Check className="size-4" />{r.fulfilment === "delivery" ? "Delivered" : "Picked up"} — complete</Button>
+    </div>
+  )
+}
+
+function QuoteButtons({ pending, priced, review, note }: { pending: boolean; priced: boolean; review: (decision: "approve" | "changes" | "decline") => void; note: string }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button disabled={pending || !priced} onClick={() => review("approve")} className="gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800">
+        {pending ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}Approve &amp; send quote
+      </Button>
+      <Button variant="outline" disabled={pending || !note.trim()} onClick={() => review("changes")}>Ask for changes</Button>
+      <Button variant="outline" disabled={pending} onClick={() => { void (async () => { if (await confirmAction("Decline this request?")) review("decline") })() }} className="border-destructive/30 text-destructive hover:bg-destructive/5">Decline</Button>
+    </div>
+  )
+}
+
 /** Main Supply Office: review with a quote, confirm payment, and move the order along. */
 export function MainPanel({ request: r }: { request: SupplyRequest }) {
   const { pending, error, run } = useRun()
@@ -163,13 +197,7 @@ export function MainPanel({ request: r }: { request: SupplyRequest }) {
           </dl>
           <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Note to the requester (needed when asking for changes)"
             className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm" />
-          <div className="flex flex-wrap gap-2">
-            <Button disabled={pending || !priced} onClick={() => review("approve")} className="gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800">
-              {pending ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}Approve &amp; send quote
-            </Button>
-            <Button variant="outline" disabled={pending || !note.trim()} onClick={() => review("changes")}>Ask for changes</Button>
-            <Button variant="outline" disabled={pending} onClick={() => { void (async () => { if (await confirmAction("Decline this request?")) review("decline") })() }} className="border-destructive/30 text-destructive hover:bg-destructive/5">Decline</Button>
-          </div>
+          <QuoteButtons pending={pending} priced={priced} review={review} note={note} />
           {!priced && <p className="text-xs text-muted-foreground">Set a unit price for every item to approve.</p>}
         </div>
       )}
@@ -177,10 +205,7 @@ export function MainPanel({ request: r }: { request: SupplyRequest }) {
       {(r.status === "approved" || r.status === "payment_review") && (
         <div className="space-y-2 rounded-xl border border-blue-200 bg-blue-50/50 p-4 dark:border-blue-500/20 dark:bg-blue-500/5">
           <p className="text-sm font-semibold">Payment · {pesoFmt(r.total)}</p>
-          {r.status === "payment_review" ? (
-            <p className="text-xs text-muted-foreground">{r.payment_method === "bank" ? "Bank transfer" : "GCash"}{r.reference_number ? ` · ref ${r.reference_number}` : ""}{" · "}
-              {r.receipt_url && <a href={r.receipt_url} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">View receipt</a>}</p>
-          ) : <p className="text-xs text-muted-foreground">{r.payment_method === "cash" ? "They'll pay at the counter." : "Waiting for the requester to pay."} Mark it paid when you receive it.</p>}
+          <PaymentToReview r={r} />
           <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (optional)" className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm" />
           <div className="flex flex-wrap gap-2">
             <Button disabled={pending} onClick={() => advance("paid", "Marked paid")} className="gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800"><Banknote className="size-4" />Mark paid</Button>
@@ -198,14 +223,7 @@ export function MainPanel({ request: r }: { request: SupplyRequest }) {
               <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="mt-0.5 h-9 rounded-lg border border-input bg-background px-2 text-sm" /></label>
             <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note to the requester (optional)" className="h-9 min-w-40 flex-1 rounded-lg border border-input bg-background px-3 text-sm" />
           </div>
-          <div className="flex flex-wrap gap-2">
-            {r.status === "paid" && <Button variant="outline" disabled={pending} onClick={() => advance("preparing", "Marked as being prepared")}>Being prepared</Button>}
-            {(r.status === "paid" || r.status === "preparing") && (r.fulfilment === "delivery"
-              ? <Button disabled={pending} onClick={() => advance("out_for_delivery", "Requester told it's on the way")} className="gap-1.5"><Truck className="size-4" />Out for delivery</Button>
-              : <Button disabled={pending} onClick={() => advance("ready", "Requester told it's ready")} className="gap-1.5"><PackageCheck className="size-4" />Ready for pick-up</Button>)}
-            <Button disabled={pending} onClick={() => { void (async () => { if (await confirmAction("Mark it completed? Collab stock and marketplace drafts are added to the requester now.")) advance("completed", "Completed") })() }}
-              className="gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800"><Check className="size-4" />{r.fulfilment === "delivery" ? "Delivered" : "Picked up"} — complete</Button>
-          </div>
+          <PrepareButtons r={r} pending={pending} advance={advance} />
         </div>
       )}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

@@ -13,6 +13,8 @@ import {
   MAX_COLUMNS, MAX_SIZES, SIZE_GUIDE_KINDS, cleanSizeGuide, presetColumns, readSizeGuide,
   type SizeGuide, type SizeGuideColumn, type SizeGuideKind, type SizeGuideRow,
 } from "@/lib/size-guide"
+import type { Dispatch } from "react"
+import type { SetStateAction } from "react"
 
 const STARTER_SIZES: Record<SizeGuideKind, string[]> = {
   top: ["XS", "S", "M", "L", "XL", "2XL"],
@@ -22,6 +24,18 @@ const STARTER_SIZES: Record<SizeGuideKind, string[]> = {
 }
 const emptyRows = (kind: SizeGuideKind, cols: SizeGuideColumn[]): SizeGuideRow[] =>
   STARTER_SIZES[kind].map((size) => ({ size, values: Object.fromEntries(cols.map((c) => [c.key, ""])) }))
+
+function SizeGuideActions({ saved, pending, save, setOpen, kind }: { saved: SizeGuide | null; pending: boolean; save: (clear?: boolean) => void; setOpen: Dispatch<SetStateAction<boolean>>; kind: SizeGuideKind | null }) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      {saved ? <Button type="button" variant="ghost" disabled={pending} onClick={() => save(true)} className="text-destructive">Remove</Button> : <span />}
+      <div className="flex gap-2">
+        <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+        <Button type="button" disabled={pending || !kind} onClick={() => save()} className="gap-1.5">{pending && <Loader2 className="size-4 animate-spin" />}Save</Button>
+      </div>
+    </div>
+  )
+}
 
 /**
  * Size guide for a product (scripts/84). The store first says what it is (top, bottom, dress or
@@ -84,13 +98,7 @@ export function SizeGuideButton({ productId, productName, guide: raw }: { produc
       </button>
       <Dialog open={open} onClose={() => setOpen(false)} title="Size guide" description={`Measurements for ${productName}. Fewer wrong sizes means fewer returns.`} size="lg"
         footer={
-          <div className="flex items-center justify-between gap-2">
-            {saved ? <Button type="button" variant="ghost" disabled={pending} onClick={() => save(true)} className="text-destructive">Remove</Button> : <span />}
-            <div className="flex gap-2">
-              <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
-              <Button type="button" disabled={pending || !kind} onClick={() => save()} className="gap-1.5">{pending && <Loader2 className="size-4 animate-spin" />}Save</Button>
-            </div>
-          </div>
+          <SizeGuideActions saved={saved} pending={pending} save={save} setOpen={setOpen} kind={kind} />
         }>
         <div className="space-y-3 text-sm">
           <fieldset>

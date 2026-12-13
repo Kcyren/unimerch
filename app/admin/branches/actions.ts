@@ -12,14 +12,9 @@ import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
 import { cashierBranchName, type CashierScope } from "@/lib/branch-names"
 import { STORE_CAMPUSES, getCollege } from "@/lib/campus-catalog"
 import { firstFilled } from "@/lib/first-filled"
+import type { SupabaseClient } from "@supabase/supabase-js"
 
-/**
- * Verification Admin creates a Cashier branch: its dashboard + store (the store is created
- * automatically by the database) and appoints the branch's Main Admin.
- */
-async function createCashierBranchImpl(formData: FormData) {
-  const { supabase, userId: actorId } = await assertDashboard("verification", "cashiers")
-
+function readBranchForm(formData: FormData) {
   const campus = formData.get("campus") as Campus
   const scope = firstFilled(formData.get("scope") as CashierScope | null, "campus")
   const department = ((formData.get("department") as string | null) ?? "").trim()
@@ -33,12 +28,10 @@ async function createCashierBranchImpl(formData: FormData) {
   if (scope === "department" && !getCollege(department)) throw new Error("Select the college this branch serves.")
   if (!STORE_CAMPUSES.includes(campus)) throw new Error("Choose the branch's campus.")
   if (!email) throw new Error("Enter the Main Admin's email.")
+  return { campus, scope, department, adminMode, email, password, adminName }
+}
 
-  const name = cashierBranchName(campus, scope, department)
-  const { data: existing } = await supabase.from("dashboards").select("id").eq("module", "cashier").eq("name", name).maybeSingle()
-  if (existing) throw new Error(`"${name}" already exists.`)
-
-  // Main Admin: an existing account, or a new login
+async function findOrCreateMainAdmin({ adminMode, supabase, email, adminName, password, campus }: { adminMode: string; supabase: SupabaseClient; email: string; adminName: string; password: string; campus: Campus }) {
   let mainAdminId: string
   if (adminMode === "existing") {
     const { data: found } = await supabase.rpc("find_user_by_email", { p_email: email })
@@ -61,6 +54,24 @@ async function createCashierBranchImpl(formData: FormData) {
     mainAdminId = created.user.id
     await admin.from("profiles").upsert({ id: mainAdminId, full_name: adminName, role: "buyer", affiliation: "staff", campus }, { onConflict: "id" })
   }
+  return mainAdminId
+}
+
+/**
+ * Verification Admin creates a Cashier branch: its dashboard + store (the store is created
+ * automatically by the database) and appoints the branch's Main Admin.
+ */
+async function createCashierBranchImpl(formData: FormData) {
+  const { supabase, userId: actorId } = await assertDashboard("verification", "cashiers")
+
+  const { campus, scope, department, adminMode, email, password, adminName } = readBranchForm(formData)
+
+  const name = cashierBranchName(campus, scope, department)
+  const { data: existing } = await supabase.from("dashboards").select("id").eq("module", "cashier").eq("name", name).maybeSingle()
+  if (existing) throw new Error(`"${name}" already exists.`)
+
+  // Main Admin: an existing account, or a new login
+  let mainAdminId = await findOrCreateMainAdmin({ adminMode, supabase, email, adminName, password, campus })
 
   const { data: dashboard, error: dashError } = await supabase
     .from("dashboards")

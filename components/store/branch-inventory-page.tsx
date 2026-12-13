@@ -11,6 +11,7 @@ import type { DashboardCtx } from "@/lib/modules"
 import { cn } from "@/lib/utils"
 import { must } from "@/lib/must"
 import { firstFilled } from "@/lib/first-filled"
+import type { SupabaseClient } from "@supabase/supabase-js"
 
 type Branch = { store_id: string; name: string; campus: string | null }
 type InvRow = {
@@ -22,6 +23,26 @@ type CollabRow = {
   price: number; logo: boolean; product_stock: number; variant_id: string | null; variant_name: string | null; variant_price: number | null; variant_stock: number | null
 }
 export type InventoryTab = "requests" | "stock" | "collab"
+
+async function loadSelectedBranch({ branches, branchId, tab, supabase }: { branches: Branch[]; branchId: string | undefined; tab: InventoryTab; supabase: SupabaseClient }) {
+  const selected = branches.find((b) => b.store_id === branchId) ?? branches.at(0)
+  const { data: invRows } = tab === "stock" && selected ? await supabase.rpc("branch_inventory", { p_store: selected.store_id }) : { data: null }
+  const branchItems = new Map<string, StockItem>()
+  for (const r of (invRows ?? []) as InvRow[]) {
+    const p: StockItem = branchItems.get(r.product_id) ?? { id: r.product_id, name: r.product_name, image: r.image_url, stock: r.product_stock, sizes: [],
+      subtitle: r.product_status !== "approved" ? <span className="capitalize">{r.product_status}</span> : undefined }
+    if (r.variant_id) p.sizes.push({ id: r.variant_id, name: r.variant_name ?? "", stock: r.variant_stock ?? 0 })
+    branchItems.set(r.product_id, p)
+  }
+
+  // Collaboration products of every organization, with their sizes and prices
+  const collabRes = tab === "collab" ? await supabase.rpc("collab_inventory") : { data: null, error: null }
+  return { selected, branchItems, collabRes }
+}
+
+function addBranchSize(r: CollabRow, p: StockItem & { store: string; price: number; logo: boolean; prices: Record<string, number> }) {
+  if (r.variant_id) { p.sizes.push({ id: r.variant_id, name: r.variant_name ?? "", stock: r.variant_stock ?? 0 }); p.prices[r.variant_id] = Number(r.variant_price ?? r.price) }
+}
 
 /**
  * Main Supply Office: its branches' restock requests and damage / defect reports, each branch's
@@ -45,18 +66,7 @@ export async function BranchInventoryPage({ ctx, tab, branchId }: { ctx: Dashboa
   const pendingBy = (id: string) => requests.filter((r) => r.status === "pending" && r.branch_store_id === id).length
 
   // One branch's stock
-  const selected = branches.find((b) => b.store_id === branchId) ?? branches.at(0)
-  const { data: invRows } = tab === "stock" && selected ? await supabase.rpc("branch_inventory", { p_store: selected.store_id }) : { data: null }
-  const branchItems = new Map<string, StockItem>()
-  for (const r of (invRows ?? []) as InvRow[]) {
-    const p: StockItem = branchItems.get(r.product_id) ?? { id: r.product_id, name: r.product_name, image: r.image_url, stock: r.product_stock, sizes: [],
-      subtitle: r.product_status !== "approved" ? <span className="capitalize">{r.product_status}</span> : undefined }
-    if (r.variant_id) p.sizes.push({ id: r.variant_id, name: r.variant_name ?? "", stock: r.variant_stock ?? 0 })
-    branchItems.set(r.product_id, p)
-  }
-
-  // Collaboration products of every organization, with their sizes and prices
-  const collabRes = tab === "collab" ? await supabase.rpc("collab_inventory") : { data: null, error: null }
+  const { selected, branchItems, collabRes } = await loadSelectedBranch({ branches, branchId, tab, supabase })
   type Collab = StockItem & { store: string; price: number; logo: boolean; prices: Record<string, number> }
   const orgs = new Map<string, Map<string, Collab>>()
   for (const r of (collabRes.data ?? []) as CollabRow[]) {
@@ -64,7 +74,7 @@ export async function BranchInventoryPage({ ctx, tab, branchId }: { ctx: Dashboa
     const p: Collab = org.get(r.product_id) ?? { id: r.product_id, name: r.product_name, image: r.image_url, stock: r.product_stock, sizes: [],
       store: r.store_name, price: Number(r.price), logo: r.logo, prices: {},
       subtitle: <>{r.logo && <span>Official logo</span>}{r.product_status !== "approved" && <span className="capitalize">· {r.product_status}</span>}</> }
-    if (r.variant_id) { p.sizes.push({ id: r.variant_id, name: r.variant_name ?? "", stock: r.variant_stock ?? 0 }); p.prices[r.variant_id] = Number(r.variant_price ?? r.price) }
+    addBranchSize(r, p)
     org.set(r.product_id, p)
     orgs.set(r.store_id, org)
   }

@@ -28,6 +28,15 @@ function datesOf(weekday: number, weeks: number): Date[] {
   return Array.from({ length: weeks }, (_, i) => addDays(first, i * 7))
 }
 
+function groupPatterns(rows: Pattern[] | undefined) {
+  const groups = new Map<string, Pattern[]>()
+  for (const p of rows ?? []) {
+    const k = `${p.starts}|${p.ends}|${p.capacity}|${p.location ?? ""}`
+    groups.set(k, [...(groups.get(k) ?? []), p])
+  }
+  return groups
+}
+
 /**
  * Pick-ups → "Weekly pattern" (scripts/97): the usual pick-up times of each weekday, e.g.
  * Mon–Fri 8:00–12:00, 60 buyers. "Create sessions" turns it into real sessions for the next weeks;
@@ -116,11 +125,7 @@ export function WeeklyPattern({ storeId, defaultPlace, onCreated }: { storeId: s
   }
 
   // Group the pattern by time, e.g. "Mon, Tue, Wed 8:00 AM–12:00 PM · 60 · Lobby"
-  const groups = new Map<string, Pattern[]>()
-  for (const p of rows ?? []) {
-    const k = `${p.starts}|${p.ends}|${p.capacity}|${p.location ?? ""}`
-    groups.set(k, [...(groups.get(k) ?? []), p])
-  }
+  const groups = groupPatterns(rows)
 
   return (
     <details className="mt-3 rounded-xl border border-border bg-muted/20 p-3 text-sm" open={rows !== undefined && rows.length === 0 ? undefined : true}>
@@ -227,6 +232,39 @@ export async function confirmUnusual(starts: string, ends: string, capacity: num
   return await confirmAction({ title: "Is this right?", message: `${notes.join(" ")} Buyers can book up to that many seats at once, so check for a typo before saving.`, confirmLabel: "Yes, it's right", cancelLabel: "Fix it" })
 }
 
+type ExtraChoice = "keep" | "move" | "ask"
+
+/** The new limit is below the bookings: says what happens to the buyers over it, and asks first */
+async function confirmExtra({ extra, over, cap, booked, targetLabel }: { extra: ExtraChoice; over: number; cap: number; booked: number; targetLabel: string | undefined }) {
+  const messages = {
+    keep: `${booked} buyers already booked and the new limit is ${cap}. They all keep their time; nobody new can book it.`,
+    move: `The first ${cap} who booked keep their place. The last ${over} are moved to ${targetLabel ?? "the chosen session"} while it has seats (anyone left is asked to choose another time). They're told; no penalty.`,
+    ask: `The first ${cap} who booked keep their place. The last ${over} are asked to choose another time on their order. They're told; no penalty.`,
+  }
+  return await confirmAction({
+    title: extra === "keep" ? "Keep everyone already booked?" : `Move the last ${over} who booked?`,
+    message: messages[extra],
+    confirmLabel: extra === "keep" ? "Keep everyone" : "Move them", cancelLabel: "Go back",
+  })
+}
+
+/** Buyers already booked are told the new time or place: asks first */
+const confirmNewTime = (booked: number) => confirmAction({
+  title: "Change the time or place?",
+  message: `${booked} booked buyer${booked === 1 ? " is" : "s are"} told the new time and place. They keep their seat, or choose another session with no penalty.`,
+  confirmLabel: "Change and tell them", cancelLabel: "Go back",
+})
+
+/** What happened to the buyers over the new limit, for the saved message */
+const movedNote = (r: { moved: number; asked: number }) =>
+  [r.moved && `${r.moved} moved to the other session`, r.asked && `${r.asked} asked to choose another time`].filter(Boolean).join(" · ")
+
+/** What is wrong with the typed time and limit, if anything */
+function sessionProblem(starts: string, ends: string, cap: number): string | null {
+  if (!(ends > starts)) return "The time must end after it starts."
+  return Number.isInteger(cap) && cap >= 1 && cap <= 5000 ? null : "How many people: 1 to 5000."
+}
+
 /**
  * Change one date's session: hours, place, limit. When the new limit is below the bookings, the store
  * chooses: keep everyone, move the latest bookers to another session, or ask them to choose again.
@@ -237,7 +275,7 @@ export function EditSession({ session, others, onDone }: { session: PickupSessio
   const [ends, setEnds] = useState(hm(session.ends))
   const [place, setPlace] = useState(session.location ?? "")
   const [capacity, setCapacity] = useState(String(session.capacity))
-  const [extra, setExtra] = useState<"keep" | "move" | "ask">("keep")
+  const [extra, setExtra] = useState<ExtraChoice>("keep")
   const [target, setTarget] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -246,25 +284,13 @@ export function EditSession({ session, others, onDone }: { session: PickupSessio
   const targets = others.filter((o) => o.id !== session.id && o.seats_left > 0)
 
   async function save() {
-    if (!(ends > starts)) { setError("The time must end after it starts."); return }
-    if (!Number.isInteger(cap) || cap < 1 || cap > 5000) { setError("How many people: 1 to 5000."); return }
+    const problem = sessionProblem(starts, ends, cap)
+    if (problem) { setError(problem); return }
     if (extra === "move" && over > 0 && !target) { setError("Choose the session to move them to."); return }
     if (!(await confirmUnusual(starts, ends, cap))) return
-    if (over > 0 && !(await confirmAction({
-      title: extra === "keep" ? "Keep everyone already booked?" : `Move the last ${over} who booked?`,
-      message: extra === "keep"
-        ? `${session.booked} buyers already booked and the new limit is ${cap}. They all keep their time; nobody new can book it.`
-        : extra === "move"
-          ? `The first ${cap} who booked keep their place. The last ${over} are moved to ${others.find((o) => o.id === target)?.label ?? "the chosen session"} while it has seats (anyone left is asked to choose another time). They're told; no penalty.`
-          : `The first ${cap} who booked keep their place. The last ${over} are asked to choose another time on their order. They're told; no penalty.`,
-      confirmLabel: extra === "keep" ? "Keep everyone" : "Move them", cancelLabel: "Go back",
-    }))) return
+    if (over > 0 && !(await confirmExtra({ extra, over, cap, booked: session.booked, targetLabel: others.find((o) => o.id === target)?.label }))) return
     const timeChanged = starts !== hm(session.starts) || ends !== hm(session.ends) || place.trim() !== (session.location ?? "")
-    if (timeChanged && session.booked > 0 && !(await confirmAction({
-      title: "Change the time or place?",
-      message: `${session.booked} booked buyer${session.booked === 1 ? " is" : "s are"} told the new time and place. They keep their seat, or choose another session with no penalty.`,
-      confirmLabel: "Change and tell them", cancelLabel: "Go back",
-    }))) return
+    if (timeChanged && session.booked > 0 && !(await confirmNewTime(session.booked))) return
     setBusy(true); setError(null)
     const supabase = createClient()
     const { error: err } = await supabase.rpc("update_pickup_session", { p_session: session.id, p_starts: starts, p_ends: ends, p_location: place, p_capacity: cap })
@@ -273,8 +299,7 @@ export function EditSession({ session, others, onDone }: { session: PickupSessio
     if (over > 0 && extra !== "keep") {
       const { data, error: moveErr } = await supabase.rpc("move_extra_bookings", { p_session: session.id, p_keep: cap, p_to: extra === "move" ? target : null })
       if (moveErr) { setBusy(false); setError(`The session was changed, but moving buyers failed: ${moveErr.message}`); return }
-      const r = data as { moved: number; asked: number }
-      note = [r.moved && `${r.moved} moved to the other session`, r.asked && `${r.asked} asked to choose another time`].filter(Boolean).join(" · ")
+      note = movedNote(data as { moved: number; asked: number })
     }
     setBusy(false)
     toast({ title: "Session changed", description: note, variant: "success" })

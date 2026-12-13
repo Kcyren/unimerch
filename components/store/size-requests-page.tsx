@@ -26,6 +26,16 @@ type Req = {
 const TABS = [["pending", "Waiting"], ["accepted", "Accepted"], ["declined", "Declined"], ["all", "All"]] as const
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" })
 
+function SizeRequestStatus({ r }: { r: Req }) {
+  return (
+    <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold",
+      r.status === "pending" ? "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"
+        : r.status === "accepted" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300" : "bg-muted text-muted-foreground")}>
+      {r.status === "pending" ? "Waiting" : r.status === "accepted" ? "Accepted" : r.status === "declined" ? "Declined" : "Cancelled by buyer"}
+    </span>
+  )
+}
+
 /**
  * Special size requests (scripts/92): buyers of a pre-order product ask for a size it doesn't list.
  * The store accepts at a price, which makes a private size only that buyer sees and pre-orders, or
@@ -65,7 +75,7 @@ export function SizeRequestsPage({ ctx }: { ctx: DashboardCtx }) {
       r.note ? `Buyer's note: ${r.note}` : "",
     ].filter(Boolean).join("\n")
     const q = new URLSearchParams({ kind: "special", title: `${r.products?.name ?? "Special size"} – ${what}`.slice(0, 150), description: desc })
-    return `${base}/supply-requests/new?${q}`
+    return `${base}/supply-requests/new?${q.toString()}`
   }
 
   return (
@@ -99,11 +109,7 @@ export function SizeRequestsPage({ ctx }: { ctx: DashboardCtx }) {
                 <Link href={`/marketplace/product/${r.product_id}`} target="_blank" className="font-semibold hover:underline">{r.products?.name ?? "Product"}</Link>
                 <p className="text-xs text-muted-foreground">{lookUp(buyers, r.id)?.name ?? "Buyer"}{lookUp(buyers, r.id)?.contact ? ` · ${buyers[r.id].contact}` : ""} · {day(r.created_at)}</p>
               </div>
-              <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                r.status === "pending" ? "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"
-                  : r.status === "accepted" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300" : "bg-muted text-muted-foreground")}>
-                {r.status === "pending" ? "Waiting" : r.status === "accepted" ? "Accepted" : r.status === "declined" ? "Declined" : "Cancelled by buyer"}
-              </span>
+              <SizeRequestStatus r={r} />
             </div>
             <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
               <div><dt className="text-[11px] text-muted-foreground">Size</dt><dd className="font-semibold">{r.size}</dd></div>

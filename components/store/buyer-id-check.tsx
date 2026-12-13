@@ -9,6 +9,157 @@ import type { ModuleKey } from "@/lib/modules"
 import { cn } from "@/lib/utils"
 import { unwrap } from "@/lib/action-result"
 import { lookUp } from "@/lib/look-up"
+import type { Dispatch } from "react"
+import type { SetStateAction } from "react"
+
+function DocumentsReceived({ info, accept, asking }: { info: BuyerIdentity; accept: () => Promise<void>; asking: boolean }) {
+  return (
+    info.docRequest && info.idStatus === "pending" && (!!info.orderIdPath || !!info.orderCorPath) && (
+      <div className="rounded-xl border border-emerald-300/60 bg-emerald-50 p-3 text-xs text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
+        <p className="font-semibold">The buyer sent {lookUp(WHAT, info.docRequest) ?? "the documents"} you asked for.</p>
+        <button type="button" onClick={() => { void accept() }} disabled={asking}
+          className="mt-2 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">
+          {asking ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}Accept — it matches
+        </button>
+      </div>
+    )
+  )
+}
+
+function VerifiedNote({ info }: { info: BuyerIdentity }) {
+  return (
+    <div className={cn("flex items-start gap-2 rounded-xl p-3 text-sm",
+      info.verified ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300" : "bg-destructive/10 text-destructive")}>
+      {info.verified ? <BadgeCheck className="mt-0.5 size-4 shrink-0" /> : <ShieldAlert className="mt-0.5 size-4 shrink-0" />}
+      <span>
+        {info.verified
+          ? <>Verified by the Verification Admin as <strong>{info.affiliation}</strong>.</>
+          : info.restrictedItems.length > 0
+            ? <>This buyer is <strong>not verified</strong>. Do not release restricted items.</>
+            : <>This buyer is <strong>not verified</strong> yet (a guest).</>}
+      </span>
+    </div>
+  )
+}
+
+function BuyerDetails({ info }: { info: BuyerIdentity }) {
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+      <dt className="text-muted-foreground">Name</dt><dd className="font-medium">{info.buyerName ?? "—"}</dd>
+      <dt className="text-muted-foreground">I.D. number</dt><dd className="font-medium">{info.idNumber ?? "—"}</dd>
+      <dt className="text-muted-foreground">Department</dt><dd>{info.department ?? "—"}</dd>
+      {info.restrictedItems.length > 0 && <><dt className="text-muted-foreground">Restricted items</dt><dd>{info.restrictedItems.join(", ")}</dd></>}
+    </dl>
+  )
+}
+
+function IdOnFile({ info }: { info: BuyerIdentity }) {
+  return (
+    info.corOnly ? (
+      <p className="rounded-xl border border-amber-300/60 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+        <strong>First-year student, no I.D. yet.</strong> Verified with their COR only. Check the COR they show you (printed or on their phone) against the one below.
+      </p>
+    ) : (info.verified || !info.orderIdPath) && <DocPreview label="Verified I.D." url={info.idUrl} path={info.idPath} />
+  )
+}
+
+function WaitingForDocuments({ info }: { info: BuyerIdentity }) {
+  return (
+    <p className="flex items-start gap-2">
+      <Clock className="mt-0.5 size-4 shrink-0" />
+      <span>
+        <span className="font-semibold">Waiting for {WHAT[(info.docRequest as DocKind | null) ?? "id"]}</span>
+        {info.idReason && <> · &ldquo;{info.idReason}&rdquo;</>}
+        <span className="mt-0.5 block font-medium">{info.idRequestedAt ? timeLeft(info.idRequestedAt) : "No reply in time. The order is paid, so decide: refund it or keep waiting."}</span>
+      </span>
+    </p>
+  )
+}
+
+function AskSummary({ info }: { info: BuyerIdentity }) {
+  return (
+    <summary className="cursor-pointer list-none text-xs font-semibold text-primary marker:hidden">
+      {info.verified || info.orderIdPath || info.savedIdPath ? "Ask for a newer I.D. or COR (optional)" : "Ask the buyer for their documents"}
+    </summary>
+  )
+}
+
+function OpenCheckButton({ show, checked, label }: { show: () => Promise<void>; checked: boolean | undefined; label: string | undefined }) {
+  return (
+    <button type="button" onClick={() => { void show() }}
+      className={cn("inline-flex items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-semibold",
+        checked ? "border-emerald-300 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/15" : "border-amber-300 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/15")}>
+      {checked ? <BadgeCheck className="size-3.5" /> : <IdCard className="size-3.5" />}
+      {label ?? (checked ? "Buyer I.D. checked" : "Restricted item — view buyer's I.D.")}
+    </button>
+  )
+}
+
+function ConfirmLabel({ checked, info }: { checked: boolean | undefined; info: BuyerIdentity }) {
+  return checked ? "Already confirmed" : info.corOnly ? "I've checked the COR — identity matches" : info.verified ? "I've checked the I.D. — identity matches" : "I've checked the I.D. they sent — identity matches"
+}
+
+function CheckDetails({ info, remind, asking, accept, askDocs, setAskDocs, askReason, setAskReason, askForDocs, onChecked, checked, setOpen }: { info: BuyerIdentity | null; remind: () => Promise<void>; asking: boolean; accept: () => Promise<void>; askDocs: DocKind; setAskDocs: Dispatch<SetStateAction<DocKind>>; askReason: string; setAskReason: Dispatch<SetStateAction<string>>; askForDocs: () => Promise<void>; onChecked: (() => void) | undefined; checked: boolean | undefined; setOpen: Dispatch<SetStateAction<boolean>> }) {
+  return (
+    info && (
+      <div className="space-y-4">
+        <VerifiedNote info={info} />
+
+        <BuyerDetails info={info} />
+
+        <IdOnFile info={info} />
+        {info.corPath && <DocPreview label="Certificate of Registration (COR)" url={info.corUrl} path={info.corPath} />}
+        {info.orderIdPath && info.idStatus !== "rejected" && <DocPreview label="I.D. sent with this order" url={info.orderIdUrl} path={info.orderIdPath} />}
+        {info.orderCorPath && info.idStatus !== "rejected" && <DocPreview label="COR sent with this order" url={info.orderCorUrl} path={info.orderCorPath} />}
+        {info.savedIdPath && info.savedIdPath !== info.orderIdPath && <DocPreview label="I.D. saved in their account" url={info.savedIdUrl} path={info.savedIdPath} />}
+
+        {/* Waiting for what the shop asked for */}
+        {info.idStatus === "rejected" ? (
+          <div className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+            <WaitingForDocuments info={info} />
+            <button type="button" onClick={() => { void remind() }} disabled={asking}
+              className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-400/60 px-3 font-semibold hover:bg-amber-100 disabled:opacity-50 dark:hover:bg-amber-500/15">
+              {asking ? <Loader2 className="size-3.5 animate-spin" /> : <BellRing className="size-3.5" />}Send a reminder
+            </button>
+          </div>
+        ) : (
+          <>
+            {/* The buyer sent what was asked for: accept it, or ask again below */}
+            <DocumentsReceived info={info} accept={accept} asking={asking} />
+            {/* Optional: only when the shop wants a newer photo, or the buyer has none on file */}
+            <details className="group rounded-xl border border-border p-3" open={!info.verified && !info.orderIdPath && !info.savedIdPath}>
+              <AskSummary info={info} />
+              <p className="mt-0.5 text-[11px] text-muted-foreground">The order stays open. The buyer is notified and has 3 days to send it from their order page.</p>
+              <div role="radiogroup" aria-label="What should the buyer send?" className="mt-2 grid grid-cols-3 gap-1 rounded-lg bg-muted/60 p-1">
+                {(["id", "cor", "both"] as const).map((k) => (
+                  <button key={k} type="button" role="radio" aria-checked={askDocs === k} onClick={() => setAskDocs(k)}
+                    className={cn("rounded-md py-1.5 text-xs font-semibold", askDocs === k ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+                    {k === "id" ? "I.D." : k === "cor" ? "COR" : "I.D. + COR"}
+                  </button>
+                ))}
+              </div>
+              <textarea value={askReason} onChange={(e) => setAskReason(e.target.value)} rows={2} maxLength={300} aria-label="Message to the buyer"
+                placeholder={DEFAULT_REASON[askDocs]}
+                className="mt-2 w-full rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs" />
+              <button type="button" onClick={() => { void askForDocs() }} disabled={asking}
+                className="mt-2 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-primary/40 text-sm font-semibold text-primary hover:bg-primary/5 disabled:opacity-50">
+                {asking ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}Ask for {WHAT[askDocs]}
+              </button>
+            </details>
+          </>
+        )}
+
+        {onChecked && (info.verified || (info.orderIdPath && info.idStatus !== "rejected")) && (
+          <button type="button" disabled={checked}
+            onClick={() => { onChecked(); setOpen(false) }}
+            className="h-10 w-full rounded-lg bg-primary text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
+            <ConfirmLabel checked={checked} info={info} />
+          </button>
+        )}
+      </div>
+    )
+  )
+}
 
 /**
  * Orders with restricted items: staff open the buyer's verified I.D. and confirm the identity
@@ -85,12 +236,7 @@ export function BuyerIdCheck({
 
   return (
     <>
-      <button type="button" onClick={() => { void show() }}
-        className={cn("inline-flex items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-semibold",
-          checked ? "border-emerald-300 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/15" : "border-amber-300 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/15")}>
-        {checked ? <BadgeCheck className="size-3.5" /> : <IdCard className="size-3.5" />}
-        {label ?? (checked ? "Buyer I.D. checked" : "Restricted item — view buyer's I.D.")}
-      </button>
+      <OpenCheckButton show={show} checked={checked} label={label} />
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4" onClick={() => setOpen(false)}>
@@ -108,99 +254,7 @@ export function BuyerIdCheck({
             {loading && <div className="flex justify-center py-10"><Loader2 className="size-6 animate-spin text-primary" /></div>}
             {error && <p className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
 
-            {info && (
-              <div className="space-y-4">
-                <div className={cn("flex items-start gap-2 rounded-xl p-3 text-sm",
-                  info.verified ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300" : "bg-destructive/10 text-destructive")}>
-                  {info.verified ? <BadgeCheck className="mt-0.5 size-4 shrink-0" /> : <ShieldAlert className="mt-0.5 size-4 shrink-0" />}
-                  <span>
-                    {info.verified
-                      ? <>Verified by the Verification Admin as <strong>{info.affiliation}</strong>.</>
-                      : info.restrictedItems.length > 0
-                        ? <>This buyer is <strong>not verified</strong>. Do not release restricted items.</>
-                        : <>This buyer is <strong>not verified</strong> yet (a guest).</>}
-                  </span>
-                </div>
-
-                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-                  <dt className="text-muted-foreground">Name</dt><dd className="font-medium">{info.buyerName ?? "—"}</dd>
-                  <dt className="text-muted-foreground">I.D. number</dt><dd className="font-medium">{info.idNumber ?? "—"}</dd>
-                  <dt className="text-muted-foreground">Department</dt><dd>{info.department ?? "—"}</dd>
-                  {info.restrictedItems.length > 0 && <><dt className="text-muted-foreground">Restricted items</dt><dd>{info.restrictedItems.join(", ")}</dd></>}
-                </dl>
-
-                {info.corOnly ? (
-                  <p className="rounded-xl border border-amber-300/60 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-                    <strong>First-year student, no I.D. yet.</strong> Verified with their COR only. Check the COR they show you (printed or on their phone) against the one below.
-                  </p>
-                ) : (info.verified || !info.orderIdPath) && <DocPreview label="Verified I.D." url={info.idUrl} path={info.idPath} />}
-                {info.corPath && <DocPreview label="Certificate of Registration (COR)" url={info.corUrl} path={info.corPath} />}
-                {info.orderIdPath && info.idStatus !== "rejected" && <DocPreview label="I.D. sent with this order" url={info.orderIdUrl} path={info.orderIdPath} />}
-                {info.orderCorPath && info.idStatus !== "rejected" && <DocPreview label="COR sent with this order" url={info.orderCorUrl} path={info.orderCorPath} />}
-                {info.savedIdPath && info.savedIdPath !== info.orderIdPath && <DocPreview label="I.D. saved in their account" url={info.savedIdUrl} path={info.savedIdPath} />}
-
-                {/* Waiting for what the shop asked for */}
-                {info.idStatus === "rejected" ? (
-                  <div className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
-                    <p className="flex items-start gap-2">
-                      <Clock className="mt-0.5 size-4 shrink-0" />
-                      <span>
-                        <span className="font-semibold">Waiting for {WHAT[(info.docRequest as DocKind | null) ?? "id"]}</span>
-                        {info.idReason && <> · &ldquo;{info.idReason}&rdquo;</>}
-                        <span className="mt-0.5 block font-medium">{info.idRequestedAt ? timeLeft(info.idRequestedAt) : "No reply in time. The order is paid, so decide: refund it or keep waiting."}</span>
-                      </span>
-                    </p>
-                    <button type="button" onClick={() => { void remind() }} disabled={asking}
-                      className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-400/60 px-3 font-semibold hover:bg-amber-100 disabled:opacity-50 dark:hover:bg-amber-500/15">
-                      {asking ? <Loader2 className="size-3.5 animate-spin" /> : <BellRing className="size-3.5" />}Send a reminder
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    {/* The buyer sent what was asked for: accept it, or ask again below */}
-                    {info.docRequest && info.idStatus === "pending" && (!!info.orderIdPath || !!info.orderCorPath) && (
-                      <div className="rounded-xl border border-emerald-300/60 bg-emerald-50 p-3 text-xs text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
-                        <p className="font-semibold">The buyer sent {lookUp(WHAT, info.docRequest) ?? "the documents"} you asked for.</p>
-                        <button type="button" onClick={() => { void accept() }} disabled={asking}
-                          className="mt-2 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">
-                          {asking ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}Accept — it matches
-                        </button>
-                      </div>
-                    )}
-                    {/* Optional: only when the shop wants a newer photo, or the buyer has none on file */}
-                    <details className="group rounded-xl border border-border p-3" open={!info.verified && !info.orderIdPath && !info.savedIdPath}>
-                      <summary className="cursor-pointer list-none text-xs font-semibold text-primary marker:hidden">
-                        {info.verified || info.orderIdPath || info.savedIdPath ? "Ask for a newer I.D. or COR (optional)" : "Ask the buyer for their documents"}
-                      </summary>
-                      <p className="mt-0.5 text-[11px] text-muted-foreground">The order stays open. The buyer is notified and has 3 days to send it from their order page.</p>
-                      <div role="radiogroup" aria-label="What should the buyer send?" className="mt-2 grid grid-cols-3 gap-1 rounded-lg bg-muted/60 p-1">
-                        {(["id", "cor", "both"] as const).map((k) => (
-                          <button key={k} type="button" role="radio" aria-checked={askDocs === k} onClick={() => setAskDocs(k)}
-                            className={cn("rounded-md py-1.5 text-xs font-semibold", askDocs === k ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
-                            {k === "id" ? "I.D." : k === "cor" ? "COR" : "I.D. + COR"}
-                          </button>
-                        ))}
-                      </div>
-                      <textarea value={askReason} onChange={(e) => setAskReason(e.target.value)} rows={2} maxLength={300} aria-label="Message to the buyer"
-                        placeholder={DEFAULT_REASON[askDocs]}
-                        className="mt-2 w-full rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs" />
-                      <button type="button" onClick={() => { void askForDocs() }} disabled={asking}
-                        className="mt-2 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-primary/40 text-sm font-semibold text-primary hover:bg-primary/5 disabled:opacity-50">
-                        {asking ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}Ask for {WHAT[askDocs]}
-                      </button>
-                    </details>
-                  </>
-                )}
-
-                {onChecked && (info.verified || (info.orderIdPath && info.idStatus !== "rejected")) && (
-                  <button type="button" disabled={checked}
-                    onClick={() => { onChecked(); setOpen(false) }}
-                    className="h-10 w-full rounded-lg bg-primary text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
-                    {checked ? "Already confirmed" : info.corOnly ? "I've checked the COR — identity matches" : info.verified ? "I've checked the I.D. — identity matches" : "I've checked the I.D. they sent — identity matches"}
-                  </button>
-                )}
-              </div>
-            )}
+            <CheckDetails info={info} remind={remind} asking={asking} accept={accept} askDocs={askDocs} setAskDocs={setAskDocs} askReason={askReason} setAskReason={setAskReason} askForDocs={askForDocs} onChecked={onChecked} checked={checked} setOpen={setOpen} />
           </div>
         </div>
       )}

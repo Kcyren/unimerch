@@ -14,6 +14,10 @@ import type { ModuleKey } from "@/lib/modules"
 import { VariantOptionsEditor } from "@/components/seller/variant-options-editor"
 import { draftFromVariant, draftsToInputs, emptyDraft, validateDrafts, type VariantDraft } from "@/components/seller/variant-editor"
 
+function SavedNotice({ saved, requested, liveReviewed }: { saved: boolean; requested: boolean; liveReviewed: boolean }) {
+  return saved && <p role="status" className="text-[10px] text-emerald-700 dark:text-emerald-400">{requested ? "Edit request sent to BAO." : liveReviewed ? "Saved. BAO was notified." : "Sizes, stock and photos saved."}</p>
+}
+
 /** "Sizes & Prices" on a store's product card: edit each size's price, stock, SKU and image. */
 export function EditVariantsButton({
   productId,
@@ -104,7 +108,7 @@ export function EditVariantsButton({
         className="mt-1.5 flex w-full items-center justify-center gap-1 rounded-lg border border-primary/20 py-2 text-xs sm:py-1 sm:text-[10px] font-semibold text-primary transition-colors hover:bg-primary/8 disabled:cursor-not-allowed disabled:opacity-50">
         <Ruler className="size-3" />Sizes &amp; Prices
       </button>
-      {saved && <p role="status" className="text-[10px] text-emerald-700 dark:text-emerald-400">{requested ? "Edit request sent to BAO." : liveReviewed ? "Saved. BAO was notified." : "Sizes, stock and photos saved."}</p>}
+      <SavedNotice saved={saved} requested={requested} liveReviewed={liveReviewed} />
       {open && createPortal(
         <div className="fixed inset-0 z-70 flex items-start justify-center overflow-y-auto bg-black/50 px-4 py-8 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={`Sizes for ${productName}`}>
           <div className="w-full max-w-lg rounded-2xl border border-border bg-card shadow-2xl">

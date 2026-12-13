@@ -69,7 +69,46 @@ export function transferNumbers(description: string): { from: string; to: string
 
 const near = (a: number, b: number) => Math.abs(a - b) < 0.005
 
-export function parseStatementItems(all: PdfTextItem[]): Statement {
+function assignItemsToRows({ onPage, anchors, period, rowItems }: { onPage: { str: string; x: number; right: number; y: number; page: number }[]; anchors: { str: string; x: number; right: number; y: number; page: number }[]; period: { from: string; to: string } | null; rowItems: Map<{ str: string; x: number; right: number; y: number; page: number }, { str: string; x: number; right: number; y: number; page: number }[]> }) {
+  for (const i of onPage) {
+    if (anchors.includes(i) || HEADINGS.includes(i.str) || LABELS.includes(i.str)) continue
+    if (period && /^\d{4}-\d{2}-\d{2} to \d{4}-\d{2}-\d{2}$/.test(i.str)) continue
+    if (LABELS.some((l) => { const li = onPage.find((x) => x.str === l); return li && Math.abs(li.y - i.y) < 1 })) continue
+    let best: (typeof anchors)[number] | null = null
+    for (const a of anchors) if (Math.abs(a.y - i.y) <= 6 && (!best || Math.abs(a.y - i.y) < Math.abs(best.y - i.y))) best = a
+    if (best) rowItems.get(best)?.push(i)
+  }
+}
+
+function readPageRows({ onPage, anchors, period, rowItems, e, problems, rows }: { onPage: { str: string; x: number; right: number; y: number; page: number }[]; anchors: { str: string; x: number; right: number; y: number; page: number }[]; period: { from: string; to: string } | null; rowItems: Map<{ str: string; x: number; right: number; y: number; page: number }, { str: string; x: number; right: number; y: number; page: number }[]>; e: { debit: number; credit: number; balance: number; ref: number }; problems: string[]; rows: StatementRow[] }) {
+  assignItemsToRows({ onPage, anchors, period, rowItems })
+
+  for (const a of anchors) {
+    const parts = rowItems.get(a) ?? []
+    const row: StatementRow = { at: toLocalIso(a.str) ?? a.str, description: "", ref: "", debit: null, credit: null, balance: null, fromNumber: null, toNumber: null }
+    const desc: typeof parts = []
+    for (const p of parts) {
+      if (AMOUNT.test(p.str) && p.x > e.ref) {
+        const col = (["debit", "credit", "balance"] as const)
+          .map((k) => ({ k, gap: Math.abs(p.right - e[k]) }))
+          .sort((x, y) => x.gap - y.gap)[0].k
+        row[col] = toAmount(p.str)
+      } else if (REF.test(p.str) && Math.abs((p.x + p.right) / 2 - e.ref) < 40) {
+        row.ref = p.str
+      } else {
+        desc.push(p)
+      }
+    }
+    row.description = desc.sort((x, y) => y.y - x.y || x.x - y.x).map((p) => p.str).join(" ").replace(/\s+/g, " ").trim()
+    const t = transferNumbers(row.description)
+    if (t) { row.fromNumber = t.from; row.toNumber = t.to }
+    if (!row.ref) problems.push(`A row on ${a.str} has no reference number.`)
+    if (row.debit == null && row.credit == null) problems.push(`A row on ${a.str} has no amount.`)
+    rows.push(row)
+  }
+}
+
+function readStatement(all: PdfTextItem[]) {
   const problems: string[] = []
   const items = all.filter((i) => i.str.trim() !== "").map((i) => ({ ...i, str: i.str.trim() }))
   let period: { from: string; to: string } | null = null
@@ -104,38 +143,7 @@ export function parseStatementItems(all: PdfTextItem[]): Statement {
       if (v) labelValues[label] = toAmount(v.str)
     }
 
-    for (const i of onPage) {
-      if (anchors.includes(i) || HEADINGS.includes(i.str) || LABELS.includes(i.str)) continue
-      if (period && /^\d{4}-\d{2}-\d{2} to \d{4}-\d{2}-\d{2}$/.test(i.str)) continue
-      if (LABELS.some((l) => { const li = onPage.find((x) => x.str === l); return li && Math.abs(li.y - i.y) < 1 })) continue
-      let best: (typeof anchors)[number] | null = null
-      for (const a of anchors) if (Math.abs(a.y - i.y) <= 6 && (!best || Math.abs(a.y - i.y) < Math.abs(best.y - i.y))) best = a
-      if (best) rowItems.get(best)?.push(i)
-    }
-
-    for (const a of anchors) {
-      const parts = rowItems.get(a) ?? []
-      const row: StatementRow = { at: toLocalIso(a.str) ?? a.str, description: "", ref: "", debit: null, credit: null, balance: null, fromNumber: null, toNumber: null }
-      const desc: typeof parts = []
-      for (const p of parts) {
-        if (AMOUNT.test(p.str) && p.x > e.ref) {
-          const col = (["debit", "credit", "balance"] as const)
-            .map((k) => ({ k, gap: Math.abs(p.right - e[k]) }))
-            .sort((x, y) => x.gap - y.gap)[0].k
-          row[col] = toAmount(p.str)
-        } else if (REF.test(p.str) && Math.abs((p.x + p.right) / 2 - e.ref) < 40) {
-          row.ref = p.str
-        } else {
-          desc.push(p)
-        }
-      }
-      row.description = desc.sort((x, y) => y.y - x.y || x.x - y.x).map((p) => p.str).join(" ").replace(/\s+/g, " ").trim()
-      const t = transferNumbers(row.description)
-      if (t) { row.fromNumber = t.from; row.toNumber = t.to }
-      if (!row.ref) problems.push(`A row on ${a.str} has no reference number.`)
-      if (row.debit == null && row.credit == null) problems.push(`A row on ${a.str} has no amount.`)
-      rows.push(row)
-    }
+    readPageRows({ onPage, anchors, period, rowItems, e, problems, rows })
   }
 
   const st: Statement = {
@@ -145,6 +153,35 @@ export function parseStatementItems(all: PdfTextItem[]): Statement {
     problems,
     corrections: [],
   }
+  return { problems, rows, st }
+}
+
+function fixAmountSides({ rows, bal, corrections, balanceGaps }: { rows: StatementRow[]; bal: number; corrections: string[]; balanceGaps: { after: string; read: number; expected: number }[] }) {
+  for (const row of rows) {
+    const before = bal
+    bal = Math.round((before + (row.credit ?? 0) - (row.debit ?? 0)) * 100) / 100
+    // An amount read in the wrong column (money in taken as money out, or the other way): the
+    // printed balance says which side it is. Swapped only when that makes the balance exact, and
+    // the file's Total Debit / Total Credit below must still add up afterwards.
+    const oneSide = (row.debit != null) !== (row.credit != null)
+    if (row.balance != null && !near(bal, row.balance) && oneSide) {
+      const swapped = Math.round((before + (row.debit ?? 0) - (row.credit ?? 0)) * 100) / 100
+      if (near(swapped, row.balance)) {
+        [row.debit, row.credit] = [row.credit, row.debit]
+        bal = swapped
+        corrections.push(`₱${(row.credit ?? row.debit ?? 0).toFixed(2)} (Ref. ${row.ref || row.at}) was fixed: it is money ${row.credit ? "received" : "sent out"}, as the GCash balance shows.`)
+      }
+    }
+    if (row.balance != null && !near(bal, row.balance)) {
+      balanceGaps.push({ after: row.ref || row.at, read: row.balance, expected: bal })
+      bal = row.balance
+    }
+  }
+  return bal
+}
+
+function readAndCheckStatement(all: PdfTextItem[]) {
+  const { problems, rows, st } = readStatement(all)
   const corrections = st.corrections
 
   // Checks: the running balance and the printed totals
@@ -152,26 +189,7 @@ export function parseStatementItems(all: PdfTextItem[]): Statement {
   let endGap = false
   if (st.startBalance != null) {
     let bal = st.startBalance
-    for (const row of rows) {
-      const before = bal
-      bal = Math.round((before + (row.credit ?? 0) - (row.debit ?? 0)) * 100) / 100
-      // An amount read in the wrong column (money in taken as money out, or the other way): the
-      // printed balance says which side it is. Swapped only when that makes the balance exact, and
-      // the file's Total Debit / Total Credit below must still add up afterwards.
-      const oneSide = (row.debit != null) !== (row.credit != null)
-      if (row.balance != null && !near(bal, row.balance) && oneSide) {
-        const swapped = Math.round((before + (row.debit ?? 0) - (row.credit ?? 0)) * 100) / 100
-        if (near(swapped, row.balance)) {
-          [row.debit, row.credit] = [row.credit, row.debit]
-          bal = swapped
-          corrections.push(`₱${(row.credit ?? row.debit ?? 0).toFixed(2)} (Ref. ${row.ref || row.at}) was fixed: it is money ${row.credit ? "received" : "sent out"}, as the GCash balance shows.`)
-        }
-      }
-      if (row.balance != null && !near(bal, row.balance)) {
-        balanceGaps.push({ after: row.ref || row.at, read: row.balance, expected: bal })
-        bal = row.balance
-      }
-    }
+    bal = fixAmountSides({ rows, bal, corrections, balanceGaps })
     if (st.endBalance != null && !near(bal, st.endBalance)) endGap = true
   }
   const sum = (k: "debit" | "credit") => Math.round(rows.reduce((s, r) => s + (r[k] ?? 0), 0) * 100) / 100
@@ -190,6 +208,11 @@ export function parseStatementItems(all: PdfTextItem[]): Statement {
     for (const g of balanceGaps) problems.push(`The balance after ${g.after} doesn’t add up (read ${g.read.toFixed(2)}, expected ${g.expected.toFixed(2)}).`)
     if (endGap) problems.push("The ending balance doesn’t add up.")
   }
+  return { problems, rows, st }
+}
+
+export function parseStatementItems(all: PdfTextItem[]): Statement {
+  const { problems, rows, st } = readAndCheckStatement(all)
   // Nothing to check the reading against (no balances and no totals): don't trust it
   if (st.startBalance == null && st.totalCredit == null) problems.push("This file has no starting balance or totals, so the reading can’t be checked. Upload the full GCash Transaction History PDF.")
   // Without the dates ("2026-10-23 to 2026-11-21") the import can't tell which orders this file covers

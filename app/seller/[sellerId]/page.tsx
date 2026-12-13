@@ -16,6 +16,7 @@ import {
 } from "@/lib/storefront"
 import { BackLink } from "@/components/navigation/history-nav"
 import { firstFilled } from "@/lib/first-filled"
+import type { CurrentUser } from "@/lib/auth"
 
 type Props = {
   params: Promise<{ sellerId: string }>
@@ -32,12 +33,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
-/**
- * Seller Storefront — one page structure for every seller, loaded from the sellerId in the URL.
- * Public: anyone can browse any seller's storefront. Only the seller's own approved products are shown.
- * (Static dashboard routes like /seller/products take precedence over this dynamic segment.)
- */
-export default async function SellerStorefrontPage({ params, searchParams }: Props) {
+async function findOwnDashboard(user: CurrentUser | null) {
+  const memberships = user ? await getMyMemberships(user.id) : []
+  const primary = primaryDashboard(memberships)
+  const shops = !primary || canShopAsMember(user ? await getProfileRow(user.id) : null, memberships.map((m) => m.module), user,
+    user ? await getMyBuyerAccess(user.id) : null)
+  const sellerCtx = primary && !shops ? await requireDashboard(primary.module) : null
+  return sellerCtx
+}
+
+async function loadStorefront(params: Promise<{ sellerId: string }>, searchParams: Promise<{ category?: string; collection?: string; page?: string }>) {
   const { sellerId } = await params
   const { category: rawCategory, collection: rawCollection, page: rawPage } = await searchParams
   const supabase = await createClient()
@@ -52,6 +57,16 @@ export default async function SellerStorefrontPage({ params, searchParams }: Pro
   // The seller's own categories; picking one narrows the products to it
   const collections = await getStorefrontCollections(supabase, storefront.id)
   const collection = collections.find((c) => c.id === rawCollection) ?? null
+  return { supabase, storefront, category, page, user, collections, collection }
+}
+
+/**
+ * Seller Storefront — one page structure for every seller, loaded from the sellerId in the URL.
+ * Public: anyone can browse any seller's storefront. Only the seller's own approved products are shown.
+ * (Static dashboard routes like /seller/products take precedence over this dynamic segment.)
+ */
+export default async function SellerStorefrontPage({ params, searchParams }: Props) {
+  const { supabase, storefront, category, page, user, collections, collection } = await loadStorefront(params, searchParams)
   const [{ products, total }, categories, manageHref, follow, followers] = await Promise.all([
     getStorefrontProducts(supabase, storefront, { category, page, productIds: collection?.productIds ?? null }),
     getStorefrontCategories(supabase, storefront.id),
@@ -65,11 +80,7 @@ export default async function SellerStorefrontPage({ params, searchParams }: Pro
 
   // Dashboard accounts that don't shop preview storefronts inside their own dashboard, without buyer
   // actions. Verified students / faculty / staff on store dashboards shop here like any buyer.
-  const memberships = user ? await getMyMemberships(user.id) : []
-  const primary = primaryDashboard(memberships)
-  const shops = !primary || canShopAsMember(user ? await getProfileRow(user.id) : null, memberships.map((m) => m.module), user,
-    user ? await getMyBuyerAccess(user.id) : null)
-  const sellerCtx = primary && !shops ? await requireDashboard(primary.module) : null
+  const sellerCtx = await findOwnDashboard(user)
 
   const base = storefrontHref(storefront.id)
   const pageHref = (p: number) => {

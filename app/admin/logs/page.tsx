@@ -50,11 +50,7 @@ type Entry = {
 
 const LIMIT = 300
 
-export default async function ActivityLogsPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
-  const ctx = await requireDashboard("verification", "logs")
-  const { type = "all" } = await searchParams
-  const category = CATEGORIES.find((c) => c.key === type) ?? CATEGORIES[0]
-  const want = (key: CategoryKey) => category.key === "all" || category.key === key
+async function loadActivityEntries(want: (key: CategoryKey) => boolean) {
   const supabase = await createClient()
 
   const auditFilters = ACCOUNT_ACTIONS.filter((a) => want(a.category)).map((a) => a.filter)
@@ -123,6 +119,15 @@ export default async function ActivityLogsPage({ searchParams }: { searchParams:
   ]
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, LIMIT)
+  return { supabase, audit, signups, requests, entries }
+}
+
+export default async function ActivityLogsPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
+  const ctx = await requireDashboard("verification", "logs")
+  const { type = "all" } = await searchParams
+  const category = CATEGORIES.find((c) => c.key === type) ?? CATEGORIES[0]
+  const want = (key: CategoryKey) => category.key === "all" || category.key === key
+  const { supabase, audit, signups, requests, entries } = await loadActivityEntries(want)
 
   const error = audit?.error ?? signups?.error ?? requests?.error
   const people = await profilesById(supabase, entries.flatMap((e) => [e.actorId, e.userId]))

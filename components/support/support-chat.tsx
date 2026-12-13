@@ -44,6 +44,13 @@ type Msg = { id: string; thread_id: string; sender_id: string; from_admin: boole
 /** A thread nobody has written in yet (older versions saved one as soon as a topic was picked) */
 const isEmpty = (t: ThreadRow) => !t.last_message
 
+function sortThreads(threads: ThreadRow[], activeId: string | null) {
+  const current = threads.find((t) => t.status === "open") ?? null // the ongoing chat (may be an old empty one; it's reused)
+  const solved = threads.filter((t) => t.status === "resolved" && !isEmpty(t))
+  const viewing = activeId && activeId !== current?.id ? threads.find((t) => t.id === activeId) ?? null : null
+  return { current, solved, viewing }
+}
+
 /**
  * Chat Support: users talk to the Verification Admin inside the system.
  *
@@ -103,9 +110,7 @@ export function SupportChat({ asAdmin = false, initialId = null, initialOrder = 
   }
 
   // ---------- User: one ongoing chat + solved history ----------
-  const current = threads.find((t) => t.status === "open") ?? null // the ongoing chat (may be an old empty one; it's reused)
-  const solved = threads.filter((t) => t.status === "resolved" && !isEmpty(t))
-  const viewing = activeId && activeId !== current?.id ? threads.find((t) => t.id === activeId) ?? null : null
+  const { current, solved, viewing } = sortThreads(threads, activeId)
 
   if (viewing) {
     return <ThreadView key={viewing.id} thread={viewing} asAdmin={false} onBack={() => setActiveId(null)} onChanged={() => { void load() }} />
@@ -259,6 +264,87 @@ function NewChat({ onCreated, initialOrder = null }: { onCreated: (t: ThreadRow)
   )
 }
 
+function UserPanel({ who, thread, order }: { who: SupportUser | null; thread: ThreadRow; order: SupportOrder | null }) {
+  return (
+    <aside className="h-fit rounded-2xl border border-border bg-card p-4 text-sm shadow-sm">
+      {!who ? (
+        <div className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" />Loading user…</div>
+      ) : (
+        <>
+          <div className="flex items-center gap-3">
+            {who.avatarUrl
+              // eslint-disable-next-line @next/next/no-img-element
+              ? <img src={who.avatarUrl} alt="" className="size-12 shrink-0 rounded-full object-cover" />
+              : <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary/10 font-semibold text-primary">{who.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase()}</span>}
+            <div className="min-w-0">
+              <p className="truncate font-semibold">{who.name}</p>
+              <p className="truncate text-xs text-muted-foreground">{who.email ?? "Email unavailable"}</p>
+            </div>
+          </div>
+          {who.profileMissing && (
+            <p className="mt-3 rounded-lg bg-amber-50 p-2 text-[11px] text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">This login has no profile yet, so course, campus and contact are empty. It fills in once the user completes their profile.</p>
+          )}
+          {who.lookupError && <p role="alert" className="mt-2 rounded-lg bg-destructive/10 p-2 text-[11px] text-destructive">{who.lookupError}</p>}
+          <div className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
+            <span className={cn("rounded-full px-2 py-0.5 font-semibold", who.verified ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" : "bg-muted text-muted-foreground")}>
+              {who.verified ? "Verified" : who.verification === "unverified" ? "Guest" : who.verification.replace(/_/g, " ")}
+            </span>
+            {who.accountStatus && who.accountStatus !== "active" && <span className="rounded-full bg-destructive/10 px-2 py-0.5 font-semibold capitalize text-destructive">{who.accountStatus}</span>}
+          </div>
+          <dl className="mt-3 space-y-1.5 text-xs">
+            {[["Affiliation", who.affiliation], ["Course", who.course], ["Campus", who.campus], ["Contact", who.contact],
+              ["Joined", who.joinedAt ? new Date(who.joinedAt).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" }) : null],
+              ["Topic", thread.topic]].map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-3"><dt className="text-muted-foreground">{k}</dt><dd className="min-w-0 truncate text-right font-medium">{firstFilled(v, "—")}</dd></div>
+            ))}
+          </dl>
+          {order && (
+            <div className="mt-4 rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs">
+              <p className="font-semibold text-foreground">About order {orderNo(order.id)}</p>
+              <p className="mt-0.5 text-muted-foreground">{order.store ?? "Store"} · {statusDef(order.status).label} · {peso(order.total)}</p>
+              <p className="text-muted-foreground">{new Date(order.createdAt).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p>
+              {order.items.length > 0 && <ul className="mt-1.5 space-y-0.5">{order.items.slice(0, 5).map((i, n) => <li key={n} className="truncate">{i}</li>)}</ul>}
+            </div>
+          )}
+          <Link href={`/admin/users/${who.id}`} className="mt-4 block rounded-lg border border-border py-1.5 text-center text-xs font-semibold text-primary hover:bg-muted">View full account →</Link>
+        </>
+      )}
+    </aside>
+  )
+}
+
+function ThreadHeader({ onBack, asAdmin, who, thread, status, setResolved, messages }: { onBack: (() => void) | undefined; asAdmin: boolean; who: SupportUser | null; thread: ThreadRow; status: "open" | "resolved"; setResolved: (resolved: boolean) => Promise<void>; messages: Msg[] }) {
+  return (
+    <div className="flex items-center gap-3 border-b border-border px-3 py-2.5">
+      {onBack
+        ? <button type="button" onClick={onBack} aria-label="Back" className="rounded-lg p-1.5 hover:bg-muted"><ArrowLeft className="size-4" /></button>
+        : <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10"><Headset className="size-4 text-primary" /></span>}
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold">{asAdmin ? `${who?.name ?? thread.user_name ?? "User"} · ` : "Support · "}{thread.topic}</p>
+        <p className="flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
+          <span>{status === "resolved" ? "Solved" : asAdmin ? "Open request" : "An admin will reply here"}</span>
+          {thread.order_id && (asAdmin
+            ? <span className="rounded-full bg-primary/10 px-1.5 font-semibold text-primary">Order {orderNo(thread.order_id)}</span>
+            : <Link href={`/marketplace/orders/${thread.order_id}`} className="rounded-full bg-primary/10 px-1.5 font-semibold text-primary hover:underline">Order {orderNo(thread.order_id)}</Link>)}
+        </p>
+      </div>
+      {status === "resolved" ? (
+        asAdmin && (
+          <button type="button" onClick={() => { void setResolved(false) }}
+            className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs font-medium hover:bg-muted">
+            <RotateCcw className="size-3.5" />Reopen
+          </button>
+        )
+      ) : messages.length > 0 && (
+        <button type="button" onClick={() => { void setResolved(true) }}
+          className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs font-medium hover:bg-muted">
+          <CheckCircle2 className="size-3.5" />Mark as solved
+        </button>
+      )}
+    </div>
+  )
+}
+
 function ThreadView({ thread, asAdmin, onBack, onChanged, initialInput = "" }: { thread: ThreadRow; asAdmin: boolean; onBack?: () => void; onChanged: () => void; initialInput?: string }) {
   const [messages, setMessages] = useState<Msg[]>([])
   const [loading, setLoading] = useState(true)
@@ -357,33 +443,7 @@ function ThreadView({ thread, asAdmin, onBack, onChanged, initialInput = "" }: {
 
   const chat = (
     <div className="flex h-[min(36rem,calc(100dvh-14rem))] min-h-96 min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-      <div className="flex items-center gap-3 border-b border-border px-3 py-2.5">
-        {onBack
-          ? <button type="button" onClick={onBack} aria-label="Back" className="rounded-lg p-1.5 hover:bg-muted"><ArrowLeft className="size-4" /></button>
-          : <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10"><Headset className="size-4 text-primary" /></span>}
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold">{asAdmin ? `${who?.name ?? thread.user_name ?? "User"} · ` : "Support · "}{thread.topic}</p>
-          <p className="flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
-            <span>{status === "resolved" ? "Solved" : asAdmin ? "Open request" : "An admin will reply here"}</span>
-            {thread.order_id && (asAdmin
-              ? <span className="rounded-full bg-primary/10 px-1.5 font-semibold text-primary">Order {orderNo(thread.order_id)}</span>
-              : <Link href={`/marketplace/orders/${thread.order_id}`} className="rounded-full bg-primary/10 px-1.5 font-semibold text-primary hover:underline">Order {orderNo(thread.order_id)}</Link>)}
-          </p>
-        </div>
-        {status === "resolved" ? (
-          asAdmin && (
-            <button type="button" onClick={() => { void setResolved(false) }}
-              className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs font-medium hover:bg-muted">
-              <RotateCcw className="size-3.5" />Reopen
-            </button>
-          )
-        ) : messages.length > 0 && (
-          <button type="button" onClick={() => { void setResolved(true) }}
-            className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs font-medium hover:bg-muted">
-            <CheckCircle2 className="size-3.5" />Mark as solved
-          </button>
-        )}
-      </div>
+      <ThreadHeader onBack={onBack} asAdmin={asAdmin} who={who} thread={thread} status={status} setResolved={setResolved} messages={messages} />
       <div ref={listRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-4" aria-live="polite">
         {loading ? <Loader2 className="mx-auto size-5 animate-spin text-muted-foreground" /> : messages.length === 0 && (
           <p className="py-8 text-center text-sm text-muted-foreground">{asAdmin ? "No messages yet." : `Tell us what's wrong with “${thread.topic}”. Include order numbers if you have them.`}</p>
@@ -426,50 +486,7 @@ function ThreadView({ thread, asAdmin, onBack, onChanged, initialInput = "" }: {
   // Admin: who is asking on the left, the conversation on the right
   return (
     <div className="grid gap-4 lg:grid-cols-[17rem_minmax(0,1fr)]">
-      <aside className="h-fit rounded-2xl border border-border bg-card p-4 text-sm shadow-sm">
-        {!who ? (
-          <div className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" />Loading user…</div>
-        ) : (
-          <>
-            <div className="flex items-center gap-3">
-              {who.avatarUrl
-                // eslint-disable-next-line @next/next/no-img-element
-                ? <img src={who.avatarUrl} alt="" className="size-12 shrink-0 rounded-full object-cover" />
-                : <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary/10 font-semibold text-primary">{who.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase()}</span>}
-              <div className="min-w-0">
-                <p className="truncate font-semibold">{who.name}</p>
-                <p className="truncate text-xs text-muted-foreground">{who.email ?? "Email unavailable"}</p>
-              </div>
-            </div>
-            {who.profileMissing && (
-              <p className="mt-3 rounded-lg bg-amber-50 p-2 text-[11px] text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">This login has no profile yet, so course, campus and contact are empty. It fills in once the user completes their profile.</p>
-            )}
-            {who.lookupError && <p role="alert" className="mt-2 rounded-lg bg-destructive/10 p-2 text-[11px] text-destructive">{who.lookupError}</p>}
-            <div className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
-              <span className={cn("rounded-full px-2 py-0.5 font-semibold", who.verified ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" : "bg-muted text-muted-foreground")}>
-                {who.verified ? "Verified" : who.verification === "unverified" ? "Guest" : who.verification.replace(/_/g, " ")}
-              </span>
-              {who.accountStatus && who.accountStatus !== "active" && <span className="rounded-full bg-destructive/10 px-2 py-0.5 font-semibold capitalize text-destructive">{who.accountStatus}</span>}
-            </div>
-            <dl className="mt-3 space-y-1.5 text-xs">
-              {[["Affiliation", who.affiliation], ["Course", who.course], ["Campus", who.campus], ["Contact", who.contact],
-                ["Joined", who.joinedAt ? new Date(who.joinedAt).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" }) : null],
-                ["Topic", thread.topic]].map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-3"><dt className="text-muted-foreground">{k}</dt><dd className="min-w-0 truncate text-right font-medium">{firstFilled(v, "—")}</dd></div>
-              ))}
-            </dl>
-            {order && (
-              <div className="mt-4 rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs">
-                <p className="font-semibold text-foreground">About order {orderNo(order.id)}</p>
-                <p className="mt-0.5 text-muted-foreground">{order.store ?? "Store"} · {statusDef(order.status).label} · {peso(order.total)}</p>
-                <p className="text-muted-foreground">{new Date(order.createdAt).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p>
-                {order.items.length > 0 && <ul className="mt-1.5 space-y-0.5">{order.items.slice(0, 5).map((i, n) => <li key={n} className="truncate">{i}</li>)}</ul>}
-              </div>
-            )}
-            <Link href={`/admin/users/${who.id}`} className="mt-4 block rounded-lg border border-border py-1.5 text-center text-xs font-semibold text-primary hover:bg-muted">View full account →</Link>
-          </>
-        )}
-      </aside>
+      <UserPanel who={who} thread={thread} order={order} />
       {chat}
     </div>
   )

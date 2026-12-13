@@ -22,6 +22,7 @@ import {
 } from "@/lib/modules"
 import { noop } from "@/lib/noop"
 import { firstFilled } from "@/lib/first-filled"
+import type { ModuleDef } from "@/lib/modules"
 
 /** A dashboard name that only repeats its role ("BAO" for the Business Affairs Office) isn't shown twice */
 const ABBREVIATIONS: Record<string, string> = { bao: "business affairs office" }
@@ -40,21 +41,7 @@ const BOTTOM_TABS: Partial<Record<ModuleKey, string[]>> = {
 }
 const HIGHLIGHT_TABS = new Set(["/seller/shop", "/supply-branch/shop"])
 
-export function ManagementShell({
-  ctx,
-  children,
-}: {
-  ctx: DashboardCtx
-  children: React.ReactNode
-}) {
-  const pathname = usePathname()
-  const [drawerOpen, setDrawerOpen] = useState(false)
-  const [switcherOpen, setSwitcherOpen] = useState(false)
-  const tone = "dark" as const
-
-  const moduleDef = MODULES[ctx.module]
-  const fullName = ctx.fullName
-  const email = ctx.email
+function buildNavigation(moduleDef: ModuleDef, ctx: DashboardCtx) {
   const nav: Pick<ModulePage, "group" | "label" | "short" | "href" | "icon">[] = [
     ...moduleDef.pages.filter((p) => canUse(ctx, p.perm)).map((p) =>
       p.href.endsWith("/royalty") && (ctx.module === "supply_office" || (ctx.module === "seller" && ctx.royaltyOrganization === false))
@@ -73,6 +60,25 @@ export function ManagementShell({
     : []
   const bottomTabs = pickedTabs.length >= 2 ? pickedTabs : nav.slice(0, 5)
   const roleLabel = ctx.isMain ? "Main Admin" : "Member"
+  return { nav, canSwitch, homeHref, bottomTabs, roleLabel }
+}
+
+export function ManagementShell({
+  ctx,
+  children,
+}: {
+  ctx: DashboardCtx
+  children: React.ReactNode
+}) {
+  const pathname = usePathname()
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [switcherOpen, setSwitcherOpen] = useState(false)
+  const tone = "dark"
+
+  const moduleDef = MODULES[ctx.module]
+  const fullName = ctx.fullName
+  const email = ctx.email
+  const { nav, canSwitch, homeHref, bottomTabs, roleLabel } = buildNavigation(moduleDef, ctx)
 
   // Number badges: what's new or waiting for review on each page (scripts/32 §3e)
   const badges = useBadges(`dash:${ctx.dashboardId}`, () => getNavBadges(ctx.dashboardId))

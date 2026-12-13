@@ -5,13 +5,15 @@ import { attempt } from "@/lib/action-result"
 import { createClient } from "@/lib/supabase/server"
 import { validateFullName } from "@/lib/profile-rules"
 import { PAYMENT_METHOD_MODE, parsePaymentModes } from "@/lib/product-pricing"
-import { loadVariants } from "@/lib/variants"
+import { loadVariants, type Variant } from "@/lib/variants"
 import { canShopAsMember } from "@/lib/member-shopping"
 import { getBuyerAccess } from "@/lib/member-shopping-server"
 import { loadRunningSales, saleUnitsUsed } from "@/lib/sales-data"
-import { saleBlock, salePieces, salePrice } from "@/lib/sales"
+import { saleBlock, salePieces, salePrice, type SaleBuyer } from "@/lib/sales"
 import { omit } from "@/lib/omit"
 import { lookUp } from "@/lib/look-up"
+import { must } from "@/lib/must"
+import type { SupabaseClient, User } from "@supabase/supabase-js"
 
 type OrderItem = {
   id: string
@@ -26,7 +28,8 @@ type OrderItem = {
   variantId?: string
 }
 
-async function submitOrderImpl(args: {
+/** What checkout sends when the buyer places the order */
+type OrderArgs = {
   items: OrderItem[]
   paymentMethod: string
   receiptUrl?: string
@@ -37,20 +40,31 @@ async function submitOrderImpl(args: {
   /** GCash (scripts/96): what the receipt screenshot says, read on the buyer's phone, and the account
    *  the buyer was shown. These are only claims: the store's GCash history decides, and the database
    *  works out by itself whether they fit what is due. */
-  receipt?: { accountId?: string | null; ref?: string | null; amount?: number | null; paidAt?: string | null; toNumber?: string | null; toName?: string | null
-    /** Paid from a bank / e-wallet / remittance into GCash (scripts/101) */
-    bank?: string | null; fromLast4?: string | null
-    /** No screenshot: the buyer typed the Reference No. and amount (the store confirms it by hand) */
-    typed?: boolean }
-}) {
-  const supabase = await createClient()
-  const { data: { user }, error: authError } = await supabase.auth.getUser()
-  // A dropped connection to the sign-in service isn't "signed out": the buyer just tries again
-  if (!user && authError?.name === "AuthRetryableFetchError") throw new Error("Couldn't reach the server just now, so the order wasn't placed. Check your connection and try again.")
-  if (!user) throw new Error("Not authenticated")
-  if (args.items.length === 0) throw new Error("Cart is empty")
+  receipt?: ReceiptClaim
+}
 
-  // Buyers need a real, complete profile and an account in good standing to order.
+type ReceiptClaim = {
+  accountId?: string | null; ref?: string | null; amount?: number | null; paidAt?: string | null; toNumber?: string | null; toName?: string | null
+  /** Paid from a bank / e-wallet / remittance into GCash (scripts/101) */
+  bank?: string | null; fromLast4?: string | null
+  /** No screenshot: the buyer typed the Reference No. and amount (the store confirms it by hand) */
+  typed?: boolean
+}
+
+type ProductRow = {
+  id: string; seller_id: string; name: string; price: number; royalty_amount: number | null; royalty_percentage?: number | null
+  is_royalty_product: boolean; image_url: string | null; stock: number; badge: string
+  variations?: unknown; payment_modes?: unknown; sell_until: string | null
+}
+type StoreRow = { id: string; pickup_location: string | null; pickup_notes: string | null; claim_window_days?: number | null }
+type Buyer = SaleBuyer & { is_identity_verified: boolean | null }
+type PreOrder = { idPath: string | null; plan: "full" | "half" | null }
+type ResolvedItem = { item: OrderItem; product: ProductRow; variant: Variant | undefined }
+type OrderLine = ReturnType<typeof orderLine>
+type ItemsByStore = Map<string, OrderLine[]>
+
+/** Buyers need a real, complete profile and an account in good standing to order. */
+async function loadBuyer(supabase: SupabaseClient, user: User): Promise<Buyer> {
   const [{ data: buyer }, { data: memberRows }, buyerAccess] = await Promise.all([
     supabase.from("profiles").select("full_name, contact, account_status, is_identity_verified, affiliation, campus, department").eq("id", user.id).maybeSingle(),
     supabase.from("dashboard_members").select("dashboards(module)").eq("user_id", user.id),
@@ -69,25 +83,20 @@ async function submitOrderImpl(args: {
   const nameError = validateFullName(buyer?.full_name)
   if (nameError) throw new Error(`Update your profile first: ${nameError}`)
   if (!buyer?.contact) throw new Error("Add your contact number in your profile before ordering.")
+  return buyer
+}
 
-  const productIds = args.items.map((item) => item.id)
-  type ProductRow = {
-    id: string; seller_id: string; name: string; price: number; royalty_amount: number | null; royalty_percentage?: number | null
-    is_royalty_product: boolean; image_url: string | null; stock: number; badge: string
-    variations?: unknown; payment_modes?: unknown; sell_until: string | null
-  }
-  const loadProducts = async (columns: string) =>
+/** The products being bought, all still for sale and all from one shop */
+async function loadProducts(supabase: SupabaseClient, productIds: string[]): Promise<ProductRow[]> {
+  const load = async (columns: string) =>
     (await supabase.from("products").select(columns).in("id", productIds).eq("status", "approved")) as unknown as { data: ProductRow[] | null; error: { message: string } | null }
   const baseColumns = "id, seller_id, name, price, royalty_amount, royalty_percentage, is_royalty_product, image_url, stock, badge, variations, sell_until"
   // payment_modes arrives with scripts/27
-  let { data: products, error: productsError } = await loadProducts(`${baseColumns}, payment_modes`)
-  if (productsError && /payment_modes/.test(productsError.message)) {
-    ({ data: products, error: productsError } = await loadProducts(baseColumns))
-  }
+  let { data: products, error } = await load(`${baseColumns}, payment_modes`)
+  if (error?.message.includes("payment_modes")) ({ data: products, error } = await load(baseColumns))
 
-  if (productsError || !products || products.length !== new Set(productIds).size) {
-    throw new Error(productsError ? `Could not check product availability: ${productsError.message}` : "One or more products are no longer available.")
-  }
+  if (error) throw new Error(`Could not check product availability: ${error.message}`)
+  if (products?.length !== new Set(productIds).size) throw new Error("One or more products are no longer available.")
   const unavailable = products.find((p) => p.badge === "Interest Check" || p.badge === "Sold Out" || (p.sell_until && new Date(p.sell_until).getTime() <= Date.now()))
   if (unavailable) throw new Error(`${unavailable.name} is no longer available for purchase.`)
 
@@ -95,228 +104,304 @@ async function submitOrderImpl(args: {
   if (new Set(products.map((product) => product.seller_id)).size > 1) {
     throw new Error("Check out one shop at a time. Each shop is paid separately.")
   }
+  return products
+}
 
-  // An unpaid penalty with a shop (unclaimed pre-order) blocks ordering from that shop — scripts/29
-  const shopIds = [...new Set(products.map((product) => product.seller_id))]
-  const { data: penalties, error: penaltyError } = await supabase.from("buyer_penalties").select("store_id, amount")
-    .eq("buyer_id", user.id).in("status", ["unpaid", "pending_review"]).in("store_id", shopIds)
-  if (!penaltyError && penalties.length > 0) {
-    const owed = penalties.reduce((n, p) => n + Number(p.amount), 0)
-    throw new Error(`You have an unpaid ₱${owed.toLocaleString()} penalty with this shop. Pay it from your account page to order again.`)
-  }
+/** An unpaid penalty with a shop (unclaimed pre-order) blocks ordering from that shop — scripts/29 */
+async function checkPenalties(supabase: SupabaseClient, userId: string, shopIds: string[]) {
+  const { data: penalties, error } = await supabase.from("buyer_penalties").select("store_id, amount")
+    .eq("buyer_id", userId).in("status", ["unpaid", "pending_review"]).in("store_id", shopIds)
+  if (error || penalties.length === 0) return
+  const owed = penalties.reduce((n, p) => n + Number(p.amount), 0)
+  throw new Error(`You have an unpaid ₱${owed.toLocaleString()} penalty with this shop. Pay it from your account page to order again.`)
+}
 
-  // Each product allows walk-in payment, online payment or both; the chosen method must suit every item.
+/** Paid at a store and couldn't save the screenshot: the Reference No. and the amount typed in */
+function isTypedReceipt(receipt: ReceiptClaim | undefined) {
+  return !!receipt?.typed && /^\d{6,20}$/.test(receipt.ref ?? "") && typeof receipt.amount === "number" && receipt.amount > 0
+}
+
+/** Each product allows walk-in payment, online payment or both; the chosen method must suit every item. */
+function checkPayment(args: OrderArgs, products: ProductRow[]) {
   const mode = lookUp(PAYMENT_METHOD_MODE, args.paymentMethod)
   if (!mode) throw new Error("Choose a payment method.")
-  // GCash: a receipt screenshot, or (paid at a store, couldn't save it) the 13-digit Reference No. and the amount typed in
-  const typedOk = !!args.receipt?.typed && /^\d{6,20}$/.test(args.receipt.ref ?? "") && typeof args.receipt.amount === "number" && args.receipt.amount > 0
-  if (args.paymentMethod === "gcash" && !args.receiptUrl?.trim() && !typedOk) throw new Error("Upload your payment receipt, or type its Reference No. and amount, before placing the order.")
+  if (args.paymentMethod === "gcash" && !args.receiptUrl?.trim() && !isTypedReceipt(args.receipt)) throw new Error("Upload your payment receipt, or type its Reference No. and amount, before placing the order.")
   const notAllowed = products.find((product) => !parsePaymentModes(product.payment_modes).includes(mode))
   if (notAllowed) {
     throw new Error(`${notAllowed.name} can only be paid ${mode === "online" ? "at the store (walk-in)" : "online"}.`)
   }
+  return mode
+}
 
-  // Pre-orders (scripts/29): checked out on their own, with the buyer's I.D. for the shop to check.
-  // Paid online in full or half (paid pre-orders are served first), or walk-in at the counter.
-  // The pick-up day is chosen later, once the shop marks the pre-order ready.
-  const isPreOrder = products.some((product) => product.badge === "Pre-Order")
-  let preOrder: { idPath: string | null; plan: "full" | "half" | null } | null = null
-  if (isPreOrder) {
-    if (products.some((product) => product.badge !== "Pre-Order")) throw new Error("Check out pre-order items on their own.")
-    // Verified buyers don't upload again: the shop sees the I.D. the Verification Admin approved
-    const rawIdPath = (args.idPath ?? "").trim()
-    const idPath = buyer.is_identity_verified && !rawIdPath ? null : rawIdPath
-    if (idPath !== null && !idPath.startsWith(`${shopIds[0]}/${user.id}/`)) throw new Error("Upload a photo of your I.D. so the shop can check it.")
-    // The pre-order seller decides the downpayment (scripts/33); shops without the setting take full payment
-    const { data: shopRow, error: shopError } = await supabase.from("seller_profiles").select("preorder_downpayment").eq("id", shopIds[0]).maybeSingle()
-    if (shopError && !/preorder_downpayment/.test(shopError.message)) throw new Error(`Could not check the shop's payment settings: ${shopError.message}`)
-    if (!shopError && !shopRow) throw new Error("Could not find the shop's payment settings.")
-    const downpayment = shopError ? 100 : Number(shopRow?.preorder_downpayment ?? 100)
-    if (mode === "online" && downpayment === 0 && args.paymentPlan !== "half" && args.paymentPlan !== "full") {
-      throw new Error("Choose whether to pay half or the full amount.")
-    }
-    const plan = mode === "online" ? (downpayment === 50 ? "half" : downpayment === 0 && args.paymentPlan === "half" ? "half" : "full") : null
-    preOrder = { idPath, plan }
+/** How much of a pre-order the shop asks for now (scripts/33): 50, 100, or 0 = the buyer chooses */
+async function loadDownpayment(supabase: SupabaseClient, shopId: string) {
+  const { data, error } = await supabase.from("seller_profiles").select("preorder_downpayment").eq("id", shopId).maybeSingle()
+  // Shops without the setting take full payment
+  if (error?.message.includes("preorder_downpayment")) return 100
+  if (error) throw new Error(`Could not check the shop's payment settings: ${error.message}`)
+  if (!data) throw new Error("Could not find the shop's payment settings.")
+  return Number(data.preorder_downpayment ?? 100)
+}
+
+function paymentPlan(downpayment: number, chosen: OrderArgs["paymentPlan"]): "full" | "half" {
+  if (downpayment === 50) return "half"
+  if (downpayment !== 0) return "full"
+  if (chosen !== "half" && chosen !== "full") throw new Error("Choose whether to pay half or the full amount.")
+  return chosen
+}
+
+/**
+ * Pre-orders (scripts/29): checked out on their own, with the buyer's I.D. for the shop to check.
+ * Paid online in full or half (paid pre-orders are served first), or walk-in at the counter.
+ * The pick-up day is chosen later, once the shop marks the pre-order ready.
+ */
+async function checkPreOrder(supabase: SupabaseClient, { args, products, buyer, userId, online }: {
+  args: OrderArgs; products: ProductRow[]; buyer: Buyer; userId: string; online: boolean
+}): Promise<PreOrder | null> {
+  if (!products.some((product) => product.badge === "Pre-Order")) return null
+  if (products.some((product) => product.badge !== "Pre-Order")) throw new Error("Check out pre-order items on their own.")
+  const shopId = must(products[0]).seller_id
+  // Verified buyers don't upload again: the shop sees the I.D. the Verification Admin approved
+  const rawIdPath = (args.idPath ?? "").trim()
+  const idPath = buyer.is_identity_verified && !rawIdPath ? null : rawIdPath
+  if (idPath !== null && !idPath.startsWith(`${shopId}/${userId}/`)) throw new Error("Upload a photo of your I.D. so the shop can check it.")
+  const downpayment = await loadDownpayment(supabase, shopId)
+  return { idPath, plan: online ? paymentPlan(downpayment, args.paymentPlan) : null }
+}
+
+/** The exact size of a product the buyer chose, or undefined for a product without sizes */
+function chooseVariant(item: OrderItem, product: ProductRow, variants: Variant[]): Variant | undefined {
+  if (variants.length) {
+    // Older carts may only carry the size name
+    const variant = variants.find((v) => v.id === item.variantId) ?? variants.find((v) => !item.variantId && v.name === item.variant)
+    if (!variant) throw new Error(`Choose a size for ${product.name}. The size you picked may no longer be available.`)
+    return variant
   }
+  const legacySizes = Array.isArray(product.variations) ? (product.variations as string[]) : []
+  if (legacySizes.length && (!item.variant || !legacySizes.includes(item.variant))) throw new Error(`Choose a size for ${product.name}.`)
+  return undefined
+}
 
+/** Each cart line with its product and chosen size, and how many pieces of each are wanted in all */
+async function resolveItems(supabase: SupabaseClient, items: OrderItem[], products: ProductRow[]) {
   const productById = new Map(products.map((product) => [product.id, product]))
   // Each size is its own variant with its own price and stock (scripts/28; null before that script)
-  const variantsByProduct = await loadVariants(supabase, productIds)
+  const variantsByProduct = await loadVariants(supabase, items.map((item) => item.id))
   if (!variantsByProduct) throw new Error("Could not check product options and stock. Please try again or contact the administrator.")
   // Stock is checked per variant (or per product when it has none): add up repeated lines first
   const wanted = new Map<string, number>()
-  const resolved = args.items.map((item) => {
+  const resolved = items.map((item): ResolvedItem => {
     const product = productById.get(item.id)
     if (!product) throw new Error("An item in your cart is no longer available.")
     if (!Number.isInteger(item.quantity) || item.quantity < 1) throw new Error(`Choose a quantity for ${product.name}.`)
-    const variants = variantsByProduct.get(product.id) ?? []
-    // Older carts may only carry the size name
-    const variant = variants.length
-      ? variants.find((v) => v.id === item.variantId) ?? variants.find((v) => !item.variantId && v.name === item.variant)
-      : undefined
-    if (variants.length && !variant) throw new Error(`Choose a size for ${product.name}. The size you picked may no longer be available.`)
-    const legacySizes = !variants.length && Array.isArray(product.variations) ? (product.variations as string[]) : []
-    if (legacySizes.length && (!item.variant || !legacySizes.includes(item.variant))) throw new Error(`Choose a size for ${product.name}.`)
+    const variant = chooseVariant(item, product, variantsByProduct.get(product.id) ?? [])
     const key = variant?.id ?? product.id
     wanted.set(key, (wanted.get(key) ?? 0) + item.quantity)
     return { item, product, variant }
   })
-  // Store sales (scripts/53): the server decides who gets the sale price and for how many pieces.
-  // Pieces over a per-buyer or total limit become a second line at the normal price.
-  const sales = await loadRunningSales(supabase, productIds)
+  return { resolved, wanted }
+}
+
+/** For official-logo products a royalty (like a tax) is taken from the seller's earnings and goes to
+ *  BAO — recorded per unit, from the price paid. */
+function royaltyFor(product: ProductRow, paid: number) {
+  if (!product.is_royalty_product) return 0
+  if (product.royalty_percentage == null) return Number(product.royalty_amount ?? 0)
+  return Math.round(paid * (Number(product.royalty_percentage) / 100) * 100) / 100
+}
+
+function orderLine({ item, product, variant }: ResolvedItem, quantity: number, paid: number, saleId?: string) {
+  return {
+    product_id: product.id,
+    seller_id: product.seller_id,
+    quantity,
+    unit_price: paid,
+    original_price: variant ? variant.price : Number(product.price),
+    royalty_amount: royaltyFor(product, paid),
+    variant: variant?.name ?? item.variant ?? null,
+    ...(variant ? { variant_id: variant.id } : {}),
+    ...(saleId ? { sale_id: saleId } : {}),
+    product_name: product.name,
+    product_image_url: product.image_url,
+    pre_order: product.badge === "Pre-Order",
+  }
+}
+
+function checkStock({ product, variant }: ResolvedItem, wanted: Map<string, number>) {
+  const available = variant ? variant.stock : product.stock
+  if (product.badge !== "Pre-Order" && available < (wanted.get(variant?.id ?? product.id) ?? 0)) {
+    throw new Error(`${product.name}${variant ? ` (${variant.name})` : ""} does not have enough stock.`)
+  }
+}
+
+/** Store sales (scripts/53): the server decides who gets the sale price and for how many pieces.
+ *  Pieces over a per-buyer or total limit become a second line at the normal price. */
+async function priceItems(supabase: SupabaseClient, { resolved, wanted }: Awaited<ReturnType<typeof resolveItems>>, buyer: Buyer): Promise<OrderLine[]> {
+  const sales = await loadRunningSales(supabase, resolved.map((r) => r.product.id))
   const saleUsed = new Map<string, { total: number; mine: number }>()
   for (const sale of new Set(sales.values())) {
     if (sale.max_per_buyer != null || sale.max_units != null) saleUsed.set(sale.id, await saleUnitsUsed(supabase, sale.id))
   }
-  const orderItems = resolved.flatMap(({ item, product, variant }) => {
-    const available = variant ? variant.stock : product.stock
-    if (product.badge !== "Pre-Order" && available < (wanted.get(variant?.id ?? product.id) ?? 0)) {
-      throw new Error(`${product.name}${variant ? ` (${variant.name})` : ""} does not have enough stock.`)
-    }
-    // The buyer pays the price of the exact variant chosen. For official-logo products a royalty (like a
-    // tax) is taken from the seller's earnings and goes to BAO — recorded per unit, from the price paid.
-    const linePrice = variant ? variant.price : Number(product.price)
-    const royaltyFor = (paid: number) => !product.is_royalty_product ? 0
-      : product.royalty_percentage != null
-        ? Math.round(paid * (Number(product.royalty_percentage) / 100) * 100) / 100
-        : Number(product.royalty_amount ?? 0)
-    const line = (quantity: number, paid: number, saleId?: string) => ({
-      product_id: product.id,
-      seller_id: product.seller_id,
-      quantity,
-      unit_price: paid,
-      original_price: linePrice,
-      royalty_amount: royaltyFor(paid),
-      variant: variant?.name ?? item.variant ?? null,
-      ...(variant ? { variant_id: variant.id } : {}),
-      ...(saleId ? { sale_id: saleId } : {}),
-      product_name: product.name,
-      product_image_url: product.image_url,
-      pre_order: product.badge === "Pre-Order",
-    })
+  return resolved.flatMap((entry) => {
+    checkStock(entry, wanted)
+    const { item, product, variant } = entry
+    // The buyer pays the price of the exact variant chosen
+    const price = variant ? variant.price : Number(product.price)
     const sale = sales.get(product.id)
-    if (!sale || saleBlock(sale, buyer) || sale.store_id !== product.seller_id) return [line(item.quantity, linePrice)]
+    if (!sale || saleBlock(sale, buyer) || sale.store_id !== product.seller_id) return [orderLine(entry, item.quantity, price)]
     const used = saleUsed.get(sale.id) ?? { total: 0, mine: 0 }
     const onSale = salePieces(sale, item.quantity, used)
     // Count these pieces before the next line of the same sale is priced
     saleUsed.set(sale.id, { total: used.total + onSale, mine: used.mine + onSale })
     return [
-      ...(onSale > 0 ? [line(onSale, salePrice(linePrice, sale.percent_off), sale.id)] : []),
-      ...(item.quantity - onSale > 0 ? [line(item.quantity - onSale, linePrice)] : []),
+      ...(onSale > 0 ? [orderLine(entry, onSale, salePrice(price, sale.percent_off), sale.id)] : []),
+      ...(item.quantity - onSale > 0 ? [orderLine(entry, item.quantity - onSale, price)] : []),
     ]
   })
+}
 
-  // One order per store: each store confirms, prepares and hands over its own items.
-  const byStore = new Map<string, typeof orderItems>()
-  for (const item of orderItems) byStore.set(item.seller_id, [...(byStore.get(item.seller_id) ?? []), item])
-
-  type StoreRow = { id: string; pickup_location: string | null; pickup_notes: string | null; claim_window_days?: number | null }
-  const loadStores = async (columns: string) =>
-    (await supabase.from("seller_profiles").select(columns).in("id", [...byStore.keys()])) as unknown as { data: StoreRow[] | null; error: unknown }
+async function loadStores(supabase: SupabaseClient, storeIds: string[]) {
+  const load = async (columns: string) =>
+    (await supabase.from("seller_profiles").select(columns).in("id", storeIds)) as unknown as { data: StoreRow[] | null; error: unknown }
   // claim_window_days arrives with scripts/22_preorder_pickup.sql
-  let { data: stores, error: storesError } = await loadStores("id, pickup_location, pickup_notes, claim_window_days")
-  if (storesError) ({ data: stores } = await loadStores("id, pickup_location, pickup_notes"))
-  const storeById = new Map((stores ?? []).map((st) => [st.id, st]))
+  let { data: stores, error } = await load("id, pickup_location, pickup_notes, claim_window_days")
+  if (error) ({ data: stores, error } = await load("id, pickup_location, pickup_notes"))
+  return new Map((stores ?? []).map((st) => [st.id, st]))
+}
 
-  // GCash receipt fields (scripts/96), cleaned up; place_orders writes only columns that exist
-  const r = args.paymentMethod === "gcash" ? args.receipt : undefined
-  // One GCash payment pays one order: a Reference No. already used for another order at this store
-  // (typed, or read from the screenshot) is refused before anything is saved
-  const refDigits = typeof r?.ref === "string" ? r.ref.replace(/\D/g, "") : ""
-  if (r && /^\d{6,20}$/.test(refDigits) && process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    const { createClient: createServiceClient } = await import("@supabase/supabase-js")
-    const service = createServiceClient(process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? "", process.env.SUPABASE_SERVICE_ROLE_KEY,
-      { auth: { autoRefreshToken: false, persistSession: false } })
-    for (const storeId of byStore.keys()) {
-      const { data: usedBy } = await service.rpc("gcash_ref_used_by", { p_store: storeId, p_ref: refDigits })
-      if (usedBy) throw new Error(`This GCash payment (Reference No. ${refDigits}) was already used for order #${usedBy}. One payment pays one order: send a new payment for this order.`)
-    }
+/** One GCash payment pays one order: a Reference No. already used for another order at this store
+ *  (typed, or read from the screenshot) is refused before anything is saved */
+async function checkReferenceUnused(receipt: ReceiptClaim, storeIds: string[]) {
+  const refDigits = typeof receipt.ref === "string" ? receipt.ref.replace(/\D/g, "") : ""
+  if (!/^\d{6,20}$/.test(refDigits) || !process.env.SUPABASE_SERVICE_ROLE_KEY) return
+  const { createClient: createServiceClient } = await import("@supabase/supabase-js")
+  const service = createServiceClient(process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? "", process.env.SUPABASE_SERVICE_ROLE_KEY,
+    { auth: { autoRefreshToken: false, persistSession: false } })
+  for (const storeId of storeIds) {
+    const { data: usedBy } = await service.rpc("gcash_ref_used_by", { p_store: storeId, p_ref: refDigits })
+    if (usedBy) throw new Error(`This GCash payment (Reference No. ${refDigits}) was already used for order #${usedBy}. One payment pays one order: send a new payment for this order.`)
   }
-  const receiptFields = r ? {
-    gcash_account_id: typeof r.accountId === "string" && /^[0-9a-f-]{36}$/i.test(r.accountId) ? r.accountId : null,
-    receipt_ref: typeof r.ref === "string" && /^\d{6,20}$/.test(r.ref) ? r.ref : null,
+}
+
+/** A text the phone sent, kept only when it looks the way it should */
+const textLike = (value: unknown, pattern: RegExp) => (typeof value === "string" && pattern.test(value) ? value : null)
+
+/** GCash receipt fields (scripts/96), cleaned up; place_orders writes only columns that exist */
+function receiptColumns(r: ReceiptClaim) {
+  const paidAt = textLike(r.paidAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)
+  const bank = typeof r.bank === "string" ? r.bank.trim().slice(0, 60) : ""
+  return {
+    gcash_account_id: textLike(r.accountId, /^[0-9a-f-]{36}$/i),
+    receipt_ref: textLike(r.ref, /^\d{6,20}$/),
     receipt_amount: typeof r.amount === "number" && Number.isFinite(r.amount) && r.amount > 0 ? Math.round(r.amount * 100) / 100 : null,
-    receipt_paid_at: typeof r.paidAt === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(r.paidAt) ? `${r.paidAt}:00+08:00` : null,
-    receipt_to_number: typeof r.toNumber === "string" && /^09\d{9}$/.test(r.toNumber) ? r.toNumber : null,
+    receipt_paid_at: paidAt ? `${paidAt}:00+08:00` : null,
+    receipt_to_number: textLike(r.toNumber, /^09\d{9}$/),
     receipt_to_name: typeof r.toName === "string" ? r.toName.slice(0, 80) : null,
     // Paid from a bank / e-wallet (scripts/101; place_orders leaves out columns the database doesn't have yet)
-    receipt_bank: typeof r.bank === "string" && r.bank.trim() ? r.bank.trim().slice(0, 60) : null,
-    receipt_from_last4: typeof r.fromLast4 === "string" && /^[0-9]{3,6}$/.test(r.fromLast4) ? r.fromLast4 : null,
-  } : {}
-
-  // One step (scripts/86): every store's order and all its items are saved together, or nothing is
-  const orderRow = (storeId: string, storeItems: typeof orderItems) => {
-    const store = storeById.get(storeId)
-    const row = {
-      buyer_id: user.id, status: "pending", seller_id: storeId,
-      total: storeItems.reduce((sum, item) => sum + item.unit_price * item.quantity, 0),
-      payment_method: args.paymentMethod, receipt_url: args.receiptUrl ?? null,
-      pickup_location: store?.pickup_location ?? null, pickup_notes: store?.pickup_notes ?? null,
-      ...receiptFields,
-    }
-    return preOrder
-      ? { ...row, is_preorder: true, payment_plan: preOrder.plan, buyer_id_path: preOrder.idPath, id_status: preOrder.idPath ? "pending" : "approved" }
-      : row
+    receipt_bank: bank || null,
+    receipt_from_last4: textLike(r.fromLast4, /^[0-9]{3,6}$/),
   }
-  const { data: placed, error: placeError } = await supabase.rpc("place_orders", {
-    p_orders: [...byStore].map(([storeId, storeItems]) => ({
-      order: orderRow(storeId, storeItems),
-      items: storeItems.map((item) => omit(item, "pre_order")),
+}
+
+const totalOf = (items: OrderLine[]) => items.reduce((sum, item) => sum + item.unit_price * item.quantity, 0)
+
+const preOrderColumns = (preOrder: PreOrder) =>
+  ({ is_preorder: true, payment_plan: preOrder.plan, buyer_id_path: preOrder.idPath, id_status: preOrder.idPath ? "pending" : "approved" })
+
+function orderInsertError(error: { message: string } | null, isPreOrder: boolean) {
+  if (isPreOrder && error?.message.includes("column")) {
+    return new Error("Pre-orders need scripts/29_preorder_id_penalties.sql. Ask the admin to run it in Supabase.")
+  }
+  const msg = error?.message ?? "Failed to create order"
+  return new Error(msg.includes("schema cache") || msg.includes("does not exist")
+    ? "Database not set up yet. Run scripts/1_tables.sql in Supabase SQL Editor first."
+    : msg)
+}
+
+/** Saves one store's order, then its items; an order whose items can't be saved is removed again */
+async function saveStoreOrder(supabase: SupabaseClient, { args, userId, storeId, items, store, preOrder }: {
+  args: OrderArgs; userId: string; storeId: string; items: OrderLine[]; store: StoreRow | undefined; preOrder: PreOrder | null
+}) {
+  const base = { buyer_id: userId, status: "pending", total: totalOf(items), payment_method: args.paymentMethod, receipt_url: args.receiptUrl ?? null }
+  const pickup = { seller_id: storeId, pickup_location: store?.pickup_location ?? null, pickup_notes: store?.pickup_notes ?? null }
+  // Pre-order: the shop checks the I.D. first; no pick-up deadline until it's ready
+  const attempts = preOrder
+    ? [{ ...base, ...pickup, ...preOrderColumns(preOrder) }]
+    // Older databases lack scripts/13 (pickup columns): retry with fewer columns.
+    : [{ ...base, ...pickup }, base]
+  let order: { id: string } | null = null
+  let orderError: { message: string } | null = null
+  for (const row of attempts) {
+    ({ data: order, error: orderError } = await supabase.from("orders").insert(row).select("id").single())
+    if (!orderError?.message.includes("column")) break
+  }
+  if (orderError || !order) throw orderInsertError(orderError, !!preOrder)
+  const orderId = order.id
+
+  let rows: Record<string, unknown>[] = items.map((item) => ({ ...omit(item, "pre_order"), order_id: orderId }))
+  let { error: itemsError } = await supabase.from("order_items").insert(rows)
+  if (itemsError && /original_price|royalty_amount/.test(itemsError.message)) {
+    // Older database without these columns (scripts 13 / 15 not run yet)
+    rows = rows.map((item) => omit(item, "original_price", "royalty_amount"))
+    ;({ error: itemsError } = await supabase.from("order_items").insert(rows))
+  }
+  if (itemsError) {
+    const { error: cleanupError } = await supabase.rpc("discard_empty_pending_order", { p_order: orderId })
+    if (cleanupError) throw new Error(`${itemsError.message} The incomplete order could not be removed: ${cleanupError.message}`)
+    throw new Error(itemsError.message)
+  }
+  return orderId
+}
+
+/** One step (scripts/86): every store's order and all its items are saved together, or nothing is */
+async function placeOrders(supabase: SupabaseClient, { args, userId, byStore, storeById, preOrder }: {
+  args: OrderArgs; userId: string; byStore: ItemsByStore; storeById: Map<string, StoreRow>; preOrder: PreOrder | null
+}): Promise<string[]> {
+  const receiptFields = args.paymentMethod === "gcash" && args.receipt ? receiptColumns(args.receipt) : {}
+  const { data: placed, error } = await supabase.rpc("place_orders", {
+    p_orders: [...byStore].map(([storeId, items]) => ({
+      order: {
+        buyer_id: userId, status: "pending", seller_id: storeId, total: totalOf(items),
+        payment_method: args.paymentMethod, receipt_url: args.receiptUrl ?? null,
+        pickup_location: storeById.get(storeId)?.pickup_location ?? null, pickup_notes: storeById.get(storeId)?.pickup_notes ?? null,
+        ...receiptFields,
+        ...(preOrder ? preOrderColumns(preOrder) : {}),
+      },
+      items: items.map((item) => omit(item, "pre_order")),
     })),
   })
-  if (!placeError) return { orderIds: (placed ?? []) as string[] }
+  if (!error) return (placed ?? []) as string[]
   // Before scripts/86 the function doesn't exist yet: save step by step as before
-  if (placeError.code !== "PGRST202" && !/place_orders/.test(placeError.message)) throw new Error(placeError.message)
-
+  if (error.code !== "PGRST202" && !error.message.includes("place_orders")) throw new Error(error.message)
   const orderIds: string[] = []
-  for (const [storeId, storeItems] of byStore) {
-    const total = storeItems.reduce((sum, item) => sum + item.unit_price * item.quantity, 0)
-    const store = storeById.get(storeId)
-    const base = {
-      buyer_id: user.id,
-      status: "pending",
-      total,
-      payment_method: args.paymentMethod,
-      receipt_url: args.receiptUrl ?? null,
-    }
-    const pickup = { seller_id: storeId, pickup_location: store?.pickup_location ?? null, pickup_notes: store?.pickup_notes ?? null }
-    // Pre-order: the shop checks the I.D. first; no pick-up deadline until it's ready
-    const attempts = preOrder
-      ? [{ ...base, ...pickup, is_preorder: true, payment_plan: preOrder.plan, buyer_id_path: preOrder.idPath, id_status: preOrder.idPath ? "pending" : "approved" }]
-      // Older databases lack scripts/13 (pickup columns): retry with fewer columns.
-      : [{ ...base, ...pickup }, base]
-    let order: { id: string } | null = null
-    let orderError: { message: string } | null = null
-    for (const row of attempts) {
-      ({ data: order, error: orderError } = await supabase.from("orders").insert(row).select("id").single())
-      if (!orderError?.message.includes("column")) break
-    }
-    if (orderError || !order) {
-      if (preOrder && orderError?.message.includes("column")) {
-        throw new Error("Pre-orders need scripts/29_preorder_id_penalties.sql. Ask the admin to run it in Supabase.")
-      }
-      const msg = orderError?.message ?? "Failed to create order"
-      if (msg.includes("schema cache") || msg.includes("does not exist"))
-        throw new Error("Database not set up yet. Run scripts/1_tables.sql in Supabase SQL Editor first.")
-      throw new Error(msg)
-    }
-
-    let rows: Record<string, unknown>[] = storeItems.map((item) => ({ ...omit(item, "pre_order"), order_id: order.id }))
-    let { error: itemsError } = await supabase.from("order_items").insert(rows)
-    if (itemsError && /original_price|royalty_amount/.test(itemsError.message)) {
-      // Older database without these columns (scripts 13 / 15 not run yet)
-      rows = rows.map((item) => omit(item, "original_price", "royalty_amount"))
-      ;({ error: itemsError } = await supabase.from("order_items").insert(rows))
-    }
-    if (itemsError) {
-      const { error: cleanupError } = await supabase.rpc("discard_empty_pending_order", { p_order: order.id })
-      if (cleanupError) throw new Error(`${itemsError.message} The incomplete order could not be removed: ${cleanupError.message}`)
-      throw new Error(itemsError.message)
-    }
-    orderIds.push(order.id)
+  for (const [storeId, items] of byStore) {
+    orderIds.push(await saveStoreOrder(supabase, { args, userId, storeId, items, store: storeById.get(storeId), preOrder }))
   }
+  return orderIds
+}
 
-  return { orderIds }
+async function submitOrderImpl(args: OrderArgs) {
+  const supabase = await createClient()
+  const { data: { user }, error: authError } = await supabase.auth.getUser()
+  // A dropped connection to the sign-in service isn't "signed out": the buyer just tries again
+  if (!user && authError?.name === "AuthRetryableFetchError") throw new Error("Couldn't reach the server just now, so the order wasn't placed. Check your connection and try again.")
+  if (!user) throw new Error("Not authenticated")
+  if (args.items.length === 0) throw new Error("Cart is empty")
+
+  const buyer = await loadBuyer(supabase, user)
+  const products = await loadProducts(supabase, args.items.map((item) => item.id))
+  await checkPenalties(supabase, user.id, [...new Set(products.map((product) => product.seller_id))])
+  const mode = checkPayment(args, products)
+  const preOrder = await checkPreOrder(supabase, { args, products, buyer, userId: user.id, online: mode === "online" })
+  const lines = await priceItems(supabase, await resolveItems(supabase, args.items, products), buyer)
+
+  // One order per store: each store confirms, prepares and hands over its own items.
+  const byStore: ItemsByStore = new Map()
+  for (const line of lines) byStore.set(line.seller_id, [...(byStore.get(line.seller_id) ?? []), line])
+
+  const storeById = await loadStores(supabase, [...byStore.keys()])
+  if (args.paymentMethod === "gcash" && args.receipt) await checkReferenceUnused(args.receipt, [...byStore.keys()])
+  return { orderIds: await placeOrders(supabase, { args, userId: user.id, byStore, storeById, preOrder }) }
 }
 
 // ── Exported actions: return ActionResult (lib/action-result.ts) instead of throwing ──

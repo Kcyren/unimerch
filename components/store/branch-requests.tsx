@@ -195,6 +195,31 @@ export function BranchRequestsList({ requests, mode, branchNames = {} }: {
   )
 }
 
+function RequestSummary({ restock, r, mode, branchName }: { restock: boolean; r: BranchRequest; mode: "branch" | "main"; branchName: string | undefined }) {
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+      <span className={cn("rounded px-1.5 py-px text-[10px] font-bold uppercase", restock ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive")}>
+        {restock ? "Restock" : r.reason ?? "Return"}
+      </span>
+      <span className="font-semibold text-foreground">{r.quantity} unit{r.quantity === 1 ? "" : "s"}</span>
+      {mode === "main" && branchName && <span>· {branchName.replace(/^Supply Office — /, "")}</span>}
+      <span>· {when(r.created_at)}</span>
+      {r.fulfilled_quantity != null && r.status !== "declined" && <span>· {restock ? "sent" : "returned"} {r.fulfilled_quantity}</span>}
+    </p>
+  )
+}
+
+function ReviewButtons({ pending, review, qty, restock }: { pending: boolean; review: (decision: "fulfil" | "approve" | "decline") => void; qty: string; restock: boolean }) {
+  return (
+    <>
+      <Button variant="outline" disabled={pending} onClick={() => review("decline")} className="gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/5"><X className="size-4" />Decline</Button>
+      <Button disabled={pending || !(Number(qty) >= 1)} onClick={() => review(restock ? "fulfil" : "approve")} className="ml-auto gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800">
+        {pending ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}{restock ? `Send ${qty || 0}` : "Approve return"}
+      </Button>
+    </>
+  )
+}
+
 function RequestRow({ r, mode, branchName }: { r: BranchRequest; mode: "branch" | "main"; branchName?: string }) {
   const [open, setOpen] = useState(false)
   const [qty, setQty] = useState(String(r.quantity))
@@ -223,15 +248,7 @@ function RequestRow({ r, mode, branchName }: { r: BranchRequest; mode: "branch" 
           <p className="min-w-0 text-sm font-semibold leading-snug">{r.product_name}</p>
           <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold", s.tone)}>{s.label}</span>
         </div>
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-          <span className={cn("rounded px-1.5 py-px text-[10px] font-bold uppercase", restock ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive")}>
-            {restock ? "Restock" : r.reason ?? "Return"}
-          </span>
-          <span className="font-semibold text-foreground">{r.quantity} unit{r.quantity === 1 ? "" : "s"}</span>
-          {mode === "main" && branchName && <span>· {branchName.replace(/^Supply Office — /, "")}</span>}
-          <span>· {when(r.created_at)}</span>
-          {r.fulfilled_quantity != null && r.status !== "declined" && <span>· {restock ? "sent" : "returned"} {r.fulfilled_quantity}</span>}
-        </p>
+        <RequestSummary restock={restock} r={r} mode={mode} branchName={branchName} />
         {r.note && <p className="text-xs text-muted-foreground">“{r.note}”</p>}
         {r.main_note && <p className="text-xs"><span className="font-medium">Main office:</span> {r.main_note}</p>}
         {r.status === "pending" && (
@@ -253,12 +270,7 @@ function RequestRow({ r, mode, branchName }: { r: BranchRequest; mode: "branch" 
           description={branchName}
           header={<ProductHeader image={r.product_image_url} name={r.product_name}
             detail={<>{restock ? "Asked for" : "Returning"} {r.quantity} · {when(r.created_at)}</>} />}
-          footer={<>
-            <Button variant="outline" disabled={pending} onClick={() => review("decline")} className="gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/5"><X className="size-4" />Decline</Button>
-            <Button disabled={pending || !(Number(qty) >= 1)} onClick={() => review(restock ? "fulfil" : "approve")} className="ml-auto gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800">
-              {pending ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}{restock ? `Send ${qty || 0}` : "Approve return"}
-            </Button>
-          </>}>
+          footer={<ReviewButtons pending={pending} review={review} qty={qty} restock={restock} />}>
           <div className="space-y-4">
             {r.note && <p className="rounded-lg bg-muted/50 px-3 py-2 text-sm">“{r.note}”</p>}
             <label className="block">

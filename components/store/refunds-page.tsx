@@ -42,6 +42,23 @@ const peso = (n: number) => `₱${n.toLocaleString(undefined, { minimumFractionD
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "Asia/Manila" })
 const code = (id: string) => `#${id.slice(0, 8).toUpperCase()}`
 
+function DeclineNote({ r }: { r: Req }) {
+  return (
+    r.status === "declined" && (
+      <p className="mt-1.5 text-xs text-muted-foreground">Your note to the buyer: &ldquo;{r.store_note ?? "—"}&rdquo;{r.decided_at ? ` · ${day(r.decided_at)}` : ""}</p>
+    )
+  )
+}
+
+function RefundReason({ r, qty }: { r: Req; qty: number }) {
+  return (
+    <p className="mt-1">
+      <span className="font-medium">{REFUND_REASONS[r.reason] ?? r.reason}</span>
+      <span className="text-muted-foreground"> · asked {day(r.created_at)}{qty > 0 ? ` · ${qty} item${qty === 1 ? "" : "s"} to give back` : ""}</span>
+    </p>
+  )
+}
+
 /**
  * Refunds (scripts/81): every refund request from buyers (waiting, refunded, declined) and every
  * refund the store has given, with totals and an Excel download. Requests are answered here too.
@@ -198,10 +215,7 @@ export function RefundsPage({ ctx }: { ctx: DashboardCtx }) {
                           <span className="text-muted-foreground">· {lookUp(buyers, r.order_id)?.name ?? "Buyer"}</span>
                           <span className={cn("ml-auto rounded-full px-2 py-0.5 text-[11px] font-semibold", st.cls)}>{st.label}</span>
                         </div>
-                        <p className="mt-1">
-                          <span className="font-medium">{REFUND_REASONS[r.reason] ?? r.reason}</span>
-                          <span className="text-muted-foreground"> · asked {day(r.created_at)}{qty > 0 ? ` · ${qty} item${qty === 1 ? "" : "s"} to give back` : ""}</span>
-                        </p>
+                        <RefundReason r={r} qty={qty} />
                         {r.details && <p className="mt-0.5 text-xs text-muted-foreground">&ldquo;{r.details}&rdquo;</p>}
                         {photos[r.id] && (
                           <a href={photos[r.id]} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-primary underline underline-offset-2">
@@ -213,9 +227,7 @@ export function RefundsPage({ ctx }: { ctx: DashboardCtx }) {
                             <Check className="size-3.5" />Refunded{r.refund_id && amountOf.has(r.refund_id) ? ` ${peso(must(amountOf.get(r.refund_id)))}` : ""}{r.decided_at ? ` on ${day(r.decided_at)}` : ""}
                           </p>
                         )}
-                        {r.status === "declined" && (
-                          <p className="mt-1.5 text-xs text-muted-foreground">Your note to the buyer: &ldquo;{r.store_note ?? "—"}&rdquo;{r.decided_at ? ` · ${day(r.decided_at)}` : ""}</p>
-                        )}
+                        <DeclineNote r={r} />
                         {r.status === "pending" && (
                           declining === r.id ? (
                             <div className="mt-2 flex flex-wrap items-center gap-2">

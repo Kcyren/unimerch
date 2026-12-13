@@ -8,6 +8,7 @@ import { groupBy, loadSales, parseDay, totals } from "@/lib/analytics"
 import { MODULES, canUse, type ModuleKey } from "@/lib/modules"
 import { noop } from "@/lib/noop"
 import { firstFilled } from "@/lib/first-filled"
+import type { SupabaseClient } from "@supabase/supabase-js"
 
 const STORE_MODULES: ModuleKey[] = ["seller", "cashier", "supply_office"]
 
@@ -60,6 +61,42 @@ async function submitSalesReportImpl(formData: FormData) {
   revalidatePath("/bao/reports")
 }
 
+async function stockAfterChange({ mode, quantity, before, note, variantId, supabase, productId, storeId, label, userId, product }: { mode: string; quantity: number; before: number; note: string | null; variantId: string | null; supabase: SupabaseClient; productId: string; storeId: string | null; label: any; userId: string; product: any }) {
+  let newStock: number
+  if (mode === "add") {
+    if (quantity < 1) throw new Error("Enter how many units you're adding (1 or more).")
+    newStock = before + quantity
+  } else if (mode === "remove") {
+    if (quantity < 1) throw new Error("Enter how many units you're removing (1 or more).")
+    if (quantity > before) throw new Error(`Only ${before} in stock — you can't remove ${quantity}.`)
+    newStock = before - quantity
+  } else {
+    if (quantity < 0) throw new Error("The counted total can't be negative.")
+    newStock = quantity
+  }
+  if (newStock === before) throw new Error(`Stock is already ${before} — nothing to change.`)
+  const reason = mode === "add" ? "restock" : "adjustment"
+  const recordedNote = note ?? (mode === "set" ? "Stock count" : null)
+
+  const { error } = variantId
+    ? await supabase.from("product_variants").update({ stock: newStock, updated_at: new Date().toISOString() }).eq("id", variantId)
+    : await supabase.from("products").update({ stock: newStock, updated_at: new Date().toISOString() }).eq("id", productId)
+  if (error) throw new Error(error.message)
+
+  await supabase.from("inventory_movements").insert({
+    store_id: storeId, product_id: productId, product_name: label,
+    ...(variantId ? { variant_id: variantId } : {}),
+    change: newStock - before, reason, note: recordedNote, created_by: userId,
+  }).then(noop, noop) // table arrives with scripts/15_bao_bi.sql
+
+  // Live products: BAO is told about every manual stock change (scripts/47; ignored before it)
+  if (product.status === "approved") {
+    const what = `stock ${variantId ? `${label.slice(product.name.length).trim()} ` : ""}${before} → ${newStock}${recordedNote ? ` (${recordedNote})` : ""}`
+    await supabase.rpc("notify_bao_product_change", { p_product: productId, p_what: what.slice(0, 200) }).then(noop, noop)
+  }
+  return newStock
+}
+
 /**
  * Update a product's (or one size's) stock in plain terms; every change is recorded as an inventory movement:
  *  • add    — units received: adds to the current stock (recorded as a restock)
@@ -94,38 +131,7 @@ async function adjustStockImpl(formData: FormData): Promise<{ before: number; af
     label = `${product.name} (${variant.name})`
   }
 
-  let newStock: number
-  if (mode === "add") {
-    if (quantity < 1) throw new Error("Enter how many units you're adding (1 or more).")
-    newStock = before + quantity
-  } else if (mode === "remove") {
-    if (quantity < 1) throw new Error("Enter how many units you're removing (1 or more).")
-    if (quantity > before) throw new Error(`Only ${before} in stock — you can't remove ${quantity}.`)
-    newStock = before - quantity
-  } else {
-    if (quantity < 0) throw new Error("The counted total can't be negative.")
-    newStock = quantity
-  }
-  if (newStock === before) throw new Error(`Stock is already ${before} — nothing to change.`)
-  const reason = mode === "add" ? "restock" : "adjustment"
-  const recordedNote = note ?? (mode === "set" ? "Stock count" : null)
-
-  const { error } = variantId
-    ? await supabase.from("product_variants").update({ stock: newStock, updated_at: new Date().toISOString() }).eq("id", variantId)
-    : await supabase.from("products").update({ stock: newStock, updated_at: new Date().toISOString() }).eq("id", productId)
-  if (error) throw new Error(error.message)
-
-  await supabase.from("inventory_movements").insert({
-    store_id: storeId, product_id: productId, product_name: label,
-    ...(variantId ? { variant_id: variantId } : {}),
-    change: newStock - before, reason, note: recordedNote, created_by: userId,
-  }).then(noop, noop) // table arrives with scripts/15_bao_bi.sql
-
-  // Live products: BAO is told about every manual stock change (scripts/47; ignored before it)
-  if (product.status === "approved") {
-    const what = `stock ${variantId ? `${label.slice(product.name.length).trim()} ` : ""}${before} → ${newStock}${recordedNote ? ` (${recordedNote})` : ""}`
-    await supabase.rpc("notify_bao_product_change", { p_product: productId, p_what: what.slice(0, 200) }).then(noop, noop)
-  }
+  let newStock = await stockAfterChange({ mode, quantity, before, note, variantId, supabase, productId, storeId, label, userId, product })
 
   revalidatePath(`${MODULES[mod].basePath}/inventory`)
   return { before, after: newStock, label }

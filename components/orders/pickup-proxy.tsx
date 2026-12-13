@@ -12,6 +12,8 @@ import { confirmAction } from "@/components/ui/confirm"
 import { cn } from "@/lib/utils"
 import { getCollege } from "@/lib/campus-catalog"
 import { noop } from "@/lib/noop"
+import type { Dispatch } from "react"
+import type { SetStateAction } from "react"
 
 type Proxy = { kind: "student" | "guest"; full_name: string; id_number: string; relation: string | null; status: string }
 const STATUS: Record<string, string> = {
@@ -19,6 +21,110 @@ const STATUS: Record<string, string> = {
   used: "Picked it up", declined: "Declined", revoked: "Cancelled",
 }
 export const PASALO_HELP = "Can't pick up yourself? Name one friend (a verified student or a guest). They bring your pick-up QR, their own I.D. and a 6-digit PIN. You're told who picked it up."
+
+function PinRow({ showPin, pin, reveal }: { showPin: boolean; pin: string | null; reveal: () => Promise<void> }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-xs font-semibold">PIN</span>
+      <span className="font-mono text-xl font-bold tracking-[0.3em]" aria-live="polite">{showPin && pin ? pin : "••••••"}</span>
+      <Button type="button" size="sm" variant="ghost" onClick={() => { void reveal() }} className="ml-auto gap-1">
+        {showPin ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}{showPin ? "Hide" : "Show PIN"}
+      </Button>
+    </div>
+  )
+}
+
+function SaveProxyButton({ save, pending, idNumber, kind, name }: { save: () => void; pending: boolean; idNumber: string; kind: "student" | "guest"; name: string }) {
+  return (
+    <Button type="button" size="sm" onClick={save} disabled={pending || idNumber.trim().length < 3 || (kind === "guest" && name.trim().length < 5)} className="gap-1">
+      {pending && <Loader2 className="size-3 animate-spin" />}{kind === "student" ? "Next" : "Save and get PIN"}
+    </Button>
+  )
+}
+
+function proxyMessage(pin: string | null, proxy: Proxy | null, code: string) {
+  const message = pin && proxy
+    ? `UniMerch pasalo for order #${code}: show the pick-up QR I sent you and your I.D. (${proxy.full_name}, ${proxy.id_number}) at the counter. PIN: ${pin}`
+    : ""
+  const firstName = proxy?.full_name.split(" ")[0]
+  return { message, firstName }
+}
+
+function ProxyPerson({ proxy, showPin, pin, reveal, pinMissing, message, setCopied, copied, editing, setEditing, pending, revoke }: { proxy: Proxy; showPin: boolean; pin: string | null; reveal: () => Promise<void>; pinMissing: boolean; message: string; setCopied: Dispatch<SetStateAction<boolean>>; copied: boolean; editing: boolean; setEditing: Dispatch<SetStateAction<boolean>>; pending: boolean; revoke: () => Promise<void> }) {
+  return (
+    <div className="rounded-lg border border-border p-3">
+      <p className="font-semibold">{proxy.full_name}</p>
+      <p className="text-xs text-muted-foreground">{proxy.kind === "student" ? "Verified student" : "Guest"} · I.D. {proxy.id_number}{proxy.relation ? ` · ${proxy.relation}` : ""}</p>
+      <p className={cn("mt-1 text-xs font-medium", proxy.status === "locked" ? "text-destructive" : "text-foreground")}>{STATUS[proxy.status]}</p>
+
+      {proxy.status !== "locked" && (
+        <div className="mt-3 rounded-lg bg-muted/60 p-2.5">
+          <PinRow showPin={showPin} pin={pin} reveal={reveal} />
+          {pinMissing && <p className="mt-1 text-xs text-muted-foreground">This PIN can&apos;t be shown again. Tap Change person to make a new one.</p>}
+          {showPin && pin && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => { if ("clipboard" in navigator) void navigator.clipboard.writeText(message); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>
+                <Copy className="size-3.5" />{copied ? "Copied" : "Copy message"}
+              </Button>
+              {"share" in navigator && (
+                <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => { void navigator.share({ text: message }).catch(noop) }}><Share2 className="size-3.5" />Share</Button>
+              )}
+            </div>
+          )}
+          <p className="mt-1.5 text-[11px] text-muted-foreground">
+            {proxy.kind === "student" ? "Once they accept, the QR and this PIN show in their account (Pasalo for friends), and they get the pick-up notices. No need to send them." : "Also send them your pick-up QR (Save image)."}
+          </p>
+        </div>
+      )}
+
+      {!editing && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button type="button" size="sm" variant="outline" onClick={() => setEditing(true)}>Change person</Button>
+          <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => { void revoke() }} className="text-destructive">Cancel pasalo</Button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ProxyForm({ formOpen, proxy, kind, setKind, setConfirmWho, name, setName, idNumber, setIdNumber, relation, setRelation, live, confirmWho, send, pending, save, editing, setEditing }: { formOpen: boolean; proxy: Proxy | null; kind: "student" | "guest"; setKind: Dispatch<SetStateAction<"student" | "guest">>; setConfirmWho: Dispatch<SetStateAction<{ name: string; college: string | null } | null>>; name: string; setName: Dispatch<SetStateAction<string>>; idNumber: string; setIdNumber: Dispatch<SetStateAction<string>>; relation: string; setRelation: Dispatch<SetStateAction<string>>; live: boolean; confirmWho: { name: string; college: string | null } | null; send: () => void; pending: boolean; save: () => void; editing: boolean; setEditing: Dispatch<SetStateAction<boolean>> }) {
+  return (
+    formOpen && proxy?.status !== "used" && (
+      <div className="space-y-2">
+        <div className="flex gap-1.5" role="radiogroup" aria-label="Who">
+          {(["student", "guest"] as const).map((k) => (
+            <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => { setKind(k); setConfirmWho(null) }}
+              className={cn("rounded-full border px-3 py-1 text-xs font-semibold", kind === k ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted")}>
+              {k === "student" ? "Verified student" : "Guest (no account)"}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {kind === "student" ? "Type their student I.D. number. You'll see whose account it is before the request is sent. They accept, then get the QR and the PIN." : "Type their first and last name as on their I.D. A middle name or initial is optional. The I.D. number must match their I.D. exactly: the store checks both."}
+        </p>
+        {kind === "guest" && <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name (first and last)" aria-label="Full name" maxLength={120} className="h-9 text-sm" />}
+        <Input value={idNumber} onChange={(e) => { setIdNumber(e.target.value); setConfirmWho(null) }} placeholder={kind === "student" ? "Their student I.D. number" : "I.D. number (school or government I.D.)"} aria-label="I.D. number" maxLength={40} className="h-9 text-sm" />
+        <Input value={relation} onChange={(e) => setRelation(e.target.value)} placeholder="Relation (optional, e.g. classmate, sister)" aria-label="Relation" maxLength={60} className="h-9 text-sm" />
+        {live && <p className="text-xs text-muted-foreground">Naming someone new makes a new PIN and a new QR.</p>}
+        {confirmWho ? (
+          <div role="alertdialog" aria-label="Is this the right person?" className="rounded-lg border border-sky-300 bg-sky-50 p-3 dark:border-sky-500/40 dark:bg-sky-500/10">
+            <p className="text-sm font-semibold">Send the pasalo request to {confirmWho.name}{confirmWho.college ? ` · ${confirmWho.college}` : ""}?</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">Part of the name is hidden. If this isn&apos;t your friend, check the I.D. number.</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button type="button" size="sm" onClick={send} disabled={pending} className="gap-1">{pending && <Loader2 className="size-3 animate-spin" />}Yes, that&apos;s them</Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => setConfirmWho(null)} disabled={pending}>No, check the number</Button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex gap-2">
+            <SaveProxyButton save={save} pending={pending} idNumber={idNumber} kind={kind} name={name} />
+            {editing && <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>}
+          </div>
+        )}
+      </div>
+    )
+  )
+}
 
 /**
  * Pasalo (scripts/76, 78): a button in the order's action row. Its window names one person to pick up
@@ -107,10 +213,7 @@ export function PickupProxy({ orderId, code }: { orderId: string; code: string }
     })
   }
 
-  const message = pin && proxy
-    ? `UniMerch pasalo for order #${code}: show the pick-up QR I sent you and your I.D. (${proxy.full_name}, ${proxy.id_number}) at the counter. PIN: ${pin}`
-    : ""
-  const firstName = proxy?.full_name.split(" ")[0]
+  const { message, firstName } = proxyMessage(pin, proxy, code)
 
   return (
     <span className="relative flex">
@@ -130,82 +233,10 @@ export function PickupProxy({ orderId, code }: { orderId: string; code: string }
           {proxy?.status === "used" && <p className="rounded-lg bg-emerald-50 p-2.5 text-xs text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">{proxy.full_name} picked up this order.</p>}
 
           {live && (
-            <div className="rounded-lg border border-border p-3">
-              <p className="font-semibold">{proxy.full_name}</p>
-              <p className="text-xs text-muted-foreground">{proxy.kind === "student" ? "Verified student" : "Guest"} · I.D. {proxy.id_number}{proxy.relation ? ` · ${proxy.relation}` : ""}</p>
-              <p className={cn("mt-1 text-xs font-medium", proxy.status === "locked" ? "text-destructive" : "text-foreground")}>{STATUS[proxy.status]}</p>
-
-              {proxy.status !== "locked" && (
-                <div className="mt-3 rounded-lg bg-muted/60 p-2.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-semibold">PIN</span>
-                    <span className="font-mono text-xl font-bold tracking-[0.3em]" aria-live="polite">{showPin && pin ? pin : "••••••"}</span>
-                    <Button type="button" size="sm" variant="ghost" onClick={() => { void reveal() }} className="ml-auto gap-1">
-                      {showPin ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}{showPin ? "Hide" : "Show PIN"}
-                    </Button>
-                  </div>
-                  {pinMissing && <p className="mt-1 text-xs text-muted-foreground">This PIN can&apos;t be shown again. Tap Change person to make a new one.</p>}
-                  {showPin && pin && (
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => { if ("clipboard" in navigator) void navigator.clipboard.writeText(message); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>
-                        <Copy className="size-3.5" />{copied ? "Copied" : "Copy message"}
-                      </Button>
-                      {"share" in navigator && (
-                        <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => { void navigator.share({ text: message }).catch(noop) }}><Share2 className="size-3.5" />Share</Button>
-                      )}
-                    </div>
-                  )}
-                  <p className="mt-1.5 text-[11px] text-muted-foreground">
-                    {proxy.kind === "student" ? "Once they accept, the QR and this PIN show in their account (Pasalo for friends), and they get the pick-up notices. No need to send them." : "Also send them your pick-up QR (Save image)."}
-                  </p>
-                </div>
-              )}
-
-              {!editing && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <Button type="button" size="sm" variant="outline" onClick={() => setEditing(true)}>Change person</Button>
-                  <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => { void revoke() }} className="text-destructive">Cancel pasalo</Button>
-                </div>
-              )}
-            </div>
+            <ProxyPerson proxy={proxy} showPin={showPin} pin={pin} reveal={reveal} pinMissing={pinMissing} message={message} setCopied={setCopied} copied={copied} editing={editing} setEditing={setEditing} pending={pending} revoke={revoke} />
           )}
 
-          {formOpen && proxy?.status !== "used" && (
-            <div className="space-y-2">
-              <div className="flex gap-1.5" role="radiogroup" aria-label="Who">
-                {(["student", "guest"] as const).map((k) => (
-                  <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => { setKind(k); setConfirmWho(null) }}
-                    className={cn("rounded-full border px-3 py-1 text-xs font-semibold", kind === k ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted")}>
-                    {k === "student" ? "Verified student" : "Guest (no account)"}
-                  </button>
-                ))}
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {kind === "student" ? "Type their student I.D. number. You'll see whose account it is before the request is sent. They accept, then get the QR and the PIN." : "Type their first and last name as on their I.D. A middle name or initial is optional. The I.D. number must match their I.D. exactly: the store checks both."}
-              </p>
-              {kind === "guest" && <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name (first and last)" aria-label="Full name" maxLength={120} className="h-9 text-sm" />}
-              <Input value={idNumber} onChange={(e) => { setIdNumber(e.target.value); setConfirmWho(null) }} placeholder={kind === "student" ? "Their student I.D. number" : "I.D. number (school or government I.D.)"} aria-label="I.D. number" maxLength={40} className="h-9 text-sm" />
-              <Input value={relation} onChange={(e) => setRelation(e.target.value)} placeholder="Relation (optional, e.g. classmate, sister)" aria-label="Relation" maxLength={60} className="h-9 text-sm" />
-              {live && <p className="text-xs text-muted-foreground">Naming someone new makes a new PIN and a new QR.</p>}
-              {confirmWho ? (
-                <div role="alertdialog" aria-label="Is this the right person?" className="rounded-lg border border-sky-300 bg-sky-50 p-3 dark:border-sky-500/40 dark:bg-sky-500/10">
-                  <p className="text-sm font-semibold">Send the pasalo request to {confirmWho.name}{confirmWho.college ? ` · ${confirmWho.college}` : ""}?</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">Part of the name is hidden. If this isn&apos;t your friend, check the I.D. number.</p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <Button type="button" size="sm" onClick={send} disabled={pending} className="gap-1">{pending && <Loader2 className="size-3 animate-spin" />}Yes, that&apos;s them</Button>
-                    <Button type="button" size="sm" variant="outline" onClick={() => setConfirmWho(null)} disabled={pending}>No, check the number</Button>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex gap-2">
-                  <Button type="button" size="sm" onClick={save} disabled={pending || idNumber.trim().length < 3 || (kind === "guest" && name.trim().length < 5)} className="gap-1">
-                    {pending && <Loader2 className="size-3 animate-spin" />}{kind === "student" ? "Next" : "Save and get PIN"}
-                  </Button>
-                  {editing && <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>}
-                </div>
-              )}
-            </div>
-          )}
+          <ProxyForm formOpen={formOpen} proxy={proxy} kind={kind} setKind={setKind} setConfirmWho={setConfirmWho} name={name} setName={setName} idNumber={idNumber} setIdNumber={setIdNumber} relation={relation} setRelation={setRelation} live={live} confirmWho={confirmWho} send={send} pending={pending} save={save} editing={editing} setEditing={setEditing} />
           {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
         </div>
       </Dialog>

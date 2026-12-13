@@ -24,6 +24,29 @@ export function shortTime(ms: number): string {
 /** The day after "2026-11-22" starts at this moment (Philippine time) */
 const dayAfter = (date: string) => Date.parse(`${date}T00:00:00+08:00`) + 86_400_000
 
+function noteMissingPayment({ text, o, c, dueOf, file, notes, unclaimed }: { text: string; o: OrderInfo | undefined; c: CheckItem; dueOf: (c: CheckItem) => number | null; file: { to: string | null; number: string }; notes: Note[]; unclaimed: UnclaimedRow[] }) {
+  const notFound = /isn't in this GCash history|isn’t in this GCash history|No bank transfer/i.test(text)
+  if (notFound) {
+    const paidMs = o?.receipt_paid_at ? Date.parse(o.receipt_paid_at) : null
+    const amount = c.amount ?? o?.receipt_amount ?? dueOf(c)
+    if (paidMs != null && file.to && paidMs >= dayAfter(file.to)) {
+      notes.push({ level: "info", text: `Paid after this file's last day (${file.to}). Import the next GCash history to check it.` })
+    } else if (amount != null) {
+      const sameAmount = unclaimed.filter((u) => same(Number(u.amount), amount))
+      const near = paidMs == null ? undefined : sameAmount.find((u) => Math.abs(rowMs(u.at) - paidMs) <= 10 * 60_000)
+      if (near) {
+        notes.push({ level: "warn", text: `Right amount, different reference: your GCash got ${peso(amount)} at ${shortTime(rowMs(near.at))} (Ref ${near.ref}${near.from ? `, from ${near.from}` : ""}), but the receipt shows ${c.ref ? `Ref ${c.ref}` : "another reference"}. Compare them: the receipt may be edited, or it is another payment.` })
+      } else if (sameAmount.length) {
+        const u = sameAmount[0]
+        notes.push({ level: "info", text: `Your GCash got ${peso(amount)} with another reference (Ref ${u.ref}, ${shortTime(rowMs(u.at))}${u.from ? `, from ${u.from}` : ""}). It may be this buyer's: check who sent it.` })
+      } else {
+        notes.push({ level: "warn", text: `Be careful: no payment of ${peso(amount)} reached ${file.number} in this file. The receipt may be fake or edited, or sent to another number. Ask the buyer before you give the items.` })
+      }
+    }
+  }
+  return notFound
+}
+
 export function importNotes(
   check: CheckItem[],
   unclaimed: UnclaimedRow[],
@@ -62,25 +85,7 @@ export function importNotes(
     if (o?.receipt_to_number && o.receipt_to_number !== file.number && !/was sent to/i.test(text)) {
       notes.push({ level: "warn", text: `The receipt says the money went to ${o.receipt_to_number}, not to this GCash (${file.number}).` })
     }
-    const notFound = /isn't in this GCash history|isn’t in this GCash history|No bank transfer/i.test(text)
-    if (notFound) {
-      const paidMs = o?.receipt_paid_at ? Date.parse(o.receipt_paid_at) : null
-      const amount = c.amount ?? o?.receipt_amount ?? dueOf(c)
-      if (paidMs != null && file.to && paidMs >= dayAfter(file.to)) {
-        notes.push({ level: "info", text: `Paid after this file's last day (${file.to}). Import the next GCash history to check it.` })
-      } else if (amount != null) {
-        const sameAmount = unclaimed.filter((u) => same(Number(u.amount), amount))
-        const near = paidMs == null ? undefined : sameAmount.find((u) => Math.abs(rowMs(u.at) - paidMs) <= 10 * 60_000)
-        if (near) {
-          notes.push({ level: "warn", text: `Right amount, different reference: your GCash got ${peso(amount)} at ${shortTime(rowMs(near.at))} (Ref ${near.ref}${near.from ? `, from ${near.from}` : ""}), but the receipt shows ${c.ref ? `Ref ${c.ref}` : "another reference"}. Compare them: the receipt may be edited, or it is another payment.` })
-        } else if (sameAmount.length) {
-          const u = sameAmount[0]
-          notes.push({ level: "info", text: `Your GCash got ${peso(amount)} with another reference (Ref ${u.ref}, ${shortTime(rowMs(u.at))}${u.from ? `, from ${u.from}` : ""}). It may be this buyer's: check who sent it.` })
-        } else {
-          notes.push({ level: "warn", text: `Be careful: no payment of ${peso(amount)} reached ${file.number} in this file. The receipt may be fake or edited, or sent to another number. Ask the buyer before you give the items.` })
-        }
-      }
-    }
+    const notFound = noteMissingPayment({ text, o, c, dueOf, file, notes, unclaimed })
     if (!c.ref && !notFound && /couldn.t be read/i.test(text)) {
       notes.push({ level: "info", text: "No reference no. could be read. Open the order and compare the screenshot with your GCash." })
     }

@@ -52,6 +52,19 @@ const numberOrNull = (value: number | null | undefined) => (value === null || va
 const ITEM_COLUMNS = "id, product_id, seller_id, product_name, product_image_url, variant, quantity, unit_price"
 const BASE = `id, status, created_at, total, payment_method, reference_number, receipt_url`
 
+function toOrderStore(storeId: string | null, store: { id: string; org_name: string; logo_url?: string | null; pickup_location?: string | null; pickup_notes?: string | null } | undefined) {
+  return storeId ? { id: storeId, name: store?.org_name ?? "Campus Seller", logoUrl: store?.logo_url ?? null } : null
+}
+
+function orderStoreId(o: OrderRow) {
+  const storeId = o.seller_id ?? o.order_items.at(0)?.seller_id ?? null
+  return storeId
+}
+
+function orderPickupLocation(o: OrderRow, store: { id: string; org_name: string; logo_url?: string | null; pickup_location?: string | null; pickup_notes?: string | null } | undefined) {
+  return o.pickup_location ?? store?.pickup_location ?? null
+}
+
 /** The signed-in buyer's orders (RLS limits rows to their own), newest first. */
 /**
  * The signed-in buyer's own orders. `buyerId` is required: store staff can read their store's orders,
@@ -112,7 +125,7 @@ export async function getBuyerOrders(supabase: Supabase, opts: { buyerId: string
   }
 
   return rows.map((o) => {
-    const storeId = o.seller_id ?? o.order_items.at(0)?.seller_id ?? null
+    const storeId = orderStoreId(o)
     const store = storeId ? storeById.get(storeId) : undefined
     return {
       id: o.id,
@@ -122,9 +135,9 @@ export async function getBuyerOrders(supabase: Supabase, opts: { buyerId: string
       paymentMethod: o.payment_method,
       referenceNumber: o.reference_number ?? null,
       receiptUrl: o.receipt_url,
-      store: storeId ? { id: storeId, name: store?.org_name ?? "Campus Seller", logoUrl: store?.logo_url ?? null } : null,
+      store: toOrderStore(storeId, store),
       // Snapshot taken at checkout; falls back to the store's current pickup location.
-      pickupLocation: o.pickup_location ?? store?.pickup_location ?? null,
+      pickupLocation: orderPickupLocation(o, store),
       pickupNotes: o.pickup_notes ?? store?.pickup_notes ?? null,
       storeHours: storeId ? hoursByStore.get(storeId) ?? null : null,
       pickupDeadline: extraByOrder.get(o.id)?.pickup_deadline ?? null,

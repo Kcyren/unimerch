@@ -28,13 +28,7 @@ export async function createOrganization(formData: FormData): Promise<{ error: s
   redirect("/admin/sellers?created=1")
 }
 
-async function insertOrganization(formData: FormData) {
-  const { supabase, userId: actorId } = await assertDashboard("verification", "organizations")
-
-  const orgName = (formData.get("org_name") as string | null)?.trim()
-  const description = (formData.get("description") as string) || null
-  const category = formData.get("category") as string
-  const campus = effectiveCampus(formData.get("campus") as string) ?? ""
+function readOrganizationForm({ formData, orgName, category, campus }: { formData: FormData; orgName: string | undefined; category: string; campus: string }) {
   const department = ((formData.get("department") as string | null) ?? "").trim() || null
   const adminMode = formData.get("admin_mode") === "new" ? "new" : "existing"
   const email = (formData.get("email") as string | null)?.trim()
@@ -48,6 +42,26 @@ async function insertOrganization(formData: FormData) {
   const college = department ? getCollege(department) : null
   if (department && !college) throw new Error("Select the college from the list.")
   if (college && effectiveCampus(college.campus) !== campus) throw new Error("That college isn't on the selected campus.")
+  return { department, adminMode, email, password, adminName, sellerType }
+}
+
+function checkNewAdmin(adminName: string | undefined, password: string) {
+  if (!adminName) throw new Error("Enter the Main Admin's full name.")
+  if (!password || password.length < 8) throw new Error("Password must be at least 8 characters.")
+  const serviceUrl = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!serviceUrl || !serviceKey) throw new Error("Missing service role configuration.")
+  return { serviceUrl, serviceKey }
+}
+
+async function insertOrganization(formData: FormData) {
+  const { supabase, userId: actorId } = await assertDashboard("verification", "organizations")
+
+  const orgName = (formData.get("org_name") as string | null)?.trim()
+  const description = (formData.get("description") as string) || null
+  const category = formData.get("category") as string
+  const campus = effectiveCampus(formData.get("campus") as string) ?? ""
+  const { department, adminMode, email, password, adminName, sellerType } = readOrganizationForm({ formData, orgName, category, campus })
   const { error: classificationError } = await supabase.from("seller_royalty_classifications").select("store_id").limit(1)
   if (classificationError) throw new Error(`Seller classification is unavailable. Run scripts/44_organization_royalty.sql first. ${classificationError.message}`)
 
@@ -62,11 +76,7 @@ async function insertOrganization(formData: FormData) {
     if (!match?.id) throw new Error(`No UniMerch account uses ${email}. Ask them to sign up first, or create a new login.`)
     mainAdminId = match.id
   } else {
-    if (!adminName) throw new Error("Enter the Main Admin's full name.")
-    if (!password || password.length < 8) throw new Error("Password must be at least 8 characters.")
-    const serviceUrl = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
-    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
-    if (!serviceUrl || !serviceKey) throw new Error("Missing service role configuration.")
+    const { serviceUrl, serviceKey } = checkNewAdmin(adminName, password)
     const admin = createAdminClient(serviceUrl, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } })
 
     const { data: created, error: createError } = await admin.auth.admin.createUser({

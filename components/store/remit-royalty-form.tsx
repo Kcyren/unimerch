@@ -10,6 +10,22 @@ import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 import { firstFilled } from "@/lib/first-filled"
 
+function BaoGcashQr({ method, options }: { method: "gcash" | "manual" | null; options: BaoPaymentOptions | null | undefined }) {
+  return (
+    method === "gcash" && options?.gcash_qr_url && (
+      <div className="flex items-center gap-3 rounded-xl border border-border p-3">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={options.gcash_qr_url} alt="BAO GCash QR" className="size-32 rounded-lg border border-border object-contain" />
+        <p className="text-xs text-muted-foreground">
+          Scan with GCash and pay the exact amount.
+          {options.gcash_account_name && <><br /><span className="font-medium text-foreground">{options.gcash_account_name}</span></>}
+          {options.gcash_number && <><br />{options.gcash_number}</>}
+        </p>
+      </div>
+    )
+  )
+}
+
 /**
  * Remit the royalty of all paid, not-yet-remitted sales: pay BAO, upload the receipt, send.
  * The amount is computed by the database (submit_royalty_remittance), never taken from here.
@@ -73,17 +89,7 @@ export function RemitRoyaltyForm({ storeId, amount }: { storeId: string; amount:
       {options !== undefined && !method && (
         <p className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">BAO hasn&apos;t set up how sellers pay yet. Please check back later.</p>
       )}
-      {method === "gcash" && options?.gcash_qr_url && (
-        <div className="flex items-center gap-3 rounded-xl border border-border p-3">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={options.gcash_qr_url} alt="BAO GCash QR" className="size-32 rounded-lg border border-border object-contain" />
-          <p className="text-xs text-muted-foreground">
-            Scan with GCash and pay the exact amount.
-            {options.gcash_account_name && <><br /><span className="font-medium text-foreground">{options.gcash_account_name}</span></>}
-            {options.gcash_number && <><br />{options.gcash_number}</>}
-          </p>
-        </div>
-      )}
+      <BaoGcashQr method={method} options={options} />
       {method === "manual" && options && (
         <div className="flex items-start gap-2 rounded-xl border border-border p-3 text-xs text-muted-foreground">
           <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />

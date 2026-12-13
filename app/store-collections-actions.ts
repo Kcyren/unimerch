@@ -29,7 +29,7 @@ function cleanName(raw: unknown) {
 }
 
 function failure(message: string) {
-  if (/store_collection/.test(message) && /does not exist|schema cache|relation/i.test(message)) return new Error(NEEDS_SCRIPT)
+  if (message.includes("store_collection") && /does not exist|schema cache|relation/i.test(message)) return new Error(NEEDS_SCRIPT)
   if (/duplicate|unique/i.test(message)) return new Error("You already have a category with that name.")
   return new Error(message)
 }

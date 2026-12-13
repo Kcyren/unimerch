@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client"
 import { AFFILIATION_LABELS, type Affiliation } from "@/lib/roles"
 import { validateIdentity } from "@/lib/campus-catalog"
 import { CampusCollegeProgramFields, type CampusCollegeProgram } from "@/components/forms/campus-college-program"
+import { sameText } from "@/lib/same-text"
 import { validateFullName } from "@/lib/profile-rules"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -24,8 +25,32 @@ import { Loader2, Eye, EyeOff, AlertCircle } from "lucide-react"
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button"
 import { termsAcceptance } from "@/lib/legal"
 import { noop } from "@/lib/noop"
+import { firstFilled } from "@/lib/first-filled"
 
 const AFFILIATIONS = Object.entries(AFFILIATION_LABELS) as [Affiliation, string][]
+
+/** What is wrong with the form, if anything, in the order the fields are shown */
+function formProblem({ agreed, password, confirm, firstName, lastName, affiliation, idNumber, place }: {
+  agreed: boolean; password: string; confirm: string; firstName: string; lastName: string; affiliation: Affiliation; idNumber: string; place: CampusCollegeProgram
+}): string | null {
+  if (!agreed) return "Please agree to the Terms and Conditions and Privacy Policy to create an account."
+  if (password.length < 8) return "Password must be at least 8 characters long."
+  if (!sameText(password, confirm)) return "Passwords do not match."
+  // Every account must use a real name — dummy accounts can be reported and banned.
+  const nameError = validateFullName(`${firstName.trim()} ${lastName.trim()}`)
+  if (nameError) return nameError
+  if (affiliation === "external") return null
+  if (idNumber.trim() && !/^\d{8}$/.test(idNumber.trim())) return "Student / Employee ID must be exactly 8 digits (numbers only)."
+  return place.campus ? validateIdentity(affiliation, place.campus, place.college, place.program) : "Please select your campus."
+}
+
+/** What to tell the person when the account couldn't be made */
+function signUpErrorText(message: string): string {
+  const msg = message.toLowerCase()
+  if (msg.includes("already") || msg.includes("registered")) return "An account with this email may already exist. Try signing in instead."
+  if (["password", "rate", "email"].some((word) => msg.includes(word))) return message
+  return "Something went wrong while creating your account. Please try again."
+}
 
 export function SignUpForm() {
   const router = useRouter()
@@ -49,39 +74,10 @@ export function SignUpForm() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
-    if (!agreed) {
-      setError("Please agree to the Terms and Conditions and Privacy Policy to create an account.")
+    const problem = formProblem({ agreed, password, confirm, firstName, lastName, affiliation, idNumber, place })
+    if (problem) {
+      setError(problem)
       return
-    }
-
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters long.")
-      return
-    }
-    if (password !== confirm) {
-      setError("Passwords do not match.")
-      return
-    }
-
-    // Every account must use a real name — dummy accounts can be reported and banned.
-    const nameError = validateFullName(`${firstName.trim()} ${lastName.trim()}`)
-    if (nameError) {
-      setError(nameError)
-      return
-    }
-
-    if (isUniversityMember && idNumber.trim()) {
-      if (!/^\d{8}$/.test(idNumber.trim())) {
-        setError("Student / Employee ID must be exactly 8 digits (numbers only).")
-        return
-      }
-    }
-    if (isUniversityMember) {
-      const placeError = place.campus ? validateIdentity(affiliation, place.campus, place.college, place.program) : "Please select your campus."
-      if (placeError) {
-        setError(placeError)
-        return
-      }
     }
 
     setLoading(true)
@@ -98,6 +94,11 @@ export function SignUpForm() {
     }
 
     const fullName = `${firstName.trim()} ${lastName.trim()}`.trim()
+    const school = {
+      department: isUniversityMember ? firstFilled(place.college, null) : null,
+      course: isUniversityMember ? firstFilled(place.program, null) : null,
+      campus: isUniversityMember ? firstFilled(place.campus, null) : null,
+    }
     const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
       email: email.trim(),
       password,
@@ -107,9 +108,7 @@ export function SignUpForm() {
           affiliation,
           student_or_employee_id: isUniversityMember ? idNumber.trim() : null,
           student_employee_id: isUniversityMember ? idNumber.trim() : null,
-          department: isUniversityMember ? place.college || null : null,
-          course: isUniversityMember ? place.program || null : null,
-          campus: isUniversityMember ? place.campus || null : null,
+          ...school,
           // Accounts start unverified; the Verification Admin approves them via the Verification Queue.
           is_identity_verified: false,
           verification_status: "unverified",
@@ -120,16 +119,7 @@ export function SignUpForm() {
     })
 
     if (signUpError) {
-      const msg = signUpError.message.toLowerCase()
-      if (msg.includes("already") || msg.includes("registered")) {
-        setError("An account with this email may already exist. Try signing in instead.")
-      } else if (msg.includes("password")) {
-        setError(signUpError.message)
-      } else if (msg.includes("rate") || msg.includes("email")) {
-        setError(signUpError.message)
-      } else {
-        setError("Something went wrong while creating your account. Please try again.")
-      }
+      setError(signUpErrorText(signUpError.message))
       setLoading(false)
       return
     }
@@ -148,9 +138,7 @@ export function SignUpForm() {
         full_name: fullName,
         affiliation,
         student_employee_id: isUniversityMember ? idNumber.trim() || null : null,
-        department: isUniversityMember ? place.college || null : null,
-        course: isUniversityMember ? place.program || null : null,
-        campus: isUniversityMember ? place.campus || null : null,
+        ...school,
       }, { onConflict: "id" }).then(noop, noop)
       router.push("/dashboard")
       return

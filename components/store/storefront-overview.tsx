@@ -13,8 +13,29 @@ import { cn } from "@/lib/utils"
 import { SalesProvider } from "@/lib/sales-context"
 import { loadAllRunningSales } from "@/lib/sales-data"
 import { firstFilled } from "@/lib/first-filled"
+import type { Storefront } from "@/lib/storefront"
 
 type Search = { edit?: string; category?: string; collection?: string; page?: string }
+
+function ProductsHeading({ collection, category, total }: { collection: { productIds: string[]; id: string; name: string } | null; category: string | null; total: number }) {
+  return (
+    <div className="mb-3 flex items-baseline justify-between gap-2">
+      <h2 id="storefront-products" className="min-w-0 truncate font-serif text-lg font-semibold text-foreground">{collection?.name ?? category ?? "All products"}</h2>
+      <span className="text-xs text-muted-foreground">{total} item{total === 1 ? "" : "s"}</span>
+    </div>
+  )
+}
+
+function setupChecklist({ storefront, payments, productCount, ctx }: { storefront: Storefront; payments: { gcash_qr_url: any; bank_qr_url: any } | null; productCount: number; ctx: DashboardCtx }) {
+  const checklist = [
+    { done: !!storefront.logoUrl, label: "Add a shop logo" },
+    { done: !!storefront.description?.trim(), label: "Describe your shop" },
+    { done: !!storefront.pickupLocation?.trim(), label: "Set a pickup location" },
+    { done: !!(!!payments?.gcash_qr_url || !!payments?.bank_qr_url), label: "Upload a GCash or bank QR code" },
+    { done: productCount > 0, label: "Get a product approved and live", href: `${MODULES[ctx.module].basePath}/products` },
+  ]
+  return checklist
+}
 
 /**
  * The dashboard's Storefront page. It opens on the storefront exactly as buyers see it, with a
@@ -91,13 +112,7 @@ export async function StorefrontOverview({ ctx, searchParams }: { ctx: Dashboard
   }
 
   // What buyers need before they can shop with confidence
-  const checklist = [
-    { done: !!storefront.logoUrl, label: "Add a shop logo" },
-    { done: !!storefront.description?.trim(), label: "Describe your shop" },
-    { done: !!storefront.pickupLocation?.trim(), label: "Set a pickup location" },
-    { done: !!(!!payments?.gcash_qr_url || !!payments?.bank_qr_url), label: "Upload a GCash or bank QR code" },
-    { done: productCount > 0, label: "Get a product approved and live", href: `${MODULES[ctx.module].basePath}/products` },
-  ]
+  const checklist = setupChecklist({ storefront, payments, productCount, ctx })
   const remaining = checklist.filter((c) => !c.done)
 
   return (
@@ -136,10 +151,7 @@ export async function StorefrontOverview({ ctx, searchParams }: { ctx: Dashboard
       <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
         <SellerInfo storefront={storefront} categories={categories} activeCategory={category} collections={liveCollections} activeCollection={collection?.id ?? null} followers={followers.count ?? 0} baseHref={viewHref} />
         <section aria-labelledby="storefront-products">
-          <div className="mb-3 flex items-baseline justify-between gap-2">
-            <h2 id="storefront-products" className="min-w-0 truncate font-serif text-lg font-semibold text-foreground">{collection?.name ?? category ?? "All products"}</h2>
-            <span className="text-xs text-muted-foreground">{total} item{total === 1 ? "" : "s"}</span>
-          </div>
+          <ProductsHeading collection={collection} category={category} total={total} />
           {/* This shop's running sales (scripts/53), shown on the cards the way buyers see them */}
           <SalesProvider sales={runningSales.filter((s) => s.store_id === storefront.id).map((s) => ({ ...s, buyer_types: [], campuses: [], colleges: [] }))} buyer={null}>
           <ProductGrid

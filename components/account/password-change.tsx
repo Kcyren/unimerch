@@ -1,5 +1,6 @@
 "use client"
 
+import { sameText } from "@/lib/same-text"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Loader2 } from "lucide-react"
@@ -25,7 +26,7 @@ export function PasswordChange({ afterSave }: { afterSave?: string }) {
   async function save(e: React.FormEvent) {
     e.preventDefault()
     if (password.length < 8) { setMsg({ ok: false, text: "Password must be at least 8 characters." }); return }
-    if (password !== confirm) { setMsg({ ok: false, text: "The passwords don't match." }); return }
+    if (!sameText(password, confirm)) { setMsg({ ok: false, text: "The passwords don't match." }); return }
     setBusy(true)
     const supabase = createClient()
     const { error } = await supabase.auth.updateUser({ password })

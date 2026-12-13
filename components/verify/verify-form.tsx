@@ -4,6 +4,7 @@ import type React from "react"
 import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
+import type { SupabaseClient } from "@supabase/supabase-js"
 import { AFFILIATION_LABELS, CAMPUS_LABELS, type Affiliation } from "@/lib/roles"
 import { getCollege, getProgram, validateIdentity } from "@/lib/campus-catalog"
 import { CampusCollegeProgramFields, type CampusCollegeProgram } from "@/components/forms/campus-college-program"
@@ -37,6 +38,108 @@ const ACCEPTED = [
 // Some browsers report an empty MIME type for Word files, so the extension is checked too.
 const ACCEPTED_EXT = [".jpg", ".jpeg", ".png", ".webp", ".pdf", ".doc", ".docx"]
 const MAX_BYTES = 5 * 1024 * 1024 // 5MB
+
+function FixNotice({ fix, previous, canKeep }: { fix: Set<string>; previous: { id: string; documentUrl: string | null; corUrl: string | null; fixItems: string[] } | null; canKeep: (kind: "id" | "cor") => boolean }) {
+  return (
+    fix.size > 0 && (
+      <div className="rounded-lg border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+        <p className="font-semibold">Please fix:</p>
+        <ul className="mt-1 list-disc pl-5">
+          {fix.has("id") && <li>{previous?.documentUrl ? "Your School / employee I.D.: upload a new photo" : "Add your School I.D. now that you have it"}</li>}
+          {fix.has("cor") && <li>Your Certificate of Registration (COR): upload a new one</li>}
+          {fix.has("details") && <li>Your details: check your name, I.D. number and course</li>}
+        </ul>
+        {(canKeep("id") || canKeep("cor")) && <p className="mt-1 text-xs">Everything else you sent last time is kept, so you don&apos;t need to upload it again.</p>}
+      </div>
+    )
+  )
+}
+
+function FirstYearQuestion({ needsCor, askFirstYear, fix, firstYear, setFirstYear, idOptional }: { needsCor: boolean; askFirstYear: boolean; fix: Set<string>; firstYear: boolean | null; setFirstYear: React.Dispatch<React.SetStateAction<boolean | null>>; idOptional: boolean }) {
+  return (
+    needsCor && askFirstYear && !fix.has("id") && (
+      <fieldset className="flex flex-col gap-2">
+        <legend className="text-sm font-medium">Are you a first-year student?</legend>
+        <div role="radiogroup" aria-label="First-year student" className="grid grid-cols-2 gap-2">
+          {([[true, "Yes, first year"], [false, "No"]] as const).map(([v, l]) => (
+            <button key={l} type="button" role="radio" aria-checked={firstYear === v} onClick={() => setFirstYear(v)}
+              className={`h-10 rounded-lg border text-sm font-medium transition-colors ${firstYear === v ? "border-primary bg-primary/10 text-foreground" : "border-border hover:bg-muted"}`}>
+              {l}
+            </button>
+          ))}
+        </div>
+        {idOptional && (
+          <p className="rounded-lg border border-amber-300/60 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+            No school I.D. yet? You can verify with your <strong>COR only</strong>. Until you add your I.D., your COR is your proof:
+            stores see it on your orders, and you show it (printed or on your phone) when you pick up. Add your I.D. any time from Verify.
+          </p>
+        )}
+      </fieldset>
+    )
+  )
+}
+
+/** What is wrong with the typed details, if anything */
+function textProblem({ fullName, studentId, affiliation, campus, department, course }: {
+  fullName: string; studentId: string; affiliation: Affiliation; campus: string; department: string; course: string
+}): string | null {
+  const nameError = validateFullName(fullName)
+  if (nameError) return nameError
+  if (!studentId.trim()) return "Please enter your student / employee ID."
+  return campus ? validateIdentity(affiliation, campus, department, course) : "Please select your campus."
+}
+
+/** What is missing from the documents, if anything */
+function documentProblem({ needsCor, unanswered, hasId, hasCor, confirmed }: { needsCor: boolean; unanswered: boolean; hasId: boolean; hasCor: boolean; confirmed: boolean }): string | null {
+  if (needsCor && unanswered) return "Please answer: are you a first-year student?"
+  if (!hasId) return "Please attach your school / employee I.D."
+  if (needsCor && !hasCor) return "Students must also attach their Certificate of Registration (COR)."
+  return confirmed ? null : "Please confirm that your information is true and complete."
+}
+
+/** Where a document is saved: last time's file when it's kept, or the new upload (none attached = no path) */
+async function storeDocument(supabase: SupabaseClient, { userId, kind, file, kept }: { userId: string; kind: "id" | "cor"; file: File | null; kept: string | null | undefined }): Promise<{ path: string | null; error?: string }> {
+  if (kept !== undefined) return { path: kept }
+  if (!file) return { path: null }
+  // Files are namespaced by user id so storage RLS accepts them.
+  const ext = firstFilled(file.name.split(".").pop(), "bin")
+  const path = `${userId}/${kind}-${Date.now()}.${ext}`
+  const { error } = await supabase.storage.from("verification-docs").upload(path, file, { cacheControl: "3600", upsert: false })
+  return error ? { path: null, error: error.message } : { path }
+}
+
+/** Uploads the documents, reusing last time's file for the ones being kept */
+async function storeDocuments(supabase: SupabaseClient, userId: string, { id, cor }: {
+  id: { file: File | null; kept: string | null | undefined; optional: boolean }
+  cor: { file: File | null; kept: string | null | undefined; needed: boolean }
+}): Promise<{ error: string } | { error: null; idPath: string | null; corPath: string | null }> {
+  const idDoc = await storeDocument(supabase, { userId, kind: "id", file: id.file, kept: id.kept })
+  const corDoc = cor.needed ? await storeDocument(supabase, { userId, kind: "cor", file: cor.file, kept: cor.kept }) : { path: null }
+  // An attached I.D. must upload even when it's optional; none attached is fine only for first-years
+  const idFailed = !idDoc.path && (!id.optional || !!id.file)
+  if (!idFailed && (!cor.needed || corDoc.path)) return { error: null, idPath: idDoc.path, corPath: corDoc.path }
+  const why = corDoc.error ?? idDoc.error
+  return { error: `Could not upload your documents${why ? ` (${why})` : ""}. Please try again.` }
+}
+
+/** Documents from the last request the person keeps as they are; undefined = they send it again */
+function keptDocuments(previous: { documentUrl: string | null; corUrl: string | null } | null, keepId: boolean, keepCor: boolean) {
+  return {
+    id: keepId ? previous?.documentUrl ?? null : undefined,
+    cor: keepCor ? previous?.corUrl ?? null : undefined,
+  }
+}
+
+/** Saves the request; gives back what went wrong, if anything */
+async function sendRequest(supabase: SupabaseClient, row: Record<string, unknown> & { user_id: string }, previousId: string | undefined) {
+  // The request belongs to the person's profile. An account whose profile row is missing (its sign-up
+  // trigger didn't run) gets one now; users may create their own (scripts/00) and nothing else changes.
+  const { data: hasProfile } = await supabase.from("profiles").select("id").eq("id", row.user_id).maybeSingle()
+  if (!hasProfile) await supabase.from("profiles").upsert({ id: row.user_id }, { onConflict: "id", ignoreDuplicates: true })
+  const { error } = await supabase.from("verification_requests").insert(previousId ? { ...row, previous_request: previousId } : row)
+  if (!error?.message.includes("previous_request")) return error
+  return (await supabase.from("verification_requests").insert(row)).error // before scripts/49
+}
 
 export function VerifyForm({
   userId,
@@ -118,34 +221,10 @@ export function VerifyForm({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
-    const nameError = validateFullName(fullName)
-    if (nameError) {
-      setError(nameError)
-      return
-    }
-    if (!studentId.trim()) {
-      setError("Please enter your student / employee ID.")
-      return
-    }
-    const placeError = campus ? validateIdentity(affiliation, campus, department, course) : "Please select your campus."
-    if (placeError) {
-      setError(placeError)
-      return
-    }
-    if (needsCor && askFirstYear && !fix.has("id") && firstYear === null) {
-      setError("Please answer: are you a first-year student?")
-      return
-    }
-    if (!idFile && !keepId && !idOptional) {
-      setError("Please attach your school / employee I.D.")
-      return
-    }
-    if (needsCor && !corFile && !keepCor) {
-      setError("Students must also attach their Certificate of Registration (COR).")
-      return
-    }
-    if (!confirmed) {
-      setError("Please confirm that your information is true and complete.")
+    const missing = textProblem({ fullName, studentId, affiliation, campus, department, course })
+      ?? documentProblem({ needsCor, unanswered: askFirstYear && !fix.has("id") && firstYear === null, hasId: !!idFile || keepId || idOptional, hasCor: !!corFile || keepCor, confirmed })
+    if (missing) {
+      setError(missing)
       return
     }
 
@@ -160,49 +239,32 @@ export function VerifyForm({
       return
     }
 
-    // Files are namespaced by user id so storage RLS accepts them.
-    async function upload(kind: "id" | "cor", f: File) {
-      const ext = firstFilled(f.name.split(".").pop(), "bin")
-      const path = `${userId}/${kind}-${Date.now()}.${ext}`
-      const { error: uploadError } = await supabase.storage
-        .from("verification-docs")
-        .upload(path, f, { cacheControl: "3600", upsert: false })
-      if (uploadError) uploadMessage = uploadError.message
-      return uploadError ? null : path
-    }
-
-    let uploadMessage = ""
-    // Kept documents reuse last time's file instead of uploading again
-    const idPath = keepId ? previous?.documentUrl ?? null : idFile ? await upload("id", idFile) : null
-    const corPath = !needsCor ? null : keepCor ? previous?.corUrl ?? null : corFile ? await upload("cor", corFile) : null
-    // An attached I.D. must upload even when it's optional; none attached is fine only for first-years
-    if ((!idPath && (!idOptional || !!idFile)) || (needsCor && !corPath)) {
-      setError(`Could not upload your documents${uploadMessage ? ` (${uploadMessage})` : ""}. Please try again.`)
+    const kept = keptDocuments(previous, keepId, keepCor)
+    const documents = await storeDocuments(supabase, userId, {
+      id: { file: idFile, kept: kept.id, optional: idOptional },
+      cor: { file: corFile, kept: kept.cor, needed: needsCor },
+    })
+    if (documents.error !== null) {
+      setError(documents.error)
       setLoading(false)
       return
     }
+    const { idPath, corPath } = documents
 
-    const row: Record<string, unknown> = {
+    const person = {
+      full_name: fullName.trim(), student_employee_id: studentId.trim(),
+      department: firstFilled(department.trim(), null), course: firstFilled(course.trim(), null),
+    }
+    const insertError = await sendRequest(supabase, {
       user_id: userId,
-      full_name: fullName.trim(),
-      student_employee_id: studentId.trim(),
-      department: department.trim() || null,
-      course: course.trim() || null,
+      ...person,
       // "cor": a first-year verified with the COR only (no I.D. yet)
       document_type: idPath ? "school_id" : "cor",
       document_url: idPath,
       cor_url: corPath,
       claimed_affiliation: affiliation,
       status: "pending",
-    }
-    // The request belongs to the person's profile. An account whose profile row is missing (its sign-up
-    // trigger didn't run) gets one now; users may create their own (scripts/00) and nothing else changes.
-    const { data: hasProfile } = await supabase.from("profiles").select("id").eq("id", userId).maybeSingle()
-    if (!hasProfile) await supabase.from("profiles").upsert({ id: userId }, { onConflict: "id", ignoreDuplicates: true })
-    let { error: insertError } = await supabase.from("verification_requests").insert(previous ? { ...row, previous_request: previous.id } : row)
-    if (insertError && /previous_request/.test(insertError.message)) {
-      ({ error: insertError } = await supabase.from("verification_requests").insert(row)) // before scripts/49
-    }
+    }, previous?.id)
 
     if (insertError) {
       setError(`Your documents uploaded but we couldn't submit the request (${insertError.message}). Please try again.`)
@@ -215,12 +277,9 @@ export function VerifyForm({
     if (!updating) await supabase
       .from("profiles")
       .update({
-        full_name: fullName.trim(),
-        student_employee_id: studentId.trim(),
-        department: department.trim() || null,
-        course: course.trim() || null,
+        ...person,
         campus,
-        birthday: birthday || null,
+        birthday: firstFilled(birthday, null),
         verification_status: "pending",
       })
       .eq("id", userId)
@@ -243,17 +302,7 @@ export function VerifyForm({
         </Alert>
       )}
 
-      {fix.size > 0 && (
-        <div className="rounded-lg border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-          <p className="font-semibold">Please fix:</p>
-          <ul className="mt-1 list-disc pl-5">
-            {fix.has("id") && <li>{previous?.documentUrl ? "Your School / employee I.D.: upload a new photo" : "Add your School I.D. now that you have it"}</li>}
-            {fix.has("cor") && <li>Your Certificate of Registration (COR): upload a new one</li>}
-            {fix.has("details") && <li>Your details: check your name, I.D. number and course</li>}
-          </ul>
-          {(canKeep("id") || canKeep("cor")) && <p className="mt-1 text-xs">Everything else you sent last time is kept, so you don&apos;t need to upload it again.</p>}
-        </div>
-      )}
+      <FixNotice fix={fix} previous={previous} canKeep={canKeep} />
 
       {/* First, because it decides what comes next: students need a program and a COR */}
       <div className="flex flex-col gap-2">
@@ -317,25 +366,7 @@ export function VerifyForm({
       </div>
 
 
-      {needsCor && askFirstYear && !fix.has("id") && (
-        <fieldset className="flex flex-col gap-2">
-          <legend className="text-sm font-medium">Are you a first-year student?</legend>
-          <div role="radiogroup" aria-label="First-year student" className="grid grid-cols-2 gap-2">
-            {([[true, "Yes, first year"], [false, "No"]] as const).map(([v, l]) => (
-              <button key={l} type="button" role="radio" aria-checked={firstYear === v} onClick={() => setFirstYear(v)}
-                className={`h-10 rounded-lg border text-sm font-medium transition-colors ${firstYear === v ? "border-primary bg-primary/10 text-foreground" : "border-border hover:bg-muted"}`}>
-                {l}
-              </button>
-            ))}
-          </div>
-          {idOptional && (
-            <p className="rounded-lg border border-amber-300/60 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-              No school I.D. yet? You can verify with your <strong>COR only</strong>. Until you add your I.D., your COR is your proof:
-              stores see it on your orders, and you show it (printed or on your phone) when you pick up. Add your I.D. any time from Verify.
-            </p>
-          )}
-        </fieldset>
-      )}
+      <FirstYearQuestion needsCor={needsCor} askFirstYear={askFirstYear} fix={fix} firstYear={firstYear} setFirstYear={setFirstYear} idOptional={idOptional} />
 
       <DocPicker
         label={affiliation === "student" ? (idOptional ? "School I.D. (optional: add it when you get it)" : "School I.D.") : "School / employee I.D."}

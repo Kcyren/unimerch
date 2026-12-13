@@ -13,6 +13,8 @@ import { StockList, type StockItem } from "@/components/store/stock-list"
 import { RunningSales } from "@/components/bao/running-sales"
 import { must } from "@/lib/must"
 import { lookUp } from "@/lib/look-up"
+import type { SupabaseClient } from "@supabase/supabase-js"
+import type { DashboardCtx } from "@/lib/modules"
 
 const FILTERS = [
   { key: "approved", label: "Live" },
@@ -28,19 +30,7 @@ type Row = {
   seller_id: string; image_url: string | null; is_restricted: boolean | null; has_logo: boolean | null; pulled_reason?: string | null; sell_until?: string | null
 }
 
-/** Product Monitor — BAO watches every listing and pulls out products with violations. */
-export default async function ProductMonitorPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; campus?: string; store?: string }> }) {
-  const ctx = await requireDashboard("bao", "marketplace")
-  const { status = "approved", q = "", campus = "", store = "" } = await searchParams
-  const supabase = await createClient()
-
-  // Stores (organizations + office stores) with their campus, for the campus / organization filters
-  const { data: storeRows } = await supabase.from("seller_profiles").select("id, org_name, campus").order("org_name")
-  const stores = (storeRows ?? []) as { id: string; org_name: string; campus: string | null }[]
-  const campusOf = new Map(stores.map((s) => [s.id, s.campus]))
-  const storesInCampus = campus ? stores.filter((s) => (campus === "none" ? !s.campus : s.campus === campus)) : stores
-  const selectedStore = store && storesInCampus.some((s) => s.id === store) ? store : ""
-  // null = no store restriction; [] = filter matches no store
+async function loadMonitoredProducts({ selectedStore, campus, storesInCampus, status, q, supabase, campusOf, ctx, stores }: { selectedStore: string; campus: string; storesInCampus: { id: string; org_name: string; campus: string | null }[]; status: string; q: string; supabase: SupabaseClient; campusOf: Map<string, string | null>; ctx: DashboardCtx; stores: { id: string; org_name: string; campus: string | null }[] }) {
   const scope: string[] | null = selectedStore ? [selectedStore] : campus ? storesInCampus.map((s) => s.id) : null
   const NONE = "00000000-0000-0000-0000-000000000000"
   const scopeIds = scope ? (scope.length ? scope : [NONE]) : null
@@ -178,4 +168,20 @@ export default async function ProductMonitorPage({ searchParams }: { searchParam
       </div>
     </ManagementShell>
   )
+}
+
+/** Product Monitor — BAO watches every listing and pulls out products with violations. */
+export default async function ProductMonitorPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; campus?: string; store?: string }> }) {
+  const ctx = await requireDashboard("bao", "marketplace")
+  const { status = "approved", q = "", campus = "", store = "" } = await searchParams
+  const supabase = await createClient()
+
+  // Stores (organizations + office stores) with their campus, for the campus / organization filters
+  const { data: storeRows } = await supabase.from("seller_profiles").select("id, org_name, campus").order("org_name")
+  const stores = (storeRows ?? []) as { id: string; org_name: string; campus: string | null }[]
+  const campusOf = new Map(stores.map((s) => [s.id, s.campus]))
+  const storesInCampus = campus ? stores.filter((s) => (campus === "none" ? !s.campus : s.campus === campus)) : stores
+  const selectedStore = store && storesInCampus.some((s) => s.id === store) ? store : ""
+  // null = no store restriction; [] = filter matches no store
+  return await loadMonitoredProducts({ selectedStore, campus, storesInCampus, status, q, supabase, campusOf, ctx, stores })
 }

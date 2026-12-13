@@ -14,6 +14,8 @@ import { MODULES, type DashboardCtx } from "@/lib/modules"
 import { cn } from "@/lib/utils"
 import { loadVariants } from "@/lib/variants"
 import { SellerStockList } from "@/components/store/seller-stock-list"
+import type { SupabaseClient } from "@supabase/supabase-js"
+import type { Variant } from "@/lib/variants"
 
 const REASON_LABELS: Record<string, string> = {
   sale: "Sale", restock: "Restock", cancellation: "Cancelled order", adjustment: "Adjustment", initial: "Initial",
@@ -24,14 +26,27 @@ const clockNow = () => Date.now()
 type ProductRow = { id: string; name: string; category: string; stock: number; status: string; badge: string; image_url: string | null; supply_office_collab?: boolean; sell_until?: string | null }
 type Movement = { product_id: string | null; product_name: string | null; change: number; reason: string; note: string | null; created_at: string }
 
-/**
- * Inventory for a store, in three views: Stock (each product and size with its stock and action),
- * Requests (branches: what they asked the Main Supply Office for) and History (every stock change).
- * Sales take stock automatically and cancellations return it. Supply Office branches and
- * organizations' collaboration products are stocked by the Main Supply Office (scripts/31).
- */
-export async function InventoryPage({ ctx, view, filter, q }: { ctx: DashboardCtx; view?: string; filter?: string; q?: string }) {
-  const supabase = await createClient()
+function LowStockNote({ filter, out, low, filterHref }: { filter: string | undefined; out: number; low: number; filterHref: (f?: string) => string }) {
+  return (
+    !filter && (out > 0 || low > 0) && (
+      <div role="status" className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-3 py-2 text-sm",
+        out > 0 ? "border-destructive/40 bg-destructive/5" : "border-amber-400/50 bg-amber-50 dark:bg-amber-500/10")}>
+        <AlertTriangle className={cn("size-4 shrink-0", out > 0 ? "text-destructive" : "text-amber-600")} aria-hidden />
+        <span className="font-medium">
+          {out > 0 && <span className="text-destructive">{out} out of stock</span>}{out > 0 && low > 0 && " · "}
+          {low > 0 && <span className="text-amber-700 dark:text-amber-400">{low} almost out</span>}
+          <span className="font-normal text-muted-foreground"> — shown first, marked on the photo</span>
+        </span>
+        <span className="ml-auto flex gap-3 text-xs font-semibold">
+          {out > 0 && <Link href={filterHref("out")} className="text-primary hover:underline">Show out</Link>}
+          {low > 0 && <Link href={filterHref("low")} className="text-primary hover:underline">Show low</Link>}
+        </span>
+      </div>
+    )
+  )
+}
+
+async function loadInventory(ctx: DashboardCtx, view: string | undefined, supabase: SupabaseClient) {
   const branch = ctx.module === "cashier"
   const base = `${MODULES[ctx.module].basePath}/inventory`
   const tab = view === "history" ? "history" : view === "requests" && branch ? "requests" : "stock"
@@ -46,6 +61,45 @@ export async function InventoryPage({ ctx, view, filter, q }: { ctx: DashboardCt
   ])
   if (productsRes.error) throw new Error(`Could not load inventory products: ${productsRes.error.message}`)
   const requests = (requestsRes.data ?? []) as BranchRequest[]
+  return { branch, base, tab, productsRes, movementsRes, requestsRes, requests }
+}
+
+async function loadLowStockLevel(supabase: SupabaseClient, ctx: DashboardCtx) {
+  const { data: levelRow, error: levelError } = await supabase.from("seller_profiles").select("low_stock_at").eq("id", ctx.storeId ?? "").maybeSingle()
+  const lowAt = levelError ? LOW_STOCK : Number((levelRow as { low_stock_at?: number } | null)?.low_stock_at ?? LOW_STOCK)
+  return { levelError, lowAt }
+}
+
+function StockRows({ ctx, lowAt, items, variantsByProduct, products, collabById, supplyHref, branch }: { ctx: DashboardCtx; lowAt: number; items: StockItem[]; variantsByProduct: Map<string, Variant[]>; products: ProductRow[]; collabById: Map<string, boolean>; supplyHref: string; branch: boolean }) {
+  return (
+    ctx.module === "seller" ? <SellerStockList lowAt={lowAt}
+      items={items.map((p) => ({ id: p.id, name: p.name, image: p.image, stock: p.stock, subtitle: p.subtitle, noStockLabel: p.noStockLabel, watch: p.watch, variants: variantsByProduct.get(p.id) ?? [] }))}
+      empty={products.length === 0 ? "No products yet. Add one in Products." : "No products match."}
+      action={(p, v) => collabById.get(p.id)
+        ? <Link href={supplyHref} className="text-xs font-semibold text-primary hover:underline">Order stock from Main →</Link>
+        : <StockControl module={ctx.module} productId={p.id} variantId={v?.id} current={v?.stock ?? p.stock}
+            product={{ name: p.name, image: v?.imageUrl ?? p.image, size: v?.name ?? null }} />}
+    /> : <StockList items={items} lowAt={lowAt}
+      empty={products.length === 0 ? "No products yet. Add one in Products." : "No products match."}
+      action={(p, s) => {
+        const product = { name: p.name, image: p.image, size: s?.name ?? null }
+        const current = s ? s.stock : p.stock
+        if (branch) return <BranchStockActions productId={p.id} variantId={s?.id} stock={current} product={product} />
+        if (collabById.get(p.id)) return <Link href={supplyHref} className="text-xs font-semibold text-primary hover:underline">Order stock from Main →</Link>
+        return <StockControl module={ctx.module} productId={p.id} variantId={s?.id} current={current} product={product} />
+      }} />
+  )
+}
+
+/**
+ * Inventory for a store, in three views: Stock (each product and size with its stock and action),
+ * Requests (branches: what they asked the Main Supply Office for) and History (every stock change).
+ * Sales take stock automatically and cancellations return it. Supply Office branches and
+ * organizations' collaboration products are stocked by the Main Supply Office (scripts/31).
+ */
+export async function InventoryPage({ ctx, view, filter, q }: { ctx: DashboardCtx; view?: string; filter?: string; q?: string }) {
+  const supabase = await createClient()
+  const { branch, base, tab, productsRes, movementsRes, requestsRes, requests } = await loadInventory(ctx, view, supabase)
   const waiting = requests.filter((r) => r.status === "pending").length
   const supplyHref = `${MODULES[ctx.module].basePath}/supply-requests/new`
   const products = productsRes.data as ProductRow[]
@@ -56,8 +110,7 @@ export async function InventoryPage({ ctx, view, filter, q }: { ctx: DashboardCt
   const movements = (movementsRes.data ?? []) as Movement[]
   const totalUnits = products.reduce((n, p) => n + p.stock, 0)
   // The store's own low-stock level (scripts/84); the old fixed level before it is run
-  const { data: levelRow, error: levelError } = await supabase.from("seller_profiles").select("low_stock_at").eq("id", ctx.storeId ?? "").maybeSingle()
-  const lowAt = levelError ? LOW_STOCK : Number((levelRow as { low_stock_at?: number } | null)?.low_stock_at ?? LOW_STOCK)
+  const { levelError, lowAt } = await loadLowStockLevel(supabase, ctx)
   // Pre-orders and interest checks have no stock by design: never counted as out
   const noStockLabel = (p: ProductRow) => p.stock > 0 ? null
     : p.badge === "Pre-Order" ? "Pre-order · no stock yet" : p.badge === "Interest Check" ? "Interest check · no stock" : null
@@ -93,7 +146,7 @@ export async function InventoryPage({ ctx, view, filter, q }: { ctx: DashboardCt
       sizes: (variantsByProduct.get(p.id) ?? []).map((v: { id: string; name: string; stock: number; sku: string | null; options?: Record<string, string> | null; imageUrl?: string | null; price?: number | null }) => ({ id: v.id, name: v.name, stock: v.stock, sku: v.sku, options: v.options ?? null, image: v.imageUrl ?? null, price: v.price ?? null })),
     }))
   const collabById = new Map(products.map((p) => [p.id, !!p.supply_office_collab]))
-  const filterHref = (f?: string) => `${base}?${new URLSearchParams({ ...(f ? { filter: f } : {}), ...(q ? { q } : {}) })}`
+  const filterHref = (f?: string) => `${base}?${new URLSearchParams({ ...(f ? { filter: f } : {}), ...(q ? { q } : {}) }).toString()}`
 
   return (
     <ManagementShell ctx={ctx}>
@@ -137,37 +190,8 @@ export async function InventoryPage({ ctx, view, filter, q }: { ctx: DashboardCt
                 ))}
               </nav>
             </div>
-            {!filter && (out > 0 || low > 0) && (
-              <div role="status" className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-3 py-2 text-sm",
-                out > 0 ? "border-destructive/40 bg-destructive/5" : "border-amber-400/50 bg-amber-50 dark:bg-amber-500/10")}>
-                <AlertTriangle className={cn("size-4 shrink-0", out > 0 ? "text-destructive" : "text-amber-600")} aria-hidden />
-                <span className="font-medium">
-                  {out > 0 && <span className="text-destructive">{out} out of stock</span>}{out > 0 && low > 0 && " · "}
-                  {low > 0 && <span className="text-amber-700 dark:text-amber-400">{low} almost out</span>}
-                  <span className="font-normal text-muted-foreground"> — shown first, marked on the photo</span>
-                </span>
-                <span className="ml-auto flex gap-3 text-xs font-semibold">
-                  {out > 0 && <Link href={filterHref("out")} className="text-primary hover:underline">Show out</Link>}
-                  {low > 0 && <Link href={filterHref("low")} className="text-primary hover:underline">Show low</Link>}
-                </span>
-              </div>
-            )}
-            {ctx.module === "seller" ? <SellerStockList lowAt={lowAt}
-              items={items.map((p) => ({ id: p.id, name: p.name, image: p.image, stock: p.stock, subtitle: p.subtitle, noStockLabel: p.noStockLabel, watch: p.watch, variants: variantsByProduct.get(p.id) ?? [] }))}
-              empty={products.length === 0 ? "No products yet. Add one in Products." : "No products match."}
-              action={(p, v) => collabById.get(p.id)
-                ? <Link href={supplyHref} className="text-xs font-semibold text-primary hover:underline">Order stock from Main →</Link>
-                : <StockControl module={ctx.module} productId={p.id} variantId={v?.id} current={v?.stock ?? p.stock}
-                    product={{ name: p.name, image: v?.imageUrl ?? p.image, size: v?.name ?? null }} />}
-            /> : <StockList items={items} lowAt={lowAt}
-              empty={products.length === 0 ? "No products yet. Add one in Products." : "No products match."}
-              action={(p, s) => {
-                const product = { name: p.name, image: p.image, size: s?.name ?? null }
-                const current = s ? s.stock : p.stock
-                if (branch) return <BranchStockActions productId={p.id} variantId={s?.id} stock={current} product={product} />
-                if (collabById.get(p.id)) return <Link href={supplyHref} className="text-xs font-semibold text-primary hover:underline">Order stock from Main →</Link>
-                return <StockControl module={ctx.module} productId={p.id} variantId={s?.id} current={current} product={product} />
-              }} />}
+            <LowStockNote filter={filter} out={out} low={low} filterHref={filterHref} />
+            <StockRows ctx={ctx} lowAt={lowAt} items={items} variantsByProduct={variantsByProduct} products={products} collabById={collabById} supplyHref={supplyHref} branch={branch} />
           </section>
         )}
 

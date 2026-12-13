@@ -32,17 +32,22 @@ const STATUS_STYLE: Record<string, string> = {
 }
 const STATUS_LABEL: Record<string, string> = { pending: "Waiting for BAO", approved: "Approved", rejected: "Rejected" }
 
+async function royaltyStoreInfo(ctx: DashboardCtx) {
+  const supabase = await createClient()
+  const storeId = ctx.storeId ?? ""
+  const isOffice = ctx.module === "supply_office"
+
+  const historicalOnly = isOffice || (ctx.module === "seller" && ctx.royaltyOrganization === false)
+  return { supabase, storeId, isOffice, historicalOnly }
+}
+
 /**
  * Royalty a store owes BAO and its remittances. Royalty from PAID sales can be remitted with a
  * receipt; BAO approves it (the balance resets) or rejects it (the sales return to the balance).
  * Earlier Supply Office and non-organization balances remain available for settlement and history.
  */
 export async function RoyaltyPage({ ctx }: { ctx: DashboardCtx }) {
-  const supabase = await createClient()
-  const storeId = ctx.storeId ?? ""
-  const isOffice = ctx.module === "supply_office"
-
-  const historicalOnly = isOffice || (ctx.module === "seller" && ctx.royaltyOrganization === false)
+  const { supabase, storeId, isOffice, historicalOnly } = await royaltyStoreInfo(ctx)
   const [linesRes, remittancesRes, rate, creditsRes] = await Promise.all([
     supabase.rpc("royalty_lines", { p_store: storeId }),
     supabase.from("royalty_remittances")

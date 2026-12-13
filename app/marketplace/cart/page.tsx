@@ -90,6 +90,17 @@ function SwipeToDelete({ onDelete, children }: { onDelete: () => void; children:
   )
 }
 
+function BlockedItemsNotice({ blocked }: { blocked: number }) {
+  return (
+    blocked > 0 && (
+      <p role="alert" className="flex items-start gap-2 rounded-xl bg-amber-50 px-4 py-2.5 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+        <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+        <span>{blocked === 1 ? "1 selected item has" : `${blocked} selected items have`} sold out or {blocked === 1 ? "has" : "have"} fewer left. Fix {blocked === 1 ? "it" : "them"} below (or untick {blocked === 1 ? "it" : "them"}) to check out.</span>
+      </p>
+    )
+  )
+}
+
 export default function CartPage({ searchParams }: { searchParams: Promise<{ reorder_skipped?: string }> }) {
   const { items, loaded, addItem, removeItems, updateQty, clearCart, setSelected } = useCart()
   // Small removals happen at once with an "Undo" message instead of an "Are you sure?" pop-up
@@ -166,12 +177,7 @@ export default function CartPage({ searchParams }: { searchParams: Promise<{ reo
               <span>You selected items from {selectedShops} shops. Each shop is paid separately — select items from <span className="font-semibold">one shop</span> to check out.</span>
             </p>
           )}
-          {blocked > 0 && (
-            <p role="alert" className="flex items-start gap-2 rounded-xl bg-amber-50 px-4 py-2.5 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
-              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-              <span>{blocked === 1 ? "1 selected item has" : `${blocked} selected items have`} sold out or {blocked === 1 ? "has" : "have"} fewer left. Fix {blocked === 1 ? "it" : "them"} below (or untick {blocked === 1 ? "it" : "them"}) to check out.</span>
-            </p>
-          )}
+          <BlockedItemsNotice blocked={blocked} />
           {items.length > 0 && <p className="px-1 text-[11px] text-muted-foreground sm:hidden">Swipe an item left to remove it.</p>}
 
           {!loaded ? (

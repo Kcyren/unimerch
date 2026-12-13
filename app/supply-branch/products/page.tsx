@@ -19,6 +19,9 @@ import { loadProductDemand } from "@/lib/product-demand"
 import { ProductDemandSummary } from "@/components/seller/product-demand"
 import { loadPendingEdits } from "@/lib/product-edits"
 import { lookUp } from "@/lib/look-up"
+import type { ForwardRefExoticComponent } from "react"
+import type { LucideProps } from "lucide-react"
+import type { RefAttributes } from "react"
 
 const STATUS_STYLES = {
   draft:    { label: "Draft", icon: FilePenLine, color: "bg-muted text-muted-foreground" },
@@ -26,6 +29,32 @@ const STATUS_STYLES = {
   approved: { label: "Live on Marketplace", icon: CheckCircle2, color: "bg-emerald-100/90 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" },
   rejected: { label: "Hidden",              icon: XCircle,      color: "bg-destructive/10 text-destructive" },
   pulled:   { label: "Hidden", icon: XCircle, color: "bg-destructive/90 text-destructive-foreground" },
+}
+
+function SizeGuideOrNote({ product }: { product: any }) {
+  return (
+    "size_guide" in product && (product.badge !== "Interest Check" ? <SizeGuideButton productId={product.id} productName={product.name} guide={product.size_guide ?? null} />
+      // Interest checks have no size guide: keep the space so the buttons line up across the row
+      : <span aria-hidden className="invisible mt-1.5 block rounded-lg border py-1 text-[10px]">&nbsp;</span>)
+  )
+}
+
+function ProductPhoto({ product, s, Icon }: { product: any; s: { label: any; icon: ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>>; color: string; }; Icon: ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>> }) {
+  return (
+    <div className="relative aspect-square w-full overflow-hidden bg-muted">
+      {product.image_url ? (
+        <Image src={product.image_url} alt={product.name} fill className="object-cover" sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 240px" />
+      ) : (
+        <div className="flex h-full items-center justify-center">
+          <Package className="size-10 text-muted-foreground/30" />
+        </div>
+      )}
+      <div className={cn("absolute inset-x-0 bottom-0 flex items-center gap-1 px-2 py-1 text-[10px] font-bold backdrop-blur-sm", s.color)}>
+        <Icon className="size-3 shrink-0" />
+        <span className="truncate">{product.status === "approved" && product.sell_until && new Date(product.sell_until) <= new Date() ? "Sale ended" : s.label}</span>
+      </div>
+    </div>
+  )
 }
 
 export default async function CashierProductsPage({ searchParams }: { searchParams: Promise<{ q?: string; tab?: string; type?: string }> }) {
@@ -97,19 +126,7 @@ export default async function CashierProductsPage({ searchParams }: { searchPara
               const Icon = s.icon
               return (
                 <div key={product.id} className="flex flex-col overflow-hidden rounded-xl border border-primary/10 bg-card shadow-sm">
-                  <div className="relative aspect-square w-full overflow-hidden bg-muted">
-                    {product.image_url ? (
-                      <Image src={product.image_url} alt={product.name} fill className="object-cover" sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 240px" />
-                    ) : (
-                      <div className="flex h-full items-center justify-center">
-                        <Package className="size-10 text-muted-foreground/30" />
-                      </div>
-                    )}
-                    <div className={cn("absolute inset-x-0 bottom-0 flex items-center gap-1 px-2 py-1 text-[10px] font-bold backdrop-blur-sm", s.color)}>
-                      <Icon className="size-3 shrink-0" />
-                      <span className="truncate">{product.status === "approved" && product.sell_until && new Date(product.sell_until) <= new Date() ? "Sale ended" : s.label}</span>
-                    </div>
-                  </div>
+                  <ProductPhoto product={product} s={s} Icon={Icon} />
                   <div className="flex flex-1 flex-col gap-1 p-3">
                     <p className="line-clamp-2 text-xs font-medium leading-tight text-foreground">{product.name}</p>
                     <p className="text-[11px] text-muted-foreground">{product.category}</p>
@@ -128,9 +145,7 @@ export default async function CashierProductsPage({ searchParams }: { searchPara
                       <EditProductButton product={product} pendingEdit={pendingEdits.get(product.id) ?? null} storeId={sellerId} module="cashier" />
                       <EditVariantsButton productId={product.id} status={product.status} reviewed={false} productName={product.name} productImage={product.image_url} productImages={Array.isArray(product.images) ? product.images.filter((url: unknown): url is string => typeof url === "string" && !!url) : []} storeId={sellerId} module="cashier" preOrder={product.badge === "Pre-Order"}
                         basePrice={Number(product.price)} legacySizes={Array.isArray(product.variations) ? product.variations : []} />
-                      {"size_guide" in product && (product.badge !== "Interest Check" ? <SizeGuideButton productId={product.id} productName={product.name} guide={product.size_guide ?? null} />
-                        // Interest checks have no size guide: keep the space so the buttons line up across the row
-                        : <span aria-hidden className="invisible mt-1.5 block rounded-lg border py-1 text-[10px]">&nbsp;</span>)}
+                      <SizeGuideOrNote product={product} />
                       {canSellAgain(product) && <SellAgainButton productId={product.id} productName={product.name} module="cashier" inventoryHref="/supply-branch/inventory" royalty={false} />}
                       {product.status === "draft" && (
                         <ActionForm action={publishDraft.bind(null, product.id, "cashier")}>

@@ -14,12 +14,119 @@ import { NewSessionForm } from "@/components/store/pickup-sessions"
 import { AUDIENCE, DownloadProductList, SizeLine, audienceCounts, audienceOrders, templates, whoText, type Audience, type BuyerLine, type SizeRow } from "@/components/store/product-orders-tools"
 import { cn } from "@/lib/utils"
 import { noop } from "@/lib/noop"
+import type { Dispatch } from "react"
+import type { SetStateAction } from "react"
 
 type Row = { product_id: string; product_name: string; ready_to_mark: number; open_buyers: number }
 type InLine = { order_id: string; buyer_name: string | null; id_number: string | null; ordered_at: string; quantity: number }
 type Part = { session: string; count: string }
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+
+function EveryoneNote({ mode, sessions }: { mode: "sessions" | "all"; sessions: PickupSession[] | null }) {
+  return mode === "all" && <p className="mt-2 text-xs text-muted-foreground">Everyone becomes ready now and chooses a pick-up {sessions?.length ? "session" : "day"} themselves.</p>
+}
+
+function NoSessionsNote({ sessions, making }: { sessions: PickupSession[] | null; making: boolean }) {
+  return sessions?.length === 0 && !making && <p className="text-xs text-muted-foreground">No sessions yet: add one with <b>New session</b>.</p>
+}
+
+function canMarkReady({ row, mode, total, plan }: { row: Row | undefined; mode: "sessions" | "all"; total: number; plan: { s: PickupSession | undefined; take: number; over: boolean; session: string; count: string }[] }) {
+  const canMark = !!row && row.ready_to_mark > 0 && (mode === "all" || (total > 0 && !plan.some((p) => p.over)))
+  return canMark
+}
+
+function MessageFooter({ message, tools, counts, audience, orderCounts, busy, send }: { message: string; tools: boolean; counts: Record<Audience, number>; audience: Audience; orderCounts: Record<Audience, number>; busy: "message" | "ready" | null; send: () => Promise<void> }) {
+  return (
+    <div className="mt-1 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <span className="text-[11px] text-muted-foreground">
+        {message.trim().length}/300 · {tools
+          ? <>Goes to <b>{whoText(counts[audience], orderCounts[audience])}</b>: {AUDIENCE[audience].hint}. A buyer with several orders gets it once.</>
+          : <>Goes to every buyer with an open order of this product.</>}
+        {" "}They get a notification and see it on their order page. It doesn&apos;t change anyone&apos;s pick-up time.
+      </span>
+      <Button disabled={busy !== null || message.trim().length < 5 || (tools && counts[audience] === 0)} onClick={() => { void send() }} className="gap-1.5 self-end sm:self-auto">
+        {busy === "message" ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}Send
+      </Button>
+    </div>
+  )
+}
+
+function MarkReadyButton({ busy, canMark, markReady, mode, row, total }: { busy: "ready" | "message" | null; canMark: boolean; markReady: () => Promise<void>; mode: "sessions" | "all"; row: Row; total: number }) {
+  return (
+    <Button className="mt-3 gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800" disabled={busy !== null || !canMark} onClick={() => { void markReady() }}>
+      {busy === "ready" ? <Loader2 className="size-4 animate-spin" /> : <PackageCheck className="size-4" />}
+      {mode === "all" ? `Notify all ${row.ready_to_mark}` : `Notify ${total || ""} & book`.replace("  ", " ")}
+    </Button>
+  )
+}
+
+function ModeChoice({ sessions, mode, setMode, row }: { sessions: PickupSession[] | null; mode: "sessions" | "all"; setMode: Dispatch<SetStateAction<"sessions" | "all">>; row: Row }) {
+  return (
+    <div className="mt-2 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Who to notify">
+      {sessions !== null && (
+        <button type="button" role="radio" aria-checked={mode === "sessions"} onClick={() => setMode("sessions")}
+          className={cn("rounded-full border px-3 py-1.5 text-xs font-semibold", mode === "sessions" ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted")}>
+          First in line, into sessions
+        </button>
+      )}
+      <button type="button" role="radio" aria-checked={mode === "all"} onClick={() => setMode("all")}
+        className={cn("rounded-full border px-3 py-1.5 text-xs font-semibold", mode === "all" ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted")}>
+        All waiting ({row.ready_to_mark})
+      </button>
+    </div>
+  )
+}
+
+function SessionPlan({ mode, plan, setParts, sessions, parts, making, setMaking, storeId, place, row, loadSess, total, groups }: { mode: "sessions" | "all"; plan: { s: PickupSession | undefined; take: number; over: boolean; session: string; count: string }[]; setParts: Dispatch<SetStateAction<Part[]>>; sessions: PickupSession[] | null; parts: Part[]; making: boolean; setMaking: Dispatch<SetStateAction<boolean>>; storeId: string; place: string | null; row: Row; loadSess: () => Promise<void>; total: number; groups: { out: { label: string; people: InLine[] }[]; rest: number } }) {
+  return (
+    mode === "sessions" && (
+      <div className="mt-3 space-y-2">
+        {plan.map((p, i) => (
+          <div key={i} className="flex flex-wrap items-center gap-2">
+            <select value={p.session} aria-label={`Session ${i + 1}`} onChange={(e) => setParts((ps) => ps.map((x, j) => j === i ? { ...x, session: e.target.value } : x))}
+              className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-xs">
+              <option value="">Choose a session…</option>
+              {(sessions ?? []).map((s) => <option key={s.id} value={s.id} disabled={s.seats_left === 0}>{sessionText(s)} · {s.seats_left ? `${s.seats_left} seats left` : "Full"}</option>)}
+            </select>
+            <Input type="number" min={1} inputMode="numeric" value={p.count} aria-label={`How many for session ${i + 1}`} placeholder="How many"
+              onChange={(e) => setParts((ps) => ps.map((x, j) => j === i ? { ...x, count: e.target.value } : x))} className="h-9 w-28 text-xs" />
+            {parts.length > 1 && <button type="button" aria-label={`Remove session ${i + 1}`} onClick={() => setParts((ps) => ps.filter((_, j) => j !== i))} className="rounded-full p-1 text-muted-foreground hover:bg-muted"><X className="size-4" /></button>}
+            {p.over && <p className="basis-full text-xs font-medium text-destructive">Only {p.s?.seats_left ?? 0} seats left in this session.</p>}
+          </div>
+        ))}
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" variant="outline" onClick={() => setParts((ps) => [...ps, { session: "", count: "" }])} className="gap-1"><Plus className="size-3.5" />Add another session</Button>
+          {!making && <Button type="button" size="sm" variant="ghost" onClick={() => setMaking(true)} className="gap-1"><CalendarPlus className="size-3.5" />New session</Button>}
+        </div>
+        {making && <NewSessionForm storeId={storeId} defaultPlace={place} defaultCapacity={Math.max(row.ready_to_mark, 1)} onSaved={() => { setMaking(false); void loadSess() }} onCancel={() => setMaking(false)} />}
+        <NoSessionsNote sessions={sessions} making={making} />
+
+        {total > 0 && (
+          <div className="rounded-lg bg-muted/40 p-2.5">
+            <p className="text-xs font-semibold">Who will be notified (first come, first served)</p>
+            <ol className="mt-1 max-h-56 space-y-2 overflow-y-auto text-xs">
+              {groups.out.map((g, gi) => (
+                <li key={gi}>
+                  <p className="font-semibold text-primary">{g.label} · {g.people.length}</p>
+                  <ul className="mt-0.5 space-y-0.5">
+                    {g.people.map((q) => (
+                      <li key={q.order_id} className="flex justify-between gap-2">
+                        <span className="truncate">{q.buyer_name ?? "Buyer"} <span className="text-muted-foreground">{q.id_number ?? ""} · #{q.order_id.slice(0, 8).toUpperCase()}</span></span>
+                        <span className="shrink-0 text-muted-foreground">{when(q.ordered_at)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ol>
+            {groups.rest > 0 && <p className="mt-1.5 border-t border-dashed border-border pt-1.5 text-xs text-muted-foreground">— {groups.rest} more stay waiting for the next round —</p>}
+          </div>
+        )}
+      </div>
+    )
+  )
+}
 
 /**
  * "Orders by product" (scripts/79, 80): for one product,
@@ -163,7 +270,7 @@ export function ProductOrders({ storeId, onDone }: { storeId: string; onDone: ()
     requestAnimationFrame(() => document.getElementById("product-message")?.focus())
   }
 
-  const canMark = !!row && row.ready_to_mark > 0 && (mode === "all" || (total > 0 && !plan.some((p) => p.over)))
+  const canMark = canMarkReady({ row, mode, total, plan })
 
   return (
     <>
@@ -212,71 +319,13 @@ export function ProductOrders({ storeId, onDone }: { storeId: string; onDone: ()
                       <p className="mt-1 text-xs text-muted-foreground">No paid in-stock orders are waiting. Pre-orders use &quot;Pre-order stock arrived&quot;.</p>
                     ) : (
                       <>
-                        <div className="mt-2 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Who to notify">
-                          {sessions !== null && (
-                            <button type="button" role="radio" aria-checked={mode === "sessions"} onClick={() => setMode("sessions")}
-                              className={cn("rounded-full border px-3 py-1.5 text-xs font-semibold", mode === "sessions" ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted")}>
-                              First in line, into sessions
-                            </button>
-                          )}
-                          <button type="button" role="radio" aria-checked={mode === "all"} onClick={() => setMode("all")}
-                            className={cn("rounded-full border px-3 py-1.5 text-xs font-semibold", mode === "all" ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted")}>
-                            All waiting ({row.ready_to_mark})
-                          </button>
-                        </div>
+                        <ModeChoice sessions={sessions} mode={mode} setMode={setMode} row={row} />
 
-                        {mode === "all" && <p className="mt-2 text-xs text-muted-foreground">Everyone becomes ready now and chooses a pick-up {sessions?.length ? "session" : "day"} themselves.</p>}
+                        <EveryoneNote mode={mode} sessions={sessions} />
 
-                        {mode === "sessions" && (
-                          <div className="mt-3 space-y-2">
-                            {plan.map((p, i) => (
-                              <div key={i} className="flex flex-wrap items-center gap-2">
-                                <select value={p.session} aria-label={`Session ${i + 1}`} onChange={(e) => setParts((ps) => ps.map((x, j) => j === i ? { ...x, session: e.target.value } : x))}
-                                  className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-xs">
-                                  <option value="">Choose a session…</option>
-                                  {(sessions ?? []).map((s) => <option key={s.id} value={s.id} disabled={s.seats_left === 0}>{sessionText(s)} · {s.seats_left ? `${s.seats_left} seats left` : "Full"}</option>)}
-                                </select>
-                                <Input type="number" min={1} inputMode="numeric" value={p.count} aria-label={`How many for session ${i + 1}`} placeholder="How many"
-                                  onChange={(e) => setParts((ps) => ps.map((x, j) => j === i ? { ...x, count: e.target.value } : x))} className="h-9 w-28 text-xs" />
-                                {parts.length > 1 && <button type="button" aria-label={`Remove session ${i + 1}`} onClick={() => setParts((ps) => ps.filter((_, j) => j !== i))} className="rounded-full p-1 text-muted-foreground hover:bg-muted"><X className="size-4" /></button>}
-                                {p.over && <p className="basis-full text-xs font-medium text-destructive">Only {p.s?.seats_left ?? 0} seats left in this session.</p>}
-                              </div>
-                            ))}
-                            <div className="flex flex-wrap gap-2">
-                              <Button type="button" size="sm" variant="outline" onClick={() => setParts((ps) => [...ps, { session: "", count: "" }])} className="gap-1"><Plus className="size-3.5" />Add another session</Button>
-                              {!making && <Button type="button" size="sm" variant="ghost" onClick={() => setMaking(true)} className="gap-1"><CalendarPlus className="size-3.5" />New session</Button>}
-                            </div>
-                            {making && <NewSessionForm storeId={storeId} defaultPlace={place} defaultCapacity={Math.max(row.ready_to_mark, 1)} onSaved={() => { setMaking(false); void loadSess() }} onCancel={() => setMaking(false)} />}
-                            {sessions?.length === 0 && !making && <p className="text-xs text-muted-foreground">No sessions yet: add one with <b>New session</b>.</p>}
+                        <SessionPlan mode={mode} plan={plan} setParts={setParts} sessions={sessions} parts={parts} making={making} setMaking={setMaking} storeId={storeId} place={place} row={row} loadSess={loadSess} total={total} groups={groups} />
 
-                            {total > 0 && (
-                              <div className="rounded-lg bg-muted/40 p-2.5">
-                                <p className="text-xs font-semibold">Who will be notified (first come, first served)</p>
-                                <ol className="mt-1 max-h-56 space-y-2 overflow-y-auto text-xs">
-                                  {groups.out.map((g, gi) => (
-                                    <li key={gi}>
-                                      <p className="font-semibold text-primary">{g.label} · {g.people.length}</p>
-                                      <ul className="mt-0.5 space-y-0.5">
-                                        {g.people.map((q) => (
-                                          <li key={q.order_id} className="flex justify-between gap-2">
-                                            <span className="truncate">{q.buyer_name ?? "Buyer"} <span className="text-muted-foreground">{q.id_number ?? ""} · #{q.order_id.slice(0, 8).toUpperCase()}</span></span>
-                                            <span className="shrink-0 text-muted-foreground">{when(q.ordered_at)}</span>
-                                          </li>
-                                        ))}
-                                      </ul>
-                                    </li>
-                                  ))}
-                                </ol>
-                                {groups.rest > 0 && <p className="mt-1.5 border-t border-dashed border-border pt-1.5 text-xs text-muted-foreground">— {groups.rest} more stay waiting for the next round —</p>}
-                              </div>
-                            )}
-                          </div>
-                        )}
-
-                        <Button className="mt-3 gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800" disabled={busy !== null || !canMark} onClick={() => { void markReady() }}>
-                          {busy === "ready" ? <Loader2 className="size-4 animate-spin" /> : <PackageCheck className="size-4" />}
-                          {mode === "all" ? `Notify all ${row.ready_to_mark}` : `Notify ${total || ""} & book`.replace("  ", " ")}
-                        </Button>
+                        <MarkReadyButton busy={busy} canMark={canMark} markReady={markReady} mode={mode} row={row} total={total} />
                       </>
                     )}
                   </section>
@@ -315,17 +364,7 @@ export function ProductOrders({ storeId, onDone }: { storeId: string; onDone: ()
                     <textarea id="product-message" value={message} onChange={(e) => setMessage(e.target.value)} maxLength={300} rows={3} aria-label="Message to buyers"
                       placeholder="e.g. The shirts arrive on Friday. Pick-up moves to Room 101."
                       className="mt-2 block w-full rounded-md border border-input bg-background p-2 text-sm" />
-                    <div className="mt-1 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                      <span className="text-[11px] text-muted-foreground">
-                        {message.trim().length}/300 · {tools
-                          ? <>Goes to <b>{whoText(counts[audience], orderCounts[audience])}</b>: {AUDIENCE[audience].hint}. A buyer with several orders gets it once.</>
-                          : <>Goes to every buyer with an open order of this product.</>}
-                        {" "}They get a notification and see it on their order page. It doesn&apos;t change anyone&apos;s pick-up time.
-                      </span>
-                      <Button disabled={busy !== null || message.trim().length < 5 || (tools && counts[audience] === 0)} onClick={() => { void send() }} className="gap-1.5 self-end sm:self-auto">
-                        {busy === "message" ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}Send
-                      </Button>
-                    </div>
+                    <MessageFooter message={message} tools={tools} counts={counts} audience={audience} orderCounts={orderCounts} busy={busy} send={send} />
                     {sizes === "missing" && <p className="mt-2 text-[11px] text-muted-foreground">Choosing who gets it, the orders per size and the buyer list turn on after <code>scripts/104_product_orders_tools.sql</code> is run.</p>}
                   </section>
                 </>

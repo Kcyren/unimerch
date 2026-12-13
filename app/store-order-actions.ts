@@ -49,12 +49,7 @@ function serviceClient() {
   return createServiceClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } })
 }
 
-/**
- * For orders containing RESTRICTED items: lets the store's staff (members with the Orders
- * permission of the store that sold the item) see the buyer's verified I.D. before confirming.
- * Verification documents are private, so after authorization the lookup uses the service role.
- */
-async function getBuyerIdentityImpl(orderId: string, module: ModuleKey): Promise<BuyerIdentity> {
+async function loadOrderDocuments(module: ModuleKey, orderId: string) {
   if (!STORE_MODULES.includes(module)) throw new Error("Invalid dashboard")
   const { supabase, storeId } = await assertDashboard(module, "orders")
   if (!storeId) throw new Error("This dashboard has no store.")
@@ -78,6 +73,24 @@ async function getBuyerIdentityImpl(orderId: string, module: ModuleKey): Promise
   // What was asked for and the COR sent (scripts/70; empty before it is run)
   const { data: docRow } = await supabase.from("orders").select("doc_request, buyer_cor_path").eq("id", orderId).maybeSingle()
   if (!order?.buyer_id) throw new Error("Order not found")
+  return { restrictedItems, order, idRow, docRow }
+}
+
+function isVerifiedByCorOnly(profile: { full_name: any; affiliation: any; is_identity_verified: any; student_employee_id: any; department: any; saved_id_path: any } | null, request: { document_url: any; cor_url: any } | null) {
+  return !!profile?.is_identity_verified && !request?.document_url && !!request?.cor_url
+}
+
+function verifiedAs(profile: { full_name: any; affiliation: any; is_identity_verified: any; student_employee_id: any; department: any; saved_id_path: any } | null) {
+  return profile?.is_identity_verified ? lookUp(AFFILIATION_LABELS, profile.affiliation) ?? profile.affiliation : null
+}
+
+/**
+ * For orders containing RESTRICTED items: lets the store's staff (members with the Orders
+ * permission of the store that sold the item) see the buyer's verified I.D. before confirming.
+ * Verification documents are private, so after authorization the lookup uses the service role.
+ */
+async function getBuyerIdentityImpl(orderId: string, module: ModuleKey): Promise<BuyerIdentity> {
+  const { restrictedItems, order, idRow, docRow } = await loadOrderDocuments(module, orderId)
 
   const service = serviceClient()
 
@@ -93,40 +106,35 @@ async function getBuyerIdentityImpl(orderId: string, module: ModuleKey): Promise
       .maybeSingle(),
   ])
 
-  const sign = async (path: string | null) => {
+  const text = (value: unknown) => (value ?? null) as string | null
+  const sign = async (path: string | null, bucket: "verification-docs" | "preorder-ids") => {
     if (!path) return null
-    const { data } = await service.storage.from("verification-docs").createSignedUrl(path, 60 * 5)
+    const { data } = await service.storage.from(bucket).createSignedUrl(path, 60 * 5)
     return data?.signedUrl ?? null
   }
 
   return {
-    buyerName: profile?.full_name ?? null,
+    buyerName: text(profile?.full_name),
     verified: !!profile?.is_identity_verified,
-    corOnly: !!profile?.is_identity_verified && !request?.document_url && !!request?.cor_url,
-    affiliation: profile?.is_identity_verified ? lookUp(AFFILIATION_LABELS, profile.affiliation) ?? profile.affiliation : null,
-    idNumber: profile?.student_employee_id ?? null,
-    department: profile?.department ?? null,
+    corOnly: isVerifiedByCorOnly(profile, request),
+    affiliation: verifiedAs(profile),
+    idNumber: text(profile?.student_employee_id),
+    department: text(profile?.department),
     restrictedItems,
-    idUrl: await sign(request?.document_url ?? null),
-    idPath: request?.document_url ?? null,
-    corUrl: await sign(request?.cor_url ?? null),
-    corPath: request?.cor_url ?? null,
-    orderIdPath: (idRow?.buyer_id_path as string | null) ?? null,
-    orderIdUrl: idRow?.buyer_id_path
-      ? (await service.storage.from("preorder-ids").createSignedUrl(idRow.buyer_id_path as string, 60 * 5)).data?.signedUrl ?? null
-      : null,
-    savedIdPath: (profile?.saved_id_path as string | null) ?? null,
-    savedIdUrl: profile?.saved_id_path
-      ? (await service.storage.from("preorder-ids").createSignedUrl(profile.saved_id_path as string, 60 * 5)).data?.signedUrl ?? null
-      : null,
-    idStatus: (idRow?.id_status as string | null) ?? null,
-    idReason: (idRow?.id_reject_reason as string | null) ?? null,
-    idRequestedAt: (idRow?.id_rejected_at as string | null) ?? null,
-    docRequest: (docRow?.doc_request as string | null) ?? null,
-    orderCorPath: (docRow?.buyer_cor_path as string | null) ?? null,
-    orderCorUrl: docRow?.buyer_cor_path
-      ? (await service.storage.from("preorder-ids").createSignedUrl(docRow.buyer_cor_path as string, 60 * 5)).data?.signedUrl ?? null
-      : null,
+    idUrl: await sign(text(request?.document_url), "verification-docs"),
+    idPath: text(request?.document_url),
+    corUrl: await sign(text(request?.cor_url), "verification-docs"),
+    corPath: text(request?.cor_url),
+    orderIdPath: text(idRow?.buyer_id_path),
+    orderIdUrl: await sign(text(idRow?.buyer_id_path), "preorder-ids"),
+    savedIdPath: text(profile?.saved_id_path),
+    savedIdUrl: await sign(text(profile?.saved_id_path), "preorder-ids"),
+    idStatus: text(idRow?.id_status),
+    idReason: text(idRow?.id_reject_reason),
+    idRequestedAt: text(idRow?.id_rejected_at),
+    docRequest: text(docRow?.doc_request),
+    orderCorPath: text(docRow?.buyer_cor_path),
+    orderCorUrl: await sign(text(docRow?.buyer_cor_path), "preorder-ids"),
   }
 }
 

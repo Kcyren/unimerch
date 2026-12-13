@@ -11,6 +11,23 @@ import { confirmAction } from "@/components/ui/confirm"
 import { must } from "@/lib/must"
 import { firstFilled } from "@/lib/first-filled"
 
+function LogoButton({ onTap, tappable, manage, logoUrl, label, menu, storeName, busy }: { onTap: () => void; tappable: boolean; manage: boolean; logoUrl: string | null; label: string; menu: { top: number; left: number } | null; storeName: string; busy: boolean }) {
+  return (
+    <button type="button" onClick={onTap} disabled={!tappable} aria-label={manage && !logoUrl ? undefined : label} aria-haspopup={manage && logoUrl ? "menu" : undefined} aria-expanded={manage && logoUrl ? !!menu : undefined}
+      className="group relative flex size-full items-center justify-center disabled:cursor-default">
+      {logoUrl ? <Image src={logoUrl} alt={`${storeName} logo`} fill className="object-cover" sizes="96px" />
+        : manage ? <span className="flex flex-col items-center gap-0.5 text-[10px] font-semibold text-primary"><ImagePlus className="size-6" />Add logo</span>
+        : <Store className="size-8 text-primary" />}
+      {manage && logoUrl && !busy && (
+        <span className="absolute inset-0 flex items-center justify-center bg-black/0 text-white opacity-0 transition group-hover:bg-black/35 group-hover:opacity-100 group-focus-visible:bg-black/35 group-focus-visible:opacity-100">
+          <Camera className="size-5" />
+        </span>
+      )}
+      {busy && <span className="absolute inset-0 flex items-center justify-center bg-black/40"><Loader2 className="size-6 animate-spin text-white" /></span>}
+    </button>
+  )
+}
+
 /**
  * The storefront logo. Buyers tap it to view it full size. Store staff (`manageStoreId` set) tap it
  * to add a logo when there's none, or to view, change or remove the current one. Saves right away.
@@ -87,18 +104,7 @@ export function StoreLogo({ logoUrl, storeName, manageStoreId }: { logoUrl: stri
 
   return (
     <div ref={wrapRef} className="absolute inset-0">
-      <button type="button" onClick={onTap} disabled={!tappable} aria-label={manage && !logoUrl ? undefined : label} aria-haspopup={manage && logoUrl ? "menu" : undefined} aria-expanded={manage && logoUrl ? !!menu : undefined}
-        className="group relative flex size-full items-center justify-center disabled:cursor-default">
-        {logoUrl ? <Image src={logoUrl} alt={`${storeName} logo`} fill className="object-cover" sizes="96px" />
-          : manage ? <span className="flex flex-col items-center gap-0.5 text-[10px] font-semibold text-primary"><ImagePlus className="size-6" />Add logo</span>
-          : <Store className="size-8 text-primary" />}
-        {manage && logoUrl && !busy && (
-          <span className="absolute inset-0 flex items-center justify-center bg-black/0 text-white opacity-0 transition group-hover:bg-black/35 group-hover:opacity-100 group-focus-visible:bg-black/35 group-focus-visible:opacity-100">
-            <Camera className="size-5" />
-          </span>
-        )}
-        {busy && <span className="absolute inset-0 flex items-center justify-center bg-black/40"><Loader2 className="size-6 animate-spin text-white" /></span>}
-      </button>
+      <LogoButton onTap={onTap} tappable={tappable} manage={manage} logoUrl={logoUrl} label={label} menu={menu} storeName={storeName} busy={busy} />
 
       {manage && (
         <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1} aria-label="Upload a shop logo"

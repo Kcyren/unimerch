@@ -17,6 +17,8 @@ import { AFFILIATION_LABELS } from "@/lib/roles"
 import { PHONE_OTP_ENABLED } from "@/lib/features"
 import { lookUp } from "@/lib/look-up"
 import { maybe } from "@/lib/maybe"
+import type { CurrentUser } from "@/lib/auth"
+import type { PostgrestError } from "@supabase/supabase-js"
 
 function Section({ id, title, icon: Icon, children }: { id: string; title: string; icon: React.ElementType; children: React.ReactNode }) {
   return (
@@ -44,7 +46,7 @@ function Row({ icon: Icon, label, desc, children }: { icon?: React.ElementType; 
   )
 }
 
-export default async function SettingsPage() {
+async function loadSettings() {
   const supabase = await createClient()
   const user = await getCurrentUser()
   if (!user) redirect("/auth/login")
@@ -57,9 +59,32 @@ export default async function SettingsPage() {
   // Saved I.D. for pre-orders (scripts/50); asked separately so Settings still loads before the script
   const { data: savedId, error: savedIdError } = await supabase.from("profiles").select("saved_id_path").eq("id", user.id).maybeSingle()
   const pending = request?.status === "pending" || request?.status === "under_review"
-  const redo = request?.status === "rejected" || request?.status === "needs_resubmission"
+  return { user, profile, request, verified, savedId, savedIdError, pending }
+}
+
+function accountLabels(profile: { affiliation: any; is_identity_verified: any } | null, user: CurrentUser) {
   const affiliation = lookUp(AFFILIATION_LABELS, profile?.affiliation ?? "external") ?? "Guest"
   const signInMethod = (maybe(user.app_metadata)?.providers as string[] | undefined)?.includes("google") ? "Google" : "Email & password"
+  return { affiliation, signInMethod }
+}
+
+function SavedIdSection({ verified, savedIdError, user, savedId }: { verified: boolean; savedIdError: PostgrestError | null; user: CurrentUser; savedId: { saved_id_path: any } | null }) {
+  return (
+    !verified && !savedIdError && (
+      <Section id="my-id" title="My I.D. for pre-orders" icon={IdCard}>
+        <SavedId userId={user.id} initialPath={(savedId?.saved_id_path as string | null) ?? null} />
+        <p className="py-3 text-xs text-muted-foreground">
+          Get <Link href="/verify" className="font-medium text-primary hover:underline">verified</Link> and you won&apos;t need to send an I.D. at all: shops see the one the admin approved.
+        </p>
+      </Section>
+    )
+  )
+}
+
+export default async function SettingsPage() {
+  const { user, profile, request, verified, savedId, savedIdError, pending } = await loadSettings()
+  const redo = request?.status === "rejected" || request?.status === "needs_resubmission"
+  const { affiliation, signInMethod } = accountLabels(profile, user)
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6">
@@ -114,14 +139,7 @@ export default async function SettingsPage() {
           </Row>
         </Section>
 
-        {!verified && !savedIdError && (
-          <Section id="my-id" title="My I.D. for pre-orders" icon={IdCard}>
-            <SavedId userId={user.id} initialPath={(savedId?.saved_id_path as string | null) ?? null} />
-            <p className="py-3 text-xs text-muted-foreground">
-              Get <Link href="/verify" className="font-medium text-primary hover:underline">verified</Link> and you won&apos;t need to send an I.D. at all: shops see the one the admin approved.
-            </p>
-          </Section>
-        )}
+        <SavedIdSection verified={verified} savedIdError={savedIdError} user={user} savedId={savedId} />
 
         <Section id="notifications" title="Notifications" icon={Bell}>
           <NotificationPreferences />

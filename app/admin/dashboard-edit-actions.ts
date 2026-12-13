@@ -13,17 +13,7 @@ function serviceClient() {
   return url && key ? createServiceClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } }) : null
 }
 
-/**
- * Verification Admin fixes a dashboard's details: its name (e.g. "Sorsogon State University – Bulan
- * Campus"), the store name buyers see, and a branch's campus. For when a name was typed wrong.
- */
-async function updateDashboardDetailsImpl(formData: FormData) {
-  const id = String(formData.get("dashboard_id") ?? "")
-  const name = String(formData.get("name") ?? "").trim().replace(/\s+/g, " ")
-  const storeName = String(formData.get("store_name") ?? "").trim().replace(/\s+/g, " ")
-  const campus = String(formData.get("campus") ?? "")
-
-  // Branches are managed under "cashiers"; the other dashboards under "dashboards"
+async function readDashboardChanges({ id, name, storeName, campus }: { id: string; name: string; storeName: string; campus: string }) {
   const { supabase, userId } = await assertDashboard("verification")
   const db = serviceClient() ?? supabase
   const { data: d, error } = await db.from("dashboards").select("id, module, name, store_id, campus").eq("id", id).maybeSingle()
@@ -40,6 +30,21 @@ async function updateDashboardDetailsImpl(formData: FormData) {
 
   const changes: Record<string, string> = { name }
   if (d.module === "cashier" && campus) changes.campus = campus
+  return { supabase, userId, db, d, changes }
+}
+
+/**
+ * Verification Admin fixes a dashboard's details: its name (e.g. "Sorsogon State University – Bulan
+ * Campus"), the store name buyers see, and a branch's campus. For when a name was typed wrong.
+ */
+async function updateDashboardDetailsImpl(formData: FormData) {
+  const id = String(formData.get("dashboard_id") ?? "")
+  const name = String(formData.get("name") ?? "").trim().replace(/\s+/g, " ")
+  const storeName = String(formData.get("store_name") ?? "").trim().replace(/\s+/g, " ")
+  const campus = String(formData.get("campus") ?? "")
+
+  // Branches are managed under "cashiers"; the other dashboards under "dashboards"
+  const { supabase, userId, db, d, changes } = await readDashboardChanges({ id, name, storeName, campus })
   const { error: e1 } = await db.from("dashboards").update(changes).eq("id", id)
   if (e1) throw new Error(e1.message)
 

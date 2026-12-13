@@ -54,6 +54,166 @@ const textareaClass =
 const BASE_COLUMNS = "org_name, description, gcash_number, gcash_qr_url, bank_qr_url, bank_account_name, bank_account_number"
 const ALL_COLUMNS = `${BASE_COLUMNS}, logo_url, banner_url, theme, pickup_location, pickup_notes, store_hours, claim_window_days, preorder_penalty, preorder_downpayment, daily_pickup_cap`
 
+/** Which settings this database has columns for (older ones lack some scripts) */
+type ShopFeatures = { branding: boolean; pickup: boolean; hours: boolean; penalty: boolean; downpayment: boolean; cap: boolean; oldGcash: boolean }
+
+const within = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
+const toDownpayment = (share: number | undefined) => (share === 50 || share === 0 ? share : 100)
+const toDailyLimit = (limit: number | null | undefined) => (limit && Number(limit) > 0 ? Math.min(5000, Math.round(Number(limit))) : null)
+
+/** The columns to save: cleaned up, and only the ones this database has */
+function shopColumns(shop: Partial<ShopProfile>, has: ShopFeatures) {
+  const { logo_url, banner_url, theme, pickup_location, pickup_notes, store_hours, claim_window_days, preorder_penalty, preorder_downpayment, daily_pickup_cap, gcash_number, gcash_qr_url, ...rest } = shop
+  return {
+    ...rest,
+    // The e-wallet QR is active once any QR image is on file
+    ...(has.oldGcash ? { gcash_number, gcash_qr_url, qr_status: gcash_qr_url ? "active" : "inactive", qr_updated_at: new Date().toISOString() } : {}),
+    ...(has.branding ? { logo_url, banner_url, theme: theme ?? DEFAULT_THEME } : {}),
+    ...(has.pickup ? { pickup_location: firstFilled(pickup_location?.trim(), null), pickup_notes: firstFilled(pickup_notes?.trim(), null) } : {}),
+    ...(has.hours ? { store_hours: firstFilled(store_hours?.trim(), null), claim_window_days: within(Math.round(Number(claim_window_days) || 7), 3, 7) } : {}),
+    ...(has.penalty ? { preorder_penalty: within(Math.round((Number(preorder_penalty) || 0) * 100) / 100, 0, 10000) } : {}),
+    ...(has.downpayment ? { preorder_downpayment: toDownpayment(preorder_downpayment) } : {}),
+    ...(has.cap ? { daily_pickup_cap: toDailyLimit(daily_pickup_cap) } : {}),
+  }
+}
+
+function PickupSection({ pickupAvailable, shop, set, hoursAvailable, capAvailable, storeId, penaltyAvailable, downpaymentAvailable }: { pickupAvailable: boolean; shop: Partial<ShopProfile>; set: (patch: Partial<ShopProfile>) => void; hoursAvailable: boolean; capAvailable: boolean; storeId: string | null; penaltyAvailable: boolean; downpaymentAvailable: boolean }) {
+  return (
+    <Section id="pickup" icon={MapPin} title="Pickup & pre-orders" description="Shown to buyers at checkout, on receipts and on order details.">
+      {!pickupAvailable && <Notice>Run <code>scripts/13_orders_pickup.sql</code> in Supabase to enable pickup locations.</Notice>}
+      <div>
+        <Label htmlFor="pickup_location">Pickup address</Label>
+        <textarea id="pickup_location" rows={2} disabled={!pickupAvailable} className={textareaClass}
+          placeholder="e.g. CICT Building, Room 204, SorSU Bulan Campus"
+          value={shop.pickup_location ?? ""} onChange={(e) => set({ pickup_location: e.target.value })} />
+      </div>
+      <div>
+        <Label htmlFor="pickup_notes">Pickup instructions <span className="font-normal text-muted-foreground">(optional)</span></Label>
+        <textarea id="pickup_notes" rows={2} disabled={!pickupAvailable} className={textareaClass}
+          placeholder="e.g. Look for the council officer on duty."
+          value={shop.pickup_notes ?? ""} onChange={(e) => set({ pickup_notes: e.target.value })} />
+      </div>
+      {!hoursAvailable && <Notice>Run <code>scripts/22_preorder_pickup.sql</code> in Supabase to enable store hours and pre-order pick-up dates.</Notice>}
+      <div>
+        <Label htmlFor="store_hours">Store hours</Label>
+        <textarea id="store_hours" rows={2} disabled={!hoursAvailable} className={textareaClass}
+          placeholder="e.g. Mon–Fri, 8:00 AM – 5:00 PM (closed 12:00 – 1:00 PM)"
+          value={shop.store_hours ?? ""} onChange={(e) => set({ store_hours: e.target.value })} />
+        <Hint>Buyers see this at checkout, so they know when they can walk in to claim a pre-order.</Hint>
+      </div>
+
+      <div className="rounded-xl border border-border bg-muted/30 p-4">
+        <h3 className="text-sm font-semibold">Pre-orders</h3>
+        <div className="mt-3 grid gap-4 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="claim_window_days">Pick-up window (days)</Label>
+            <Input id="claim_window_days" type="number" min={3} max={7} disabled={!hoursAvailable} className="mt-1.5 w-28"
+              value={shop.claim_window_days ?? 7} onChange={(e) => set({ claim_window_days: Number(e.target.value) })} />
+            <Hint>3 to 7. Once an order is ready, buyers pick a day up to this many days ahead.</Hint>
+          </div>
+          <div>
+            <Label htmlFor="daily_pickup_cap">Pick-ups per day (limit)</Label>
+            <Input id="daily_pickup_cap" type="number" min={1} max={5000} placeholder="No limit" disabled={!capAvailable} className="mt-1.5 w-28"
+              value={shop.daily_pickup_cap ?? ""} onChange={(e) => set({ daily_pickup_cap: e.target.value === "" ? null : Number(e.target.value) })} />
+            <Hint>{capAvailable ? "Optional. When a day is full, buyers choose another day, so the counter isn't crowded. Different hours or limits on different dates? Use Pick-ups → Pick-up sessions." : "Run scripts/74_pickup_qr.sql to turn this on."}</Hint>
+            {capAvailable && storeId && <DayLoadHint storeId={storeId} limit={shop.daily_pickup_cap ? Number(shop.daily_pickup_cap) : null} />}
+          </div>
+          <div>
+            <Label htmlFor="preorder_penalty">Unclaimed pre-order penalty (₱)</Label>
+            <Input id="preorder_penalty" type="number" min={0} step="0.01" disabled={!penaltyAvailable} className="mt-1.5 w-28"
+              value={shop.preorder_penalty ?? 10} onChange={(e) => set({ preorder_penalty: Number(e.target.value) })} />
+            <Hint>
+              {penaltyAvailable
+                ? "Charged when an approved pre-order isn't picked up by its date. The buyer can't order from you until it's paid."
+                : "Run scripts/29_preorder_id_penalties.sql in Supabase to enable pre-order penalties."}
+            </Hint>
+          </div>
+          <div>
+            <Label htmlFor="preorder_downpayment">Pre-order downpayment</Label>
+            <select id="preorder_downpayment" disabled={!downpaymentAvailable}
+              className="mt-1.5 h-9 w-52 rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
+              value={shop.preorder_downpayment === 50 ? 50 : shop.preorder_downpayment === 0 ? 0 : 100} onChange={(e) => set({ preorder_downpayment: Number(e.target.value) })}>
+              <option value={100}>100% (full payment)</option>
+              <option value={50}>50% downpayment</option>
+              <option value={0}>Both (buyer chooses)</option>
+            </select>
+            <Hint>
+              {downpaymentAvailable
+                ? "What buyers pay online when they pre-order. With 50%, the balance is paid before they claim it. With Both, the buyer picks 50% or full at checkout."
+                : "Run scripts/33_busy_days_downpayment.sql in Supabase to enable this."}
+            </Hint>
+          </div>
+        </div>
+        <p className="mt-4 text-xs text-muted-foreground">Busy or closed days are set on the <span className="font-medium text-foreground">Orders</span> page.</p>
+      </div>
+    </Section>
+  )
+}
+
+function BrandingSection({ brandingAvailable, shop, uploading, upload, set, setTheme, theme }: { brandingAvailable: boolean; shop: Partial<ShopProfile>; uploading: ImageKind | null; upload: (kind: ImageKind, picked: File) => Promise<void>; set: (patch: Partial<ShopProfile>) => void; setTheme: (patch: Partial<StorefrontTheme>) => void; theme: StorefrontTheme }) {
+  return (
+    <Section id="branding" icon={Palette} title="Branding" description="Logo, banner and colors buyers see at the top of your storefront.">
+      {!brandingAvailable && <Notice>Run <code>scripts/11_storefront.sql</code> in Supabase to enable logo, banner and theme settings.</Notice>}
+      <div className="grid gap-5 sm:grid-cols-[9rem_1fr]">
+        <ImageField label="Logo" hint="Square, at least 256 × 256" url={shop.logo_url ?? null} kind="logo" shape="square"
+          disabled={!brandingAvailable} uploading={uploading} onUpload={(kind, file) => { void upload(kind, file) }} onRemove={() => set({ logo_url: null })} />
+        <ImageField label="Banner" hint="Wide, about 1500 × 400" url={shop.banner_url ?? null} kind="banner" shape="wide"
+          disabled={!brandingAvailable} uploading={uploading} onUpload={(k, f) => { setTheme({ bannerPosition: null }); void upload(k, f) }} onRemove={() => set({ banner_url: null })} />
+      </div>
+      {/* Choose which part of the cover shows, in the same shapes buyers see (stored in theme) */}
+      {shop.banner_url && brandingAvailable && (
+        <div className="space-y-2">
+          <p className="text-sm font-medium">Cover placement</p>
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <BannerPlacer src={shop.banner_url} position={theme.bannerPosition ?? CENTER} onChange={(p) => setTheme({ bannerPosition: p })}
+              aspectClass="aspect-[6/1]" label="On computers" title="" subtitle="" plain />
+            <BannerPlacer src={shop.banner_url} position={theme.bannerPosition ?? CENTER} onChange={(p) => setTheme({ bannerPosition: p })}
+              aspectClass="aspect-[11/4]" label="On phones" title="" subtitle="" plain />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Drag the photo inside either frame to choose which part buyers see.
+            {theme.bannerPosition && theme.bannerPosition !== CENTER && <> <button type="button" onClick={() => setTheme({ bannerPosition: null })} className="font-medium text-primary hover:underline">Centre again</button></>}
+          </p>
+        </div>
+      )}
+
+      <fieldset disabled={!brandingAvailable}>
+        <legend className="text-sm font-medium">Accent color</legend>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {(Object.keys(ACCENTS) as StorefrontAccent[]).map((a) => (
+            <button key={a} type="button" onClick={() => setTheme({ accent: a })} aria-pressed={theme.accent === a}
+              className={cn("flex min-h-10 items-center gap-2 rounded-lg border px-3 text-sm transition-colors",
+                theme.accent === a ? "border-primary bg-primary/5 font-semibold ring-2 ring-primary/20" : "border-border hover:bg-muted")}>
+              <span className={cn("size-5 rounded-full bg-linear-to-r", ACCENTS[a].banner)} />{ACCENTS[a].label}
+              {theme.accent === a && <Check className="size-4 text-primary" />}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <fieldset disabled={!brandingAvailable}>
+          <legend className="text-sm font-medium">Product layout</legend>
+          <div className="mt-2 inline-flex rounded-lg border border-border p-1">
+            {([["grid", "Grid", LayoutGrid], ["list", "List", List]] as const).map(([value, label, Icon]) => (
+              <button key={value} type="button" onClick={() => setTheme({ layout: value })} aria-pressed={theme.layout === value}
+                className={cn("flex min-h-9 items-center gap-1.5 rounded-md px-3.5 text-sm font-medium",
+                  theme.layout === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
+                <Icon className="size-4" />{label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5 sm:self-end">
+          <span className="text-sm font-medium">Show banner</span>
+          <input type="checkbox" className="size-4 accent-primary" disabled={!brandingAvailable}
+            checked={theme.showBanner} onChange={(e) => setTheme({ showBanner: e.target.checked })} />
+        </label>
+      </div>
+    </Section>
+  )
+}
+
 /**
  * Storefront editor (opened from the Storefront page's "Edit storefront"). Grouped sections with
  * quick links, a save bar that shows unsaved changes, and saving returns to the storefront view.
@@ -148,21 +308,13 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
     if (!shop.org_name?.trim()) { setError("Enter your shop name."); document.getElementById("org_name")?.focus(); return }
     setSaving(true)
     setError(null)
-    // Section 8 — QR upload logic: mark the e-wallet QR active once any QR image is on file.
-    const qrStatus = shop.gcash_qr_url ? "active" : "inactive"
-    const { logo_url, banner_url, theme: shopTheme, pickup_location, pickup_notes, store_hours, claim_window_days, preorder_penalty, preorder_downpayment, daily_pickup_cap, gcash_number, gcash_qr_url, ...rest } = shop
-    // With GCash accounts (scripts/96) the number, QR and QR status are kept by the accounts panel:
-    // saving the storefront must not overwrite them with what was loaded before
-    const legacyGcash = accountsAvailable === false
     const payload = {
-      ...rest,
-      ...(legacyGcash ? { gcash_number, gcash_qr_url, qr_status: qrStatus, qr_updated_at: new Date().toISOString() } : {}),
-      ...(brandingAvailable ? { logo_url, banner_url, theme: shopTheme ?? DEFAULT_THEME } : {}),
-      ...(pickupAvailable ? { pickup_location: firstFilled(pickup_location?.trim(), null), pickup_notes: firstFilled(pickup_notes?.trim(), null) } : {}),
-      ...(hoursAvailable ? { store_hours: firstFilled(store_hours?.trim(), null), claim_window_days: Math.min(7, Math.max(3, Math.round(Number(claim_window_days) || 7))) } : {}),
-      ...(penaltyAvailable ? { preorder_penalty: Math.min(10000, Math.max(0, Math.round((Number(preorder_penalty) || 0) * 100) / 100)) } : {}),
-      ...(downpaymentAvailable ? { preorder_downpayment: preorder_downpayment === 50 ? 50 : preorder_downpayment === 0 ? 0 : 100 } : {}),
-      ...(capAvailable ? { daily_pickup_cap: daily_pickup_cap && Number(daily_pickup_cap) > 0 ? Math.min(5000, Math.round(Number(daily_pickup_cap))) : null } : {}),
+      ...shopColumns(shop, {
+        branding: brandingAvailable, pickup: pickupAvailable, hours: hoursAvailable, penalty: penaltyAvailable, downpayment: downpaymentAvailable, cap: capAvailable,
+        // With GCash accounts (scripts/96) the number, QR and QR status are kept by the accounts panel:
+        // saving the storefront must not overwrite them with what was loaded before
+        oldGcash: accountsAvailable === false,
+      }),
       org_name: shop.org_name.trim(),
     }
     const { error: saveErr } = await createClient().from("seller_profiles").update(payload).eq("id", storeId)
@@ -222,135 +374,10 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
             </Section>
 
             {/* ── Branding ── */}
-            <Section id="branding" icon={Palette} title="Branding" description="Logo, banner and colors buyers see at the top of your storefront.">
-              {!brandingAvailable && <Notice>Run <code>scripts/11_storefront.sql</code> in Supabase to enable logo, banner and theme settings.</Notice>}
-              <div className="grid gap-5 sm:grid-cols-[9rem_1fr]">
-                <ImageField label="Logo" hint="Square, at least 256 × 256" url={shop.logo_url ?? null} kind="logo" shape="square"
-                  disabled={!brandingAvailable} uploading={uploading} onUpload={(kind, file) => { void upload(kind, file) }} onRemove={() => set({ logo_url: null })} />
-                <ImageField label="Banner" hint="Wide, about 1500 × 400" url={shop.banner_url ?? null} kind="banner" shape="wide"
-                  disabled={!brandingAvailable} uploading={uploading} onUpload={(k, f) => { setTheme({ bannerPosition: null }); void upload(k, f) }} onRemove={() => set({ banner_url: null })} />
-              </div>
-              {/* Choose which part of the cover shows, in the same shapes buyers see (stored in theme) */}
-              {shop.banner_url && brandingAvailable && (
-                <div className="space-y-2">
-                  <p className="text-sm font-medium">Cover placement</p>
-                  <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-                    <BannerPlacer src={shop.banner_url} position={theme.bannerPosition ?? CENTER} onChange={(p) => setTheme({ bannerPosition: p })}
-                      aspectClass="aspect-[6/1]" label="On computers" title="" subtitle="" plain />
-                    <BannerPlacer src={shop.banner_url} position={theme.bannerPosition ?? CENTER} onChange={(p) => setTheme({ bannerPosition: p })}
-                      aspectClass="aspect-[11/4]" label="On phones" title="" subtitle="" plain />
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Drag the photo inside either frame to choose which part buyers see.
-                    {theme.bannerPosition && theme.bannerPosition !== CENTER && <> <button type="button" onClick={() => setTheme({ bannerPosition: null })} className="font-medium text-primary hover:underline">Centre again</button></>}
-                  </p>
-                </div>
-              )}
-
-              <fieldset disabled={!brandingAvailable}>
-                <legend className="text-sm font-medium">Accent color</legend>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {(Object.keys(ACCENTS) as StorefrontAccent[]).map((a) => (
-                    <button key={a} type="button" onClick={() => setTheme({ accent: a })} aria-pressed={theme.accent === a}
-                      className={cn("flex min-h-10 items-center gap-2 rounded-lg border px-3 text-sm transition-colors",
-                        theme.accent === a ? "border-primary bg-primary/5 font-semibold ring-2 ring-primary/20" : "border-border hover:bg-muted")}>
-                      <span className={cn("size-5 rounded-full bg-linear-to-r", ACCENTS[a].banner)} />{ACCENTS[a].label}
-                      {theme.accent === a && <Check className="size-4 text-primary" />}
-                    </button>
-                  ))}
-                </div>
-              </fieldset>
-
-              <div className="grid gap-5 sm:grid-cols-2">
-                <fieldset disabled={!brandingAvailable}>
-                  <legend className="text-sm font-medium">Product layout</legend>
-                  <div className="mt-2 inline-flex rounded-lg border border-border p-1">
-                    {([["grid", "Grid", LayoutGrid], ["list", "List", List]] as const).map(([value, label, Icon]) => (
-                      <button key={value} type="button" onClick={() => setTheme({ layout: value })} aria-pressed={theme.layout === value}
-                        className={cn("flex min-h-9 items-center gap-1.5 rounded-md px-3.5 text-sm font-medium",
-                          theme.layout === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
-                        <Icon className="size-4" />{label}
-                      </button>
-                    ))}
-                  </div>
-                </fieldset>
-                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5 sm:self-end">
-                  <span className="text-sm font-medium">Show banner</span>
-                  <input type="checkbox" className="size-4 accent-primary" disabled={!brandingAvailable}
-                    checked={theme.showBanner} onChange={(e) => setTheme({ showBanner: e.target.checked })} />
-                </label>
-              </div>
-            </Section>
+            <BrandingSection brandingAvailable={brandingAvailable} shop={shop} uploading={uploading} upload={upload} set={set} setTheme={setTheme} theme={theme} />
 
             {/* ── Pickup & pre-orders ── */}
-            <Section id="pickup" icon={MapPin} title="Pickup & pre-orders" description="Shown to buyers at checkout, on receipts and on order details.">
-              {!pickupAvailable && <Notice>Run <code>scripts/13_orders_pickup.sql</code> in Supabase to enable pickup locations.</Notice>}
-              <div>
-                <Label htmlFor="pickup_location">Pickup address</Label>
-                <textarea id="pickup_location" rows={2} disabled={!pickupAvailable} className={textareaClass}
-                  placeholder="e.g. CICT Building, Room 204, SorSU Bulan Campus"
-                  value={shop.pickup_location ?? ""} onChange={(e) => set({ pickup_location: e.target.value })} />
-              </div>
-              <div>
-                <Label htmlFor="pickup_notes">Pickup instructions <span className="font-normal text-muted-foreground">(optional)</span></Label>
-                <textarea id="pickup_notes" rows={2} disabled={!pickupAvailable} className={textareaClass}
-                  placeholder="e.g. Look for the council officer on duty."
-                  value={shop.pickup_notes ?? ""} onChange={(e) => set({ pickup_notes: e.target.value })} />
-              </div>
-              {!hoursAvailable && <Notice>Run <code>scripts/22_preorder_pickup.sql</code> in Supabase to enable store hours and pre-order pick-up dates.</Notice>}
-              <div>
-                <Label htmlFor="store_hours">Store hours</Label>
-                <textarea id="store_hours" rows={2} disabled={!hoursAvailable} className={textareaClass}
-                  placeholder="e.g. Mon–Fri, 8:00 AM – 5:00 PM (closed 12:00 – 1:00 PM)"
-                  value={shop.store_hours ?? ""} onChange={(e) => set({ store_hours: e.target.value })} />
-                <Hint>Buyers see this at checkout, so they know when they can walk in to claim a pre-order.</Hint>
-              </div>
-
-              <div className="rounded-xl border border-border bg-muted/30 p-4">
-                <h3 className="text-sm font-semibold">Pre-orders</h3>
-                <div className="mt-3 grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <Label htmlFor="claim_window_days">Pick-up window (days)</Label>
-                    <Input id="claim_window_days" type="number" min={3} max={7} disabled={!hoursAvailable} className="mt-1.5 w-28"
-                      value={shop.claim_window_days ?? 7} onChange={(e) => set({ claim_window_days: Number(e.target.value) })} />
-                    <Hint>3 to 7. Once an order is ready, buyers pick a day up to this many days ahead.</Hint>
-                  </div>
-                  <div>
-                    <Label htmlFor="daily_pickup_cap">Pick-ups per day (limit)</Label>
-                    <Input id="daily_pickup_cap" type="number" min={1} max={5000} placeholder="No limit" disabled={!capAvailable} className="mt-1.5 w-28"
-                      value={shop.daily_pickup_cap ?? ""} onChange={(e) => set({ daily_pickup_cap: e.target.value === "" ? null : Number(e.target.value) })} />
-                    <Hint>{capAvailable ? "Optional. When a day is full, buyers choose another day, so the counter isn't crowded. Different hours or limits on different dates? Use Pick-ups → Pick-up sessions." : "Run scripts/74_pickup_qr.sql to turn this on."}</Hint>
-                    {capAvailable && storeId && <DayLoadHint storeId={storeId} limit={shop.daily_pickup_cap ? Number(shop.daily_pickup_cap) : null} />}
-                  </div>
-                  <div>
-                    <Label htmlFor="preorder_penalty">Unclaimed pre-order penalty (₱)</Label>
-                    <Input id="preorder_penalty" type="number" min={0} step="0.01" disabled={!penaltyAvailable} className="mt-1.5 w-28"
-                      value={shop.preorder_penalty ?? 10} onChange={(e) => set({ preorder_penalty: Number(e.target.value) })} />
-                    <Hint>
-                      {penaltyAvailable
-                        ? "Charged when an approved pre-order isn't picked up by its date. The buyer can't order from you until it's paid."
-                        : "Run scripts/29_preorder_id_penalties.sql in Supabase to enable pre-order penalties."}
-                    </Hint>
-                  </div>
-                  <div>
-                    <Label htmlFor="preorder_downpayment">Pre-order downpayment</Label>
-                    <select id="preorder_downpayment" disabled={!downpaymentAvailable}
-                      className="mt-1.5 h-9 w-52 rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
-                      value={shop.preorder_downpayment === 50 ? 50 : shop.preorder_downpayment === 0 ? 0 : 100} onChange={(e) => set({ preorder_downpayment: Number(e.target.value) })}>
-                      <option value={100}>100% (full payment)</option>
-                      <option value={50}>50% downpayment</option>
-                      <option value={0}>Both (buyer chooses)</option>
-                    </select>
-                    <Hint>
-                      {downpaymentAvailable
-                        ? "What buyers pay online when they pre-order. With 50%, the balance is paid before they claim it. With Both, the buyer picks 50% or full at checkout."
-                        : "Run scripts/33_busy_days_downpayment.sql in Supabase to enable this."}
-                    </Hint>
-                  </div>
-                </div>
-                <p className="mt-4 text-xs text-muted-foreground">Busy or closed days are set on the <span className="font-medium text-foreground">Orders</span> page.</p>
-              </div>
-            </Section>
+            <PickupSection pickupAvailable={pickupAvailable} shop={shop} set={set} hoursAvailable={hoursAvailable} capAvailable={capAvailable} storeId={storeId} penaltyAvailable={penaltyAvailable} downpaymentAvailable={downpaymentAvailable} />
 
             {/* ── Payments ── */}
             <Section id="payments" icon={Wallet} title="Payments" description="How buyers pay you online. Add your GCash account so buyers can pay online; walk-in cash is always available.">

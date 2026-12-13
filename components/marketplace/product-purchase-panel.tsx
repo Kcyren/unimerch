@@ -16,6 +16,90 @@ import { useProductSale } from "@/lib/sales-context"
 import { salePrice } from "@/lib/sales"
 import { saleAudience } from "@/lib/sales-data"
 import { priceRangeLabel } from "@/lib/variants"
+import type { ProductSaleView } from "@/lib/sales-context"
+import type { ReactNode } from "react"
+
+function SaleNotice({ sale, saleEnds }: { sale: ProductSaleView; saleEnds: string | null }) {
+  return (
+    <div className={cn("mt-2 rounded-lg border px-3 py-2 text-xs", sale.applies ? "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200" : "border-border bg-muted/40 text-muted-foreground")}>
+      <p className="flex items-center gap-1.5 font-semibold"><BadgePercent className="size-4" />{sale.sale.name} · {sale.sale.percent_off}% off <span className="font-normal">until {saleEnds}</span></p>
+      {sale.soldOut ? <p className="mt-0.5">The sale limit has been reached, so this is the normal price.</p>
+        : !sale.applies ? <p className="mt-0.5">Sale for {saleAudience(sale.sale)} only. You pay the normal price.</p>
+        : <p className="mt-0.5">
+            {[saleAudience(sale.sale) && `For ${saleAudience(sale.sale)}`, sale.sale.max_per_buyer && `up to ${sale.sale.max_per_buyer} per buyer at this price`].filter(Boolean).join(" · ") || "Applied automatically at checkout."}
+          </p>}
+    </div>
+  )
+}
+
+function ChosenSizeLabel({ options, sel }: { options: PurchaseOptions; sel: Selection }) {
+  return (
+    <p className={cn("mb-1.5 text-xs font-semibold text-muted-foreground", usesOptionRows(options) && "hidden")}>
+      Size {sel.variant || sel.legacySize ? <span className="text-foreground">· {sel.variant?.name ?? sel.legacySize}</span> : <span className="text-amber-700 dark:text-amber-300">· choose one</span>}
+    </p>
+  )
+}
+
+function StockLine({ d }: { d: { hasVariants: boolean; needsChoice: boolean; preOrder: boolean; soldOut: boolean; maxQty: number; price: number; priceVaries: boolean; priceLabel: string; stockLabel: string; sku: string | null; image: string } }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" aria-live="polite">
+      <span className={cn(d.soldOut ? "text-destructive" : d.needsChoice ? "text-muted-foreground" : "text-emerald-700 dark:text-emerald-400")}>{d.stockLabel}</span>
+      {d.sku && <span className="text-xs text-muted-foreground">SKU: <span className="font-medium text-foreground">{d.sku}</span></span>}
+    </div>
+  )
+}
+
+function saleTexts({ sel, options, product, sale }: { sel: Selection; options: PurchaseOptions; product: SheetProduct; sale: ProductSaleView | null }) {
+  const listPrices = sel.variant ? [sel.variant.price] : options.variants.length ? options.variants.map((v) => v.price) : [product.price, Number(product.priceMax ?? product.price)]
+  const saleLabel = sale ? priceRangeLabel(Math.min(...listPrices.map((p) => salePrice(p, sale.sale.percent_off))), undefined, Math.max(...listPrices.map((p) => salePrice(p, sale.sale.percent_off)))) : null
+  const saleEnds = sale ? new Date(sale.sale.ends_at).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null
+  return { saleLabel, saleEnds }
+}
+
+function AddToCartLabel({ added, d }: { added: number | null; d: { hasVariants: boolean; needsChoice: boolean; preOrder: boolean; soldOut: boolean; maxQty: number; price: number; priceVaries: boolean; priceLabel: string; stockLabel: string; sku: string | null; image: string } }) {
+  return added ? <><Check className="size-4" />Added {added} to cart</> : d.soldOut ? "Sold Out" : d.needsChoice ? "Choose options" : <><ShoppingCart className="size-4" />Add to Cart</>
+}
+
+function purchaseLimits({ picked, d, maxQty, quantity, options }: { picked: string | null; d: { hasVariants: boolean; needsChoice: boolean; preOrder: boolean; soldOut: boolean; maxQty: number; price: number; priceVaries: boolean; priceLabel: string; stockLabel: string; sku: string | null; image: string }; maxQty: number | undefined; quantity: number; options: PurchaseOptions }) {
+  const shownImage = picked ?? d.image
+  const allowed = maxQty === undefined ? d.maxQty : Math.min(d.maxQty, maxQty)
+  const qty = Math.min(Math.max(1, quantity), Math.max(1, allowed))
+  const blocked = d.soldOut || d.needsChoice || maxQty === 0
+  const hasChoices = d.hasVariants || options.legacySizes.length > 0
+  return { shownImage, allowed, qty, blocked, hasChoices }
+}
+
+function SharedPhotoNote({ picked, options, sel }: { picked: string | null; options: PurchaseOptions; sel: Selection }) {
+  return (
+    picked && variantsForPhoto(options.variants, picked).length > 1 && !sel.variant && (
+      <p className="text-xs text-muted-foreground">This photo is shared by multiple options. Choose your options below.</p>
+    )
+  )
+}
+
+function PriceBlock({ sale, interest, saleLabel, d, product, saleEnds }: { sale: ProductSaleView | null; interest: ReactNode; saleLabel: string | null; d: { hasVariants: boolean; needsChoice: boolean; preOrder: boolean; soldOut: boolean; maxQty: number; price: number; priceVaries: boolean; priceLabel: string; stockLabel: string; sku: string | null; image: string }; product: SheetProduct; saleEnds: string | null }) {
+  return (
+    <div>
+      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+        {sale?.applies && !interest ? (
+          <>
+            <p className="text-3xl font-bold text-rose-600 dark:text-rose-400" aria-live="polite">{saleLabel}</p>
+            <p className="text-lg text-muted-foreground line-through">{d.priceLabel}</p>
+          </>
+        ) : (
+          <p className="text-3xl font-bold text-gold" aria-live="polite">{interest && !(product.price > 0) ? "Interest check" : d.priceLabel}</p>
+        )}
+        {d.priceVaries && (
+          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">Price may vary</span>
+        )}
+      </div>
+      {sale && !interest && (
+        <SaleNotice sale={sale} saleEnds={saleEnds} />
+      )}
+      {!interest && d.needsChoice && <p className="mt-0.5 text-xs text-muted-foreground">Choose your options to see the exact price and stock.</p>}
+    </div>
+  )
+}
 
 /**
  * Product page body: image, price, stock, SKU, size picker, quantity and Add to Cart / Buy Now.
@@ -56,15 +140,9 @@ export function ProductPurchasePanel({
   const d = describeSelection(product, options, sel)
   // A running store sale (scripts/53): its price shows to the buyers it applies to; checkout charges it
   const sale = useProductSale(product.id, product.sellerId)
-  const listPrices = sel.variant ? [sel.variant.price] : options.variants.length ? options.variants.map((v) => v.price) : [product.price, Number(product.priceMax ?? product.price)]
-  const saleLabel = sale ? priceRangeLabel(Math.min(...listPrices.map((p) => salePrice(p, sale.sale.percent_off))), undefined, Math.max(...listPrices.map((p) => salePrice(p, sale.sale.percent_off)))) : null
-  const saleEnds = sale ? new Date(sale.sale.ends_at).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null
+  const { saleLabel, saleEnds } = saleTexts({ sel, options, product, sale })
   const gallery = Array.from(new Set([...images, ...options.variants.map((v) => v.imageUrl).filter((u): u is string => !!u)]))
-  const shownImage = picked ?? d.image
-  const allowed = maxQty === undefined ? d.maxQty : Math.min(d.maxQty, maxQty)
-  const qty = Math.min(Math.max(1, quantity), Math.max(1, allowed))
-  const blocked = d.soldOut || d.needsChoice || maxQty === 0
-  const hasChoices = d.hasVariants || options.legacySizes.length > 0
+  const { shownImage, allowed, qty, blocked, hasChoices } = purchaseLimits({ picked, d, maxQty, quantity, options })
 
   function pickPhoto(url: string) {
     setPicked(url)
@@ -124,56 +202,24 @@ export function ProductPurchasePanel({
             ))}
           </div>
         )}
-        {picked && variantsForPhoto(options.variants, picked).length > 1 && !sel.variant && (
-          <p className="text-xs text-muted-foreground">This photo is shared by multiple options. Choose your options below.</p>
-        )}
+        <SharedPhotoNote picked={picked} options={options} sel={sel} />
       </div>
 
       <div className="flex flex-col gap-4">
         {header}
 
-        <div>
-          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-            {sale?.applies && !interest ? (
-              <>
-                <p className="text-3xl font-bold text-rose-600 dark:text-rose-400" aria-live="polite">{saleLabel}</p>
-                <p className="text-lg text-muted-foreground line-through">{d.priceLabel}</p>
-              </>
-            ) : (
-              <p className="text-3xl font-bold text-gold" aria-live="polite">{interest && !(product.price > 0) ? "Interest check" : d.priceLabel}</p>
-            )}
-            {d.priceVaries && (
-              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">Price may vary</span>
-            )}
-          </div>
-          {sale && !interest && (
-            <div className={cn("mt-2 rounded-lg border px-3 py-2 text-xs", sale.applies ? "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200" : "border-border bg-muted/40 text-muted-foreground")}>
-              <p className="flex items-center gap-1.5 font-semibold"><BadgePercent className="size-4" />{sale.sale.name} · {sale.sale.percent_off}% off <span className="font-normal">until {saleEnds}</span></p>
-              {sale.soldOut ? <p className="mt-0.5">The sale limit has been reached, so this is the normal price.</p>
-                : !sale.applies ? <p className="mt-0.5">Sale for {saleAudience(sale.sale)} only. You pay the normal price.</p>
-                : <p className="mt-0.5">
-                    {[saleAudience(sale.sale) && `For ${saleAudience(sale.sale)}`, sale.sale.max_per_buyer && `up to ${sale.sale.max_per_buyer} per buyer at this price`].filter(Boolean).join(" · ") || "Applied automatically at checkout."}
-                  </p>}
-            </div>
-          )}
-          {!interest && d.needsChoice && <p className="mt-0.5 text-xs text-muted-foreground">Choose your options to see the exact price and stock.</p>}
-        </div>
+        <PriceBlock sale={sale} interest={interest} saleLabel={saleLabel} d={d} product={product} saleEnds={saleEnds} />
 
         {details}
 
         {!interest && hasChoices && (
           <div>
-            <p className={cn("mb-1.5 text-xs font-semibold text-muted-foreground", usesOptionRows(options) && "hidden")}>
-              Size {sel.variant || sel.legacySize ? <span className="text-foreground">· {sel.variant?.name ?? sel.legacySize}</span> : <span className="text-amber-700 dark:text-amber-300">· choose one</span>}
-            </p>
+            <ChosenSizeLabel options={options} sel={sel} />
             <VariantPicker key={pickerVersion} options={options} selection={sel} preOrder={d.preOrder} onPreview={setPicked} onSelect={(s) => { setSel(s); setPicked(null); setQuantity(1) }} />
           </div>
         )}
 
-        {!interest && <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" aria-live="polite">
-          <span className={cn(d.soldOut ? "text-destructive" : d.needsChoice ? "text-muted-foreground" : "text-emerald-700 dark:text-emerald-400")}>{d.stockLabel}</span>
-          {d.sku && <span className="text-xs text-muted-foreground">SKU: <span className="font-medium text-foreground">{d.sku}</span></span>}
-        </div>}
+        {!interest && <StockLine d={d} />}
 
         {!interest && !d.soldOut && (
           <div className="flex items-center gap-3">
@@ -186,7 +232,7 @@ export function ProductPurchasePanel({
           <button type="button" onClick={add} disabled={blocked}
             className={cn("flex flex-1 items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground",
               added ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" : "border border-primary/20 bg-primary/8 text-primary hover:bg-primary/15")}>
-            {added ? <><Check className="size-4" />Added {added} to cart</> : d.soldOut ? "Sold Out" : d.needsChoice ? "Choose options" : <><ShoppingCart className="size-4" />Add to Cart</>}
+            <AddToCartLabel added={added} d={d} />
           </button>
           <button type="button" onClick={buy} disabled={blocked}
             className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground transition-all hover:bg-primary/90 active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground">

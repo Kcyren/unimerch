@@ -22,9 +22,7 @@ async function updateProfileOrFail(supabase: Awaited<ReturnType<typeof requireAd
   }
 }
 
-async function decideVerificationImpl(formData: FormData) {
-  const requestId = formData.get("request_id") as string
-  const decision = formData.get("decision") as string
+async function loadRequestToDecide(formData: FormData, requestId: string, decision: string) {
   const reason = (formData.get("reason") as string) || null
   const returnTo = (formData.get("return_to") as string) || null
   if (!requestId || !["approved", "rejected", "needs_resubmission", "under_review"].includes(decision)) {
@@ -43,6 +41,13 @@ async function decideVerificationImpl(formData: FormData) {
     .eq("id", requestId)
     .maybeSingle()
   if (fetchError || !request) throw new Error(fetchError?.message ?? "Request not found")
+  return { reason, returnTo, supabase, actorId, request }
+}
+
+async function decideVerificationImpl(formData: FormData) {
+  const requestId = formData.get("request_id") as string
+  const decision = formData.get("decision") as string
+  const { reason, returnTo, supabase, actorId, request } = await loadRequestToDecide(formData, requestId, decision)
 
   // One account per I.D. number — refuse to verify a second account with the same number.
   if (decision === "approved") {

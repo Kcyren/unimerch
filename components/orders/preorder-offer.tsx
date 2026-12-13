@@ -16,6 +16,25 @@ type Place = { item: string; queue_pos: number; ahead_qty: number }
 
 const until = (iso: string) => new Date(iso).toLocaleString(undefined, { timeZone: "Asia/Manila", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
 
+function countOffer(offer: Offer | null) {
+  const take = offer?.lines.reduce((n, l) => n + l.take, 0) ?? 0
+  const ordered = offer?.lines.reduce((n, l) => n + l.ordered, 0) ?? 0
+  return { take, ordered }
+}
+
+function PlaceInLine({ waitingInLine, places, open, offer }: { waitingInLine: boolean; places: Place[]; open: boolean; offer: Offer | null }) {
+  return (
+    waitingInLine && places.length > 0 && (
+      <div className={open || offer?.status === "take_now" ? "mt-3 border-t border-border pt-3" : ""}>
+        <p className="flex items-center gap-2 text-xs font-semibold"><Users className="size-3.5" />Your place in line (first come, first served)</p>
+        <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+          {places.map((p) => <li key={p.item}>{p.item}: <b className="text-foreground">#{p.queue_pos}</b>{p.ahead_qty > 0 && ` · ${p.ahead_qty} piece${p.ahead_qty === 1 ? "" : "s"} ahead of you`}</li>)}
+        </ul>
+      </div>
+    )
+  )
+}
+
 /**
  * Pre-orders in line (scripts/77): the buyer's place per size, and — when only part arrived — the
  * choice to take those pieces now (the order is split; the rest keep their place) or wait for all.
@@ -41,8 +60,7 @@ export function PreorderOffer({ orderId, status }: { orderId: string; status: st
   }, [orderId, waitingInLine])
 
   const open = offer?.status === "pending" && waitingInLine
-  const take = offer?.lines.reduce((n, l) => n + l.take, 0) ?? 0
-  const ordered = offer?.lines.reduce((n, l) => n + l.ordered, 0) ?? 0
+  const { take, ordered } = countOffer(offer)
 
   function takeNow() {
     if (!offer) return
@@ -89,14 +107,7 @@ export function PreorderOffer({ orderId, status }: { orderId: string; status: st
           The pieces that arrived are in <Link href={`/marketplace/orders/${offer.new_order}`} className="font-semibold text-primary underline underline-offset-2">order #{offer.new_order.slice(0, 8).toUpperCase()}</Link>. This order keeps the rest in line.
         </p>
       )}
-      {waitingInLine && places.length > 0 && (
-        <div className={open || offer?.status === "take_now" ? "mt-3 border-t border-border pt-3" : ""}>
-          <p className="flex items-center gap-2 text-xs font-semibold"><Users className="size-3.5" />Your place in line (first come, first served)</p>
-          <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
-            {places.map((p) => <li key={p.item}>{p.item}: <b className="text-foreground">#{p.queue_pos}</b>{p.ahead_qty > 0 && ` · ${p.ahead_qty} piece${p.ahead_qty === 1 ? "" : "s"} ahead of you`}</li>)}
-          </ul>
-        </div>
-      )}
+      <PlaceInLine waitingInLine={waitingInLine} places={places} open={open} offer={offer} />
       {error && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}
     </div>
   )

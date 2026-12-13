@@ -9,13 +9,7 @@ import { INSTANT_EMAIL_MODULES } from "@/lib/modules"
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
-/**
- * Change the signed-in account's login email.
- *  • Seller / Supply Office / Supply Office branch accounts: changed immediately.
- *  • Everyone else: Supabase emails a confirmation link to the new address; it changes once clicked.
- * Every change is recorded in the Verification Admin's Activity Logs (trigger in scripts/32).
- */
-async function changeLoginEmailImpl(formData: FormData): Promise<{ mode: "instant" | "confirm"; email: string }> {
+async function checkNewEmail(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim().toLowerCase()
   if (email.length > 254 || !EMAIL.test(email)) throw new Error("Enter a valid email address.")
 
@@ -28,6 +22,17 @@ async function changeLoginEmailImpl(formData: FormData): Promise<{ mode: "instan
   if (profile?.account_status === "banned" || profile?.account_status === "suspended") {
     throw new Error("Your account is restricted. Contact the Verification Admin.")
   }
+  return { email, supabase, user }
+}
+
+/**
+ * Change the signed-in account's login email.
+ *  • Seller / Supply Office / Supply Office branch accounts: changed immediately.
+ *  • Everyone else: Supabase emails a confirmation link to the new address; it changes once clicked.
+ * Every change is recorded in the Verification Admin's Activity Logs (trigger in scripts/32).
+ */
+async function changeLoginEmailImpl(formData: FormData): Promise<{ mode: "instant" | "confirm"; email: string }> {
+  const { email, supabase, user } = await checkNewEmail(formData)
 
   const taken = (msg: string) => /already|registered|exists|duplicate/i.test(msg)
 

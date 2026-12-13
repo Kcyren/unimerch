@@ -27,6 +27,112 @@ function peso(n: number) {
   return `₱${Number(n).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
+function ThreadHeader({ onBack, asStore, details, otherName, toggleClosed, statusBusy }: { onBack: (() => void) | undefined; asStore: boolean; details: ConversationDetails | null; otherName: string; toggleClosed: () => Promise<void>; statusBusy: boolean }) {
+  return (
+    <div className="flex items-center gap-3 border-b border-border bg-card px-3 py-2.5 sm:px-4">
+      {onBack && (
+        <button type="button" onClick={onBack} className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted lg:hidden" aria-label="Back to conversations">
+          <ArrowLeft className="size-5" />
+        </button>
+      )}
+      <div className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10">
+        {!asStore && details?.store.logo_url
+          ? <Image src={details.store.logo_url} alt="" fill className="object-cover" sizes="36px" />
+          : asStore ? <span className="text-xs font-bold text-primary">{otherName.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase()}</span>
+          : <Store className="size-4 text-primary" />}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="flex items-center gap-1 truncate text-sm font-semibold">
+          {!asStore && details ? <Link href={storefrontHref(details.store.id)} className="truncate hover:underline">{otherName}</Link> : otherName}
+          {asStore && details?.buyer.verified && <BadgeCheck className="size-4 shrink-0 text-emerald-700 dark:text-emerald-400" aria-label="Verified buyer" />}
+        </p>
+        {details && (
+          <p className="truncate text-xs text-muted-foreground">
+            {asStore
+              ? [lookUp(AFFILIATION_LABELS, details.buyer.affiliation) ?? details.buyer.affiliation, programLabel(details.buyer.course, { short: true }), details.buyer.campus].filter(Boolean).join(" · ") || "Buyer"
+              : "Seller"}
+          </p>
+        )}
+      </div>
+      {details && (
+        <>
+          <span className={cn("hidden shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold sm:inline", STATUS_STYLE[details.status])}>{STATUS_LABEL[details.status]}</span>
+          <Button type="button" variant="ghost" size="sm" onClick={() => { void toggleClosed() }} disabled={statusBusy} className="shrink-0 gap-1 text-xs"
+            title={details.status === "closed" ? "Reopen conversation" : "Close conversation"}>
+            {statusBusy ? <Loader2 className="size-3.5 animate-spin" /> : details.status === "closed" ? <LockOpen className="size-3.5" /> : <Lock className="size-3.5" />}
+            <span className="hidden sm:inline">{details.status === "closed" ? "Reopen" : "Close"}</span>
+          </Button>
+        </>
+      )}
+    </div>
+  )
+}
+
+function ThreadProduct({ product, asStore, details, storeName }: { product: { id: string; name: string; price: number; image_url: string | null; badge: string; stock: number; variations: string[]; available: boolean } | null; asStore: boolean; details: ConversationDetails | null; storeName: string }) {
+  return (
+    product && (
+      <div className="flex items-start gap-3 border-b border-border bg-muted/30 px-3 py-2.5 sm:px-4">
+        <Link href={`/marketplace/product/${product.id}`} className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-muted">
+          {product.image_url ? <Image src={product.image_url} alt={product.name} fill className="object-cover" sizes="56px" /> : <Package className="m-auto mt-4 size-6 text-muted-foreground/40" />}
+        </Link>
+        <div className="min-w-0 flex-1">
+          <Link href={`/marketplace/product/${product.id}`} className="line-clamp-1 text-sm font-medium hover:text-primary">{product.name}</Link>
+          <p className="text-sm font-bold text-gold">{peso(product.price)}</p>
+          <p className="text-[11px] text-muted-foreground">
+            {!product.available ? "No longer listed" : product.badge === "Pre-Order" ? "Pre-Order" : product.stock > 0 ? `${product.stock} in stock` : "Out of stock"}
+            {asStore && details && ` · ${details.buyer.orders_with_store} completed order${details.buyer.orders_with_store === 1 ? "" : "s"} with your store`}
+          </p>
+        </div>
+        {!asStore && details && product.available && (
+          <div className="w-40 shrink-0 sm:w-48"><ChatBuyButton product={product} sellerId={details.store.id} storeName={storeName} compact /></div>
+        )}
+      </div>
+    )
+  )
+}
+
+/** A product shared in the chat; the buyer can order it from there */
+function SharedProduct({ shared, asStore, store }: { shared: BuyableProduct | undefined; asStore: boolean; store: { id: string; name: string } | null }) {
+  if (!shared || (!asStore && !shared.available)) return <p className="flex items-center gap-2 p-3 text-xs text-muted-foreground"><ShoppingBag className="size-4" />Product no longer available</p>
+  return (
+    <>
+      <Link href={`/marketplace/product/${shared.id}`} className="flex gap-3 p-3 hover:bg-muted/40">
+        <div className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-muted">
+          {shared.image_url ? <Image src={shared.image_url} alt="" fill className="object-cover" sizes="56px" /> : <Package className="m-auto mt-4 size-6 text-muted-foreground/40" />}
+        </div>
+        <div className="min-w-0">
+          <p className="line-clamp-2 text-sm font-medium">{shared.name}</p>
+          <p className="text-sm font-bold text-gold">{peso(shared.price)}</p>
+        </div>
+      </Link>
+      {!asStore && store && <div className="border-t border-border p-2.5"><ChatBuyButton product={shared} sellerId={store.id} storeName={store.name} compact /></div>}
+    </>
+  )
+}
+
+/** What was sent: a photo, a product or text */
+function MessageBody({ message: m, mine, shared, asStore, store, openPhoto }: {
+  message: ChatMessage; mine: boolean; shared: BuyableProduct | undefined; asStore: boolean; store: { id: string; name: string } | null; openPhoto: (url: string | null) => void
+}) {
+  if (m.kind === "image" && m.image_url) return (
+    <button type="button" onClick={() => openPhoto(m.image_url)} aria-label="View photo sent in chat" className={cn("block overflow-hidden rounded-2xl border border-border", m.pending && "opacity-60")}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={m.image_url} alt="Photo sent in chat" className="max-h-64 max-w-[16rem] object-cover" />
+    </button>
+  )
+  if (m.kind === "product") return (
+    <div className={cn("w-64 overflow-hidden rounded-2xl border border-border bg-card", m.pending && "opacity-60")}>
+      <SharedProduct shared={shared} asStore={asStore} store={store} />
+    </div>
+  )
+  return (
+    <div className={cn("max-w-[80%] whitespace-pre-line wrap-break-word rounded-2xl px-3.5 py-2 text-sm",
+      mine ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm bg-muted text-foreground", m.pending && "opacity-70")}>
+      {m.content}
+    </div>
+  )
+}
+
 /**
  * One product conversation. `perspective` decides who "me" is: the buyer, or the store's staff.
  * Messages arrive live (Supabase Realtime) and are marked read while the thread is on screen.
@@ -244,62 +350,10 @@ export function ConversationThread({ conversationId, perspective, onActivity, on
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
       {/* Header: who you're talking to + status */}
-      <div className="flex items-center gap-3 border-b border-border bg-card px-3 py-2.5 sm:px-4">
-        {onBack && (
-          <button type="button" onClick={onBack} className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted lg:hidden" aria-label="Back to conversations">
-            <ArrowLeft className="size-5" />
-          </button>
-        )}
-        <div className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10">
-          {!asStore && details?.store.logo_url
-            ? <Image src={details.store.logo_url} alt="" fill className="object-cover" sizes="36px" />
-            : asStore ? <span className="text-xs font-bold text-primary">{otherName.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase()}</span>
-            : <Store className="size-4 text-primary" />}
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1 truncate text-sm font-semibold">
-            {!asStore && details ? <Link href={storefrontHref(details.store.id)} className="truncate hover:underline">{otherName}</Link> : otherName}
-            {asStore && details?.buyer.verified && <BadgeCheck className="size-4 shrink-0 text-emerald-700 dark:text-emerald-400" aria-label="Verified buyer" />}
-          </p>
-          {details && (
-            <p className="truncate text-xs text-muted-foreground">
-              {asStore
-                ? [lookUp(AFFILIATION_LABELS, details.buyer.affiliation) ?? details.buyer.affiliation, programLabel(details.buyer.course, { short: true }), details.buyer.campus].filter(Boolean).join(" · ") || "Buyer"
-                : "Seller"}
-            </p>
-          )}
-        </div>
-        {details && (
-          <>
-            <span className={cn("hidden shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold sm:inline", STATUS_STYLE[details.status])}>{STATUS_LABEL[details.status]}</span>
-            <Button type="button" variant="ghost" size="sm" onClick={() => { void toggleClosed() }} disabled={statusBusy} className="shrink-0 gap-1 text-xs"
-              title={details.status === "closed" ? "Reopen conversation" : "Close conversation"}>
-              {statusBusy ? <Loader2 className="size-3.5 animate-spin" /> : details.status === "closed" ? <LockOpen className="size-3.5" /> : <Lock className="size-3.5" />}
-              <span className="hidden sm:inline">{details.status === "closed" ? "Reopen" : "Close"}</span>
-            </Button>
-          </>
-        )}
-      </div>
+      <ThreadHeader onBack={onBack} asStore={asStore} details={details} otherName={otherName} toggleClosed={toggleClosed} statusBusy={statusBusy} />
 
       {/* Product this conversation is about */}
-      {product && (
-        <div className="flex items-start gap-3 border-b border-border bg-muted/30 px-3 py-2.5 sm:px-4">
-          <Link href={`/marketplace/product/${product.id}`} className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-muted">
-            {product.image_url ? <Image src={product.image_url} alt={product.name} fill className="object-cover" sizes="56px" /> : <Package className="m-auto mt-4 size-6 text-muted-foreground/40" />}
-          </Link>
-          <div className="min-w-0 flex-1">
-            <Link href={`/marketplace/product/${product.id}`} className="line-clamp-1 text-sm font-medium hover:text-primary">{product.name}</Link>
-            <p className="text-sm font-bold text-gold">{peso(product.price)}</p>
-            <p className="text-[11px] text-muted-foreground">
-              {!product.available ? "No longer listed" : product.badge === "Pre-Order" ? "Pre-Order" : product.stock > 0 ? `${product.stock} in stock` : "Out of stock"}
-              {asStore && details && ` · ${details.buyer.orders_with_store} completed order${details.buyer.orders_with_store === 1 ? "" : "s"} with your store`}
-            </p>
-          </div>
-          {!asStore && details && product.available && (
-            <div className="w-40 shrink-0 sm:w-48"><ChatBuyButton product={product} sellerId={details.store.id} storeName={storeName} compact /></div>
-          )}
-        </div>
-      )}
+      <ThreadProduct product={product} asStore={asStore} details={details} storeName={storeName} />
 
       {/* Messages */}
       <div ref={listRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-4 sm:px-4" aria-live="polite" aria-label="Messages">
@@ -314,34 +368,7 @@ export function ConversationThread({ conversationId, perspective, onActivity, on
             const shared = m.product_id ? products[m.product_id] : undefined
             return (
               <div key={m.id} className={cn("flex flex-col", mine ? "items-end" : "items-start")}>
-                {m.kind === "image" && m.image_url ? (
-                  <button type="button" onClick={() => setPhoto(m.image_url)} aria-label="View photo sent in chat" className={cn("block overflow-hidden rounded-2xl border border-border", m.pending && "opacity-60")}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={m.image_url} alt="Photo sent in chat" className="max-h-64 max-w-[16rem] object-cover" />
-                  </button>
-                ) : m.kind === "product" ? (
-                  <div className={cn("w-64 overflow-hidden rounded-2xl border border-border bg-card", m.pending && "opacity-60")}>
-                    {shared && (asStore || shared.available) ? (
-                      <>
-                        <Link href={`/marketplace/product/${shared.id}`} className="flex gap-3 p-3 hover:bg-muted/40">
-                          <div className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-muted">
-                            {shared.image_url ? <Image src={shared.image_url} alt="" fill className="object-cover" sizes="56px" /> : <Package className="m-auto mt-4 size-6 text-muted-foreground/40" />}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="line-clamp-2 text-sm font-medium">{shared.name}</p>
-                            <p className="text-sm font-bold text-gold">{peso(shared.price)}</p>
-                          </div>
-                        </Link>
-                        {!asStore && details && <div className="border-t border-border p-2.5"><ChatBuyButton product={shared} sellerId={details.store.id} storeName={storeName} compact /></div>}
-                      </>
-                    ) : <p className="flex items-center gap-2 p-3 text-xs text-muted-foreground"><ShoppingBag className="size-4" />Product no longer available</p>}
-                  </div>
-                ) : (
-                  <div className={cn("max-w-[80%] whitespace-pre-line wrap-break-word rounded-2xl px-3.5 py-2 text-sm",
-                    mine ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm bg-muted text-foreground", m.pending && "opacity-70")}>
-                    {m.content}
-                  </div>
-                )}
+                <MessageBody message={m} mine={mine} shared={shared} asStore={asStore} store={details ? { id: details.store.id, name: storeName } : null} openPhoto={setPhoto} />
                 <span className="mt-0.5 text-[10px] text-muted-foreground">
                   {m.pending ? "Sending…" : chatTime(m.created_at)}
                   {mine && !m.pending && m.id === lastMine?.id && (m.is_read ? " · Seen" : " · Sent")}

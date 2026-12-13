@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server"
 import type { Product } from "@/components/marketplace/product-card"
 import { withPriceRange } from "@/lib/variants"
 import { effectiveCampus } from "@/lib/campus-catalog"
+import type { SupabaseClient } from "@supabase/supabase-js"
 
 type Supabase = Awaited<ReturnType<typeof createClient>>
 
@@ -66,6 +67,64 @@ export function cleanTerm(q: string) {
   return q.trim().replace(/[,()%*]/g, " ").replace(/\s+/g, " ").slice(0, 80)
 }
 
+function toProducts({ sellers, rows, extended, supabase }: { sellers: { id: any; org_name: any; campus: any }[] | { id: string; org_name: string; campus: string | null }[] | null; rows: Row[]; extended: boolean; supabase: SupabaseClient }) {
+  const names = new Map((sellers ?? []).map((s) => [s.id, s.org_name]))
+  const campuses = new Map((sellers ?? []).map((s) => [s.id, (s.campus as string | null) ?? null]))
+
+  const newSince = newSinceMs()
+  const products = rows.map((p) => ({
+    id: p.id,
+    name: p.name,
+    price: Number(p.price),
+    seller: names.get(p.seller_id) ?? "Campus Seller",
+    sellerId: p.seller_id,
+    campus: campuses.get(p.seller_id) ?? null,
+    image: p.image_url ?? "/placeholder.jpg",
+    badge: p.badge as Product["badge"],
+    stock: p.stock,
+    rating: Number(p.rating_avg ?? 0),
+    ratingCount: p.rating_count ?? 0,
+    sold: p.sold_count ?? 0,
+    priceMax: p.price_max != null ? Number(p.price_max) : null,
+    sellUntil: p.sell_until ?? null,
+    isNew: !!p.created_at && Date.parse(p.created_at) >= newSince,
+  }))
+  return extended ? products : withPriceRange(supabase, products)
+}
+
+const approvedProducts = (supabase: Supabase, extended: boolean) => supabase
+  .from("products")
+  .select(`id, name, price, image_url, badge, stock, seller_id${extended ? ", rating_avg, rating_count, sold_count, price_max" : ""}, sell_until, created_at`)
+  .eq("status", "approved")
+  // Products the seller stopped selling (sell_until passed) leave the marketplace; scripts/38
+  .or(`sell_until.is.null,sell_until.gt.${new Date().toISOString()}`)
+type ProductQuery = ReturnType<typeof approvedProducts>
+
+/** The filters that work on every version of the database */
+function filterProducts(query: ProductQuery, f: ProductFilters): ProductQuery {
+  let q = query
+  const term = f.q ? cleanTerm(f.q) : ""
+  if (term) q = q.or(`name.ilike.%${term}%,description.ilike.%${term}%,category.ilike.%${term}%`)
+  if (f.minPrice != null) q = q.gte("price", f.minPrice)
+  if (f.maxPrice != null) q = q.lte("price", f.maxPrice)
+  if (f.inStock) q = q.gt("stock", 0)
+  if (f.listed) q = q.or("stock.gt.0,badge.eq.Pre-Order")
+  if (f.listedSince) q = q.gte("created_at", f.listedSince)
+  if (f.badge) q = q.eq("badge", f.badge)
+  if (f.restricted) q = q.eq("is_restricted", true)
+  if (f.ids) q = q.in("id", f.ids.length ? f.ids : ["00000000-0000-0000-0000-000000000000"])
+  return q
+}
+
+/** Rating and best-selling orders need the extended columns; without them it's newest first */
+function sortProducts(q: ProductQuery, sort: SortKey, extended: boolean): ProductQuery {
+  if (sort === "price_asc") return q.order("price", { ascending: true })
+  if (sort === "price_desc") return q.order("price", { ascending: false })
+  if (extended && sort === "rating") return q.order("rating_avg", { ascending: false }).order("rating_count", { ascending: false })
+  if (extended && sort === "popular") return q.order("sold_count", { ascending: false })
+  return q
+}
+
 /**
  * Approved products matching the filters, with store names. Rating / popularity columns come
  * from scripts/26 and price_max from scripts/28; without them the query retries without rating
@@ -89,33 +148,14 @@ export async function findProducts(supabase: Supabase, f: ProductFilters): Promi
   const cat = f.category?.replace(/["\\{}]/g, "")
   let multiCategory = true
   const run = (extended: boolean) => {
-    let q = supabase
-      .from("products")
-      .select(`id, name, price, image_url, badge, stock, seller_id${extended ? ", rating_avg, rating_count, sold_count, price_max" : ""}, sell_until, created_at`)
-      .eq("status", "approved")
-    // Products the seller stopped selling (sell_until passed) leave the marketplace; scripts/38
-    q = q.or(`sell_until.is.null,sell_until.gt.${new Date().toISOString()}`)
-    const term = f.q ? cleanTerm(f.q) : ""
-    if (term) q = q.or(`name.ilike.%${term}%,description.ilike.%${term}%,category.ilike.%${term}%`)
+    let q = filterProducts(approvedProducts(supabase, extended), f)
     if (cat) q = multiCategory ? q.or(`category.eq."${cat}",extra_categories.cs.{"${cat}"}`) : q.eq("category", cat)
-    if (f.minPrice != null) q = q.gte("price", f.minPrice)
-    if (f.maxPrice != null) q = q.lte("price", f.maxPrice)
-    if (f.inStock) q = q.gt("stock", 0)
-    if (f.listed) q = q.or("stock.gt.0,badge.eq.Pre-Order")
-    if (f.listedSince) q = q.gte("created_at", f.listedSince)
-    if (f.badge) q = q.eq("badge", f.badge)
-    if (f.restricted) q = q.eq("is_restricted", true)
-    if (f.ids) q = q.in("id", f.ids.length ? f.ids : ["00000000-0000-0000-0000-000000000000"])
-    if (extended && f.minSold) q = q.gte("sold_count", f.minSold)
     if (sellerScope) q = q.in("seller_id", sellerScope)
+    if (extended && f.minSold) q = q.gte("sold_count", f.minSold)
     if (extended && f.minRating) q = q.gte("rating_avg", f.minRating)
-    const sort = f.sort ?? "newest"
-    if (sort === "price_asc") q = q.order("price", { ascending: true })
-    else if (sort === "price_desc") q = q.order("price", { ascending: false })
-    else if (extended && sort === "rating") q = q.order("rating_avg", { ascending: false }).order("rating_count", { ascending: false })
-    else if (extended && sort === "popular") q = q.order("sold_count", { ascending: false })
     const from = f.offset ?? 0
-    return q.order("created_at", { ascending: false }).order("id").range(from, from + (f.limit ?? 60) - 1)
+    return sortProducts(q, f.sort ?? "newest", extended)
+      .order("created_at", { ascending: false }).order("id").range(from, from + (f.limit ?? 60) - 1)
   }
 
   let { data, error } = await run(true)
@@ -129,28 +169,7 @@ export async function findProducts(supabase: Supabase, f: ProductFilters): Promi
   const { data: sellers } = sellerIds.length
     ? await supabase.from("seller_profiles").select("id, org_name, campus").in("id", sellerIds)
     : { data: [] as { id: string; org_name: string; campus: string | null }[] }
-  const names = new Map((sellers ?? []).map((s) => [s.id, s.org_name]))
-  const campuses = new Map((sellers ?? []).map((s) => [s.id, (s.campus as string | null) ?? null]))
-
-  const newSince = newSinceMs()
-  const products = rows.map((p) => ({
-    id: p.id,
-    name: p.name,
-    price: Number(p.price),
-    seller: names.get(p.seller_id) ?? "Campus Seller",
-    sellerId: p.seller_id,
-    campus: campuses.get(p.seller_id) ?? null,
-    image: p.image_url ?? "/placeholder.jpg",
-    badge: p.badge as Product["badge"],
-    stock: p.stock,
-    rating: Number(p.rating_avg ?? 0),
-    ratingCount: p.rating_count ?? 0,
-    sold: p.sold_count ?? 0,
-    priceMax: p.price_max != null ? Number(p.price_max) : null,
-    sellUntil: p.sell_until ?? null,
-    isNew: !!p.created_at && Date.parse(p.created_at) >= newSince,
-  }))
-  return extended ? products : withPriceRange(supabase, products)
+  return toProducts({ sellers, rows, extended, supabase })
 }
 
 /**

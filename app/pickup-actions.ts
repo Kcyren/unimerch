@@ -6,6 +6,7 @@ import { assertDashboard } from "@/lib/dashboards"
 import { notifyUserFromServer } from "@/lib/notify-server"
 import type { ModuleKey } from "@/lib/modules"
 import { noop } from "@/lib/noop"
+import type { SupabaseClient } from "@supabase/supabase-js"
 
 /**
  * Walk-in pick-ups (scripts/74): the store's list of orders to hand over, the QR lookup and
@@ -64,7 +65,7 @@ async function storeFor(module: ModuleKey) {
   if (!STORE_MODULES.includes(module)) throw new Error("Invalid dashboard")
   const ctx = await assertDashboard(module, "orders")
   if (!ctx.storeId) throw new Error("This dashboard has no store.")
-  return ctx as typeof ctx & { storeId: string }
+  return { ...ctx, storeId: ctx.storeId }
 }
 
 type OrderRow = {
@@ -207,6 +208,19 @@ const REASONS = {
   cancelled: "This order was cancelled or refunded.",
 } as const
 
+async function pickupProblem(order: OrderRow, storeId: string, service: SupabaseClient) {
+  let reason: Exclude<PickupLookup, { ok: true }>["reason"] | null = null
+  let message = ""
+  if (order.seller_id !== storeId) {
+    const { data: shop } = await service.from("seller_profiles").select("org_name").eq("id", order.seller_id ?? "").maybeSingle()
+    reason = "other_store"
+    message = `This order is from ${shop?.org_name ?? "another store"}, not yours. Don't hand anything over.`
+  } else if (order.status === "completed") { reason = "claimed"; message = REASONS.claimed }
+  else if (order.status === "cancelled" || order.status === "refunded") { reason = "cancelled"; message = REASONS.cancelled }
+  else if (order.status !== "ready_for_pickup") { reason = "not_ready"; message = REASONS.not_ready }
+  return { reason, message }
+}
+
 /**
  * A scanned QR (the link, or just the code) or a typed order number. A QR that doesn't match one
  * of this store's ready orders is turned down with the reason; the buyer is told (once an hour), so
@@ -238,15 +252,7 @@ async function lookupPickupImpl(module: ModuleKey, input: string): Promise<Picku
   if (!order) return { ok: false, reason: "invalid", message: "Invalid QR. Ask the buyer to open the order in My Orders and show the QR there." }
 
   const [row] = await toRows(service, [order], order.seller_id === storeId ? storeId : null)
-  let reason: Exclude<PickupLookup, { ok: true }>["reason"] | null = null
-  let message = ""
-  if (order.seller_id !== storeId) {
-    const { data: shop } = await service.from("seller_profiles").select("org_name").eq("id", order.seller_id ?? "").maybeSingle()
-    reason = "other_store"
-    message = `This order is from ${shop?.org_name ?? "another store"}, not yours. Don't hand anything over.`
-  } else if (order.status === "completed") { reason = "claimed"; message = REASONS.claimed }
-  else if (order.status === "cancelled" || order.status === "refunded") { reason = "cancelled"; message = REASONS.cancelled }
-  else if (order.status !== "ready_for_pickup") { reason = "not_ready"; message = REASONS.not_ready }
+  let { reason, message } = await pickupProblem(order, storeId, service)
 
   if (!reason) return { ok: true, row }
 

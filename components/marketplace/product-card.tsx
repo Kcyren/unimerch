@@ -13,6 +13,7 @@ import { CAMPUS_LABELS, CAMPUS_SHORT_LABELS } from "@/lib/roles"
 import { useProductSale } from "@/lib/sales-context"
 import { salePrice } from "@/lib/sales"
 import { lookUp } from "@/lib/look-up"
+import type { ProductSaleView } from "@/lib/sales-context"
 
 export type ProductBadge = "Available" | "Pre-Order" | "Interest Check" | "Sold Out"
 
@@ -109,6 +110,45 @@ function BuyerActions({ product }: { product: Product }) {
   )
 }
 
+function ProductCardPhoto({ product, sale, readOnly }: { product: Product; sale: ProductSaleView | null; readOnly: boolean }) {
+  return (
+    <div className="relative aspect-square w-full overflow-hidden bg-muted">
+      <Image src={product.image} alt={product.name} fill
+        className="object-cover transition-transform duration-300 group-hover:scale-105" sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 240px" />
+      {/* Which campus the seller is from */}
+      {product.campus && (
+        <span title={lookUp(CAMPUS_LABELS, product.campus) ?? product.campus}
+          className="absolute left-1.5 top-1.5 z-10 flex max-w-[calc(100%-0.75rem)] items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
+          <MapPin className="size-3 shrink-0" aria-hidden />
+          <span className="truncate">{lookUp(CAMPUS_SHORT_LABELS, product.campus) ?? product.campus}</span>
+          <span className="sr-only"> — {lookUp(CAMPUS_LABELS, product.campus) ?? product.campus}</span>
+        </span>
+      )}
+      {sale && (
+        <span className={cn("absolute right-1.5 top-1.5 z-10 rounded-full px-2 py-0.5 text-[10px] font-bold text-white shadow", sale.applies ? "bg-rose-600" : "bg-rose-600/60")}
+          title={sale.sale.name}>
+          −{sale.sale.percent_off}%
+        </span>
+      )}
+      {product.isNew && (
+        <span className="absolute bottom-1.5 right-1.5 z-10 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow">New</span>
+      )}
+      {saleEndsLabel(product.sellUntil, product.badge) && (
+        <span suppressHydrationWarning className="absolute bottom-1.5 left-1.5 z-10 rounded-full bg-amber-700 px-2 py-0.5 text-[10px] font-bold text-white shadow">
+          {saleEndsLabel(product.sellUntil, product.badge)}
+        </span>
+      )}
+      {!readOnly && (
+        <div className="absolute inset-0 hidden items-center justify-center bg-primary/30 opacity-0 transition-opacity group-hover:opacity-100 lg:flex">
+          <span className="rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground shadow">
+            Quick View
+          </span>
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** `readOnly`: seller preview — no link to the buyer product page, no cart/buy buttons. */
 export function ProductCard({ product, readOnly = false }: { product: Product; readOnly?: boolean }) {
   // A running store sale (scripts/53); its price only shows to buyers it applies to
@@ -116,40 +156,7 @@ export function ProductCard({ product, readOnly = false }: { product: Product; r
   const onSale = !!sale?.applies && product.badge !== "Interest Check"
   const content = (
     <>
-      <div className="relative aspect-square w-full overflow-hidden bg-muted">
-        <Image src={product.image} alt={product.name} fill
-          className="object-cover transition-transform duration-300 group-hover:scale-105" sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 240px" />
-        {/* Which campus the seller is from */}
-        {product.campus && (
-          <span title={lookUp(CAMPUS_LABELS, product.campus) ?? product.campus}
-            className="absolute left-1.5 top-1.5 z-10 flex max-w-[calc(100%-0.75rem)] items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
-            <MapPin className="size-3 shrink-0" aria-hidden />
-            <span className="truncate">{lookUp(CAMPUS_SHORT_LABELS, product.campus) ?? product.campus}</span>
-            <span className="sr-only"> — {lookUp(CAMPUS_LABELS, product.campus) ?? product.campus}</span>
-          </span>
-        )}
-        {sale && (
-          <span className={cn("absolute right-1.5 top-1.5 z-10 rounded-full px-2 py-0.5 text-[10px] font-bold text-white shadow", sale.applies ? "bg-rose-600" : "bg-rose-600/60")}
-            title={sale.sale.name}>
-            −{sale.sale.percent_off}%
-          </span>
-        )}
-        {product.isNew && (
-          <span className="absolute bottom-1.5 right-1.5 z-10 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow">New</span>
-        )}
-        {saleEndsLabel(product.sellUntil, product.badge) && (
-          <span suppressHydrationWarning className="absolute bottom-1.5 left-1.5 z-10 rounded-full bg-amber-700 px-2 py-0.5 text-[10px] font-bold text-white shadow">
-            {saleEndsLabel(product.sellUntil, product.badge)}
-          </span>
-        )}
-        {!readOnly && (
-          <div className="absolute inset-0 hidden items-center justify-center bg-primary/30 opacity-0 transition-opacity group-hover:opacity-100 lg:flex">
-            <span className="rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground shadow">
-              Quick View
-            </span>
-          </div>
-        )}
-      </div>
+      <ProductCardPhoto product={product} sale={sale} readOnly={readOnly} />
 
       <div className="flex flex-1 flex-col gap-1 p-3">
         <p className="line-clamp-2 text-xs font-medium leading-tight text-foreground sm:text-sm">{product.name}</p>

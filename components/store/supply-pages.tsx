@@ -15,6 +15,7 @@ import { ITEM_KIND_LABEL, SUPPLY_STATUS, pesoFmt, requestCode, type SupplyItem, 
 import { MODULES, type DashboardCtx } from "@/lib/modules"
 import { cn } from "@/lib/utils"
 import { firstFilled } from "@/lib/first-filled"
+import type { SupplyAttachment } from "@/lib/supply-request-shape"
 
 const day = (iso: string) => new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString("en-PH", { weekday: "short", month: "short", day: "numeric", year: "numeric" })
 const Notice = ({ message }: { message: string }) => <div className="mt-5"><Callout tone="warn">{message}</Callout></div>
@@ -117,6 +118,51 @@ function groupItems(items: SupplyItem[]) {
   return [...groups.values()]
 }
 
+function RequestDetails({ r, images, docs }: { r: SupplyRequest; images: SupplyAttachment[]; docs: SupplyAttachment[] }) {
+  return (
+    <section className="rounded-2xl border border-border bg-card p-4 text-sm sm:p-5">
+      <h2 className="mb-3 font-serif text-base font-semibold">Details</h2>
+      <dl className="grid gap-3 sm:grid-cols-2">
+        <div className="flex gap-2.5"><CalendarDays className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><div><dt className="text-xs text-muted-foreground">Needed by</dt><dd>{r.needed_by ? day(r.needed_by) : "No date given"}</dd></div></div>
+        <div className="flex gap-2.5">{r.fulfilment === "delivery" ? <Truck className="mt-0.5 size-4 shrink-0 text-muted-foreground" /> : <Store className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
+          <div><dt className="text-xs text-muted-foreground">{r.fulfilment === "delivery" ? "Delivery" : "Pick-up"}</dt>
+            <dd>{r.fulfilment === "delivery" ? r.delivery_address : "Walk-in at the Main Supply Office"}{r.scheduled_date ? ` · ${day(r.scheduled_date)}` : ""}</dd></div></div>
+        {r.paid_at && <div className="flex gap-2.5"><Banknote className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><div><dt className="text-xs text-muted-foreground">Paid</dt><dd>{day(r.paid_at)} · {r.payment_method === "cash" ? "cash" : r.payment_method}</dd></div></div>}
+        {r.completed_at && <div className="flex gap-2.5"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><div><dt className="text-xs text-muted-foreground">Completed</dt><dd>{day(r.completed_at)}</dd></div></div>}
+      </dl>
+      {r.description && <p className="mt-4 whitespace-pre-line border-t border-border pt-3">{r.description}</p>}
+      {(images.length > 0 || docs.length > 0 || r.link_url) && (
+        <div className="mt-4 space-y-2 border-t border-border pt-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Design files</p>
+          {images.length > 0 && (
+            <PhotoPreviewGallery photos={images.flatMap((a) => a.url ? [{ src: a.url, alt: a.name }] : [])} />
+          )}
+          {docs.length > 0 && (
+            <ul className="space-y-1">
+              {docs.map((a, i) => (
+                <li key={i}>{a.signedUrl
+                  ? <a href={a.signedUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline"><FileText className="size-4" />{a.name}</a>
+                  : <span className="inline-flex items-center gap-1.5 text-muted-foreground"><FileText className="size-4" />{a.name}</span>}</li>
+              ))}
+            </ul>
+          )}
+          {r.link_url && <a href={r.link_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline"><ExternalLink className="size-3.5" />{r.link_url.replace(/^https?:\/\//, "").slice(0, 60)}</a>}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function RequestStatusNote({ closed, r, yourTurn, asMain, s }: { closed: boolean; r: SupplyRequest; yourTurn: boolean; asMain: boolean; s: { label: string; tone: string; requesterHint: string; mainHint: string } }) {
+  return (
+    <Callout icon={closed ? XCircle : r.status === "completed" ? CheckCircle2 : yourTurn ? BellRing : Clock}
+      tone={closed ? "warn" : r.status === "completed" ? "success" : yourTurn ? "warn" : "info"}>
+      <p className="font-semibold">{yourTurn ? "Your turn: " : ""}{asMain ? s.mainHint : s.requesterHint}</p>
+      {r.main_note && <p className="mt-0.5 text-xs"><span className="font-semibold">{asMain ? "Your note" : "Main Supply Office"}:</span> {r.main_note}</p>}
+    </Callout>
+  )
+}
+
 function Detail({ r, ctx, asMain }: { r: SupplyRequest; ctx: DashboardCtx; asMain: boolean }) {
   const s = SUPPLY_STATUS[r.status]
   const images = r.attachments.filter((a) => a.kind === "image" && a.url)
@@ -139,11 +185,7 @@ function Detail({ r, ctx, asMain }: { r: SupplyRequest; ctx: DashboardCtx; asMai
       </header>
 
       <Progress r={r} />
-      <Callout icon={closed ? XCircle : r.status === "completed" ? CheckCircle2 : yourTurn ? BellRing : Clock}
-        tone={closed ? "warn" : r.status === "completed" ? "success" : yourTurn ? "warn" : "info"}>
-        <p className="font-semibold">{yourTurn ? "Your turn: " : ""}{asMain ? s.mainHint : s.requesterHint}</p>
-        {r.main_note && <p className="mt-0.5 text-xs"><span className="font-semibold">{asMain ? "Your note" : "Main Supply Office"}:</span> {r.main_note}</p>}
-      </Callout>
+      <RequestStatusNote closed={closed} r={r} yourTurn={yourTurn} asMain={asMain} s={s} />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:items-start">
         {/* What to do now: first on phones, top right on desktops */}
@@ -200,36 +242,7 @@ function Detail({ r, ctx, asMain }: { r: SupplyRequest; ctx: DashboardCtx; asMai
             ) : <p className="mt-3 text-xs text-muted-foreground">Prices are set in the Main Supply Office&apos;s quote.</p>}
           </section>
 
-          <section className="rounded-2xl border border-border bg-card p-4 text-sm sm:p-5">
-            <h2 className="mb-3 font-serif text-base font-semibold">Details</h2>
-            <dl className="grid gap-3 sm:grid-cols-2">
-              <div className="flex gap-2.5"><CalendarDays className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><div><dt className="text-xs text-muted-foreground">Needed by</dt><dd>{r.needed_by ? day(r.needed_by) : "No date given"}</dd></div></div>
-              <div className="flex gap-2.5">{r.fulfilment === "delivery" ? <Truck className="mt-0.5 size-4 shrink-0 text-muted-foreground" /> : <Store className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
-                <div><dt className="text-xs text-muted-foreground">{r.fulfilment === "delivery" ? "Delivery" : "Pick-up"}</dt>
-                  <dd>{r.fulfilment === "delivery" ? r.delivery_address : "Walk-in at the Main Supply Office"}{r.scheduled_date ? ` · ${day(r.scheduled_date)}` : ""}</dd></div></div>
-              {r.paid_at && <div className="flex gap-2.5"><Banknote className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><div><dt className="text-xs text-muted-foreground">Paid</dt><dd>{day(r.paid_at)} · {r.payment_method === "cash" ? "cash" : r.payment_method}</dd></div></div>}
-              {r.completed_at && <div className="flex gap-2.5"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><div><dt className="text-xs text-muted-foreground">Completed</dt><dd>{day(r.completed_at)}</dd></div></div>}
-            </dl>
-            {r.description && <p className="mt-4 whitespace-pre-line border-t border-border pt-3">{r.description}</p>}
-            {(images.length > 0 || docs.length > 0 || r.link_url) && (
-              <div className="mt-4 space-y-2 border-t border-border pt-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Design files</p>
-                {images.length > 0 && (
-                  <PhotoPreviewGallery photos={images.flatMap((a) => a.url ? [{ src: a.url, alt: a.name }] : [])} />
-                )}
-                {docs.length > 0 && (
-                  <ul className="space-y-1">
-                    {docs.map((a, i) => (
-                      <li key={i}>{a.signedUrl
-                        ? <a href={a.signedUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline"><FileText className="size-4" />{a.name}</a>
-                        : <span className="inline-flex items-center gap-1.5 text-muted-foreground"><FileText className="size-4" />{a.name}</span>}</li>
-                    ))}
-                  </ul>
-                )}
-                {r.link_url && <a href={r.link_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline"><ExternalLink className="size-3.5" />{r.link_url.replace(/^https?:\/\//, "").slice(0, 60)}</a>}
-              </div>
-            )}
-          </section>
+          <RequestDetails r={r} images={images} docs={docs} />
         </div>
 
         <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 lg:col-start-2 lg:row-start-2">

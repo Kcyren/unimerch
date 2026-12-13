@@ -2,92 +2,23 @@
 
 import { attempt } from "@/lib/action-result"
 import { needsUntil, parseSellUntil } from "@/lib/sell-until"
-
-import { assertDashboard } from "@/lib/dashboards"
-import { MODULES, type ModuleKey } from "@/lib/modules"
+import { type ModuleKey } from "@/lib/modules"
 import { revalidatePath } from "next/cache"
 import { parsePaymentModes } from "@/lib/product-pricing"
 import { loadVariants, parseVariantInputs, variantName, variantRow } from "@/lib/variants"
 import { parseAllowed } from "@/lib/campus-catalog"
-import { CATEGORIES, MAX_EXTRA_CATEGORIES } from "@/lib/categories"
-import { noop } from "@/lib/noop"
-import { omit } from "@/lib/omit"
 import { must } from "@/lib/must"
 import { firstFilled } from "@/lib/first-filled"
 import { maybe } from "@/lib/maybe"
+import type { VariantInput } from "@/lib/variants"
+import type { SupabaseClient } from "@supabase/supabase-js"
+import type { PaymentMode } from "@/lib/product-pricing"
+import type { Variant } from "@/lib/variants"
+import { INTEREST, NEEDS_SCRIPT_55, parseMaxPerBuyer, NEEDS_SCRIPT_48, parsePreorderLimit, storeContext, parseExtraCategories, PENDING_LOCKED, NEEDS_REASON, NEEDS_SCRIPT_47, notifyBao, insertChangeRequest, applyProductChanges, checkProductChanges, readProductForm } from "@/app/seller/products/update-product"
 
 const NEEDS_SCRIPT_28 = "Sizes with their own price and stock need scripts/28_product_variants.sql. Ask the admin to run it in Supabase."
 
-const STORE_MODULES: ModuleKey[] = ["seller", "cashier", "supply_office"]
-const INTEREST = "Interest Check"
-const NEEDS_SCRIPT_55 = "Per-buyer limits need scripts/55_max_per_buyer.sql. Ask the admin to run it in Supabase."
-/** Optional "max N per buyer" (scripts/55) */
-function parseMaxPerBuyer(value: FormDataEntryValue | null): number | null {
-  const raw = typeof value === "string" ? value.trim() : ""
-  if (!raw) return null
-  if (!/^[1-9]\d*$/.test(raw) || !Number.isSafeInteger(Number(raw))) throw new Error("The limit per buyer must be a whole number of 1 or more.")
-  return Number(raw)
-}
-const NEEDS_SCRIPT_48 = "Pre-order limits need scripts/48_preorder_reminders_limits.sql. Ask the admin to run it in Supabase."
-
-/** Optional "stop taking pre-orders after N items": a whole number ≥ 1, or null for no limit */
-function parsePreorderLimit(value: FormDataEntryValue | null): number | null {
-  const raw = typeof value === "string" ? value.trim() : ""
-  if (!raw) return null
-  if (!/^[1-9]\d*$/.test(raw) || !Number.isSafeInteger(Number(raw))) throw new Error("The pre-order limit must be a whole number of 1 or more.")
-  return Number(raw)
-}
-
-/** Products belong to the dashboard's store — never to the member who happens to add them. */
-async function storeContext(moduleRaw: unknown) {
-  const mod = (STORE_MODULES.includes(moduleRaw as ModuleKey) ? moduleRaw : "seller") as ModuleKey
-  const { supabase, storeId } = await assertDashboard(mod, "products")
-  if (!storeId) throw new Error("This dashboard has no store.")
-  return { supabase, storeId, mod, path: `${MODULES[mod].basePath}/products` }
-}
-
-async function addProductImpl(formData: FormData) {
-  const { supabase, storeId, mod, path } = await storeContext(formData.get("module"))
-
-  // The store must be active before listing products.
-  const { data: sellerProfile } = await supabase
-    .from("seller_profiles")
-    .select("status")
-    .eq("id", storeId)
-    .maybeSingle()
-  if (sellerProfile && sellerProfile.status !== "active") {
-    throw new Error("Your storefront must be active before you can list products.")
-  }
-
-  const name = formData.get("name") as string
-  const description = formData.get("description") as string
-  const category = formData.get("category") as string
-  // Sizes: each is its own variant (price, stock, SKU, image); the product shows the range and total
-  const variants = parseVariantInputs(JSON.parse((formData.get("variants") as string | null) ?? "[]"))
-  // Supply Office branches get their stock from the Main Supply Office (restock requests), and so do
-  // organizations' collaboration products (paid supply orders): start at 0
-  const branch = mod === "cashier" || (mod === "seller" && formData.get("has_logo") === "true" && formData.get("supply_office_collab") === "true")
-  if (branch) for (const v of variants) v.stock = 0
-  const price = variants.length ? Math.min(...variants.map((v) => v.price)) : parseFloat(formData.get("price") as string)
-  const stock = branch ? 0 : variants.length ? variants.reduce((n, v) => n + v.stock, 0) : parseInt(formData.get("stock") as string, 10)
-  const badge = formData.get("badge") as string
-  // Interest checks collect "I'm interested" only: no price, stock or sizes
-  const interest = badge === INTEREST
-  if (interest) variants.length = 0
-  const images = (formData.get("images") as string | null)?.split(",").map((u) => u.trim()).filter(Boolean) ?? []
-  const sku = formData.get("sku") as string | null
-  const tags = (formData.get("tags") as string | null)?.split(",").map((t) => t.trim()).filter(Boolean) ?? []
-  const extraCategories = parseExtraCategories(formData, [category || "General"])
-  const variations = variants.map((v) => variantName(v.size, v.color))
-  const paymentModes = parsePaymentModes(JSON.parse((formData.get("payment_modes") as string | null) ?? "[]"))
-  const draft = formData.get("draft") === "true"
-  const isRestricted = formData.get("is_restricted") === "true"
-  const allowedRolesRaw = formData.get("allowed_roles") as string | null
-  // Roles + optional campus / college / program tokens, checked against the catalog
-  const allowedRoles = isRestricted && allowedRolesRaw ? parseAllowed(JSON.parse(allowedRolesRaw)) : []
-  const hasLogo = formData.get("has_logo") === "true"
-  // Collaboration products receive stock through the Main Supply Office.
-  const supplyOfficeCollab = mod === "seller" && hasLogo && formData.get("supply_office_collab") === "true"
+function readLimitsAndEstimate(formData: FormData, interest: boolean, name: string) {
   const preorderLimit = parsePreorderLimit(formData.get("preorder_limit"))
   const maxPerBuyer = parseMaxPerBuyer(formData.get("max_per_buyer"))
   // Interest Check: an estimated price range (scripts/81)
@@ -106,10 +37,21 @@ async function addProductImpl(formData: FormData) {
     : {}
 
   if (!maybe(name)?.trim()) throw new Error("Product name is required.")
+  return { preorderLimit, maxPerBuyer, estimate }
+}
+
+function checkNewProduct({ formData, interest, name, draft, price, stock, images, isRestricted, allowedRoles }: { formData: FormData; interest: boolean; name: string; draft: boolean; price: number; stock: number; images: string[]; isRestricted: boolean; allowedRoles: string[] }) {
+  const { preorderLimit, maxPerBuyer, estimate } = readLimitsAndEstimate(formData, interest, name)
   if (!draft && !interest && (!Number.isFinite(price) || price < 0.01)) throw new Error("Enter a price of at least ₱0.01 for every variant.")
   if (!draft && !interest && (isNaN(stock) || stock < 0)) throw new Error("Enter a valid stock quantity.")
   if (!draft && images.length === 0) throw new Error("At least one product image is required.")
   if (!draft && isRestricted && !allowedRoles.some((t) => !t.includes(":"))) throw new Error("Select who can buy this restricted product.")
+  return { preorderLimit, maxPerBuyer, estimate }
+}
+
+function toNewProductRow({ mod, hasLogo, formData, interest, name, draft, price, stock, images, isRestricted, allowedRoles, storeId, description, category, variants, badge, sku, tags, variations, extraCategories }: { mod: ModuleKey; hasLogo: boolean; formData: FormData; interest: boolean; name: string; draft: boolean; price: number; stock: number; images: string[]; isRestricted: boolean; allowedRoles: string[]; storeId: string; description: string; category: string; variants: VariantInput[]; badge: string; sku: string | null; tags: string[]; variations: string[]; extraCategories: string[] }) {
+  const supplyOfficeCollab = mod === "seller" && hasLogo && formData.get("supply_office_collab") === "true"
+  const { preorderLimit, maxPerBuyer, estimate } = checkNewProduct({ formData, interest, name, draft, price, stock, images, isRestricted, allowedRoles })
 
   const row = {
     seller_id: storeId,
@@ -131,6 +73,10 @@ async function addProductImpl(formData: FormData) {
     ...estimate,
     ...(extraCategories.length ? { extra_categories: extraCategories } : {}),
   }
+  return row
+}
+
+async function insertProduct(supabase: SupabaseClient, row: { extra_categories?: string[] | undefined; est_price_min?: number | null; est_price_max?: number | null; est_price_note?: string | null; max_per_buyer?: number | undefined; preorder_limit?: number | undefined; supply_office_collab?: boolean | undefined; seller_id: string; name: string; description: string; category: string; price: number; stock: number; badge: string; image_url: string; images: string[]; sku: string | null; tags: string[]; variations: string[]; is_restricted: boolean; allowed_roles: string[]; has_logo: boolean; status: string; sell_until: string | null }, paymentModes: PaymentMode[]) {
   let { data: created, error } = await supabase.from("products").insert({ ...row, payment_modes: paymentModes }).select("id").single()
   if (error && /extra_categories/.test(error.message)) {
     // Database before scripts/95: listed under its main category only
@@ -143,6 +89,11 @@ async function addProductImpl(formData: FormData) {
   if (error && /preorder_limit/.test(error.message)) throw new Error(NEEDS_SCRIPT_48)
   if (error && /max_per_buyer/.test(error.message)) throw new Error(NEEDS_SCRIPT_55)
   if (error && /est_price/.test(error.message)) throw new Error("Estimated prices need scripts/81_refunds_deals.sql. Ask the admin to run it in Supabase, or leave the estimate empty.")
+  return { created, error }
+}
+
+async function saveNewProduct({ supabase, row, paymentModes, variants, draft }: { supabase: SupabaseClient; row: { extra_categories?: string[] | undefined; est_price_min?: number | null; est_price_max?: number | null; est_price_note?: string | null; max_per_buyer?: number | undefined; preorder_limit?: number | undefined; supply_office_collab?: boolean | undefined; seller_id: string; name: string; description: string; category: string; price: number; stock: number; badge: string; image_url: string; images: string[]; sku: string | null; tags: string[]; variations: string[]; is_restricted: boolean; allowed_roles: string[]; has_logo: boolean; status: string; sell_until: string | null }; paymentModes: PaymentMode[]; variants: VariantInput[]; draft: boolean }) {
+  let { created, error } = await insertProduct(supabase, row, paymentModes)
   if (error && /payment_modes/.test(error.message)) {
     if (paymentModes.length < 2) throw new Error("Payment modes need scripts/27_variant_prices_payment_modes.sql. Ask the admin to run it in Supabase.")
     ;({ data: created, error } = await supabase.from("products").insert(row).select("id").single()) // database without scripts/27 yet
@@ -160,24 +111,63 @@ async function addProductImpl(formData: FormData) {
   // Only a campus organization's logo product (royalty) waits for BAO; the rest is live now (scripts/88)
   const { data: saved } = await supabase.from("products").select("status").eq("id", created.id).maybeSingle()
   const live = !draft && saved?.status === "approved"
+  return live
+}
+
+function readPriceAndSizes(formData: FormData, mod: ModuleKey) {
+  const description = formData.get("description") as string
+  const category = formData.get("category") as string
+  // Sizes: each is its own variant (price, stock, SKU, image); the product shows the range and total
+  const variants = parseVariantInputs(JSON.parse((formData.get("variants") as string | null) ?? "[]"))
+  // Supply Office branches get their stock from the Main Supply Office (restock requests), and so do
+  // organizations' collaboration products (paid supply orders): start at 0
+  const branch = mod === "cashier" || (mod === "seller" && formData.get("has_logo") === "true" && formData.get("supply_office_collab") === "true")
+  if (branch) for (const v of variants) v.stock = 0
+  const price = variants.length ? Math.min(...variants.map((v) => v.price)) : parseFloat(formData.get("price") as string)
+  const stock = branch ? 0 : variants.length ? variants.reduce((n, v) => n + v.stock, 0) : parseInt(formData.get("stock") as string, 10)
+  const badge = formData.get("badge") as string
+  // Interest checks collect "I'm interested" only: no price, stock or sizes
+  const interest = badge === INTEREST
+  if (interest) variants.length = 0
+  return { description, category, variants, price, stock, badge, interest }
+}
+
+async function addProductImpl(formData: FormData) {
+  const { supabase, storeId, mod, path } = await storeContext(formData.get("module"))
+
+  // The store must be active before listing products.
+  const { data: sellerProfile } = await supabase
+    .from("seller_profiles")
+    .select("status")
+    .eq("id", storeId)
+    .maybeSingle()
+  if (sellerProfile && sellerProfile.status !== "active") {
+    throw new Error("Your storefront must be active before you can list products.")
+  }
+
+  const name = formData.get("name") as string
+  const { description, category, variants, price, stock, badge, interest } = readPriceAndSizes(formData, mod)
+  const images = (formData.get("images") as string | null)?.split(",").map((u) => u.trim()).filter(Boolean) ?? []
+  const sku = formData.get("sku") as string | null
+  const tags = (formData.get("tags") as string | null)?.split(",").map((t) => t.trim()).filter(Boolean) ?? []
+  const extraCategories = parseExtraCategories(formData, [category || "General"])
+  const variations = variants.map((v) => variantName(v.size, v.color))
+  const paymentModes = parsePaymentModes(JSON.parse((formData.get("payment_modes") as string | null) ?? "[]"))
+  const draft = formData.get("draft") === "true"
+  const isRestricted = formData.get("is_restricted") === "true"
+  const allowedRolesRaw = formData.get("allowed_roles") as string | null
+  // Roles + optional campus / college / program tokens, checked against the catalog
+  const allowedRoles = isRestricted && allowedRolesRaw ? parseAllowed(JSON.parse(allowedRolesRaw)) : []
+  const hasLogo = formData.get("has_logo") === "true"
+  // Collaboration products receive stock through the Main Supply Office.
+  const row = toNewProductRow({ mod, hasLogo, formData, interest, name, draft, price, stock, images, isRestricted, allowedRoles, storeId, description, category, variants, badge, sku, tags, variations, extraCategories })
+  const live = await saveNewProduct({ supabase, row, paymentModes, variants, draft })
   revalidatePath(path)
   if (live) revalidatePath("/marketplace", "layout")
   return { live, draft }
 }
 
-/**
- * Replaces a product's sizes with the seller's edited list: changed sizes are updated, new ones added,
- * removed ones deleted. The database keeps the product's price range, total stock and size list in sync.
- */
-/** "Also show in" categories from the form (scripts/95): known names only, without the main one, at most 3 */
-function parseExtraCategories(formData: FormData, exclude: string[]) {
-  const known = new Set(CATEGORIES.filter((c) => c !== "Other"))
-  return [...new Set(formData.getAll("extra_categories").map((c) => String(c).trim()))]
-    .filter((c) => known.has(c) && !exclude.includes(c)).slice(0, MAX_EXTRA_CATEGORIES)
-}
-
-async function saveVariantsImpl(productId: string, module: ModuleKey, variantsJson: string, reason?: string) {
-  const { supabase, storeId, path, mod } = await storeContext(module)
+async function checkVariantChanges({ variantsJson, supabase, productId, storeId, mod }: { variantsJson: string; supabase: SupabaseClient; productId: string; storeId: string; mod: ModuleKey }) {
   const variants = parseVariantInputs(JSON.parse(variantsJson || "[]"))
   if (variants.length === 0) throw new Error("Add at least one size.")
   const unpriced = variants.find((variant) => variant.price < 0.01)
@@ -199,6 +189,26 @@ async function saveVariantsImpl(productId: string, module: ModuleKey, variantsJs
   // BAO reviews only royalty products (scripts/88); before that script, every live product is reviewed
   const reviewed = live && await supabase.rpc("product_needs_bao_review", { p_has_logo: !!product.has_logo, p_collab: !!product.supply_office_collab, p_store: storeId })
     .then(({ data, error }) => error ? true : data !== false, () => true)
+  return { variants, lockStock, current, keepIds, reviewed }
+}
+
+async function saveLiveVariantChanges({ variants, byId, supabase, productId }: { variants: VariantInput[]; byId: Map<string, Variant>; supabase: SupabaseClient; productId: string }) {
+  const notes: string[] = []
+  for (const [i, v] of variants.entries()) {
+    const c = must(byId.get(v.id ?? ""))
+    const patch: Record<string, unknown> = {}
+    if (v.price !== c.price) { patch.price = v.price; notes.push(`${c.name} ₱${c.price} → ₱${v.price}`) }
+    if ((v.imageUrl ?? null) !== (c.imageUrl ?? null)) { patch.image_url = v.imageUrl ?? null; notes.push(`${c.name} photo`) }
+    if (Object.keys(patch).length === 0) continue
+    const { error } = await supabase.from("product_variants").update({ ...patch, position: i, updated_at: new Date().toISOString() }).eq("id", c.id).eq("product_id", productId)
+    if (error) throw new Error(error.message)
+  }
+  if (notes.length) await notifyBao(supabase, productId, `Variants: ${notes.join("; ")}`)
+}
+
+async function saveVariantsImpl(productId: string, module: ModuleKey, variantsJson: string, reason?: string) {
+  const { supabase, storeId, path, mod } = await storeContext(module)
+  const { variants, lockStock, current, keepIds, reviewed } = await checkVariantChanges({ variantsJson, supabase, productId, storeId, mod })
 
   if (reviewed) {
     // Price and photo save directly (BAO is told); adding, removing or renaming variants is an edit request
@@ -219,17 +229,7 @@ async function saveVariantsImpl(productId: string, module: ModuleKey, variantsJs
       revalidatePath(path)
       return { requested: true }
     }
-    const notes: string[] = []
-    for (const [i, v] of variants.entries()) {
-      const c = must(byId.get(v.id ?? ""))
-      const patch: Record<string, unknown> = {}
-      if (v.price !== c.price) { patch.price = v.price; notes.push(`${c.name} ₱${c.price} → ₱${v.price}`) }
-      if ((v.imageUrl ?? null) !== (c.imageUrl ?? null)) { patch.image_url = v.imageUrl ?? null; notes.push(`${c.name} photo`) }
-      if (Object.keys(patch).length === 0) continue
-      const { error } = await supabase.from("product_variants").update({ ...patch, position: i, updated_at: new Date().toISOString() }).eq("id", c.id).eq("product_id", productId)
-      if (error) throw new Error(error.message)
-    }
-    if (notes.length) await notifyBao(supabase, productId, `Variants: ${notes.join("; ")}`)
+    await saveLiveVariantChanges({ variants, byId, supabase, productId })
     revalidatePath(path)
     revalidatePath(`/marketplace/product/${productId}`)
     return { requested: false }
@@ -254,40 +254,6 @@ async function saveVariantsImpl(productId: string, module: ModuleKey, variantsJs
   return { requested: false }
 }
 
-const PENDING_LOCKED = "This product is waiting for BAO review. You can edit it after BAO reviews it."
-const NEEDS_REASON = "This product is live. Give a reason for the change; BAO applies it once approved."
-const NEEDS_SCRIPT_47 = "Live product edits need scripts/47_product_change_requests.sql. Ask the admin to run it in Supabase."
-
-/** Details BAO reviewed: on a live product they change only through an approved edit request. */
-const REQUEST_FIELDS = ["name", "description", "category", "badge", "sku", "tags", "sell_until", "payment_modes", "is_restricted", "allowed_roles", "has_logo", "supply_office_collab"] as const
-type RequestField = (typeof REQUEST_FIELDS)[number]
-
-const same = (a: unknown, b: unknown) => {
-  const norm = (v: unknown) => Array.isArray(v) ? JSON.stringify([...v].map(String).sort()) : JSON.stringify(v ?? null)
-  return norm(a) === norm(b)
-}
-const sameTime = (a: unknown, b: unknown) =>
-  (a == null && b == null) || (a != null && b != null && new Date(String(a)).getTime() === new Date(String(b)).getTime())
-
-type Supa = Awaited<ReturnType<typeof storeContext>>["supabase"]
-
-/** Tells BAO a live product changed (price, photos, stock). Ignored until scripts/47 is run. */
-async function notifyBao(supabase: Supa, productId: string, what: string) {
-  await supabase.rpc("notify_bao_product_change", { p_product: productId, p_what: what.slice(0, 200) }).then(noop, noop)
-}
-
-async function insertChangeRequest(supabase: Supa, productId: string, storeId: string, reason: string, changes: Record<string, unknown>, variants: unknown[] | null) {
-  const { data: { user } } = await supabase.auth.getUser()
-  const { error } = await supabase.from("product_change_requests").insert({
-    product_id: productId, store_id: storeId, requested_by: user?.id, reason: reason.slice(0, 500), changes, variants,
-  })
-  if (error) {
-    if (/product_change_requests/.test(error.message) && /does not exist|schema cache|relation/i.test(error.message)) throw new Error(NEEDS_SCRIPT_47)
-    if (/duplicate|unique/i.test(error.message)) throw new Error("This product already has an edit request waiting for BAO. Cancel it first to send a new one.")
-    throw new Error(error.message)
-  }
-}
-
 /**
  * Edit a product.
  *  • Draft: everything, freely.  • Rejected / pulled: everything; saving resubmits it to BAO.
@@ -299,50 +265,14 @@ async function updateProductImpl(formData: FormData) {
   const { supabase, storeId, mod, path } = await storeContext(formData.get("module"))
   const productId = String(formData.get("product_id") ?? "")
   const { data: current } = await supabase.from("products").select("*").eq("id", productId).eq("seller_id", storeId).maybeSingle()
-  if (!current) throw new Error("Product not found in your store.")
-  if (current.status === "pending") throw new Error(PENDING_LOCKED)
-
-  const name = String(formData.get("name") ?? "").trim()
-  const description = String(formData.get("description") ?? "").trim()
-  const category = String(formData.get("category") ?? "").trim()
-  const badge = String(formData.get("badge") ?? "Available")
-  const images = String(formData.get("images") ?? "").split(",").map((u) => u.trim()).filter(Boolean)
-  const sku = String(formData.get("sku") ?? "").trim() || null
-  const tags = String(formData.get("tags") ?? "").split(",").map((t) => t.trim()).filter(Boolean)
+  const { name, description, category, badge, images, sku, tags } = readProductForm(current, formData)
   const paymentModes = parsePaymentModes(JSON.parse((formData.get("payment_modes") as string | null) ?? "[]"))
   const isRestricted = formData.get("is_restricted") === "true"
   const allowedRoles = isRestricted ? parseAllowed(JSON.parse((formData.get("allowed_roles") as string | null) ?? "[]")) : []
   const hasLogo = formData.get("has_logo") === "true"
   const supplyOfficeCollab = mod === "seller" && hasLogo && formData.get("supply_office_collab") === "true"
   const reason = String(formData.get("reason") ?? "").trim()
-  const interest = badge === INTEREST
-  // The pre-order limit is operational: it saves directly, even on a live product
-  const limitSent = formData.has("preorder_limit")
-  const preorderLimit = parsePreorderLimit(formData.get("preorder_limit"))
-  if (limitSent && !("preorder_limit" in current) && preorderLimit !== null) throw new Error(NEEDS_SCRIPT_48)
-  const limitChanged = limitSent && "preorder_limit" in current && (current.preorder_limit ?? null) !== preorderLimit
-  // Same for the per-buyer limit (scripts/55)
-  const maxSent = formData.has("max_per_buyer")
-  const maxPerBuyer = parseMaxPerBuyer(formData.get("max_per_buyer"))
-  if (maxSent && !("max_per_buyer" in current) && maxPerBuyer !== null) throw new Error(NEEDS_SCRIPT_55)
-  const maxChanged = maxSent && "max_per_buyer" in current && (current.max_per_buyer ?? null) !== maxPerBuyer
-
-  if (!name) throw new Error("Product name is required.")
-  if (!category) throw new Error("Please select a category.")
-  if (formData.get("extra_categories_sent") && "extra_categories" in current) {
-    const extras = parseExtraCategories(formData, [category, String(current.category ?? "")])
-    if (!same(extras, current.extra_categories ?? [])) {
-      const { error } = await supabase.from("products").update({ extra_categories: extras }).eq("id", productId).eq("seller_id", storeId)
-      if (error) throw new Error(error.message)
-    }
-  }
-  if (!["Available", "Pre-Order", "Interest Check", "Sold Out"].includes(badge)) throw new Error("Choose a valid availability.")
-  if (images.length === 0) throw new Error("At least one product image is required.")
-  if (isRestricted && !allowedRoles.some((t) => !t.includes(":"))) throw new Error("Select who can buy this restricted product.")
-
-  // With sizes, prices live on each size (Sizes & Prices); otherwise the product has one price
-  const variants = await loadVariants(supabase, [productId])
-  const hasSizes = (variants?.get(productId)?.length ?? 0) > 0
+  const { interest, preorderLimit, limitChanged, maxPerBuyer, maxChanged, variants, hasSizes } = await checkProductChanges({ badge, formData, current, name, category, supabase, productId, storeId, images, isRestricted, allowedRoles })
   let price = Number(current.price)
   if (!hasSizes && formData.get("price") != null) {
     price = parseFloat(formData.get("price") as string)
@@ -350,124 +280,7 @@ async function updateProductImpl(formData: FormData) {
   }
   // Required for new interest checks / pre-orders, drafts, and switching to one. A live one listed
   // before this rule keeps working: editing its photos mustn't force a BAO date-change request.
-  const untilRequired = needsUntil(badge) && (current.status !== "approved" || badge !== current.badge || !!current.sell_until)
-  const sellUntil = parseSellUntil(formData.get("sell_until"), { required: untilRequired, badge })
-
-  const next: Record<RequestField, unknown> = {
-    name, description, category, badge, sku, tags, sell_until: sellUntil, payment_modes: paymentModes,
-    is_restricted: isRestricted, allowed_roles: allowedRoles, has_logo: hasLogo, supply_office_collab: supplyOfficeCollab,
-  }
-
-  // A live interest check isn't reviewed by BAO: edits save directly. Turning it into something buyers
-  // can actually buy (Available / Pre-Order) sends it to BAO for review.
-  const liveInterest = current.status === "approved" && current.badge === INTEREST
-
-  // BAO reviews only royalty products (scripts/88): a live product that doesn't carry royalty, before or
-  // after this edit, saves every change directly. Before scripts/88 everything needs review, as before.
-  const needsReview = async (logo: boolean, collab: boolean) => {
-    const { data, error } = await supabase.rpc("product_needs_bao_review", { p_has_logo: logo, p_collab: collab, p_store: storeId })
-    return error ? true : data !== false
-  }
-  if (current.status === "approved" && !liveInterest
-      && !(await needsReview(!!current.has_logo, !!current.supply_office_collab)) && !(await needsReview(hasLogo, supplyOfficeCollab))) {
-    if (!interest && !hasSizes && !(price >= 0.01)) throw new Error("Enter a price of at least ₱0.01.")
-    const direct: Record<string, unknown> = {
-      images, image_url: images[0], price, ...next,
-      ...(limitChanged ? { preorder_limit: preorderLimit } : {}), ...(maxChanged ? { max_per_buyer: maxPerBuyer } : {}),
-      updated_at: new Date().toISOString(),
-    }
-    if (current.supply_office_collab === undefined) delete direct.supply_office_collab // database before scripts/32
-    for (const f of REQUEST_FIELDS) if (!(f in current) && f !== "payment_modes") delete direct[f]
-    let { error } = await supabase.from("products").update(direct).eq("id", productId).eq("seller_id", storeId)
-    if (error && /payment_modes/.test(error.message)) {
-      delete direct.payment_modes
-      ;({ error } = await supabase.from("products").update(direct).eq("id", productId).eq("seller_id", storeId))
-    }
-    if (error) throw new Error(error.message)
-    revalidatePath(path)
-    revalidatePath(`/marketplace/product/${productId}`)
-    revalidatePath("/marketplace", "layout")
-    return { status: "approved", sentForReview: false, requested: false }
-  }
-
-  // ── Live: photos / price directly, the rest as an edit request ──
-  if (current.status === "approved" && !liveInterest) {
-    const changes: Record<string, unknown> = {}
-    for (const f of REQUEST_FIELDS) {
-      if (!(f in current)) continue // column not in this database yet
-      const before = current[f] ?? (f === "supply_office_collab" || f === "has_logo" || f === "is_restricted" ? false : f === "tags" || f === "allowed_roles" ? [] : null)
-      const changed = f === "sell_until" ? !sameTime(next[f], before) : f === "description" ? firstFilled(next[f], "") !== firstFilled(before, "") : !same(next[f], before)
-      if (changed && !(f === "supply_office_collab" && current.supply_office_collab === undefined)) changes[f] = next[f]
-    }
-    if (Object.keys(changes).length > 0 && reason.length < 3) throw new Error(NEEDS_REASON)
-    if (changes.badge && changes.badge !== INTEREST && !hasSizes && !(price >= 0.01)) throw new Error("Set a price of at least ₱0.01 before changing the availability.")
-
-    const photosChanged = !same(images, current.images ?? (current.image_url ? [current.image_url] : []))
-      || images[0] !== current.image_url
-    const priceChanged = !hasSizes && price !== Number(current.price)
-    if (priceChanged && !interest && price < 0.01) throw new Error("Enter a price of at least ₱0.01.")
-    if (photosChanged || priceChanged || limitChanged || maxChanged) {
-      const { error } = await supabase.from("products")
-        .update({ images, image_url: images[0], price, ...(limitChanged ? { preorder_limit: preorderLimit } : {}), ...(maxChanged ? { max_per_buyer: maxPerBuyer } : {}), updated_at: new Date().toISOString() })
-        .eq("id", productId).eq("seller_id", storeId)
-      if (error) throw new Error(error.message)
-      await notifyBao(supabase, productId, [
-        priceChanged && `price ₱${Number(current.price)} → ₱${price}`, photosChanged && "photos changed",
-        limitChanged && `pre-order limit ${current.preorder_limit ?? "none"} → ${preorderLimit ?? "none"}`,
-        maxChanged && `limit per buyer ${current.max_per_buyer ?? "none"} → ${maxPerBuyer ?? "none"}`,
-      ].filter(Boolean).join(", "))
-    }
-    if (Object.keys(changes).length > 0) await insertChangeRequest(supabase, productId, storeId, reason, changes, null)
-    revalidatePath(path)
-    revalidatePath(`/marketplace/product/${productId}`)
-    revalidatePath("/marketplace", "layout")
-    return { status: "approved", sentForReview: false, requested: Object.keys(changes).length > 0 }
-  }
-
-  // ── Draft / rejected / pulled ──
-  const resubmit = current.status === "rejected" || current.status === "pulled" || (liveInterest && !interest)
-  const status = resubmit ? "pending" : current.status
-  if (status === "pending" && !interest) {
-    if (!variants) throw new Error("Could not check variant prices. Please try again.")
-    const unpriced = (variants.get(productId) ?? []).find((variant) => !Number.isFinite(variant.price) || variant.price <= 0)
-    if (unpriced) throw new Error(`Set a price of at least ₱0.01 for ${unpriced.name} in Sizes & Prices before submitting.`)
-    if (!hasSizes && !(price >= 0.01)) throw new Error("Set a price of at least ₱0.01 before submitting.")
-  }
-
-  const row = {
-    name, description, category, images, has_logo: hasLogo, supply_office_collab: supplyOfficeCollab,
-    is_restricted: isRestricted, allowed_roles: allowedRoles,
-    image_url: images[0],
-    badge, sku, tags, price, sell_until: sellUntil,
-    ...(limitChanged ? { preorder_limit: preorderLimit } : {}),
-    ...(maxChanged ? { max_per_buyer: maxPerBuyer } : {}),
-    status,
-    ...(resubmit
-      ? { bao_comment: null, ...(current.status === "pulled" ? { pulled_reason: null, pulled_at: null, pulled_by: null } : {}) }
-      : {}),
-    updated_at: new Date().toISOString(),
-  }
-  // Database before scripts/32 has no collaboration column: don't send it
-  if (current.supply_office_collab === undefined) delete (row as Partial<typeof row>).supply_office_collab
-
-  let { error } = await supabase.from("products").update({ ...row, payment_modes: paymentModes }).eq("id", productId).eq("seller_id", storeId)
-  if (error && /payment_modes/.test(error.message)) {
-    ({ error } = await supabase.from("products").update(row).eq("id", productId).eq("seller_id", storeId)) // database without scripts/27 yet
-  }
-  if (error && /supply_office_collab/.test(error.message)) {
-    throw new Error("Supply Office collaborations are unavailable. Ask the database administrator to check the setup; do not rerun old setup scripts on a live database.")
-  }
-  if (error && /updated_at/.test(error.message)) {
-    ({ error } = await supabase.from("products").update(omit(row, "updated_at")).eq("id", productId).eq("seller_id", storeId))
-  }
-  if (error) throw new Error(/This product is live/.test(error.message) && liveInterest ? "Editing a live interest check needs scripts/68_interest_checks_skip_review.sql. Ask the admin to run it in Supabase." : error.message)
-  revalidatePath(path)
-  revalidatePath(`/marketplace/product/${productId}`)
-  revalidatePath("/marketplace", "layout")
-  // A product without royalty goes live instead of waiting for BAO (scripts/88)
-  const { data: after } = resubmit ? await supabase.from("products").select("status").eq("id", productId).maybeSingle() : { data: null }
-  const nowStatus = (after?.status as string | undefined) ?? status
-  return { status: nowStatus, sentForReview: resubmit && nowStatus === "pending", requested: false }
+  return await applyProductChanges({ badge, current, formData, name, description, category, sku, tags, paymentModes, isRestricted, allowedRoles, hasLogo, supplyOfficeCollab, supabase, storeId, interest, hasSizes, price, images, limitChanged, preorderLimit, maxChanged, maxPerBuyer, productId, path, reason, variants })
 }
 
 /** Takes back a live product's pending edit request */

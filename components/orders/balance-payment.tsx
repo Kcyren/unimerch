@@ -13,6 +13,31 @@ import { noop } from "@/lib/noop"
 const peso = (n: number) => `₱${n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 type Payment = { id: string; amount: number; status: "pending_review" | "approved" | "rejected"; review_note: string | null; created_at: string }
 
+function latestPayments(payments: Payment[] | null) {
+  const pending = payments?.find((p) => p.status === "pending_review")
+  const lastRejected = payments?.[0]?.status === "rejected" ? payments[0] : null
+  return { pending, lastRejected }
+}
+
+function needsStoreAccount({ left, status, payments, storeId, method }: { left: number; status: string; payments: Payment[] | null; storeId: string | null; method: "gcash" | "cash" }) {
+  const payable = left > 0 && ["partially_paid", "ready_for_pickup", "paid"].includes(status)
+  const waiting = !!payments?.some((p) => p.status === "pending_review")
+  const wantsAccount = !!storeId && payable && payments !== null && !waiting && method === "gcash"
+  return wantsAccount
+}
+
+function toExpectedPayment(balance: number, account: { id: string; account_name: string | null; number: string } | null) {
+  return { amount: balance, number: account?.number ?? null, name: account?.account_name ?? null }
+}
+
+function SendBalanceButton({ send, busy, file, scanning, balance }: { send: () => Promise<void>; busy: boolean; file: File | null; scanning: boolean; balance: number }) {
+  return (
+    <Button type="button" onClick={() => { void send() }} disabled={busy || !file || scanning} className="w-full gap-1.5">
+      {busy ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}Send {peso(balance)} payment
+    </Button>
+  )
+}
+
 /**
  * A part-paid order: what's left to pay and how. GCash (the shop's QR + receipt) is sent here and
  * checked by the shop; cash is paid at the counter. Shown until the order is fully paid.
@@ -59,9 +84,7 @@ export function BalancePayment({ orderId, storeId, total, paid, status, pickupLo
   // there's really a balance to pay now: GCash chosen and no payment waiting for the store's check.
   // Just opening the order page no longer holds money on the store's account.
   const left = Math.max(0, total - paid)
-  const payable = left > 0 && ["partially_paid", "ready_for_pickup", "paid"].includes(status)
-  const waiting = !!payments?.some((p) => p.status === "pending_review")
-  const wantsAccount = !!storeId && payable && payments !== null && !waiting && method === "gcash"
+  const wantsAccount = needsStoreAccount({ left, status, payments, storeId, method })
   useEffect(() => {
     if (!wantsAccount) return
     let cancelled = false
@@ -76,8 +99,7 @@ export function BalancePayment({ orderId, storeId, total, paid, status, pickupLo
   }, [wantsAccount, storeId, left, storeQr])
 
   if (balance <= 0 || !["partially_paid", "ready_for_pickup", "paid"].includes(status)) return null
-  const pending = payments?.find((p) => p.status === "pending_review")
-  const lastRejected = payments?.[0]?.status === "rejected" ? payments[0] : null
+  const { pending, lastRejected } = latestPayments(payments)
 
   async function send() {
     if (!file) { setError("Upload a screenshot of your GCash receipt."); return }
@@ -151,12 +173,10 @@ export function BalancePayment({ orderId, storeId, total, paid, status, pickupLo
                   <span className="min-w-0 truncate">{file ? file.name : "Upload receipt screenshot"}</span>
                   <input type="file" accept="image/*" className="sr-only" aria-label="GCash receipt" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
                 </label>
-                <ReceiptScan files={files} expected={{ amount: balance, number: account?.number ?? null, name: account?.account_name ?? null }}
+                <ReceiptScan files={files} expected={toExpectedPayment(balance, account)}
                   onScanned={(fields, isBusy) => { setScanned(fields); setScanning(isBusy) }} />
                 {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-                <Button type="button" onClick={() => { void send() }} disabled={busy || !file || scanning} className="w-full gap-1.5">
-                  {busy ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}Send {peso(balance)} payment
-                </Button>
+                <SendBalanceButton send={send} busy={busy} file={file} scanning={scanning} balance={balance} />
               </div>
             </div>
           ) : (

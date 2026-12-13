@@ -11,10 +11,92 @@ import { peso } from "@/lib/order-status"
 import { loadSessions, sessionWhen, type PickupSession } from "@/lib/pickup-sessions"
 import { SessionPicker } from "@/components/orders/session-picker"
 import { noop } from "@/lib/noop"
+import type { Dispatch } from "react"
+import type { SetStateAction } from "react"
 
 /** Today / a deadline's day as YYYY-MM-DD in Philippine time */
 const manilaDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })
 const pretty = (ymd: string) => new Date(`${ymd}T00:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })
+
+function pickupWindow(order: { id: string; status: string; total: number; amountPaid: number | null; pickupDate: string | null; pickupDeadline: string | null; paymentMethod: string; isPreorder?: boolean }, busyDays: BusyPeriod[]) {
+  const paid = order.amountPaid ?? 0
+  const balance = Math.max(0, order.total - paid)
+  const today = manilaDay(new Date())
+  const deadlineDay = order.pickupDeadline ? manilaDay(new Date(order.pickupDeadline)) : null
+  // Only whole-day closures block a pick-up day; part-day ones are listed so the buyer can plan
+  const isBusy = (day: string) => busyDays.some((b) => fullyBusy(b, day))
+  const addDays = (ymd: string, n: number) => { const d = new Date(`${ymd}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+  // Every day in the window is busy: the buyer may schedule up to a week later
+  const windowFull = !order.pickupDate && !!deadlineDay && Array.from({ length: 15 }, (_, i) => addDays(today, i)).filter((d) => d <= deadlineDay).every(isBusy)
+  const lastDay = deadlineDay && windowFull ? addDays(deadlineDay, 7) : deadlineDay
+  const missed = !!order.pickupDeadline && new Date(order.pickupDeadline) < new Date()
+  return { paid, balance, today, isBusy, windowFull, lastDay, missed }
+}
+
+function DayPicker({ preorder, windowFull, lastDay, busyLabel, fullDays, pending, choose, today, date, setDate }: { preorder: boolean; windowFull: boolean; lastDay: string | null; busyLabel: string; fullDays: string[]; pending: boolean; choose: (day: string) => void; today: string; date: string; setDate: Dispatch<SetStateAction<string>> }) {
+  return (
+    <>
+      <p className="flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-300"><CalendarDays className="size-4" />Your {preorder ? "pre-order" : "order"} is ready. Choose your pick-up day</p>
+      <p className="mt-1 text-xs text-muted-foreground">
+        {windowFull ? `The shop is busy for your whole pick-up window, so you can schedule up to ${lastDay ? pretty(lastDay) : "a week later"}.` : `Today or any day up to ${lastDay ? pretty(lastDay) : "the shop's deadline"}.`}
+        {busyLabel && <span className="block">Shop busy: {busyLabel}. No penalty if you pick a free day.</span>}
+        {fullDays.length > 0 && <span className="block">Full: {fullDays.map((d) => pretty(d)).join(", ")}. Choose another day.</span>}
+      </p>
+      <div className="mt-3 flex flex-wrap items-end gap-2">
+        <Button size="sm" disabled={pending} onClick={() => choose(today)} className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
+          {pending ? <Loader2 className="size-3 animate-spin" /> : <CalendarCheck className="size-3" />}Pick up today
+        </Button>
+        <span className="text-xs text-muted-foreground">or</span>
+        <Input type="date" min={today} max={lastDay ?? undefined} value={date} onChange={(e) => setDate(e.target.value)} aria-label="Pick-up day" className="h-8 w-40 text-xs" />
+        <Button size="sm" variant="outline" disabled={pending || !date} onClick={() => choose(date)}>Set day</Button>
+      </div>
+    </>
+  )
+}
+
+function SessionChooser({ changing, preorder, error, open, book, pending, setChanging }: { changing: boolean; preorder: boolean; error: string | null; open: PickupSession[]; book: (sessionId: string) => void; pending: boolean; setChanging: Dispatch<SetStateAction<boolean>> }) {
+  return (
+    <>
+      <p className="flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-300"><CalendarDays className="size-4" />{changing ? "Choose another pick-up session" : `Your ${preorder ? "pre-order" : "order"} is ready. Choose a pick-up session`}</p>
+      <p className="mt-1 text-xs text-muted-foreground">Pick a day, then a time. Seats are limited: whoever lines up first in the session is served first.</p>
+      {error && <p role="alert" className="mt-2 rounded-lg bg-destructive/10 p-2 text-xs font-medium text-destructive">{error}</p>}
+      {open.length === 0 || open.every((x) => x.seats_left === 0)
+        ? <p role="status" className="mt-2 text-xs font-medium text-amber-800 dark:text-amber-300">No seats left in any session right now. Use Request reschedule above or chat with the shop.</p>
+        : <div className="mt-3"><SessionPicker sessions={open} onSelect={book} disabled={pending} /></div>}
+      {changing && <Button size="sm" variant="ghost" className="mt-2" onClick={() => setChanging(false)}>Keep my session</Button>}
+      {pending && <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground"><Loader2 className="size-3 animate-spin" />Booking…</p>}
+    </>
+  )
+}
+
+function BookingError({ mine, changing, error }: { mine: Pick<PickupSession, "id" | "day" | "starts" | "ends" | "location"> | null; changing: boolean; error: string | null }) {
+  return mine && !changing && error && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>
+}
+
+function isWaitingPreorder(preorder: boolean, order: { id: string; status: string; total: number; amountPaid: number | null; pickupDate: string | null; pickupDeadline: string | null; paymentMethod: string; isPreorder?: boolean }) {
+  return preorder && (order.status === "pending" || order.status === "paid" || order.status === "partially_paid")
+}
+
+/** The session the buyer booked */
+function BookedSession({ mine, canChange, onChange, children }: { mine: Pick<PickupSession, "id" | "day" | "starts" | "ends" | "location">; canChange: boolean; onChange: () => void; children?: ReactNode }) {
+  return (
+    <>
+      <p className="flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-300"><CalendarCheck className="size-4" />Pick-up: {sessionWhen(mine)}</p>
+      {mine.location && <p className="mt-0.5 flex items-center gap-1.5 text-xs text-foreground"><MapPin className="size-3.5" />{mine.location}</p>}
+      <p className="mt-1 text-xs text-muted-foreground">First in line, first served: come early within the time. If you can&apos;t make it, change the session or use Request reschedule.</p>
+      {canChange && <Button size="sm" variant="outline" className="mt-2" onClick={onChange}>Change session</Button>}
+      {children}
+    </>
+  )
+}
+
+/** Before the shop marks the pre-order ready: what happens next */
+function WaitingNote({ order }: { order: { status: string; paymentMethod: string } }) {
+  if (order.status !== "pending") return <>Payment recorded. You&apos;re in the queue. When your items arrive, you&apos;ll be notified to choose your pick-up day.</>
+  return order.paymentMethod === "cash"
+    ? <>The shop is checking your I.D. You can pay at the counter any time (full or half). Paid pre-orders are served first.</>
+    : <>The shop is checking your I.D. and payment receipt.</>
+}
 
 /**
  * Walk-in pick-up (scripts/29, 74): once the shop marks the order Ready for Pick Up, the buyer
@@ -69,17 +151,7 @@ export function PreorderPickup({ order, storeId, children }: {
     })
   }
 
-  const paid = order.amountPaid ?? 0
-  const balance = Math.max(0, order.total - paid)
-  const today = manilaDay(new Date())
-  const deadlineDay = order.pickupDeadline ? manilaDay(new Date(order.pickupDeadline)) : null
-  // Only whole-day closures block a pick-up day; part-day ones are listed so the buyer can plan
-  const isBusy = (day: string) => busyDays.some((b) => fullyBusy(b, day))
-  const addDays = (ymd: string, n: number) => { const d = new Date(`${ymd}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
-  // Every day in the window is busy: the buyer may schedule up to a week later
-  const windowFull = !order.pickupDate && !!deadlineDay && Array.from({ length: 15 }, (_, i) => addDays(today, i)).filter((d) => d <= deadlineDay).every(isBusy)
-  const lastDay = deadlineDay && windowFull ? addDays(deadlineDay, 7) : deadlineDay
-  const missed = !!order.pickupDeadline && new Date(order.pickupDeadline) < new Date()
+  const { paid, balance, today, isBusy, windowFull, lastDay, missed } = pickupWindow(order, busyDays)
   const busyLabel = busyDays.map((b) => periodLabel(b) + (b.note ? ` (${b.note})` : "")).join(", ")
 
   function choose(day: string) {
@@ -104,16 +176,12 @@ export function PreorderPickup({ order, storeId, children }: {
   )
 
   const preorder = order.isPreorder !== false
-  if (preorder && (order.status === "pending" || order.status === "paid" || order.status === "partially_paid")) {
+  if (isWaitingPreorder(preorder, order)) {
     return (
       <div className="rounded-xl border border-gold/30 bg-gold/8 p-4 text-sm">
         <p className="flex items-center gap-2 font-semibold text-foreground"><CalendarDays className="size-4 text-gold" />Pre-order</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          {order.status === "pending"
-            ? order.paymentMethod === "cash"
-              ? "The shop is checking your I.D. You can pay at the counter any time (full or half). Paid pre-orders are served first."
-              : "The shop is checking your I.D. and payment receipt."
-            : "Payment recorded. You're in the queue. When your items arrive, you'll be notified to choose your pick-up day."}
+          <WaitingNote order={order} />
         </p>
         {balanceNote}
       </div>
@@ -136,28 +204,11 @@ export function PreorderPickup({ order, storeId, children }: {
     const open = (sessions ?? []).filter((x) => x.id !== mine?.id)
     return (
       <div className="rounded-xl border border-emerald-300 bg-emerald-50/70 p-4 text-sm dark:border-emerald-500/30 dark:bg-emerald-500/5">
-        {mine && !changing ? (
-          <>
-            <p className="flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-300"><CalendarCheck className="size-4" />Pick-up: {sessionWhen(mine)}</p>
-            {mine.location && <p className="mt-0.5 flex items-center gap-1.5 text-xs text-foreground"><MapPin className="size-3.5" />{mine.location}</p>}
-            <p className="mt-1 text-xs text-muted-foreground">First in line, first served: come early within the time. If you can&apos;t make it, change the session or use Request reschedule.</p>
-            {open.some((x) => x.seats_left > 0) && <Button size="sm" variant="outline" className="mt-2" onClick={() => setChanging(true)}>Change session</Button>}
-            {children}
-          </>
-        ) : (
-          <>
-            <p className="flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-300"><CalendarDays className="size-4" />{changing ? "Choose another pick-up session" : `Your ${preorder ? "pre-order" : "order"} is ready. Choose a pick-up session`}</p>
-            <p className="mt-1 text-xs text-muted-foreground">Pick a day, then a time. Seats are limited: whoever lines up first in the session is served first.</p>
-            {error && <p role="alert" className="mt-2 rounded-lg bg-destructive/10 p-2 text-xs font-medium text-destructive">{error}</p>}
-            {open.length === 0 || open.every((x) => x.seats_left === 0)
-              ? <p role="status" className="mt-2 text-xs font-medium text-amber-800 dark:text-amber-300">No seats left in any session right now. Use Request reschedule above or chat with the shop.</p>
-              : <div className="mt-3"><SessionPicker sessions={open} onSelect={book} disabled={pending} /></div>}
-            {changing && <Button size="sm" variant="ghost" className="mt-2" onClick={() => setChanging(false)}>Keep my session</Button>}
-            {pending && <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground"><Loader2 className="size-3 animate-spin" />Booking…</p>}
-          </>
-        )}
+        {mine && !changing
+          ? <BookedSession mine={mine} canChange={open.some((x) => x.seats_left > 0)} onChange={() => setChanging(true)}>{children}</BookedSession>
+          : <SessionChooser changing={changing} preorder={preorder} error={error} open={open} book={book} pending={pending} setChanging={setChanging} />}
         {balanceNote}
-        {mine && !changing && error && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}
+        <BookingError mine={mine} changing={changing} error={error} />
       </div>
     )
   }
@@ -178,22 +229,7 @@ export function PreorderPickup({ order, storeId, children }: {
           {children}
         </>
       ) : (
-        <>
-          <p className="flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-300"><CalendarDays className="size-4" />Your {preorder ? "pre-order" : "order"} is ready. Choose your pick-up day</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {windowFull ? `The shop is busy for your whole pick-up window, so you can schedule up to ${lastDay ? pretty(lastDay) : "a week later"}.` : `Today or any day up to ${lastDay ? pretty(lastDay) : "the shop's deadline"}.`}
-            {busyLabel && <span className="block">Shop busy: {busyLabel}. No penalty if you pick a free day.</span>}
-            {fullDays.length > 0 && <span className="block">Full: {fullDays.map((d) => pretty(d)).join(", ")}. Choose another day.</span>}
-          </p>
-          <div className="mt-3 flex flex-wrap items-end gap-2">
-            <Button size="sm" disabled={pending} onClick={() => choose(today)} className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
-              {pending ? <Loader2 className="size-3 animate-spin" /> : <CalendarCheck className="size-3" />}Pick up today
-            </Button>
-            <span className="text-xs text-muted-foreground">or</span>
-            <Input type="date" min={today} max={lastDay ?? undefined} value={date} onChange={(e) => setDate(e.target.value)} aria-label="Pick-up day" className="h-8 w-40 text-xs" />
-            <Button size="sm" variant="outline" disabled={pending || !date} onClick={() => choose(date)}>Set day</Button>
-          </div>
-        </>
+        <DayPicker preorder={preorder} windowFull={windowFull} lastDay={lastDay} busyLabel={busyLabel} fullDays={fullDays} pending={pending} choose={choose} today={today} date={date} setDate={setDate} />
       )}
       {balanceNote}
       {error && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}

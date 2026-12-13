@@ -20,6 +20,62 @@ import { HistoryButtons } from "@/components/navigation/history-nav"
 import { firstFilled } from "@/lib/first-filled"
 import { lookUp } from "@/lib/look-up"
 
+function HeaderActions({ isGuest, itemCount, hasDashboards, dashHref, fullName, email, avatarUrl, initials, isVerified, affiliation }: { isGuest: boolean; itemCount: number; hasDashboards: boolean; dashHref: string; fullName: string | null | undefined; email: string | null | undefined; avatarUrl: string | null | undefined; initials: string; isVerified: boolean; affiliation: string | null | undefined }) {
+  return (
+    <div className="ml-auto flex shrink-0 items-center gap-1">
+
+      {/* Dark mode — on phones it lives in the menu drawer */}
+      <ThemeToggle tone="dark" className="hidden sm:block" />
+
+      {/* Notifications */}
+      {isGuest ? null : <NotificationBell tone="dark" />}
+
+      {/* Messages */}
+      {isGuest ? null : <MessagesLink />}
+
+      {/* Cart — for buyers on phones/tablets it lives in the bottom tabs instead */}
+      <Link href="/marketplace/cart" className="relative hidden rounded-lg p-2 text-primary-foreground/80 transition-colors hover:bg-primary-foreground/10 active:scale-95 lg:block" aria-label={itemCount > 0 ? `Cart, ${itemCount > 99 ? "99+" : itemCount} items` : "Cart"}>
+        <ShoppingCart className="size-5" />
+        {itemCount > 0 && (
+          <span className="absolute right-1 top-1 flex size-4 items-center justify-center rounded-full bg-gold text-[10px] font-bold text-on-gold">
+            {itemCount > 99 ? "99+" : itemCount}
+          </span>
+        )}
+      </Link>
+
+      {/* Dashboard shortcut — only for users assigned to a management dashboard */}
+      {hasDashboards && (
+        <Link href={dashHref} className="hidden rounded-lg p-2 text-primary-foreground/80 transition-colors hover:bg-primary-foreground/10 active:scale-95 sm:block" aria-label="My Dashboard">
+          <LayoutDashboard className="size-5" />
+        </Link>
+      )}
+
+      {/* Avatar */}
+      {isGuest ? (
+        <Link href="/auth/login" className="ml-1 rounded-lg bg-amber-300 px-3 py-1.5 text-xs font-bold text-primary transition-colors hover:bg-amber-200">
+          Log in
+        </Link>
+      ) : <ProfileMenu name={fullName} email={email} avatarUrl={avatarUrl} initials={initials} buttonClassName="ml-1"
+        subtitle={isVerified ? `Verified ${lookUp(AFFILIATION_LABELS, affiliation) ?? "member"}` : "Guest · not verified"}
+        items={[
+          { label: "My Profile", href: "/marketplace/account", icon: "profile" },
+          { label: "Chat Support", href: "/marketplace/support", icon: "support" },
+          { label: "Settings", href: "/marketplace/settings", icon: "settings" },
+        ]}>
+        <span
+          className="relative flex size-8 items-center justify-center rounded-full bg-gold text-on-gold text-xs font-bold"
+          title={isVerified ? `Verified ${lookUp(AFFILIATION_LABELS, affiliation) ?? ""}`.trim() : "Guest — not verified"}
+        >
+          {avatarUrl ? <Image src={avatarUrl} alt="" fill sizes="32px" className="rounded-full object-cover" /> : initials}
+          {isVerified && (
+            <BadgeCheck className="absolute -bottom-1 -right-1 size-4 rounded-full bg-primary fill-emerald-500 text-primary" aria-label="Verified" />
+          )}
+        </span>
+      </ProfileMenu>}
+    </div>
+  )
+}
+
 export function MarketplaceHeader({
   dashboards = [],
   fullName,
@@ -89,57 +145,7 @@ export function MarketplaceHeader({
           </form></div>
 
           {/* Right icons */}
-          <div className="ml-auto flex shrink-0 items-center gap-1">
-
-            {/* Dark mode — on phones it lives in the menu drawer */}
-            <ThemeToggle tone="dark" className="hidden sm:block" />
-
-            {/* Notifications */}
-            {isGuest ? null : <NotificationBell tone="dark" />}
-
-            {/* Messages */}
-            {isGuest ? null : <MessagesLink />}
-
-            {/* Cart — for buyers on phones/tablets it lives in the bottom tabs instead */}
-            <Link href="/marketplace/cart" className="relative hidden rounded-lg p-2 text-primary-foreground/80 transition-colors hover:bg-primary-foreground/10 active:scale-95 lg:block" aria-label={itemCount > 0 ? `Cart, ${itemCount > 99 ? "99+" : itemCount} items` : "Cart"}>
-              <ShoppingCart className="size-5" />
-              {itemCount > 0 && (
-                <span className="absolute right-1 top-1 flex size-4 items-center justify-center rounded-full bg-gold text-[10px] font-bold text-on-gold">
-                  {itemCount > 99 ? "99+" : itemCount}
-                </span>
-              )}
-            </Link>
-
-            {/* Dashboard shortcut — only for users assigned to a management dashboard */}
-            {hasDashboards && (
-              <Link href={dashHref} className="hidden rounded-lg p-2 text-primary-foreground/80 transition-colors hover:bg-primary-foreground/10 active:scale-95 sm:block" aria-label="My Dashboard">
-                <LayoutDashboard className="size-5" />
-              </Link>
-            )}
-
-            {/* Avatar */}
-            {isGuest ? (
-              <Link href="/auth/login" className="ml-1 rounded-lg bg-amber-300 px-3 py-1.5 text-xs font-bold text-primary transition-colors hover:bg-amber-200">
-                Log in
-              </Link>
-            ) : <ProfileMenu name={fullName} email={email} avatarUrl={avatarUrl} initials={initials} buttonClassName="ml-1"
-              subtitle={isVerified ? `Verified ${lookUp(AFFILIATION_LABELS, affiliation) ?? "member"}` : "Guest · not verified"}
-              items={[
-                { label: "My Profile", href: "/marketplace/account", icon: "profile" },
-                { label: "Chat Support", href: "/marketplace/support", icon: "support" },
-                { label: "Settings", href: "/marketplace/settings", icon: "settings" },
-              ]}>
-              <span
-                className="relative flex size-8 items-center justify-center rounded-full bg-gold text-on-gold text-xs font-bold"
-                title={isVerified ? `Verified ${lookUp(AFFILIATION_LABELS, affiliation) ?? ""}`.trim() : "Guest — not verified"}
-              >
-                {avatarUrl ? <Image src={avatarUrl} alt="" fill sizes="32px" className="rounded-full object-cover" /> : initials}
-                {isVerified && (
-                  <BadgeCheck className="absolute -bottom-1 -right-1 size-4 rounded-full bg-primary fill-emerald-500 text-primary" aria-label="Verified" />
-                )}
-              </span>
-            </ProfileMenu>}
-          </div>
+          <HeaderActions isGuest={isGuest} itemCount={itemCount} hasDashboards={hasDashboards} dashHref={dashHref} fullName={fullName} email={email} avatarUrl={avatarUrl} initials={initials} isVerified={isVerified} affiliation={affiliation} />
         </div>
         <div className="h-0.5 w-full bg-gold/70" />
       </header>

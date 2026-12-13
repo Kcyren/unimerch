@@ -19,6 +19,55 @@ export const dayLabel = (ymd: string) => new Date(`${ymd}T00:00:00`).toLocaleDat
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { timeZone: "Asia/Manila", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
 const kindOf = (path: string | null) => (path?.toLowerCase().endsWith(".pdf") ? "pdf" : "image")
 
+function PickupDetails({ row, claimed }: { row: PickupRow; claimed: boolean }) {
+  return (
+    <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-border pt-3 text-xs">
+      <dt className="text-muted-foreground">Ordered</dt><dd>{when(row.createdAt)}{row.isPreorder && " · pre-order"}</dd>
+      {row.readyAt && <><dt className="text-muted-foreground">Ready since</dt><dd>{when(row.readyAt)}</dd></>}
+      <dt className="text-muted-foreground">Pick-up day</dt>
+      <dd className={cn("font-semibold", row.pickupDate ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-300")}>
+        {row.pickupDate ? <span className="inline-flex items-center gap-1"><CalendarCheck className="size-3" />{dayLabel(row.pickupDate)}</span> : "Not chosen yet"}
+      </dd>
+      <dt className="text-muted-foreground">Payment</dt>
+      <dd className={row.balance > 0 ? "font-semibold text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-400"}>
+        {row.balance > 0 ? `${peso(row.balance)} still to pay` : `Paid ${peso(row.total)}`}
+      </dd>
+      {row.contact && <><dt className="text-muted-foreground">Contact</dt><dd className="break-all">{row.contact}</dd></>}
+      {claimed && row.pickedUpAt && <><dt className="text-muted-foreground">Picked up</dt><dd className="font-semibold">{when(row.pickedUpAt)}</dd></>}
+    </dl>
+  )
+}
+
+function BuyerDocuments({ claimed, toggleDocs, showDocs, loadingDocs, docs, files, row }: { claimed: boolean; toggleDocs: () => Promise<void>; showDocs: boolean; loadingDocs: boolean; docs: BuyerIdentity | null; files: { label: string; url: string; path: string | null }[]; row: PickupRow }) {
+  return (
+    !claimed && (
+      <div className="mt-3 border-t border-border pt-3">
+        <Button type="button" variant="outline" size="sm" onClick={() => { void toggleDocs() }} aria-expanded={showDocs} className="gap-1.5">
+          {loadingDocs ? <Loader2 className="size-3.5 animate-spin" /> : showDocs ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+          {showDocs ? "Hide I.D. & COR" : "Show I.D. & COR"}
+        </Button>
+        {showDocs && docs?.corOnly && (
+          <p className="mt-3 rounded-lg border border-amber-300/60 bg-amber-50 p-2.5 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+            <strong>First-year student, no I.D. yet.</strong> Ask for their COR (printed or on their phone) and check it against the one below.
+          </p>
+        )}
+        {showDocs && docs && (
+          files.length ? (
+            <div className="mt-3 space-y-3">
+              {files.map((f) => (
+                <div key={f.label}>
+                  <p className="mb-1 text-xs font-semibold text-muted-foreground">{f.label}</p>
+                  <DocumentViewer label={`${f.label} · ${row.buyerName ?? "Buyer"}`} url={f.url} kind={kindOf(f.path)} />
+                </div>
+              ))}
+            </div>
+          ) : <p className="mt-2 text-xs text-muted-foreground">No I.D. or COR on file. Check the person&apos;s school I.D. against the name and I.D. number above.</p>
+        )}
+      </div>
+    )
+  )
+}
+
 /**
  * One order at the counter: who the buyer is, what to hand over, and "Mark as claimed".
  * The buyer's I.D. and COR stay hidden until staff tap "Show I.D. & COR".
@@ -117,46 +166,9 @@ export function PickupCard({ row, module, warning, onClose, onClaimed }: {
         ))}
       </ul>
 
-      <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-border pt-3 text-xs">
-        <dt className="text-muted-foreground">Ordered</dt><dd>{when(row.createdAt)}{row.isPreorder && " · pre-order"}</dd>
-        {row.readyAt && <><dt className="text-muted-foreground">Ready since</dt><dd>{when(row.readyAt)}</dd></>}
-        <dt className="text-muted-foreground">Pick-up day</dt>
-        <dd className={cn("font-semibold", row.pickupDate ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-300")}>
-          {row.pickupDate ? <span className="inline-flex items-center gap-1"><CalendarCheck className="size-3" />{dayLabel(row.pickupDate)}</span> : "Not chosen yet"}
-        </dd>
-        <dt className="text-muted-foreground">Payment</dt>
-        <dd className={row.balance > 0 ? "font-semibold text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-400"}>
-          {row.balance > 0 ? `${peso(row.balance)} still to pay` : `Paid ${peso(row.total)}`}
-        </dd>
-        {row.contact && <><dt className="text-muted-foreground">Contact</dt><dd className="break-all">{row.contact}</dd></>}
-        {claimed && row.pickedUpAt && <><dt className="text-muted-foreground">Picked up</dt><dd className="font-semibold">{when(row.pickedUpAt)}</dd></>}
-      </dl>
+      <PickupDetails row={row} claimed={claimed} />
 
-      {!claimed && (
-        <div className="mt-3 border-t border-border pt-3">
-          <Button type="button" variant="outline" size="sm" onClick={() => { void toggleDocs() }} aria-expanded={showDocs} className="gap-1.5">
-            {loadingDocs ? <Loader2 className="size-3.5 animate-spin" /> : showDocs ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-            {showDocs ? "Hide I.D. & COR" : "Show I.D. & COR"}
-          </Button>
-          {showDocs && docs?.corOnly && (
-            <p className="mt-3 rounded-lg border border-amber-300/60 bg-amber-50 p-2.5 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-              <strong>First-year student, no I.D. yet.</strong> Ask for their COR (printed or on their phone) and check it against the one below.
-            </p>
-          )}
-          {showDocs && docs && (
-            files.length ? (
-              <div className="mt-3 space-y-3">
-                {files.map((f) => (
-                  <div key={f.label}>
-                    <p className="mb-1 text-xs font-semibold text-muted-foreground">{f.label}</p>
-                    <DocumentViewer label={`${f.label} · ${row.buyerName ?? "Buyer"}`} url={f.url} kind={kindOf(f.path)} />
-                  </div>
-                ))}
-              </div>
-            ) : <p className="mt-2 text-xs text-muted-foreground">No I.D. or COR on file. Check the person&apos;s school I.D. against the name and I.D. number above.</p>
-          )}
-        </div>
-      )}
+      <BuyerDocuments claimed={claimed} toggleDocs={toggleDocs} showDocs={showDocs} loadingDocs={loadingDocs} docs={docs} files={files} row={row} />
 
       {row.proxy && !claimed && <ProxyPanel row={row} module={module} ready={ready && !warning} onClaimed={onClaimed} />}
 
