@@ -19,6 +19,7 @@ import Link from "next/link"
 import { loadProductDemand } from "@/lib/product-demand"
 import { ProductDemandSummary } from "@/components/seller/product-demand"
 import { loadPendingEdits } from "@/lib/product-edits"
+import { lookUp } from "@/lib/look-up"
 
 const PAGE_SIZE = 10
 const STATUS_STYLES = {
@@ -104,7 +105,7 @@ export default async function SupplyOfficeProductsPage({ searchParams }: { searc
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {items.map((product) => {
-              const s = STATUS_STYLES[product.status as keyof typeof STATUS_STYLES] ?? { label: product.status, icon: AlertTriangle, color: "bg-muted text-muted-foreground" }
+              const s = lookUp(STATUS_STYLES, product.status) ?? { label: product.status, icon: AlertTriangle, color: "bg-muted text-muted-foreground" }
               const Icon = s.icon
               const images = [...new Set([product.image_url, ...(Array.isArray(product.images) ? product.images : [])]
                 .filter((image): image is string => typeof image === "string" && image.length > 0))]

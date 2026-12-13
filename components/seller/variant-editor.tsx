@@ -10,6 +10,7 @@ import { compressImage } from "@/lib/image-compress"
 import { VariantGroupPhoto } from "@/components/seller/variant-group-photo"
 import { confirmAction } from "@/components/ui/confirm"
 import { randomId } from "@/lib/random-id"
+import { firstFilled } from "@/lib/first-filled"
 
 /** One size row while the seller is editing (numbers stay strings until saved). */
 export type VariantDraft = {
@@ -79,7 +80,7 @@ export async function draftsToInputs(supabase: SupabaseClient, storeId: string, 
     if (r.imageFile && uploaded.has(r.imageFile)) imageUrl = uploaded.get(r.imageFile) ?? null
     else if (r.imageFile) {
       const file = await compressImage(r.imageFile)
-      const ext = file.name.split(".").pop() || "jpg"
+      const ext = firstFilled(file.name.split(".").pop(), "jpg")
       const path = `${storeId}/variants/${Date.now()}-${randomId()}.${ext}`
       const { error } = await supabase.storage.from("product-images").upload(path, file, { cacheControl: "3600", upsert: false })
       if (error) throw new Error("A variant image couldn't be uploaded. Please try again.")
@@ -157,7 +158,7 @@ export function VariantEditor({ rows, onChange, lockStock = false, confirmRemova
                   ? <img src={r.preview} alt="" className="h-full w-full object-cover" />
                   : <ImagePlus className="size-5 text-muted-foreground/60" />}
               </button>
-              {(r.imageFile || r.imageUrl) && (
+              {(!!r.imageFile || !!r.imageUrl) && (
                 <button type="button" onClick={() => { void (async () => { if (!confirmRemovals || await confirmAction("Remove this variant photo?")) update(r.key, { imageFile: null, imageUrl: null, preview: null }) })() }}
                   aria-label={`Remove image for ${r.size || `variant ${i + 1}`}`} className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-destructive">
                   <X className="size-4" />

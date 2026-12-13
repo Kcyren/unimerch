@@ -9,6 +9,7 @@ import { Dialog } from "@/components/ui/dialog"
 import { toast } from "@/components/ui/toaster"
 import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
+import { lookUp } from "@/lib/look-up"
 
 type Req = { id: string; size: string; color: string | null; quantity: number; status: string; price: number | null; store_note: string | null; created_at: string }
 
@@ -40,7 +41,7 @@ export function SpecialSizeRequest({ productId, productName, signedIn, sizes }: 
     if (!signedIn) return
     const { data, error: err } = await createClient().from("special_size_requests")
       .select("id, size, color, quantity, status, price, store_note, created_at").eq("product_id", productId).order("created_at", { ascending: false }).limit(5)
-    setMine(err ? null : (data ?? []))
+    setMine(err ? null : data)
   }, [productId, signedIn])
   useEffect(() => { startTransition(() => { void load() }) }, [load])
 
@@ -80,7 +81,7 @@ export function SpecialSizeRequest({ productId, productName, signedIn, sizes }: 
           {mine.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center gap-2 text-xs">
               <span className="font-medium">{r.size}{r.color ? ` / ${r.color}` : ""} × {r.quantity}</span>
-              <span className={cn("rounded-full px-2 py-0.5 font-semibold", STATUS[r.status]?.tone)}>{STATUS[r.status]?.label ?? r.status}</span>
+              <span className={cn("rounded-full px-2 py-0.5 font-semibold", lookUp(STATUS, r.status)?.tone)}>{lookUp(STATUS, r.status)?.label ?? r.status}</span>
               {r.status === "accepted" && r.price != null && <span className="text-emerald-800 dark:text-emerald-300">₱{Number(r.price).toLocaleString()} each · choose it above (marked &quot;special&quot;)</span>}
               {r.store_note && <span className="text-muted-foreground">“{r.store_note}”</span>}
               {r.status === "pending" && <button type="button" onClick={() => { void cancel(r.id) }} className="text-muted-foreground underline hover:text-foreground">Cancel</button>}

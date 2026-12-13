@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { NextRequest, NextResponse } from 'next/server'
 import { safeNext } from '@/lib/legal'
+import { maybe } from "@/lib/maybe"
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl
@@ -14,12 +15,12 @@ export async function GET(request: NextRequest) {
     const supabase = await createClient()
     const { data, error } = await supabase.auth.exchangeCodeForSession(code)
     if (!error) {
-      const user = data.user
+      const user = maybe(data.user)
       if (user) {
         // OAuth sign-ins (e.g. Google) don't go through the sign-up form, so make sure a
         // profile row exists. Defaults to buyer/external via the table's column defaults.
         // ignoreDuplicates means this never overwrites an already-provisioned profile.
-        const meta = user.user_metadata ?? {}
+        const meta = maybe(user.user_metadata) ?? {}
         const fullName = (meta.full_name as string) || (meta.name as string) || null
         const avatarUrl = (meta.avatar_url as string) || (meta.picture as string) || null
         await supabase

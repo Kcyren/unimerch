@@ -27,6 +27,7 @@ export function useSaleQuote(lines: QuoteLine[]) {
 
   useEffect(() => {
     let cancelled = false
+    const isCancelled = () => cancelled
     const ids = key ? key.split(",") : []
     const supabase = createClient()
     ;void (async () => {
@@ -37,12 +38,12 @@ export function useSaleQuote(lines: QuoteLine[]) {
         : null
       const limited = [...new Set(found.values())].filter((s) => s.max_per_buyer != null || s.max_units != null)
       const counts = new Map(await Promise.all(limited.map(async (s) => [s.id, await saleUnitsUsed(supabase, s.id)] as const)))
-      if (cancelled) return
+      if (isCancelled()) return
       setSales(found); setBuyer(profile); setUsed(counts)
       } catch {
         // Sales couldn't be checked: normal prices stand (checkout re-checks the price on the server)
       } finally {
-        if (!cancelled) setReady(true)
+        if (!isCancelled()) setReady(true)
       }
     })()
     return () => { cancelled = true }

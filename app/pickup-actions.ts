@@ -198,7 +198,7 @@ async function getPickupListImpl(module: ModuleKey): Promise<PickupRow[]> {
       .gte("picked_up_at", manilaTodayStart()).limit(3000),
   ])
   if (ready.error) throw new Error(ready.error.message.includes("picked_up_at") ? MIGRATION : ready.error.message)
-  return toRows(service, [...(ready.data ?? []), ...(claimed.data ?? [])] as OrderRow[], storeId)
+  return toRows(service, [...ready.data, ...(claimed.data ?? [])] as OrderRow[], storeId)
 }
 
 const REASONS = {
@@ -231,7 +231,7 @@ async function lookupPickupImpl(module: ModuleKey, input: string): Promise<Picku
       .gte("id", `${code}${"0".repeat(8 - code.length)}-0000-0000-0000-000000000000`)
       .lte("id", `${code}${"f".repeat(8 - code.length)}-ffff-ffff-ffff-ffffffffffff`).limit(2)
     if ((data ?? []).length > 1) return { ok: false, reason: "invalid", message: "More than one order starts with that number. Type all 8 characters, or scan the QR." }
-    order = ((data ?? [])[0]) ?? null
+    order = (data ?? []).at(0) ?? null
     if (!order) return { ok: false, reason: "invalid", message: "No order of your store has that number." }
   }
 
@@ -276,7 +276,7 @@ async function markPickedUpImpl(module: ModuleKey, orderId: string, collected: b
   // Under the store's own permissions: the database checks it, takes pre-order stock and records who handed it over
   const { data: changed, error: err } = await supabase.from("orders").update(update).eq("id", orderId).eq("status", "ready_for_pickup").select("id")
   if (err) throw new Error(err.message)
-  if (!changed?.length) throw new Error("The order changed in the meantime. Refresh and try again.")
+  if (!changed.length) throw new Error("The order changed in the meantime. Refresh and try again.")
 }
 
 // ── "Can't come?" requests (scripts/75) ──────────────────────────────────────
@@ -305,7 +305,7 @@ async function getRescheduleRequestsImpl(module: ModuleKey): Promise<RescheduleR
     .select("id, order_id, requested_date, previous_date, reason, proof_path, created_at, orders!inner(buyer_id, status, seller_id)")
     .eq("status", "pending").eq("orders.seller_id", storeId).order("created_at").limit(500)
   if (error) return []
-  const reqs = (data ?? []) as unknown as Req[]
+  const reqs = data as unknown as Req[]
   const people = await inBatches<{ id: string; full_name: string | null; student_employee_id: string | null }>(
     [...new Set(reqs.map((r) => r.orders?.buyer_id).filter((x): x is string => !!x))],
     (b) => service.from("profiles").select("id, full_name, student_employee_id").in("id", b))

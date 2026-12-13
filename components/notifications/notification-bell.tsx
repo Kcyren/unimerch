@@ -54,7 +54,7 @@ export function NotificationBell({ tone = "light", showAll = true }: { tone?: "l
       .limit(20)
     if (error) { setUnavailable(true); return }
     setUnavailable(false)
-    setItems((data ?? []))
+    setItems(data)
   }, [])
 
   useEffect(() => {

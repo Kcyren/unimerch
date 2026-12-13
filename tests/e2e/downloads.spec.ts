@@ -60,7 +60,7 @@ test("BAO downloads sales for one store and for all stores", async ({ page }) =>
   expect(all.name).toContain("All stores")
   const header = must(all.sheets.Sales.find((r) => r.includes("Product")))
   for (const col of ["Store", "Campus", "Design", "Color", "Size"]) expect(header).toContain(col)
-  expect(all.sheets["By store"]?.length ?? 0).toBeGreaterThan(1)
+  expect(must(all.sheets["By store"]).length).toBeGreaterThan(1)
 
   // One store
   const store = panel.getByLabel("Store", { exact: true })

@@ -21,7 +21,7 @@ async function db(path: string, init: RequestInit = {}) {
 async function deleteLogin(email: string) {
   for (let page = 1; page <= 20; page++) {
     const res = await safeFetch(`${URL_()}/auth/v1/admin/users?page=${page}&per_page=200`, { headers: H() })
-    const { users } = await res.json() as { users: { id: string; email: string }[] }
+    const { users } = await res.json() as { users: { id: string; email?: string }[] }
     const hit = users.find((u) => u.email?.toLowerCase() === email.toLowerCase())
     if (hit) { await safeFetch(`${URL_()}/auth/v1/admin/users/${hit.id}`, { method: "DELETE", headers: H() }); return }
     if (users.length < 200) return

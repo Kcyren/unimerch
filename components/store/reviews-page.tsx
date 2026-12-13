@@ -54,7 +54,7 @@ export function ReviewsPage({ ctx }: { ctx: DashboardCtx }) {
     let { data, error } = await q(`${cols}, hidden_at, hidden_reason`)
     if (error && /hidden_/.test(error.message)) ({ data, error } = await q(cols))
     const { data: reps, error: repErr } = await supabase.from("review_reports").select("review_id").eq("store_id", storeId).eq("status", "open")
-    setReported(repErr ? null : new Set(((reps ?? []) as { review_id: string }[]).map((r) => r.review_id)))
+    setReported(repErr ? null : new Set((reps as { review_id: string }[]).map((r) => r.review_id)))
     if (error) { setMissing(/seller_reply|images/.test(error.message) ? "Run scripts/82_reviews_refund_rules.sql in Supabase to turn on review photos and replies." : error.message); setReviews([]); return }
     const rows = (data ?? []) as unknown as Review[]
     setReviews(rows)

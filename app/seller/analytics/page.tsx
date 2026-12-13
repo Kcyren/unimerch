@@ -14,9 +14,9 @@ export default async function SellerAnalyticsPage() {
 
   const all = totals(lines)
   const months = byMonth(lines, 6)
-  const thisMonth = months[months.length - 1]
-  const lastMonth = months[months.length - 2]
-  const trend = lastMonth?.gross ? Math.round(((thisMonth.gross - lastMonth.gross) / lastMonth.gross) * 100) : undefined
+  const thisMonth = months.at(-1)
+  const lastMonth = months.at(-2)
+  const trend = thisMonth && lastMonth?.gross ? Math.round(((thisMonth.gross - lastMonth.gross) / lastMonth.gross) * 100) : undefined
   const products = groupBy(lines, (l) => l.productName).slice(0, 5)
   const logoLines = lines.filter((l) => l.royaltyPerUnit > 0)
   const logo = totals(logoLines)

@@ -85,7 +85,7 @@ export function PickupCard({ row, module, warning, onClose, onClaimed }: {
           </p>
           <p className="mt-0.5 text-sm text-muted-foreground">
             I.D. no. <span className="font-mono font-semibold text-foreground">{row.idNumber ?? "—"}</span>
-            {(row.course || row.department) && <span className="block text-xs">{[row.course, row.department].filter(Boolean).join(" · ")}</span>}
+            {(!!row.course || !!row.department) && <span className="block text-xs">{[row.course, row.department].filter(Boolean).join(" · ")}</span>}
           </p>
         </div>
         {onClose && <button type="button" onClick={onClose} aria-label="Close" className="-m-1 rounded-full p-1.5 text-muted-foreground hover:bg-muted"><X className="size-5" /></button>}

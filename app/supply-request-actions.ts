@@ -6,6 +6,7 @@ import { attempt } from "@/lib/action-result"
 import { assertDashboard } from "@/lib/dashboards"
 import { MODULES, type ModuleKey } from "@/lib/modules"
 import { noop } from "@/lib/noop"
+import { firstFilled } from "@/lib/first-filled"
 
 /**
  * Supply requests (scripts/31): organizations and Supply Office branches order from the Main Supply
@@ -87,7 +88,7 @@ async function reviewImpl(args: { id: string; decision: "approve" | "changes" | 
 async function advanceImpl(args: { id: string; step: "paid" | "reject_payment" | "preparing" | "ready" | "out_for_delivery" | "completed"; date?: string; note?: string }) {
   const { supabase } = await assertDashboard("supply_office", "supply")
   const { error } = await supabase.rpc("advance_supply_request", {
-    p_id: args.id, p_step: args.step, p_date: args.date || null, p_note: args.note ?? null,
+    p_id: args.id, p_step: args.step, p_date: firstFilled(args.date, null), p_note: args.note ?? null,
   })
   if (error) throw new Error(clean(error.message))
   refresh(args.id)

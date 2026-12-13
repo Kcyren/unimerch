@@ -29,7 +29,7 @@ export function SavedAccountRow({ account, onPick, compact = false, disabled = f
     <div ref={ref} className="relative flex items-center gap-1 pr-1">
       <button type="button" onClick={onPick} disabled={disabled} className="flex min-w-0 flex-1 items-center gap-2.5 p-2 text-left hover:opacity-90 disabled:opacity-50">
         <span className="relative flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
-          {account.avatarUrl ? <Image src={account.avatarUrl} alt="" fill sizes="32px" className="rounded-full object-cover" /> : (account.name || account.email)[0]?.toUpperCase()}
+          {account.avatarUrl ? <Image src={account.avatarUrl} alt="" fill sizes="32px" className="rounded-full object-cover" /> : (account.name || account.email).at(0)?.toUpperCase()}
         </span>
         <span className="min-w-0">
           <span className="block truncate text-sm font-medium">{account.name || account.email}</span>

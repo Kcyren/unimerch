@@ -70,7 +70,7 @@ export function PickupProxy({ orderId, code }: { orderId: string; code: string }
       startTransition(async () => {
         const { data, error: err } = await createClient().rpc("pasalo_student_preview", { p_id_number: idNumber.trim() })
         // Before scripts/105 there is no preview: send as before
-        if (err && /pasalo_student_preview|PGRST202/.test(`${err.message} ${err.code ?? ""}`)) { send(); return }
+        if (err && /pasalo_student_preview|PGRST202/.test(`${err.message} ${err.code}`)) { send(); return }
         if (err) { setError(err.message); return }
         const who = (data as { masked_name: string; college: string | null }[] | null)?.[0]
         if (!who) { setError("No verified UniMerch account has that I.D. number. Check the number, or add them as a guest."); return }
@@ -129,7 +129,7 @@ export function PickupProxy({ orderId, code }: { orderId: string; code: string }
         <div className="space-y-3 text-sm">
           {proxy?.status === "used" && <p className="rounded-lg bg-emerald-50 p-2.5 text-xs text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">{proxy.full_name} picked up this order.</p>}
 
-          {live && proxy && (
+          {live && (
             <div className="rounded-lg border border-border p-3">
               <p className="font-semibold">{proxy.full_name}</p>
               <p className="text-xs text-muted-foreground">{proxy.kind === "student" ? "Verified student" : "Guest"} · I.D. {proxy.id_number}{proxy.relation ? ` · ${proxy.relation}` : ""}</p>
@@ -147,7 +147,7 @@ export function PickupProxy({ orderId, code }: { orderId: string; code: string }
                   {pinMissing && <p className="mt-1 text-xs text-muted-foreground">This PIN can&apos;t be shown again. Tap Change person to make a new one.</p>}
                   {showPin && pin && (
                     <div className="mt-2 flex flex-wrap gap-2">
-                      <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => { void navigator.clipboard?.writeText(message); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>
+                      <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => { if ("clipboard" in navigator) void navigator.clipboard.writeText(message); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>
                         <Copy className="size-3.5" />{copied ? "Copied" : "Copy message"}
                       </Button>
                       {"share" in navigator && (

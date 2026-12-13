@@ -1,4 +1,5 @@
 import { CheckCircle2, Clock, CreditCard, MapPin, Package, RotateCcw, XCircle, type LucideIcon } from "lucide-react"
+import { lookUp } from "@/lib/look-up"
 
 /** Order lifecycle for campus pickup orders. Shared by buyer pages, receipts and store dashboards. */
 export type OrderStatus = "pending" | "partially_paid" | "paid" | "ready_for_pickup" | "completed" | "cancelled" | "refunded"
@@ -57,7 +58,7 @@ export const isClosedUnfulfilled = (status: string) => status === "cancelled" ||
 export const ORDER_FLOW: OrderStatus[] = ["pending", "paid", "ready_for_pickup", "completed"]
 
 export function statusDef(status: string): StatusDef {
-  return ORDER_STATUS[status as OrderStatus] ?? ORDER_STATUS.pending
+  return lookUp(ORDER_STATUS, status) ?? ORDER_STATUS.pending
 }
 
 export type TimelineEntry = { status: string; at: string | null }

@@ -52,8 +52,8 @@ export function GcashImport({ storeId, onDone }: { storeId: string; onDone: () =
     createClient().from("store_gcash_accounts").select("id, number, account_name, position").eq("store_id", storeId).order("position")
       .then(({ data, error: err }) => {
         if (err) { setAccounts([]); setError("GCash import isn’t set up yet: run scripts/96_gcash_auto_match.sql in Supabase."); return }
-        setAccounts((data ?? []))
-        if (data?.length) setAccountId(data[0].id)
+        setAccounts(data)
+        if (data.length) setAccountId(data[0].id)
       })
   }, [open, accounts, storeId])
 
@@ -96,14 +96,14 @@ export function GcashImport({ storeId, onDone }: { storeId: string; onDone: () =
       // Money is only matched from a file that was read completely and correctly
       if (st.problems.length) { setError("This file couldn’t be read exactly, so nothing was imported: " + st.problems.join(" ")); return }
       // The file must be this account's own history
-      const transfers = st.rows.filter((r) => r.fromNumber || r.toNumber)
+      const transfers = st.rows.filter((r) => !!r.fromNumber || !!r.toNumber)
       if (transfers.length && !transfers.some((r) => r.fromNumber === account.number || r.toNumber === account.number)) {
         setError(`This history isn’t for GCash ${account.number}. Choose the account it belongs to, or upload that account’s file.`); return
       }
       setStatement(st)
       setWrongTries(0)
     } catch (e) {
-      if ((e as { kind?: string })?.kind === "wrong_password" || (e as { kind?: string })?.kind === "password") setWrongTries((n) => n + 1)
+      if ((e as { kind?: string } | null)?.kind === "wrong_password" || (e as { kind?: string } | null)?.kind === "password") setWrongTries((n) => n + 1)
       setError(e instanceof Error ? e.message : "This file couldn’t be opened.")
     } finally {
       setReading(false)
@@ -257,7 +257,7 @@ export function GcashImport({ storeId, onDone }: { storeId: string; onDone: () =
               <p className="mt-1 text-xs text-muted-foreground">
                 {statement.from} to {statement.to} · {statement.rows.length} transactions · <span className="font-medium text-foreground">{credits.length} payment{credits.length === 1 ? "" : "s"} from buyers ({peso(creditTotal)})</span>{ignored > 0 ? ` · ${ignored} other transaction${ignored === 1 ? "" : "s"} ignored (money sent out, remittances…)` : ""}
               </p>
-              {statement.corrections?.length > 0 && (
+              {statement.corrections.length > 0 && (
                 <ul className="mt-2 space-y-0.5 rounded-lg bg-amber-50 p-2 text-[11px] text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
                   {statement.corrections.map((c) => <li key={c}>Note: {c}</li>)}
                 </ul>

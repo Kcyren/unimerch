@@ -21,6 +21,7 @@ import {
   type DashboardCtx, type ModuleKey, type ModulePage,
 } from "@/lib/modules"
 import { noop } from "@/lib/noop"
+import { firstFilled } from "@/lib/first-filled"
 
 /** A dashboard name that only repeats its role ("BAO" for the Business Affairs Office) isn't shown twice */
 const ABBREVIATIONS: Record<string, string> = { bao: "business affairs office" }
@@ -94,14 +95,12 @@ export function ManagementShell({
     }
     apply()
     const t = setTimeout(apply, 300) // after Next.js sets the new page's title
-    const device = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> }
-    if (total > 0) device.setAppBadge?.(total).catch(noop)
-    else device.clearAppBadge?.().catch(noop)
+    if ("setAppBadge" in navigator) void (total > 0 ? navigator.setAppBadge(total) : navigator.clearAppBadge()).catch(noop)
     return () => clearTimeout(t)
   }, [total, pathname])
 
   const initials =
-    (fullName || email)
+    firstFilled(fullName, email)
       .split(" ")
       .map((p) => p[0])
       .slice(0, 2)
@@ -145,7 +144,7 @@ export function ManagementShell({
                   <span className="block text-[11px] text-muted-foreground">{MODULES[d.module].name}{d.isMain ? " · Main Admin" : ""}</span>
                 </span>
                 {d.id !== ctx.dashboardId && (otherTotals[d.id] ?? 0) > 0 && (
-                  <span className="min-w-5 rounded-full bg-primary px-1.5 text-center text-[11px] font-bold leading-5 text-primary-foreground" aria-label={`${otherTotals[d.id]} waiting`}>{badgeText(otherTotals[d.id])}</span>
+                  <span className="min-w-5 rounded-full bg-primary px-1.5 text-center text-[11px] font-bold leading-5 text-primary-foreground" aria-label={`${otherTotals[d.id] ?? 0} waiting`}>{badgeText(otherTotals[d.id] ?? 0)}</span>
                 )}
                 {d.id === ctx.dashboardId && <Check className="size-4 text-primary" />}
               </a>
@@ -227,7 +226,7 @@ export function ManagementShell({
           {initials}
         </span>
         <div className="min-w-0 flex-1 leading-tight">
-          <p className="truncate text-sm font-medium text-primary-foreground">{fullName || "Staff"}</p>
+          <p className="truncate text-sm font-medium text-primary-foreground">{firstFilled(fullName, "Staff")}</p>
           <p className="flex items-center gap-1 truncate text-xs text-primary-foreground/80">
             {ctx.isMain && <Crown className="size-3 text-gold" />}{roleLabel}
           </p>

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { noop } from "@/lib/noop"
+import { firstFilled } from "@/lib/first-filled"
 
 /**
  * Pre-order I.D. photos (private "preorder-ids" bucket, scripts/29 + 50).
@@ -18,7 +19,7 @@ export function idPhotoError(file: File): string | null {
 }
 
 const extOf = (file: Blob, name?: string) =>
-  (name?.split(".").pop() || (file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg")).toLowerCase()
+  firstFilled(name?.split(".").pop(), file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg").toLowerCase()
 
 /** Uploads the I.D. for one shop's pre-order; returns its storage path */
 export async function uploadIdForStore(supabase: SupabaseClient, storeId: string, userId: string, file: Blob, name?: string) {
@@ -50,7 +51,7 @@ export async function removeSavedId(supabase: SupabaseClient, userId: string, pa
 /** Copies the saved I.D. into a shop's folder (the shop can't open saved/…) */
 export async function copySavedIdForStore(supabase: SupabaseClient, savedPath: string, storeId: string, userId: string) {
   const { data, error } = await supabase.storage.from(BUCKET).download(savedPath)
-  if (error || !data) throw new Error("Your saved I.D. couldn't be opened. Upload a photo instead.")
+  if (error) throw new Error("Your saved I.D. couldn't be opened. Upload a photo instead.")
   return uploadIdForStore(supabase, storeId, userId, data, savedPath)
 }
 

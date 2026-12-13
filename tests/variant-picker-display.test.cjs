@@ -4,14 +4,14 @@ const vm = require("node:vm")
 const ts = require("typescript")
 const React = require("react")
 const { renderToStaticMarkup } = require("react-dom/server")
-const { readProjectFile, sandboxRequire } = require("./support/safe.cjs")
+const { readProjectFile, sandboxRequire, smallHelpers } = require("./support/safe.cjs")
 
 function load(file, dependencies = {}) {
   const source = readProjectFile(file)
   const code = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
   }).outputText
-  const context = { exports: {}, require: sandboxRequire(dependencies) }
+  const context = { exports: {}, require: sandboxRequire({ ...smallHelpers(), ...dependencies }) }
   vm.runInNewContext(code, context)
   return context.exports
 }

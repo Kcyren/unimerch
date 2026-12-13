@@ -12,6 +12,7 @@ import { ActionForm } from "@/components/ui/action-form"
 import { collegeLabel } from "@/lib/campus-catalog"
 import { PagedRows } from "@/components/ui/paged-rows"
 import { ConfirmSubmit } from "@/components/ui/confirm"
+import { firstFilled } from "@/lib/first-filled"
 
 const REASON_LABELS: Record<string, string> = {
   dummy_account: "Dummy / fake account",
@@ -92,7 +93,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2 font-medium text-foreground">
-                    <Link href={`/admin/users/${r.reported_user}`} className="hover:text-primary hover:underline">{user?.full_name || "Unnamed user"}</Link>
+                    <Link href={`/admin/users/${r.reported_user}`} className="hover:text-primary hover:underline">{firstFilled(user?.full_name, "Unnamed user")}</Link>
                     <VerifiedBadge verified={user?.is_identity_verified} affiliation={user?.affiliation} />
                     <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-semibold capitalize text-destructive">{user?.account_status ?? "active"}</span>
                     {(counts.get(r.reported_user) ?? 0) > 1 && (
@@ -105,7 +106,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     {r.order_id ? ` · order #${r.order_id.slice(0, 8)}` : ""} · {formatDateTime(r.created_at)}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Profile: I.D. {user?.student_employee_id || "—"} · {collegeLabel(user?.department, { short: true }) || "no college"} · {user?.contact || "no contact"}
+                    Profile: I.D. {firstFilled(user?.student_employee_id, "—")} · {firstFilled(collegeLabel(user?.department, { short: true }), "no college")} · {firstFilled(user?.contact, "no contact")}
                   </p>
                 </div>
 

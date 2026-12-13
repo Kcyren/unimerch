@@ -112,7 +112,7 @@ export async function assertDashboard(module: ModuleKey, perm: string | null = n
     const active = (await cookies()).get(activeDashboardCookie(module))?.value
     candidates = [candidates.find((c) => c.id === active) ?? candidates[0]]
   }
-  const current = candidates[0]
+  const current = candidates.at(0)
   if (!current) throw new Error("You are not a member of this dashboard.")
   const allowed = perm === "members" ? current.isMain : canUse(current, perm)
   if (!allowed) throw new Error("You don't have permission for this section.")

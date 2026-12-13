@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto"
 import { createClient as createServiceClient } from "@supabase/supabase-js"
 import { sendNotification, setVapidDetails } from "web-push"
+import { firstFilled } from "@/lib/first-filled"
 
 /** Same secret? Compared in constant time, so the time it takes tells an attacker nothing */
 function sameSecret(given: string | null, expected: string) {
@@ -30,7 +31,7 @@ export async function POST(req: Request) {
   if (!n) return Response.json({ sent: 0 })
   const { data: subs } = await db.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("user_id", n.user_id)
 
-  setVapidDetails(process.env.VAPID_SUBJECT || "mailto:admin@unimerch.local", publicKey, privateKey)
+  setVapidDetails(firstFilled(process.env.VAPID_SUBJECT, "mailto:admin@unimerch.local"), publicKey, privateKey)
   const payload = JSON.stringify({ title: n.title, body: n.body ?? "", href: n.href ?? "/", tag: id })
   let sent = 0
   await Promise.all((subs ?? []).map(async (s) => {

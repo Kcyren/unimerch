@@ -25,7 +25,7 @@ export async function loadEditRequestsForBao(supabase: SupabaseClient): Promise<
     .select("id, product_id, store_id, reason, changes, variants, created_at")
     .eq("status", "pending").order("created_at")
   if (error) return null
-  const requests = data ?? []
+  const requests = data
   if (requests.length === 0) return []
   const productIds = [...new Set(requests.map((r) => r.product_id as string))]
   const [{ data: products }, { data: variants }, stores] = await Promise.all([
@@ -73,7 +73,7 @@ export async function loadEditRequestsForBao(supabase: SupabaseClient): Promise<
     }
     return {
       id: r.id as string, productId: r.product_id as string,
-      productName: (p.name as string) ?? "Deleted product", image: (p.image_url as string | null) ?? null,
+      productName: (p.name as string | null) ?? "Deleted product", image: (p.image_url as string | null) ?? null,
       storeName: stores.get(r.store_id as string) ?? "Unknown store",
       reason: r.reason as string, createdAt: r.created_at as string, diff, variantGroups,
     }
@@ -87,6 +87,6 @@ export async function loadPendingEdits(supabase: SupabaseClient, storeId: string
   const { data, error } = await supabase.from("product_change_requests")
     .select("product_id, reason, created_at").eq("store_id", storeId).eq("status", "pending")
   if (error) return out
-  for (const r of data ?? []) out.set(r.product_id as string, { reason: r.reason as string, createdAt: r.created_at as string })
+  for (const r of data) out.set(r.product_id as string, { reason: r.reason as string, createdAt: r.created_at as string })
   return out
 }

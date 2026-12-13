@@ -31,7 +31,7 @@ import { submitOrder } from "./actions"
 import { useSaleQuote } from "@/lib/use-sale-quote"
 import { LinePrice, SavingsRow } from "@/components/marketplace/sale-price"
 import { validateFullName } from "@/lib/profile-rules"
-import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
+import { CAMPUS_LABELS } from "@/lib/roles"
 import { unwrap } from "@/lib/action-result"
 import { collegeLabel, programLabel } from "@/lib/campus-catalog"
 import { joinScreenshots, uploadPaymentReceipt } from "@/lib/payment-receipt"
@@ -42,6 +42,8 @@ import { gcashMask } from "@/components/store/gcash-accounts"
 import { GcashPayHelp } from "@/components/payments/gcash-pay-help"
 import { StorePickupRules } from "@/components/orders/pickup-rules"
 import { copySavedIdForStore, idPhotoError, idPhotoUrl, saveIdToProfile, uploadIdForStore } from "@/lib/preorder-id"
+import { lookUp } from "@/lib/look-up"
+import { firstFilled } from "@/lib/first-filled"
 
 const BADGE_STYLES: Record<string, string> = {
   "Available":    "bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300",
@@ -83,7 +85,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
     const supabase = createClient()
     supabase.from("products").select("id, payment_modes").in("id", productIdsKey.split(",")).then(({ data, error }) => {
       if (error) return // column not created yet: every method stays available
-      setProductModes(Object.fromEntries((data ?? []).map((p) => [p.id, parsePaymentModes(p.payment_modes)])))
+      setProductModes(Object.fromEntries(data.map((p) => [p.id, parsePaymentModes(p.payment_modes)])))
     })
   }, [productIdsKey])
   const allowedModes = commonPaymentModes(items.map((i) => productModes[i.id] ?? PAYMENT_MODES))
@@ -168,7 +170,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
         course: data?.course ?? "",
         department: data?.department ?? "",
         contact: data?.contact ?? "",
-        campus: data?.campus ? CAMPUS_LABELS[data.campus as Campus] ?? data.campus : "",
+        campus: data?.campus ? lookUp(CAMPUS_LABELS, data.campus) ?? data.campus : "",
         account_status: data?.account_status ?? "active",
       })
     })
@@ -227,14 +229,14 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
       const { data, error } = await supabase.from("buyer_penalties").select("store_id, amount, seller_profiles(org_name)")
         .eq("buyer_id", user.id).in("status", ["unpaid", "pending_review"]).in("store_id", ids)
       if (error) return // table arrives with scripts/29
-      setPenaltyShops((data ?? []).map((p) => {
+      setPenaltyShops(data.map((p) => {
         const shop = Array.isArray(p.seller_profiles) ? p.seller_profiles[0] : p.seller_profiles
         return { name: (shop as { org_name?: string } | null)?.org_name ?? "this shop", amount: Number(p.amount) }
       }))
     })
   }, [items])
 
-  const preOrderShop = preOrderStores[0]
+  const preOrderShop = preOrderStores.at(0)
   const preOrderReady = !hasPreOrder || verifiedBuyer || !!idFile || !!savedIdPath
 
   // Store sales (scripts/53): the same prices the server will charge
@@ -463,7 +465,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
                 <div key={k}>
                   <p className="text-xs text-muted-foreground">{k}</p>
                   <p className={v ? "font-medium text-foreground" : buyer ? "font-medium text-amber-700 dark:text-amber-300" : "text-muted-foreground"}>
-                    {buyer ? v || "Not set" : "Loading…"}
+                    {buyer ? firstFilled(v, "Not set") : "Loading…"}
                   </p>
                 </div>
               ))}
@@ -523,7 +525,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
                 <dl className="mt-4 space-y-1 rounded-xl border border-border bg-card p-3 text-xs">
                   <div className="flex gap-2"><dt className="w-24 shrink-0 text-muted-foreground">Shop</dt><dd className="font-semibold text-foreground">{preOrderShop.name}</dd></div>
                   <div className="flex gap-2"><dt className="w-24 shrink-0 text-muted-foreground">Store hours</dt>
-                    <dd className="whitespace-pre-line text-foreground">{preOrderShop.storeHours || "Not posted yet. Message the seller before visiting."}</dd></div>
+                    <dd className="whitespace-pre-line text-foreground">{firstFilled(preOrderShop.storeHours, "Not posted yet. Message the seller before visiting.")}</dd></div>
                   {preOrderShop.location && <div className="flex gap-2"><dt className="w-24 shrink-0 text-muted-foreground">Pick up at</dt><dd className="whitespace-pre-line text-foreground">{preOrderShop.location}</dd></div>}
                 </dl>
               )}

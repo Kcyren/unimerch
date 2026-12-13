@@ -185,7 +185,7 @@ export function StockList({ items, action, productAction, empty = "No products y
                 {p.subtitle}
               </div>
             </div>
-            {(productAction || (action && p.sizes.length === 0)) && (
+            {(!!productAction || !!(action && p.sizes.length === 0)) && (
               <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                 {productAction?.(p)}
                 {p.sizes.length === 0 && action?.(p, null)}
@@ -244,7 +244,7 @@ export function StockList({ items, action, productAction, empty = "No products y
                               return (
                                 <div key={z} className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-border px-2 py-1">
                                   <span className={cn("min-w-8 text-sm tabular-nums", tone)}>{p.noStockLabel ? "—" : s.stock === 0 ? "Out" : s.stock}</span>
-                                  {action?.(p, s)}
+                                  {action(p, s)}
                                 </div>
                               )
                             })}

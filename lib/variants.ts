@@ -93,7 +93,7 @@ export async function withPriceRange<T extends { id: string }>(supabase: Supabas
   if (products.length === 0) return products
   const { data, error } = await supabase.from("products").select("id, price_max").in("id", products.map((p) => p.id))
   if (error) return products
-  const max = new Map((data ?? []).map((r: { id: string; price_max: number | null }) => [r.id, r.price_max != null ? Number(r.price_max) : null]))
+  const max = new Map(data.map((r: { id: string; price_max: number | null }) => [r.id, r.price_max != null ? Number(r.price_max) : null]))
   return products.map((p) => ({ ...p, priceMax: max.get(p.id) ?? null }))
 }
 
@@ -143,7 +143,7 @@ function cleanOptions(raw: unknown): Record<string, string> {
 export function parseVariantInputs(raw: unknown): VariantInput[] {
   const list = Array.isArray(raw) ? raw : []
   const seen = new Set<string>()
-  return list.map((r: Record<string, unknown>, i) => {
+  return list.map((r: Record<string, unknown> | null, i) => {
     const options = cleanOptions(r?.options)
     const rawSize = String(r?.size ?? "").trim()
     if (Object.keys(options).length && rawSize.length > 2000) throw new Error(`Variant ${i + 1} has a name that is too long.`)

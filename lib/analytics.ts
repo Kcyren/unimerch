@@ -82,7 +82,7 @@ export async function loadSales(
   if (opts.requireComplete && first.count === null) {
     throw new Error("Could not verify the total number of sales. Please try again.")
   }
-  const total = first.count ?? (first.data?.length ?? 0)
+  const total = first.count ?? first.data.length
   if (opts.requireComplete && total > maxPages * page) {
     throw new Error("Too many sales for this report period. Choose a shorter period and try again.")
   }

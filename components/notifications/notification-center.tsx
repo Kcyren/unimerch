@@ -50,8 +50,8 @@ export function NotificationCenter() {
     if (err) setError("Notifications aren't set up yet. Run scripts/17_notifications.sql in Supabase.")
     else {
       setError(null)
-      setItems((prev) => (offset === 0 ? data ?? [] : [...prev, ...(data ?? [])]))
-      setMore((data ?? []).length === PAGE)
+      setItems((prev) => (offset === 0 ? data : [...prev, ...data]))
+      setMore(data.length === PAGE)
     }
     setLoading(false)
   }, [tab, router])

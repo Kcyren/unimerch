@@ -27,7 +27,7 @@ const write = (k: string, v: string) => { try { localStorage.setItem(k, v) } cat
 export function VerificationPrompt({ userId, state }: { userId: string; state: VerificationState }) {
   const router = useRouter()
   const pathname = usePathname()
-  const buying = BUYING.test(pathname ?? "")
+  const buying = BUYING.test(pathname)
   const [open, setOpen] = useState(false)
   const applyRef = useRef<HTMLButtonElement>(null)
 

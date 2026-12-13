@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { storefrontHref } from "@/lib/storefront-theme"
 import { BannerCarousel, type HomeBanner } from "./banner-carousel"
+import { firstFilled } from "@/lib/first-filled"
 
 /** Loads banners that are running right now (RLS only returns those inside their start/end window). */
 export async function HomeBanners() {
@@ -24,7 +25,7 @@ export async function HomeBanners() {
     image_url: b.image_url,
     image_position: b.image_position ?? null,
     ends_at: b.ends_at,
-    href: b.link_url || storefrontHref(b.seller_id),
+    href: firstFilled(b.link_url, storefrontHref(b.seller_id)),
     store: names.get(b.seller_id) ?? null,
   }))
   return <BannerCarousel banners={banners} />

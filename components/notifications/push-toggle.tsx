@@ -25,13 +25,14 @@ export function PushToggle() {
 
   useEffect(() => {
     let cancelled = false
+    const isCancelled = () => cancelled
     ;(async () => {
-      if (!KEY || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) { if (!cancelled) setState("unsupported"); return }
-      if (Notification.permission === "denied") { if (!cancelled) setState("blocked"); return }
+      if (!KEY || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) { if (!isCancelled()) setState("unsupported"); return }
+      if (Notification.permission === "denied") { if (!isCancelled()) setState("blocked"); return }
       const reg = await navigator.serviceWorker.getRegistration()
       const sub = await reg?.pushManager.getSubscription()
-      if (!cancelled) setState(sub ? "on" : "off")
-    })().catch(() => { if (!cancelled) setState("unsupported") })
+      if (!isCancelled()) setState(sub ? "on" : "off")
+    })().catch(() => { if (!isCancelled()) setState("unsupported") })
     return () => { cancelled = true }
   }, [])
 

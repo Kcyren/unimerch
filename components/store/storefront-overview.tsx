@@ -12,6 +12,7 @@ import { MODULES, type DashboardCtx } from "@/lib/modules"
 import { cn } from "@/lib/utils"
 import { SalesProvider } from "@/lib/sales-context"
 import { loadAllRunningSales } from "@/lib/sales-data"
+import { firstFilled } from "@/lib/first-filled"
 
 type Search = { edit?: string; category?: string; collection?: string; page?: string }
 
@@ -52,7 +53,7 @@ export async function StorefrontOverview({ ctx, searchParams }: { ctx: Dashboard
     )
   }
 
-  const category = searchParams.category?.trim() || null
+  const category = firstFilled(searchParams.category?.trim(), null)
   const page = Math.max(1, Number.parseInt(searchParams.page ?? "1", 10) || 1)
   // The store's own categories (scripts/46): managed here, shown to buyers as tabs
   const [{ error: collectionsError }, allCollections, liveCollections] = await Promise.all([
@@ -94,7 +95,7 @@ export async function StorefrontOverview({ ctx, searchParams }: { ctx: Dashboard
     { done: !!storefront.logoUrl, label: "Add a shop logo" },
     { done: !!storefront.description?.trim(), label: "Describe your shop" },
     { done: !!storefront.pickupLocation?.trim(), label: "Set a pickup location" },
-    { done: !!(payments?.gcash_qr_url || payments?.bank_qr_url), label: "Upload a GCash or bank QR code" },
+    { done: !!(!!payments?.gcash_qr_url || !!payments?.bank_qr_url), label: "Upload a GCash or bank QR code" },
     { done: productCount > 0, label: "Get a product approved and live", href: `${MODULES[ctx.module].basePath}/products` },
   ]
   const remaining = checklist.filter((c) => !c.done)

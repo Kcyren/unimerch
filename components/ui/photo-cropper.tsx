@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { Loader2, Minus, Move, Plus, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { must } from "@/lib/must"
+import { lookUp } from "@/lib/look-up"
 
 const OUT = 1200 // the saved photo is OUT × OUT pixels
 
@@ -99,7 +100,7 @@ export function PhotoCropper({ src, name = "photo", onCancel, onDone }: {
           onKeyDown={(e) => {
             const step = e.shiftKey ? 20 : 6
             const moves: Record<string, [number, number]> = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }
-            if (moves[e.key]) { e.preventDefault(); setPos((p) => clamp({ x: p.x + moves[e.key][0], y: p.y + moves[e.key][1] })) }
+            if (lookUp(moves, e.key)) { e.preventDefault(); setPos((p) => clamp({ x: p.x + moves[e.key][0], y: p.y + moves[e.key][1] })) }
             if (e.key === "+" || e.key === "=") setZoomTo(zoom + 0.1)
             if (e.key === "-") setZoomTo(zoom - 0.1)
           }}

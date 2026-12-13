@@ -1,4 +1,5 @@
-import { AFFILIATION_LABELS, CAMPUS_LABELS, type Affiliation, type Campus } from "@/lib/roles"
+import { AFFILIATION_LABELS, CAMPUS_LABELS, type Campus } from "@/lib/roles"
+import { lookUp } from "@/lib/look-up"
 
 /**
  * SorSU's official Campus → College → Program catalog — the one source for identity (profiles,
@@ -234,10 +235,10 @@ export function parseAllowed(raw: unknown): string[] {
 export function describeAllowed(tokens: string[] | null | undefined): string {
   const t = tokens ?? []
   const roles = t.filter((x) => (ROLE_TOKENS as readonly string[]).includes(x))
-    .map((r) => (r === "guest" ? "Guest" : `Verified ${AFFILIATION_LABELS[r as Affiliation] ?? r}`))
+    .map((r) => (r === "guest" ? "Guest" : `Verified ${lookUp(AFFILIATION_LABELS, r) ?? r}`))
   const scopes = t.filter((x) => x.includes(":")).map((x) => {
     const [kind, value] = [x.slice(0, x.indexOf(":")), x.slice(x.indexOf(":") + 1)]
-    if (kind === "campus") return CAMPUS_LABELS[value as Campus] ?? value
+    if (kind === "campus") return lookUp(CAMPUS_LABELS, value) ?? value
     if (kind === "college") return collegeLabel(value, { short: true }) ?? value
     return programLabel(value, { short: true }) ?? value
   })

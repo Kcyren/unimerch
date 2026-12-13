@@ -9,6 +9,7 @@ import {
   STRICT_FIELD_LABELS, changedStrictFields, normalizeName, validateFullName,
   type ProfileInput, type StrictField,
 } from "@/lib/profile-rules"
+import { maybe } from "@/lib/maybe"
 
 export type SaveProfileResult =
   | { ok: true; reverification: boolean }
@@ -37,14 +38,14 @@ export async function saveMyProfile(input: ProfileInput, confirmReverification =
 
   // ── Validation ───────────────────────────────────────────────────────────
   const next: ProfileInput = {
-    full_name: normalizeName(input.full_name ?? ""),
-    student_employee_id: (input.student_employee_id ?? "").trim(),
-    course: normalizeName(input.course ?? ""),
-    department: normalizeName(input.department ?? ""),
-    campus: (input.campus ?? "").trim(),
+    full_name: normalizeName(maybe(input.full_name) ?? ""),
+    student_employee_id: (maybe(input.student_employee_id) ?? "").trim(),
+    course: normalizeName(maybe(input.course) ?? ""),
+    department: normalizeName(maybe(input.department) ?? ""),
+    campus: (maybe(input.campus) ?? "").trim(),
     // The number only changes through SMS verification (components/account/phone-verification.tsx)
     contact: current?.contact ?? "",
-    birthday: (input.birthday ?? "").trim(),
+    birthday: (maybe(input.birthday) ?? "").trim(),
   }
   const nameError = validateFullName(next.full_name)
   if (nameError) return { ok: false, error: nameError }
@@ -115,7 +116,7 @@ export async function saveMyProfile(input: ProfileInput, confirmReverification =
       student_employee_id: row.student_employee_id ?? "",
       department: row.department,
       course: row.course,
-      claimed_affiliation: current?.affiliation && current.affiliation !== "external" ? current.affiliation : "student",
+      claimed_affiliation: current.affiliation && current.affiliation !== "external" ? current.affiliation : "student",
       // "cor": a first-year verified with the COR only (no I.D. yet)
       document_type: !lastApproved?.document_url && lastApproved?.cor_url ? "cor" : "school_id",
       document_url: lastApproved?.document_url ?? null,

@@ -68,7 +68,7 @@ export function SessionPicker({ sessions, selectedId, onSelect, disabled }: {
           const chosen = x.id === selectedId
           return (
             <li key={x.id}>
-              <button type="button" disabled={disabled || x.seats_left === 0} onClick={() => onSelect(x.id)} aria-pressed={selectedId !== undefined ? chosen : undefined}
+              <button type="button" disabled={!!disabled || x.seats_left === 0} onClick={() => onSelect(x.id)} aria-pressed={selectedId !== undefined ? chosen : undefined}
                 className={cn("flex w-full items-center gap-2 rounded-lg border px-3 py-2.5 text-left transition",
                   x.seats_left === 0 ? "cursor-not-allowed border-border bg-muted/50 opacity-60"
                     : chosen ? "border-emerald-600 bg-emerald-50 ring-2 ring-emerald-600 dark:bg-emerald-500/15"

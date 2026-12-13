@@ -11,6 +11,7 @@ import { getBuyerAccess } from "@/lib/member-shopping-server"
 import { loadRunningSales, saleUnitsUsed } from "@/lib/sales-data"
 import { saleBlock, salePieces, salePrice } from "@/lib/sales"
 import { omit } from "@/lib/omit"
+import { lookUp } from "@/lib/look-up"
 
 type OrderItem = {
   id: string
@@ -99,13 +100,13 @@ async function submitOrderImpl(args: {
   const shopIds = [...new Set(products.map((product) => product.seller_id))]
   const { data: penalties, error: penaltyError } = await supabase.from("buyer_penalties").select("store_id, amount")
     .eq("buyer_id", user.id).in("status", ["unpaid", "pending_review"]).in("store_id", shopIds)
-  if (!penaltyError && (penalties ?? []).length > 0) {
-    const owed = (penalties ?? []).reduce((n, p) => n + Number(p.amount), 0)
+  if (!penaltyError && penalties.length > 0) {
+    const owed = penalties.reduce((n, p) => n + Number(p.amount), 0)
     throw new Error(`You have an unpaid ₱${owed.toLocaleString()} penalty with this shop. Pay it from your account page to order again.`)
   }
 
   // Each product allows walk-in payment, online payment or both; the chosen method must suit every item.
-  const mode = PAYMENT_METHOD_MODE[args.paymentMethod]
+  const mode = lookUp(PAYMENT_METHOD_MODE, args.paymentMethod)
   if (!mode) throw new Error("Choose a payment method.")
   // GCash: a receipt screenshot, or (paid at a store, couldn't save it) the 13-digit Reference No. and the amount typed in
   const typedOk = !!args.receipt?.typed && /^\d{6,20}$/.test(args.receipt.ref ?? "") && typeof args.receipt.amount === "number" && args.receipt.amount > 0
@@ -124,7 +125,7 @@ async function submitOrderImpl(args: {
     if (products.some((product) => product.badge !== "Pre-Order")) throw new Error("Check out pre-order items on their own.")
     // Verified buyers don't upload again: the shop sees the I.D. the Verification Admin approved
     const rawIdPath = (args.idPath ?? "").trim()
-    const idPath = buyer?.is_identity_verified && !rawIdPath ? null : rawIdPath
+    const idPath = buyer.is_identity_verified && !rawIdPath ? null : rawIdPath
     if (idPath !== null && !idPath.startsWith(`${shopIds[0]}/${user.id}/`)) throw new Error("Upload a photo of your I.D. so the shop can check it.")
     // The pre-order seller decides the downpayment (scripts/33); shops without the setting take full payment
     const { data: shopRow, error: shopError } = await supabase.from("seller_profiles").select("preorder_downpayment").eq("id", shopIds[0]).maybeSingle()

@@ -30,6 +30,8 @@ import { downloadOrdersExcel } from "@/components/store/orders-export"
 import { BalancePaymentReview, type PendingBalancePayment } from "@/components/store/balance-payment-review"
 import { halfOf } from "@/lib/gcash-match"
 import { noop } from "@/lib/noop"
+import { lookUp } from "@/lib/look-up"
+import { firstFilled } from "@/lib/first-filled"
 
 /** One product line of an order, with the photo and price saved at checkout */
 type OrderLine = { name: string; variant: string | null; quantity: number; unitPrice: number; image: string | null }
@@ -430,7 +432,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
         .then(({ data, error }) => {
           if (error) return // older database: the database still refuses, with the same message
           const short: Record<string, string> = {}
-          for (const l of (data ?? []) as unknown as StockLine[]) {
+          for (const l of data as unknown as StockLine[]) {
             if (l.orders?.stock_taken) continue
             const inStock = l.variant_id ? l.product_variants?.stock : l.products?.stock
             if (inStock != null && inStock < l.quantity) short[l.order_id] = `Restock first: ${l.product_name} has ${inStock} in stock, this order needs ${l.quantity}.`
@@ -442,7 +444,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
     const paidIds = [...map.values()].filter((o) => (o.amount_paid ?? 0) > 0).map((o) => o.id).slice(0, 300)
     if (paidIds.length) {
       supabase.from("orders").select("id, refunded_amount").in("id", paidIds).gt("refunded_amount", 0)
-        .then(({ data, error: err }) => { if (!err) setRefunded(Object.fromEntries(((data ?? []) as { id: string; refunded_amount: number }[]).map((r) => [r.id, Number(r.refunded_amount)]))) }, noop)
+        .then(({ data, error: err }) => { if (!err) setRefunded(Object.fromEntries((data as { id: string; refunded_amount: number }[]).map((r) => [r.id, Number(r.refunded_amount)]))) }, noop)
     } else setRefunded({})
     const waitingPre = [...map.values()].filter((o) => o.is_preorder && (o.status === "paid" || o.status === "partially_paid")).map((o) => o.id)
     if (waitingPre.length) {
@@ -480,7 +482,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
     setUpdating(orderId)
     // .select: an update the database refuses quietly changes 0 rows instead of returning an error
     const { data: changed, error: err } = await createClient().from("orders").update(update).eq("id", orderId).select("id")
-    if (err || !changed?.length) {
+    if (err || !changed.length) {
       toast({ title: "The order wasn't updated", description: err?.message ?? "It may have changed in the meantime. The list was refreshed; please try again.", variant: "error" })
     }
     await load()
@@ -522,7 +524,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
   const ofProduct = (o: Order) => !productFilter || o.items.some((l) => l.name === productFilter)
   const filteredOrders = orders.filter((o) => {
     if (!ofKind(o) || !ofProduct(o)) return false
-    if (query && !o.id.toLowerCase().startsWith(query) && !(buyers[o.id]?.name ?? "").toLowerCase().includes(query)
+    if (query && !o.id.toLowerCase().startsWith(query) && !(lookUp(buyers, o.id)?.name ?? "").toLowerCase().includes(query)
       && !o.items.some((l) => l.name.toLowerCase().includes(query))) return false
     if (tab === "active") {
       if (!activeStatuses.includes(o.status)) return false
@@ -672,7 +674,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
           </div>
         ) : (
           <PagedRows variant="plain" sizes pageSize={10} items={filteredOrders.map((o) => {
-            const buyer = buyers[o.id]
+            const buyer = lookUp(buyers, o.id)
             const balance = balanceOf(o)
             const partlyPaid = (o.amount_paid ?? 0) > 0 && balance > 0
             const editRef = tab === "active" && o.payment_method !== "cash"
@@ -721,7 +723,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                     )}
                   </span>
                   <span className="mt-1 flex items-center gap-1 text-sm font-medium text-foreground">
-                    <span className="truncate">{buyer ? buyer.name || "No name" : buyersState === "loading" ? "Loading buyer…" : o.payment_method === "cash" ? "Walk-in buyer" : "Buyer"}</span>
+                    <span className="truncate">{buyer ? firstFilled(buyer.name, "No name") : buyersState === "loading" ? "Loading buyer…" : o.payment_method === "cash" ? "Walk-in buyer" : "Buyer"}</span>
                     {buyer?.verified && <BadgeCheck className="size-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-label="Verified" />}
                     {buyer && buyer.accountStatus !== "active" && (
                       <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-semibold capitalize text-destructive">{buyer.accountStatus}</span>
@@ -764,7 +766,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                 </div>
               )}
 
-              {balancePays[o.id] && <BalancePaymentReview payment={balancePays[o.id]} onDone={() => { void load() }} />}
+              {lookUp(balancePays, o.id) && <BalancePaymentReview payment={balancePays[o.id]} onDone={() => { void load() }} />}
 
               {/* 3 · Details: items, buyer, payment, receipt */}
               {open && (
@@ -794,7 +796,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                       <SectionLabel>Buyer</SectionLabel>
                       {buyer ? (
                         <>
-                          <p className="text-xs text-muted-foreground">{buyer.contact || "No contact number"}</p>
+                          <p className="text-xs text-muted-foreground">{firstFilled(buyer.contact, "No contact number")}</p>
                           <div className="mt-2 flex flex-wrap items-center gap-2">
                             <button onClick={() => setChatOpen(chatOpen === o.id ? null : o.id)} aria-expanded={chatOpen === o.id}
                               className="inline-flex items-center gap-1 rounded-lg border border-primary/30 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary/5">
@@ -829,7 +831,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
                           <Input placeholder="Reference # from receipt" defaultValue={o.reference_number ?? ""} className="h-8 flex-1 text-xs"
                             aria-label="Reference number" onChange={(e) => setRefNums((r) => ({ ...r, [o.id]: e.target.value }))} />
                           <Button size="sm" variant="outline" className="h-8 text-xs" disabled={updating === o.id}
-                            onClick={() => { void setStatus(o.id, o.status, refNums[o.id] ?? o.reference_number ?? "") }}>
+                            onClick={() => { void setStatus(o.id, o.status, lookUp(refNums, o.id) ?? o.reference_number ?? "") }}>
                             Save
                           </Button>
                         </div>
@@ -874,7 +876,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
 
               {chatOpen === o.id && (
                 <div className="border-t border-border px-4 py-3">
-                  <OrderChat orderId={o.id} asStore otherParty={buyer?.name || "Buyer"} />
+                  <OrderChat orderId={o.id} asStore otherParty={firstFilled(buyer?.name, "Buyer")} />
                 </div>
               )}
 

@@ -8,6 +8,7 @@ import { getBuyerIdentity, type BuyerIdentity } from "@/app/store-order-actions"
 import type { ModuleKey } from "@/lib/modules"
 import { cn } from "@/lib/utils"
 import { unwrap } from "@/lib/action-result"
+import { lookUp } from "@/lib/look-up"
 
 /**
  * Orders with restricted items: staff open the buyer's verified I.D. and confirm the identity
@@ -63,7 +64,7 @@ export function BuyerIdCheck({
     setAsking(true); setError(null)
     const { data, error: err } = await createClient().from("orders").update({ id_status: "approved" }).eq("id", orderId).select("id")
     setAsking(false)
-    if (err || !data?.length) { setError(err?.message ?? "The order changed in the meantime. Close and open this again."); return }
+    if (err || !data.length) { setError(err?.message ?? "The order changed in the meantime. Close and open this again."); return }
     setInfo((i) => i && { ...i, idStatus: "approved" })
     toast({ title: "Documents accepted" })
   }
@@ -157,9 +158,9 @@ export function BuyerIdCheck({
                 ) : (
                   <>
                     {/* The buyer sent what was asked for: accept it, or ask again below */}
-                    {info.docRequest && info.idStatus === "pending" && (info.orderIdPath || info.orderCorPath) && (
+                    {info.docRequest && info.idStatus === "pending" && (!!info.orderIdPath || !!info.orderCorPath) && (
                       <div className="rounded-xl border border-emerald-300/60 bg-emerald-50 p-3 text-xs text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
-                        <p className="font-semibold">The buyer sent {WHAT[info.docRequest as DocKind] ?? "the documents"} you asked for.</p>
+                        <p className="font-semibold">The buyer sent {lookUp(WHAT, info.docRequest) ?? "the documents"} you asked for.</p>
                         <button type="button" onClick={() => { void accept() }} disabled={asking}
                           className="mt-2 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">
                           {asking ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}Accept — it matches

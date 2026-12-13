@@ -31,10 +31,11 @@ export function PickupQr({ orderId, token, code, canRenew = true }: { orderId: s
   // goes away and the order shows as picked up). Checked every few seconds while the page is open.
   useEffect(() => {
     let off = false
+    const isOff = () => off
     const check = async () => {
       if (off || document.visibilityState !== "visible") return
       const { data } = await createClient().from("orders").select("status").eq("id", orderId).maybeSingle()
-      if (!off && data && data.status !== "ready_for_pickup") { off = true; router.refresh() }
+      if (!isOff() && data && data.status !== "ready_for_pickup") { off = true; router.refresh() }
     }
     const onTick = () => { void check() }
     const timer = window.setInterval(onTick, 6000)

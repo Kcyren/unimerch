@@ -1,23 +1,25 @@
 import Image from "@/components/ui/smart-image"
 import { VerifiedBadge } from "@/components/verified-badge"
-import { AFFILIATION_LABELS, CAMPUS_LABELS, type Affiliation, type Campus } from "@/lib/roles"
+import { AFFILIATION_LABELS, CAMPUS_LABELS } from "@/lib/roles"
 import { type AdminProfile, formatDateTime } from "@/lib/admin"
 import { Download, FileText } from "lucide-react"
 import { DocumentViewer } from "@/components/admin/document-viewer"
 import { collegeLabel, programLabel } from "@/lib/campus-catalog"
+import { firstFilled } from "@/lib/first-filled"
+import { lookUp } from "@/lib/look-up"
 
 /** Full profile information card used on the queue and user detail pages. */
 export function ProfileDetails({ profile, email }: { profile: AdminProfile; email?: string | null }) {
   const rows: [string, React.ReactNode][] = [
-    ["Full name", profile.full_name || "—"],
-    ["Email", email || "—"],
-    ["Affiliation", profile.is_identity_verified ? AFFILIATION_LABELS[profile.affiliation as Affiliation] ?? "—" : "Guest (unverified)"],
-    ["I.D. number", profile.student_employee_id || "—"],
-    ["Course / program", programLabel(profile.course) || "—"],
-    ["College / department", collegeLabel(profile.department) || "—"],
-    ["Campus", CAMPUS_LABELS[profile.campus as Campus] ?? profile.campus ?? "—"],
-    ["Contact number", profile.contact || "—"],
-    ["Birthday", profile.birthday || "—"],
+    ["Full name", firstFilled(profile.full_name, "—")],
+    ["Email", firstFilled(email, "—")],
+    ["Affiliation", profile.is_identity_verified ? lookUp(AFFILIATION_LABELS, profile.affiliation) ?? "—" : "Guest (unverified)"],
+    ["I.D. number", firstFilled(profile.student_employee_id, "—")],
+    ["Course / program", firstFilled(programLabel(profile.course), "—")],
+    ["College / department", firstFilled(collegeLabel(profile.department), "—")],
+    ["Campus", lookUp(CAMPUS_LABELS, profile.campus) ?? profile.campus ?? "—"],
+    ["Contact number", firstFilled(profile.contact, "—")],
+    ["Birthday", firstFilled(profile.birthday, "—")],
     ["Account status", <span key="s" className="capitalize">{profile.account_status ?? "active"}</span>],
     ["Joined", profile.created_at ? formatDateTime(profile.created_at) : "—"],
   ]
@@ -28,10 +30,10 @@ export function ProfileDetails({ profile, email }: { profile: AdminProfile; emai
         <div className="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-lg font-bold text-primary">
           {profile.avatar_url
             ? <Image src={profile.avatar_url} alt="" fill className="object-cover" sizes="56px" />
-            : (profile.full_name || "U").split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase()}
+            : firstFilled(profile.full_name, "U").split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase()}
         </div>
         <div className="min-w-0">
-          <p className="font-serif text-lg font-semibold text-foreground">{profile.full_name || "Unnamed user"}</p>
+          <p className="font-serif text-lg font-semibold text-foreground">{firstFilled(profile.full_name, "Unnamed user")}</p>
           <VerifiedBadge verified={profile.is_identity_verified} affiliation={profile.affiliation} className="mt-1" />
         </div>
       </div>

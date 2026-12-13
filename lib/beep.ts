@@ -1,4 +1,5 @@
 import { noop } from "@/lib/noop"
+import { maybe } from "@/lib/maybe"
 
 /**
  * Short sounds for a noisy counter: one high beep when a scan is accepted, two low beeps when it is
@@ -9,7 +10,7 @@ let ctx: AudioContext | null = null
 
 export function unlockBeep() {
   try {
-    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    const AC = maybe(window.AudioContext) ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!AC) return
     ctx ??= new AC()
     if (ctx.state === "suspended") ctx.resume().catch(noop)
@@ -33,7 +34,7 @@ function tone(freq: number, start: number, ms: number) {
 export function beep(kind: "ok" | "error") {
   try {
     if (!ctx || ctx.state !== "running") return
-    if (kind === "ok") { tone(1046, 0, 140); navigator.vibrate?.(60) }
-    else { tone(262, 0, 160); tone(220, 0.2, 200); navigator.vibrate?.([80, 60, 80]) }
+    if (kind === "ok") { tone(1046, 0, 140); if ("vibrate" in navigator) navigator.vibrate(60) }
+    else { tone(262, 0, 160); tone(220, 0.2, 200); if ("vibrate" in navigator) navigator.vibrate([80, 60, 80]) }
   } catch { /* no sound */ }
 }

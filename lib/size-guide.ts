@@ -1,3 +1,5 @@
+import { firstFilled } from '@/lib/first-filled'
+
 /**
  * Size guides (products.size_guide, scripts/84). Different clothes are measured at different places,
  * so the store first says what kind of item it is:
@@ -79,7 +81,7 @@ export function cleanSizeGuide(g: SizeGuide): { guide: SizeGuide } | { error: st
     .filter((r) => r.size && Object.values(r.values).some(Boolean))
   if (!rows.length) return { error: "Fill in at least one measurement for at least one size." }
   if (rows.length > MAX_SIZES) return { error: `A size guide has up to ${MAX_SIZES} sizes.` }
-  return { guide: { kind: g.kind, unit: g.unit, columns: named, rows, note: g.note?.trim().slice(0, 200) || null } }
+  return { guide: { kind: g.kind, unit: g.unit, columns: named, rows, note: firstFilled(g.note?.trim().slice(0, 200), null) } }
 }
 
 /** "Top" / "Bottom"… for the buyer's heading */

@@ -3,12 +3,13 @@
 import { useEffect, useRef, useSyncExternalStore } from "react"
 import { usePathname } from "next/navigation"
 import { noop } from "@/lib/noop"
+import { maybe } from "@/lib/maybe"
 
 /**
  * Menu number badges, kept between pages so they don't flicker: loaded after a page shows, again
  * when the page changes (at most every few seconds), when the tab regains focus, and every minute.
  */
-type Badges = Record<string, number>
+type Badges = Partial<Record<string, number>>
 const EMPTY: Badges = {}
 const store = new Map<string, Badges>()
 const lastLoad = new Map<string, number>()
@@ -26,7 +27,7 @@ export function useBadges(key: string | null, load: () => Promise<Badges>): Badg
     const run = (force = false) => {
       if (!force && Date.now() - (lastLoad.get(key) ?? 0) < 5000) return
       lastLoad.set(key, Date.now())
-      loader.current().then((b) => { store.set(key, b ?? EMPTY); listeners.forEach((l) => l()) }).catch(noop)
+      loader.current().then((b) => { store.set(key, maybe(b) ?? EMPTY); listeners.forEach((l) => l()) }).catch(noop)
     }
     run()
     const onFocus = () => run()

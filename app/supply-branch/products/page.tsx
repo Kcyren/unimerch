@@ -18,6 +18,7 @@ import { draftPriceSummary, loadVariants, priceRangeLabel } from "@/lib/variants
 import { loadProductDemand } from "@/lib/product-demand"
 import { ProductDemandSummary } from "@/components/seller/product-demand"
 import { loadPendingEdits } from "@/lib/product-edits"
+import { lookUp } from "@/lib/look-up"
 
 const STATUS_STYLES = {
   draft:    { label: "Draft", icon: FilePenLine, color: "bg-muted text-muted-foreground" },
@@ -92,7 +93,7 @@ export default async function CashierProductsPage({ searchParams }: { searchPara
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {shown.map((product) => {
-              const s = STATUS_STYLES[product.status as keyof typeof STATUS_STYLES] ?? { label: product.status, icon: AlertTriangle, color: "bg-muted text-muted-foreground" }
+              const s = lookUp(STATUS_STYLES, product.status) ?? { label: product.status, icon: AlertTriangle, color: "bg-muted text-muted-foreground" }
               const Icon = s.icon
               return (
                 <div key={product.id} className="flex flex-col overflow-hidden rounded-xl border border-primary/10 bg-card shadow-sm">

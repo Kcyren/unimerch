@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import Script from "next/script"
 import { createClient } from "@/lib/supabase/client"
 import { resetTheme } from "@/lib/theme"
+import { maybe } from "@/lib/maybe"
 
 // Minimal shape of the Google Identity Services API we use.
 type GoogleIdCredentialResponse = { credential: string }
@@ -56,7 +57,7 @@ export function GoogleOneTap() {
     async function init() {
       if (!clientId || !window.google || cancelled) return
       // Web Crypto (subtle/randomUUID) requires a secure context; bail out quietly if unavailable.
-      if (typeof crypto === "undefined" || !crypto.subtle) return
+      if (typeof crypto === "undefined" || !maybe(crypto.subtle)) return
       const rawNonce = randomUUID()
       const hashedNonce = await sha256Hex(rawNonce)
 

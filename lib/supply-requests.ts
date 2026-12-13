@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { loadVariants } from "@/lib/variants"
 import type { PickProduct, SupplyAttachment, SupplyItem, SupplyRequest } from "@/lib/supply-request-shape"
+import { maybe } from "@/lib/maybe"
 
 /**
  * Supply requests (scripts/31) for the requester (an organization or a Supply Office branch) and
@@ -21,11 +22,11 @@ async function withNames(rows: Row[]): Promise<SupplyRequest[]> {
     requester_name: names.get(r.requester_store_id) ?? "Store",
     attachments: Array.isArray(attachments) ? (attachments as SupplyAttachment[]) : [],
     items: [...(supply_request_items ?? [])].sort((a, b) => a.position - b.position).map((i) => ({
-      ...i, unit_price: i.unit_price == null ? null : Number(i.unit_price), royalty_amount: Number(i.royalty_amount ?? 0),
+      ...i, unit_price: i.unit_price == null ? null : Number(i.unit_price), royalty_amount: Number(maybe(i.royalty_amount) ?? 0),
     })),
     items_total: r.items_total == null ? null : Number(r.items_total),
     royalty_total: r.royalty_total == null ? null : Number(r.royalty_total),
-    delivery_fee: Number(r.delivery_fee ?? 0),
+    delivery_fee: Number(maybe(r.delivery_fee) ?? 0),
     total: r.total == null ? null : Number(r.total),
   }))
 }
@@ -37,7 +38,7 @@ export async function listSupplyRequests(storeId?: string): Promise<{ requests: 
   if (storeId) q = q.eq("requester_store_id", storeId)
   const { data, error } = await q
   if (error) return { requests: [], error: /supply_request/.test(error.message) ? SUPPLY_SETUP : error.message }
-  return { requests: await withNames(data ?? []), error: null }
+  return { requests: await withNames(data), error: null }
 }
 
 /** One request with its items; private proposal documents get short-lived links. */
@@ -81,5 +82,5 @@ export async function collabProducts(storeId: string): Promise<PickProduct[]> {
   const { data, error } = await supabase.from("products").select("id, name, price, image_url, has_logo")
     .eq("seller_id", storeId).eq("supply_office_collab", true).neq("status", "draft").order("name")
   if (error) return []
-  return toPickProducts((data ?? []))
+  return toPickProducts(data)
 }

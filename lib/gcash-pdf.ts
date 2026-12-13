@@ -25,8 +25,8 @@ export async function readGcashPdf(file: File, password: string): Promise<Statem
   try {
     doc = await pdfjs.getDocument({ data, password, isEvalSupported: false }).promise
   } catch (e) {
-    const name = (e as { name?: string; code?: number })?.name
-    const code = (e as { code?: number })?.code
+    const name = (e as { name?: string; code?: number } | null)?.name
+    const code = (e as { code?: number } | null)?.code
     if (name === "PasswordException") {
       // code 1 = a password is needed, 2 = the password is wrong
       throw code === 1

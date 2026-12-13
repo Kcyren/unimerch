@@ -16,13 +16,16 @@ import { PHONE_OTP_ENABLED } from "@/lib/features"
 import { VerifiedBadge } from "@/components/verified-badge"
 import { PhoneVerification } from "@/components/account/phone-verification"
 import { Bone, LoadingRegion } from "@/components/skeletons"
-import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
+import { CAMPUS_LABELS } from "@/lib/roles"
 import { collegeLabel, getCollege, getProgram, identityOnCatalog, programLabel } from "@/lib/campus-catalog"
 import { CampusCollegeProgramFields } from "@/components/forms/campus-college-program"
 import { STRICT_FIELD_LABELS, validateFullName } from "@/lib/profile-rules"
 import { saveMyProfile } from "./actions"
 import { PenaltyCharges } from "@/components/account/penalty-charges"
 import { confirmAction } from "@/components/ui/confirm"
+import { firstFilled } from "@/lib/first-filled"
+import { lookUp } from "@/lib/look-up"
+import { maybe } from "@/lib/maybe"
 
 type Profile = { full_name: string; affiliation: string; student_employee_id: string; course: string; department: string; campus: string; contact: string; birthday: string; email: string; avatar_url: string | null; account_status: string }
 type EditableKey = "full_name" | "student_employee_id" | "course" | "department" | "campus" | "birthday"
@@ -48,17 +51,17 @@ export default function AccountPage() {
       if (!user) { router.push("/auth/login"); return }
       const { data } = await supabase.from("profiles").select("full_name, affiliation, student_employee_id, course, department, contact, birthday, avatar_url, is_identity_verified, campus, account_status").eq("id", user.id).maybeSingle()
       // Details typed at sign-up live in auth metadata until the profile is saved once.
-      const meta = (user.user_metadata ?? {}) as Record<string, unknown>
+      const meta = (maybe(user.user_metadata) ?? {}) as Record<string, unknown>
       const str = (v: unknown) => (typeof v === "string" ? v : "")
       const { data: vr } = await supabase.from("verification_requests").select("status, review_reason").eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle()
       setVerify({ verified: !!data?.is_identity_verified, status: vr?.status ?? null, reason: vr?.review_reason ?? null })
       setProfile({
-        full_name: data?.full_name || str(meta.full_name),
+        full_name: firstFilled(data?.full_name, str(meta.full_name)),
         affiliation: data?.affiliation ?? "external",
-        student_employee_id: data?.student_employee_id || str(meta.student_employee_id) || str(meta.student_or_employee_id),
-        course: data?.course || str(meta.course),
-        department: data?.department || str(meta.department),
-        campus: data?.campus || str(meta.campus),
+        student_employee_id: firstFilled(data?.student_employee_id, str(meta.student_employee_id), str(meta.student_or_employee_id)),
+        course: firstFilled(data?.course, str(meta.course)),
+        department: firstFilled(data?.department, str(meta.department)),
+        campus: firstFilled(data?.campus, str(meta.campus)),
         contact: data?.contact ?? "",
         birthday: data?.birthday ?? "",
         email: user.email ?? "",
@@ -156,7 +159,7 @@ export default function AccountPage() {
       <div className="mb-6 flex items-center gap-4 rounded-2xl bg-linear-to-br from-primary to-primary/80 px-5 py-6 shadow-md">
         <div className="relative shrink-0">
           <div className="relative flex size-16 items-center justify-center rounded-full bg-primary-foreground/15 text-xl font-bold text-primary-foreground ring-2 ring-white/60">
-            {profile?.avatar_url ? <Image src={profile.avatar_url} alt="" fill className="rounded-full object-cover" sizes="64px" /> : initials}
+            {profile.avatar_url ? <Image src={profile.avatar_url} alt="" fill className="rounded-full object-cover" sizes="64px" /> : initials}
             {photoBusy && <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40"><Loader2 className="size-5 animate-spin" /></span>}
           </div>
           <button type="button" onClick={() => photoInput.current?.click()} disabled={photoBusy} aria-label="Change profile photo"
@@ -167,11 +170,11 @@ export default function AccountPage() {
             onChange={(e) => { void changePhoto(e.target.files?.[0] ?? null); e.target.value = "" }} />
         </div>
         <div className="flex-1 min-w-0">
-          <h1 className="font-serif text-lg font-semibold text-primary-foreground">{profile?.full_name || "Loading…"}</h1>
-          <VerifiedBadge verified={verify.verified} affiliation={profile?.affiliation} className="mt-1" />
-          {profile?.department && <p className="mt-1 text-sm text-primary-foreground/70">{collegeLabel(profile.department, { short: true })}{profile.course ? ` · ${programLabel(profile.course, { short: true })}` : ""}</p>}
-          <p className="mt-0.5 text-xs text-primary-foreground/80">{profile?.email}</p>
-          {profile?.avatar_url && (
+          <h1 className="font-serif text-lg font-semibold text-primary-foreground">{firstFilled(profile.full_name, "Loading…")}</h1>
+          <VerifiedBadge verified={verify.verified} affiliation={profile.affiliation} className="mt-1" />
+          {profile.department && <p className="mt-1 text-sm text-primary-foreground/70">{collegeLabel(profile.department, { short: true })}{profile.course ? ` · ${programLabel(profile.course, { short: true })}` : ""}</p>}
+          <p className="mt-0.5 text-xs text-primary-foreground/80">{profile.email}</p>
+          {profile.avatar_url && (
             <button type="button" onClick={() => { void removePhoto() }} disabled={photoBusy} className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-primary-foreground/70 hover:text-primary-foreground hover:underline disabled:opacity-50">
               <Trash2 className="size-3" />Remove photo
             </button>
@@ -242,8 +245,8 @@ export default function AccountPage() {
         ) : (
           <div className="space-y-2">
             {saveNotice && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">{saveNotice}</p>}
-            {profile && profile.account_status !== "active" && <AccountStatusNotice status={profile.account_status} />}
-            {profile && !identityOnCatalog(profile) && (
+            {profile.account_status !== "active" && <AccountStatusNotice status={profile.account_status} />}
+            {!identityOnCatalog(profile) && (
               <div className="flex gap-2 rounded-xl border border-gold/40 bg-gold/10 p-3 text-sm">
                 <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-gold" />
                 <p className="flex-1">
@@ -252,7 +255,7 @@ export default function AccountPage() {
                 </p>
               </div>
             )}
-            {profile && <PersonalInfoCard profile={profile} verified={verify.verified} onEdit={() => { setForm(editableForm(profile)); setEditing(true); setSaveNotice(null) }} />}
+            {<PersonalInfoCard profile={profile} verified={verify.verified} onEdit={() => { setForm(editableForm(profile)); setEditing(true); setSaveNotice(null) }} />}
             <PenaltyCharges />
             {[
               { label: "My Orders", icon: PackageSearch, href: "/marketplace/orders", desc: "Track and review past orders" },
@@ -308,7 +311,7 @@ function PersonalInfoCard({ profile, verified, onEdit }: { profile: Profile; ver
     ["I.D. number", profile.student_employee_id, true],
     ["Course / program", programLabel(profile.course) ?? "", true],
     ["College / department", collegeLabel(profile.department) ?? "", true],
-    ["Campus", CAMPUS_LABELS[profile.campus as Campus] ?? profile.campus, false],
+    ["Campus", lookUp(CAMPUS_LABELS, profile.campus) ?? profile.campus, false],
     ["Contact number", profile.contact, false],
     ["Birthday", profile.birthday, false],
     ["Email", profile.email, false],

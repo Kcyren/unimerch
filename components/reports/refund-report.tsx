@@ -8,6 +8,7 @@ import { quickRanges } from "@/lib/date-ranges"
 import { CAMPUS_LABELS } from "@/lib/roles"
 import { cn } from "@/lib/utils"
 import { must } from "@/lib/must"
+import { lookUp } from "@/lib/look-up"
 
 type Row = { month: string; store_id: string; refunds: number; amount: number; royalty_credit: number }
 type Store = { id: string; org_name: string; campus: string | null }
@@ -73,7 +74,7 @@ export function RefundReportPanel() {
     ws.getColumn(5).numFmt = '"₱"#,##0.00'; ws.getColumn(6).numFmt = '"₱"#,##0.00'
     for (const x of shown) {
       const s = storeById.get(x.store_id)
-      ws.addRow([monthLabel(x.month), s?.org_name ?? "Store", s?.campus ? CAMPUS_LABELS[s.campus as keyof typeof CAMPUS_LABELS] ?? s.campus : "", x.refunds, x.amount, x.royalty_credit])
+      ws.addRow([monthLabel(x.month), s?.org_name ?? "Store", s?.campus ? lookUp(CAMPUS_LABELS, s.campus) ?? s.campus : "", x.refunds, x.amount, x.royalty_credit])
     }
     ws.addRow(["Total", "", "", total.n, total.amount, total.credit]).font = { bold: true }
     const buf = await wb.xlsx.writeBuffer()

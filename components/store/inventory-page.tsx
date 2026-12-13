@@ -48,7 +48,7 @@ export async function InventoryPage({ ctx, view, filter, q }: { ctx: DashboardCt
   const requests = (requestsRes.data ?? []) as BranchRequest[]
   const waiting = requests.filter((r) => r.status === "pending").length
   const supplyHref = `${MODULES[ctx.module].basePath}/supply-requests/new`
-  const products = (productsRes.data ?? []) as ProductRow[]
+  const products = productsRes.data as ProductRow[]
   const imageOf = new Map(products.map((p) => [p.id, p.image_url]))
   // Products with sizes keep stock per size (scripts/28); changes go to that size
   const variantsByProduct = await loadVariants(supabase, products.map((p) => p.id))

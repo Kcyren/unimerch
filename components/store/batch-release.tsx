@@ -9,6 +9,7 @@ import { confirmAction } from "@/components/ui/confirm"
 import { toast } from "@/components/ui/toaster"
 import { loadSessions, sessionText, type PickupSession } from "@/lib/pickup-sessions"
 import { noop } from "@/lib/noop"
+import { firstFilled } from "@/lib/first-filled"
 
 type QueueRow = { product_id: string; product_name: string; variant_id: string | null; variant_name: string | null; in_stock: number; waiting_qty: number; waiting_orders: number; ready_qty: number; held_qty: number }
 type Result = { ready: number; offers: number; waiting: number; arrived?: string; batch_id?: string }
@@ -83,7 +84,7 @@ export function BatchRelease({ storeId, onDone }: { storeId: string; onDone: () 
 
   async function doRelease() {
     if (!preview) return
-    if (!(await confirmAction({ title: "Release and notify buyers?", message: `${preview.arrived || "The stock"} goes into stock. ${preview.ready} order(s) become ready, ${preview.offers} buyer(s) get a "take now or wait" offer, and ${preview.waiting} keep waiting. Everyone is notified.`, confirmLabel: "Release & notify", tone: "default" }))) return
+    if (!(await confirmAction({ title: "Release and notify buyers?", message: `${firstFilled(preview.arrived, "The stock")} goes into stock. ${preview.ready} order(s) become ready, ${preview.offers} buyer(s) get a "take now or wait" offer, and ${preview.waiting} keep waiting. Everyone is notified.`, confirmLabel: "Release & notify", tone: "default" }))) return
     const r = await run(false)
     if (!r) return
     let booked = ""

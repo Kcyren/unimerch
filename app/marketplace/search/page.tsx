@@ -10,6 +10,8 @@ import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
 import { STORE_CAMPUSES, collegeLabel, collegesFor, effectiveCampus, isCollegeCode } from "@/lib/campus-catalog"
 import { SORTS, cleanTerm, type SortKey } from "@/lib/products"
 import { findShopCategories, findShopProductsFor } from "@/lib/public-data"
+import { firstFilled } from "@/lib/first-filled"
+import { lookUp } from "@/lib/look-up"
 
 type Params = { q?: string; category?: string; min?: string; max?: string; campus?: string; college?: string; rating?: string; sort?: string; stock?: string }
 
@@ -38,7 +40,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   const filters = {
     q: term || undefined,
-    category: params.category || undefined,
+    category: firstFilled(params.category, undefined),
     minPrice: num(params.min),
     maxPrice: num(params.max),
     campus,
@@ -63,7 +65,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     filters.category && { key: "category", label: filters.category },
     filters.minPrice != null && { key: "min", label: `From ₱${filters.minPrice}` },
     filters.maxPrice != null && { key: "max", label: `Up to ₱${filters.maxPrice}` },
-    params.campus && { key: "campus", label: params.campus === "near" ? "Near me" : CAMPUS_LABELS[params.campus as Campus] ?? params.campus },
+    params.campus && { key: "campus", label: params.campus === "near" ? "Near me" : lookUp(CAMPUS_LABELS, params.campus) ?? params.campus },
     college && { key: "college", label: collegeLabel(college, { short: true }) ?? college },
     filters.minRating && { key: "rating", label: `${filters.minRating}★ & up` },
     filters.inStock && { key: "stock", label: "In stock" },
@@ -119,7 +121,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                 Location
                 <select name="campus" defaultValue={params.campus ?? ""} className={selectCls}>
                   <option value="">All campuses</option>
-                  {myCampus && <option value="near">Near me ({CAMPUS_LABELS[myCampus as Campus] ?? myCampus})</option>}
+                  {myCampus && <option value="near">Near me ({lookUp(CAMPUS_LABELS, myCampus) ?? myCampus})</option>}
                   {STORE_CAMPUSES.map((k) => <option key={k} value={k}>{CAMPUS_LABELS[k]}</option>)}
                 </select>
               </label>

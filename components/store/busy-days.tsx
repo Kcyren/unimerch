@@ -35,7 +35,7 @@ export function BusyDays({ storeId, card = false }: { storeId: string; card?: bo
     const { data, error: err } = await createClient().from("seller_busy_dates").select("*")
       .eq("store_id", storeId).gte("end_date", manilaToday()).order("start_date")
     if (err) { setAvailable(false); return }
-    const list = (data ?? []) as BusyPeriod[]
+    const list = data as BusyPeriod[]
     setRows(list)
     // Rows only carry start_time once scripts/52 has run; an empty list can't tell, so keep trying
     if (list.length > 0) setWithTimes(list.some((r) => "start_time" in r))
@@ -107,7 +107,7 @@ export function BusyDays({ storeId, card = false }: { storeId: string; card?: bo
             <ul className="mt-3 flex flex-wrap gap-2">
               {rows.map((r) => (
                 <li key={r.id} className="flex items-center gap-1.5 rounded-full border border-border bg-background py-1 pl-3 pr-1.5 text-xs">
-                  {(r.start_time || r.end_time) && <Clock className="size-3 text-muted-foreground" />}
+                  {(!!r.start_time || !!r.end_time) && <Clock className="size-3 text-muted-foreground" />}
                   <span className="font-medium">{periodLabel(r)}</span>
                   {r.note && <span className="text-muted-foreground">· {r.note}</span>}
                   <button type="button" onClick={() => { void cancel(r.id) }} aria-label={`Remove busy time ${periodLabel(r)}`} className="rounded-full p-0.5 hover:bg-muted"><X className="size-3" /></button>

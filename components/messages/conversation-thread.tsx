@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { checkSendLimit } from "@/lib/send-limit"
 import { createClient } from "@/lib/supabase/client"
 import { storefrontHref } from "@/lib/storefront-theme"
-import { AFFILIATION_LABELS, type Affiliation } from "@/lib/roles"
+import { AFFILIATION_LABELS } from "@/lib/roles"
 import { cn } from "@/lib/utils"
 import { compressImage } from "@/lib/image-compress"
 import { ChatBuyButton, type BuyableProduct } from "./chat-buy-button"
@@ -18,6 +18,8 @@ import {
   type ChatMessage, type ConversationDetails,
 } from "@/lib/messages"
 import { programLabel } from "@/lib/campus-catalog"
+import { firstFilled } from "@/lib/first-filled"
+import { lookUp } from "@/lib/look-up"
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
@@ -82,7 +84,7 @@ export function ConversationThread({ conversationId, perspective, onActivity, on
     if (error) { setError(`Could not load shared products: ${error.message}`); return }
     setProducts((prev) => {
       const next = { ...prev }
-      for (const p of data ?? []) {
+      for (const p of data) {
         next[p.id] = { ...p, price: Number(p.price), variations: Array.isArray(p.variations) ? p.variations.filter((v: unknown) => typeof v === "string") : [], available: p.status === "approved" && (!p.sell_until || new Date(p.sell_until) > new Date()) }
       }
       return next
@@ -199,7 +201,7 @@ export function ConversationThread({ conversationId, perspective, onActivity, on
     const { data: { user } } = await supabase.auth.getUser()
     if (user) {
       const small = await compressImage(file, { maxSide: 1280 })
-      const ext = (small.name.split(".").pop() || "jpg").toLowerCase()
+      const ext = firstFilled(small.name.split(".").pop(), "jpg").toLowerCase()
       const path = `${user.id}/${conversationId}/${crypto.randomUUID()}.${ext}`
       const { error: upErr } = await supabase.storage.from("chat-images").upload(path, small, { contentType: small.type })
       if (upErr) setError(upErr.message.includes("Bucket") ? "Photo uploads aren't set up yet. Run scripts/24_product_chat.sql." : upErr.message)
@@ -215,7 +217,7 @@ export function ConversationThread({ conversationId, perspective, onActivity, on
       .eq("seller_id", details.store.id).eq("status", "approved")
       .or(`sell_until.is.null,sell_until.gt.${new Date().toISOString()}`).order("created_at", { ascending: false }).limit(50)
     if (error) { setError(`Could not load products: ${error.message}`); setPicker(null); return }
-    setPicker((data ?? []).map((p) => ({ ...p, price: Number(p.price), variations: Array.isArray(p.variations) ? p.variations : [], available: true })))
+    setPicker(data.map((p) => ({ ...p, price: Number(p.price), variations: Array.isArray(p.variations) ? p.variations : [], available: true })))
   }
 
   async function shareProduct(p: BuyableProduct) {
@@ -262,7 +264,7 @@ export function ConversationThread({ conversationId, perspective, onActivity, on
           {details && (
             <p className="truncate text-xs text-muted-foreground">
               {asStore
-                ? [AFFILIATION_LABELS[details.buyer.affiliation as Affiliation] ?? details.buyer.affiliation, programLabel(details.buyer.course, { short: true }), details.buyer.campus].filter(Boolean).join(" · ") || "Buyer"
+                ? [lookUp(AFFILIATION_LABELS, details.buyer.affiliation) ?? details.buyer.affiliation, programLabel(details.buyer.course, { short: true }), details.buyer.campus].filter(Boolean).join(" · ") || "Buyer"
                 : "Seller"}
             </p>
           )}

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache"
 import { attempt } from "@/lib/action-result"
 import { assertDashboard } from "@/lib/dashboards"
 import { MODULES, type ModuleKey } from "@/lib/modules"
+import { maybe } from "@/lib/maybe"
 
 /**
  * A store's own categories (scripts/46): the store names them and picks which of its products
@@ -70,7 +71,7 @@ async function moveImpl(module: ModuleKey, id: string, dir: -1 | 1) {
   const { supabase, storeId, mod } = await ctx(module)
   const { data, error } = await supabase.from("store_collections").select("id").eq("store_id", storeId).order("position").order("created_at")
   if (error) throw failure(error.message)
-  const ids = (data ?? []).map((c) => c.id as string)
+  const ids = data.map((c) => c.id as string)
   const i = ids.indexOf(id)
   const j = i + dir
   if (i < 0 || j < 0 || j >= ids.length) return
@@ -107,11 +108,11 @@ async function removeItemImpl(module: ModuleKey, id: string, productId: string) 
 /** The store's products whose name matches, for "Add products" (all statuses; buyers only see live ones) */
 async function searchImpl(module: ModuleKey, query: string) {
   const { supabase, storeId } = await ctx(module)
-  const term = String(query ?? "").trim().replace(/[%,()]/g, "").slice(0, 60)
+  const term = String(maybe(query) ?? "").trim().replace(/[%,()]/g, "").slice(0, 60)
   const { data, error } = await supabase.from("products").select("id, name, image_url, status, category")
     .eq("seller_id", storeId).ilike("name", `%${term}%`).order("name").limit(40)
   if (error) throw new Error(error.message)
-  return (data ?? []).map((p) => ({ id: p.id as string, name: p.name as string, image: (p.image_url as string | null) ?? null, status: p.status as string, category: p.category as string }))
+  return data.map((p) => ({ id: p.id as string, name: p.name as string, image: (p.image_url as string | null) ?? null, status: p.status as string, category: p.category as string }))
 }
 
 export async function createStoreCollection(...a: Parameters<typeof createImpl>) { return await attempt(() => createImpl(...a)) }

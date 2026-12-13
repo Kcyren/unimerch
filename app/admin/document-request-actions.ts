@@ -51,7 +51,7 @@ async function cancelDocumentRequestImpl(formData: FormData) {
     .eq("id", requestId).eq("status", "open")
     .select("user_id")
   if (error) throw new Error(missingScript(error.message) ? NOT_SET_UP : error.message)
-  const row = data?.[0]
+  const row = data.at(0)
   if (!row) throw new Error("This request was already answered or cancelled.")
   await logAudit(supabase, actorId, { userId: row.user_id, action: "documents_request_cancelled" })
   await notifyUserFromServer(row.user_id, "Document request cancelled",

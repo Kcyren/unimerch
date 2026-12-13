@@ -1,4 +1,6 @@
 import type { VariantDraft } from "@/components/seller/variant-editor"
+import { lookUp } from "@/lib/look-up"
+import { maybe } from "@/lib/maybe"
 
 export interface OptionValue { id: string; value: string }
 export interface ProductOption { id: string; name: string; values: OptionValue[] }
@@ -39,7 +41,7 @@ export function excludeCombinations(availability: Availability, combos: OptionCo
 /** Rebuild per-primary availability only when it represents the same combinations exactly. */
 export function availabilityFor(options: ProductOption[], combos: OptionCombo[]): Availability | null {
   const [primary, ...rest] = activeOptions(options)
-  if (!primary) return combos.length ? null : {}
+  if (!maybe(primary)) return combos.length ? null : {}
   const availability: Availability = {}
   for (const pv of primary.values) {
     const mine = combos.filter((c) => c[primary.name.trim()] === pv.value)
@@ -53,14 +55,14 @@ export function availabilityFor(options: ProductOption[], combos: OptionCombo[])
 }
 
 const isAllowed = (av: Availability, primaryValueId: string, o: ProductOption, valueId: string) => {
-  const list = av[primaryValueId]?.[o.id]
+  const list = lookUp(av, primaryValueId)?.[o.id]
   return list ? list.includes(valueId) : true
 }
 
 /** Every combination of one value per option; the other options are limited to what's available for each first-option value. */
 export function cartesian(options: ProductOption[], availability: Availability = {}): OptionCombo[] {
   const [primary, ...rest] = activeOptions(options)
-  if (!primary) return []
+  if (!maybe(primary)) return []
   return primary.values.flatMap((pv) => {
     const combos = rest.reduce<OptionCombo[]>(
       (acc, o) => {
@@ -90,7 +92,7 @@ export function inheritGroupPhotos(next: ProductVariant[], existing: ProductVari
     const key = photoGroupKey(row.options)
     if (!key) return row
     const group = existing.filter((old) => photoGroupKey(old.options) === key)
-    const first = group[0]
+    const first = group.at(0)
     if (!first || (!first.imageFile && !first.imageUrl)) return row
     const same = group.every((old) => first.imageFile ? old.imageFile === first.imageFile : !old.imageFile && old.imageUrl === first.imageUrl)
     return same ? { ...row, imageFile: first.imageFile, imageUrl: first.imageUrl, preview: first.preview } : row
@@ -129,7 +131,7 @@ export function deriveOptions(rows: ProductVariant[]): { options: ProductOption[
   const options = original
   const availability: Availability = {}
   const [primary, ...rest] = options
-  if (primary) for (const pv of primary.values) {
+  if (maybe(primary)) for (const pv of primary.values) {
     const mine = rows.filter((r) => r.options?.[primary.name] === pv.value)
     availability[pv.id] = Object.fromEntries(rest.map((o) => [o.id, o.values.filter((v) => mine.some((r) => r.options?.[o.name] === v.value)).map((v) => v.id)]))
   }

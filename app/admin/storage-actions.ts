@@ -39,7 +39,7 @@ async function deleteUnusedPhotosImpl() {
     for (let i = 0; i < names.length; i += 100) {
       const { data, error } = await service.storage.from(bucket).remove(names.slice(i, i + 100))
       if (error) throw new Error(`Stopped after ${deleted} photos: ${error.message}`)
-      deleted += data?.length ?? 0
+      deleted += data.length
     }
   }
   await logAudit(supabase, userId, { action: "storage_cleanup", reason: `Deleted ${deleted} unused photos` })

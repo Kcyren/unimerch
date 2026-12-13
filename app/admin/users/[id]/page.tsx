@@ -18,6 +18,9 @@ import { MODULES, type ModuleKey } from "@/lib/modules"
 import { ActionForm } from "@/components/ui/action-form"
 import { BackLink } from "@/components/navigation/history-nav"
 import { must } from "@/lib/must"
+import { firstFilled } from "@/lib/first-filled"
+import { lookUp } from "@/lib/look-up"
+import { maybe } from "@/lib/maybe"
 
 const FIELD_LABELS: Record<string, string> = {
   full_name: "Full name", role: "Role", affiliation: "Affiliation", student_employee_id: "I.D. number",
@@ -33,7 +36,7 @@ async function MissingProfile({ ctx, id }: { ctx: Awaited<ReturnType<typeof requ
   if (!url || !key) notFound()
   const service = createServiceClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } })
   const { data, error } = await service.auth.admin.getUserById(id)
-  if (!data?.user) {
+  if (!data.user) {
     return (
       <ManagementShell ctx={ctx}>
         <BackLink href="/admin/users" className="mb-3 -ml-2 rounded-lg px-2 py-1.5 font-medium text-foreground hover:bg-muted" />
@@ -42,8 +45,8 @@ async function MissingProfile({ ctx, id }: { ctx: Awaited<ReturnType<typeof requ
     )
   }
   const u = data.user
-  const meta = (u.user_metadata ?? {}) as Record<string, unknown>
-  const name = (typeof meta.full_name === "string" && meta.full_name) || (typeof meta.name === "string" && meta.name) || u.email || "Unnamed user"
+  const meta = (maybe(u.user_metadata) ?? {}) as Record<string, unknown>
+  const name = firstFilled(typeof meta.full_name === "string" && meta.full_name, typeof meta.name === "string" && meta.name, u.email, "Unnamed user")
   return (
     <ManagementShell ctx={ctx}>
       <BackLink href="/admin/users" className="mb-3 -ml-2 rounded-lg px-2 py-1.5 font-medium text-foreground hover:bg-muted" />
@@ -52,7 +55,7 @@ async function MissingProfile({ ctx, id }: { ctx: Awaited<ReturnType<typeof requ
         <CardContent className="space-y-3 pt-5 text-sm">
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
             <dt className="text-muted-foreground">Email</dt><dd className="break-all font-medium">{u.email ?? "—"}</dd>
-            <dt className="text-muted-foreground">Signed in with</dt><dd>{((u.app_metadata?.providers) ?? [u.app_metadata?.provider ?? "email"]).join(", ")}</dd>
+            <dt className="text-muted-foreground">Signed in with</dt><dd>{(maybe(u.app_metadata)?.providers ?? [maybe(u.app_metadata)?.provider ?? "email"]).join(", ")}</dd>
             <dt className="text-muted-foreground">Created</dt><dd>{formatDateTime(u.created_at)}</dd>
             <dt className="text-muted-foreground">Last sign-in</dt><dd>{u.last_sign_in_at ? formatDateTime(u.last_sign_in_at) : "—"}</dd>
           </dl>
@@ -95,7 +98,7 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
   type DocAsk = { id: string; items: string[]; reason: string; status: string; created_at: string; sent_at: string | null; request_id: string | null }
   const asks = (docAsk.data ?? []) as DocAsk[]
   const openAsk = asks.find((a) => a.status === "open") ?? null
-  const lastAsk = asks[0] ?? null
+  const lastAsk = asks.at(0) ?? null
   const askLabel = (items: string[]) => items.includes("id") && items.includes("cor") ? "I.D. and COR" : items.includes("cor") ? "COR" : "I.D."
   const buyerAccess = access.error ? null : (access.data)
   const pendingAccess = ((accessRequests.data ?? []) as { id: string; want: boolean; reason: string | null; status: string; created_at: string }[])
@@ -108,7 +111,7 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
     ...(logs.data ?? []).map((l) => l.actor_id),
   ])
   // Documents on file: the approved request, or the latest one when none was approved
-  const docRequest = (requests.data ?? []).find((r) => r.status === "approved") ?? (requests.data ?? [])[0] ?? null
+  const docRequest = (requests.data ?? []).find((r) => r.status === "approved") ?? (requests.data ?? []).at(0) ?? null
   const [idUrl, corUrl] = await Promise.all([
     signedDocUrl(supabase, docRequest?.document_url ?? null),
     signedDocUrl(supabase, docRequest?.cor_url ?? null),
@@ -119,7 +122,7 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
   return (
     <ManagementShell ctx={ctx}>
       <BackLink href="/admin/users" className="mb-3 -ml-2 rounded-lg px-2 py-1.5 font-medium text-foreground hover:bg-muted" />
-      <PageHeading title={user.full_name || "Unnamed user"} description="Full profile, account standing, dashboard memberships and change history." />
+      <PageHeading title={firstFilled(user.full_name, "Unnamed user")} description="Full profile, account standing, dashboard memberships and change history." />
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[1.2fr_1fr]">
         <div className="space-y-5">
@@ -223,13 +226,13 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
                   <p className="mb-2 text-xs text-muted-foreground">
                     <strong className="text-destructive">Delete account</strong> — permanently erases this user&apos;s login and all their data. This cannot be undone.
                   </p>
-                  <DeleteUserButton userId={user.id} name={user.full_name || "this user"} withReason />
+                  <DeleteUserButton userId={user.id} name={firstFilled(user.full_name, "this user")} withReason />
                 </div>
               )}
             </CardContent>
           </Card>
 
-          {(dashboardsOfUser.length > 0 || buyerAccess || pendingAccess) && (
+          {(dashboardsOfUser.length > 0 || !!buyerAccess || !!pendingAccess) && (
             <Card id="buyer-account">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 font-serif text-base"><ShoppingBag className="size-4 text-primary" />Buyer account</CardTitle>
@@ -276,8 +279,8 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
                     <ActionForm action={setBuyerAccess}
                       successMessage={buyerAccess?.allowed ? "Buyer account turned off." : "Buyer account turned on."}
                       confirmMessage={buyerAccess?.allowed
-                        ? `Turn off ${user.full_name || "this person"}'s buyer account? They'll use this account for work only.`
-                        : `Turn on ${user.full_name || "this person"}'s buyer account? They'll also be able to shop with it.`}>
+                        ? `Turn off ${firstFilled(user.full_name, "this person")}'s buyer account? They'll use this account for work only.`
+                        : `Turn on ${firstFilled(user.full_name, "this person")}'s buyer account? They'll also be able to shop with it.`}>
                       <input type="hidden" name="user_id" value={user.id} />
                       <input type="hidden" name="allowed" value={buyerAccess?.allowed ? "no" : "yes"} />
                       <button type="submit" className="h-8 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-muted">
@@ -338,13 +341,13 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
           <CardContent className="text-sm">
             {changes.error ? (
               <p className="text-muted-foreground">Change history is not enabled yet — run <code>scripts/9_admin_modules.sql</code>.</p>
-            ) : (changes.data ?? []).length === 0 ? (
+            ) : changes.data.length === 0 ? (
               <p className="text-muted-foreground">No profile changes recorded.</p>
             ) : (
               <ul className="divide-y divide-border">
-                {(changes.data ?? []).map((c) => (
+                {changes.data.map((c) => (
                   <li key={c.id} className="py-2 text-xs">
-                    <p><strong className="text-foreground">{FIELD_LABELS[c.field] ?? c.field}</strong>: <span className="text-muted-foreground line-through">{c.old_value || "—"}</span> → <span className="text-foreground">{c.new_value || "—"}</span></p>
+                    <p><strong className="text-foreground">{lookUp(FIELD_LABELS, c.field) ?? c.field}</strong>: <span className="text-muted-foreground line-through">{firstFilled(c.old_value, "—")}</span> → <span className="text-foreground">{firstFilled(c.new_value, "—")}</span></p>
                     <p className="text-muted-foreground">{who(c.changed_by)} · {formatDateTime(c.created_at)}</p>
                   </li>
                 ))}
@@ -360,7 +363,7 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
               <ul className="divide-y divide-border">
                 {(logs.data ?? []).map((l) => (
                   <li key={l.id} className="py-2 text-xs">
-                    <p className="text-foreground">{ACTION_LABELS[l.action] ?? l.action}{l.reason ? ` — ${l.reason}` : ""}</p>
+                    <p className="text-foreground">{lookUp(ACTION_LABELS, l.action) ?? l.action}{l.reason ? ` — ${l.reason}` : ""}</p>
                     <p className="text-muted-foreground">{who(l.actor_id)} · {formatDateTime(l.created_at)}</p>
                   </li>
                 ))}

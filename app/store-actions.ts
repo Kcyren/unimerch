@@ -7,6 +7,7 @@ import { assertDashboard } from "@/lib/dashboards"
 import { groupBy, loadSales, parseDay, totals } from "@/lib/analytics"
 import { MODULES, canUse, type ModuleKey } from "@/lib/modules"
 import { noop } from "@/lib/noop"
+import { firstFilled } from "@/lib/first-filled"
 
 const STORE_MODULES: ModuleKey[] = ["seller", "cashier", "supply_office"]
 
@@ -24,7 +25,7 @@ async function submitSalesReportImpl(formData: FormData) {
   const mod = storeModule(formData.get("module"))
   const from = parseDay(formData.get("from") as string)
   const to = parseDay(formData.get("to") as string, true)
-  const notes = ((formData.get("notes") as string) ?? "").trim().slice(0, 1000) || null
+  const notes = ((formData.get("notes") as string | null) ?? "").trim().slice(0, 1000) || null
   if (!from || !to || from > to) throw new Error("Choose a valid period.")
 
   const { supabase, userId, storeId, dashboard } = await assertDashboard(mod, "reports")
@@ -69,10 +70,10 @@ async function adjustStockImpl(formData: FormData): Promise<{ before: number; af
   const mod = storeModule(formData.get("module"))
   const productId = formData.get("product_id") as string
   // A size of the product (scripts/28): its own stock; the product total follows automatically
-  const variantId = (formData.get("variant_id") as string | null) || null
+  const variantId = firstFilled(formData.get("variant_id") as string | null, null)
   const mode = String(formData.get("mode") ?? "")
   const quantity = Number(formData.get("quantity"))
-  const note = ((formData.get("note") as string) ?? "").trim().slice(0, 300) || null
+  const note = ((formData.get("note") as string | null) ?? "").trim().slice(0, 300) || null
   if (!productId) throw new Error("Choose a product.")
   if (!["add", "remove", "set"].includes(mode)) throw new Error("Choose what you want to do: add, remove or set the count.")
   if (!Number.isInteger(quantity)) throw new Error("Enter a whole number of units.")

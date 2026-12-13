@@ -10,6 +10,7 @@ import { StockList, type StockItem } from "@/components/store/stock-list"
 import type { DashboardCtx } from "@/lib/modules"
 import { cn } from "@/lib/utils"
 import { must } from "@/lib/must"
+import { firstFilled } from "@/lib/first-filled"
 
 type Branch = { store_id: string; name: string; campus: string | null }
 type InvRow = {
@@ -33,7 +34,7 @@ export async function BranchInventoryPage({ ctx, tab, branchId }: { ctx: Dashboa
     supabase.rpc("supply_branches"),
     supabase.from("branch_stock_requests").select("*").order("created_at", { ascending: false }).limit(300),
   ])
-  const setupMissing = branchesRes.error || requestsRes.error
+  const setupMissing = firstFilled(branchesRes.error, requestsRes.error)
   const branches = (branchesRes.data ?? []) as Branch[]
   const requests = ((requestsRes.data ?? []) as BranchRequest[])
     // Waiting requests first, oldest first; then the reviewed ones, newest first
@@ -44,7 +45,7 @@ export async function BranchInventoryPage({ ctx, tab, branchId }: { ctx: Dashboa
   const pendingBy = (id: string) => requests.filter((r) => r.status === "pending" && r.branch_store_id === id).length
 
   // One branch's stock
-  const selected = branches.find((b) => b.store_id === branchId) ?? branches[0]
+  const selected = branches.find((b) => b.store_id === branchId) ?? branches.at(0)
   const { data: invRows } = tab === "stock" && selected ? await supabase.rpc("branch_inventory", { p_store: selected.store_id }) : { data: null }
   const branchItems = new Map<string, StockItem>()
   for (const r of (invRows ?? []) as InvRow[]) {
@@ -102,7 +103,7 @@ export async function BranchInventoryPage({ ctx, tab, branchId }: { ctx: Dashboa
               </nav>
               <StockList items={[...branchItems.values()]} empty="This branch has no products yet."
                 action={(p, s) => (
-                  <StockControl module="supply_office" productId={p.id} variantId={s?.id} current={s ? s.stock : p.stock} branchStoreId={selected.store_id}
+                  <StockControl module="supply_office" productId={p.id} variantId={s?.id} current={s ? s.stock : p.stock} branchStoreId={must(selected).store_id}
                     product={{ name: p.name, image: p.image, size: s?.name ?? null }} />
                 )} />
             </section>

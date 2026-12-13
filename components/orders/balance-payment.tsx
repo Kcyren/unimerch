@@ -49,7 +49,7 @@ export function BalancePayment({ orderId, storeId, total, paid, status, pickupLo
       supabase.from("order_payments").select("id, amount, status, review_note, created_at").eq("order_id", orderId).order("created_at", { ascending: false }),
       storeId ? supabase.from("seller_profiles").select("gcash_qr_url, qr_status").eq("id", storeId).maybeSingle() : Promise.resolve({ data: null }),
     ])
-    if (pays.error) { setUnavailable(true); setPayments([]) } else setPayments((pays.data ?? []))
+    if (pays.error) { setUnavailable(true); setPayments([]) } else setPayments(pays.data)
     const s = store.data
     setStoreQr(s?.qr_status === "active" ? s.gcash_qr_url : null)
   }, [orderId, storeId])

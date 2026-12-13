@@ -21,6 +21,7 @@ import { Clock } from "lucide-react"
 import { untilLabel } from "@/lib/manila-time"
 import { BackInStockButton, SaveProductButton, SizeGuideBox, type SizeGuide } from "@/components/marketplace/product-extras"
 import { SpecialSizeRequest } from "@/components/marketplace/special-size-request"
+import { lookUp } from "@/lib/look-up"
 
 const BADGE_STYLES: Record<string, string> = {
   "Available":      "bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30",
@@ -103,13 +104,13 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   const variants = variantMap?.get(product.id) ?? []
   // Sold out (every size): buyers can ask to be told when it's back (scripts/84)
   const soldOut = product.badge !== "Interest Check" && product.badge !== "Pre-Order"
-    && (variants.length ? variants.every((v) => Number(v.stock ?? 0) <= 0) : Number(product.stock ?? 0) <= 0)
+    && (variants.length ? variants.every((v) => v.stock <= 0) : Number(product.stock ?? 0) <= 0)
   // The store's size chart (scripts/84; none before it is run)
   const { data: guideRow } = await supabase.from("products").select("size_guide").eq("id", product.id).maybeSingle()
     .then((r) => r, () => ({ data: null }))
-  const sizeGuide = ((guideRow as { size_guide?: SizeGuide | null } | null)?.size_guide ?? null)
+  const sizeGuide: SizeGuide = (guideRow as { size_guide?: SizeGuide } | null)?.size_guide ?? null
 
-  const relatedProducts = (relatedRows ?? []).map((p) => ({
+  const relatedProducts = relatedRows.map((p) => ({
     id: p.id,
     name: p.name,
     price: Number(p.price),
@@ -133,7 +134,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
         interest={product.badge === "Interest Check" ? <>{estimate && <p className="mb-2"><PriceEstimateTag estimate={estimate} /></p>}<InterestButton productId={product.id} signedIn={!!user} initialInterest={!!interestResult?.data} count={interestCount} /></> : undefined}
         header={
           <div>
-            <span className={cn("inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", BADGE_STYLES[product.badge] ?? BADGE_STYLES.Available)}>
+            <span className={cn("inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", lookUp(BADGE_STYLES, product.badge) ?? BADGE_STYLES.Available)}>
               {product.badge}
             </span>
             <h1 className="mt-2 font-serif text-2xl font-semibold tracking-tight text-foreground">{product.name}</h1>

@@ -14,6 +14,7 @@ import { collabProducts, getSupplyRequest, listSupplyRequests, mainCatalog } fro
 import { ITEM_KIND_LABEL, SUPPLY_STATUS, pesoFmt, requestCode, type SupplyItem, type SupplyRequest, type SupplyStatus } from "@/lib/supply-request-shape"
 import { MODULES, type DashboardCtx } from "@/lib/modules"
 import { cn } from "@/lib/utils"
+import { firstFilled } from "@/lib/first-filled"
 
 const day = (iso: string) => new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString("en-PH", { weekday: "short", month: "short", day: "numeric", year: "numeric" })
 const Notice = ({ message }: { message: string }) => <div className="mt-5"><Callout tone="warn">{message}</Callout></div>
@@ -175,7 +176,7 @@ function Detail({ r, ctx, asMain }: { r: SupplyRequest; ctx: DashboardCtx; asMai
                         {lines.map((i) => (
                           <li key={i.id} className="py-1.5">
                             <div className="flex items-baseline justify-between gap-3">
-                              <span className="whitespace-nowrap"><span className="font-medium">{i.size || "One size"}</span> <span className="text-muted-foreground">× {i.quantity}</span></span>
+                              <span className="whitespace-nowrap"><span className="font-medium">{firstFilled(i.size, "One size")}</span> <span className="text-muted-foreground">× {i.quantity}</span></span>
                               {i.unit_price != null && <span className="font-semibold tabular-nums">{pesoFmt(i.unit_price * i.quantity)}</span>}
                             </div>
                             {i.unit_price != null && (

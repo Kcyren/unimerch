@@ -2,7 +2,7 @@ const assert = require("node:assert/strict")
 const test = require("node:test")
 const vm = require("node:vm")
 const ts = require("typescript")
-const { readProjectFile } = require("./support/safe.cjs")
+const { readProjectFile, smallHelpers } = require("./support/safe.cjs")
 
 function load(file, requireModule) {
   const source = readProjectFile(file)
@@ -48,9 +48,7 @@ async function submit(variantRows, basePrice = 0) {
     "@/lib/campus-catalog": {},
     "@/lib/categories": load("lib/categories.ts", () => ({})), // "Also show in" (scripts/95)
     "@/lib/sell-until": load("lib/sell-until.ts", () => ({})),
-    "@/lib/omit": load("lib/omit.ts", () => ({})),
-    "@/lib/noop": load("lib/noop.ts", () => ({})),
-    "@/lib/must": load("lib/must.ts", () => ({})),
+    ...smallHelpers(),
   }
   const actions = load("app\\seller\\products\\actions.ts", (name) => {
     if (!(name in modules)) throw new Error(`Unexpected import: ${name}`)

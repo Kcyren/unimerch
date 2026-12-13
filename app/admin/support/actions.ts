@@ -3,8 +3,13 @@
 import { createClient as createServiceClient } from "@supabase/supabase-js"
 import { attempt } from "@/lib/action-result"
 import { assertDashboard } from "@/lib/dashboards"
-import { AFFILIATION_LABELS, CAMPUS_LABELS, type Affiliation, type Campus } from "@/lib/roles"
+import { AFFILIATION_LABELS, CAMPUS_LABELS } from "@/lib/roles"
 import { collegeLabel, programLabel } from "@/lib/campus-catalog"
+import { firstFilled } from "@/lib/first-filled"
+import { lookUp } from "@/lib/look-up"
+
+/** The text without spaces around it, or null when there is none */
+const textOf = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null)
 
 export type SupportUser = {
   id: string
@@ -62,20 +67,20 @@ async function supportUserImpl(userId: string): Promise<SupportUser> {
   if (admin) {
     const { data, error } = await admin.auth.admin.getUserById(userId)
     if (error) problems.push(`Email lookup failed: ${error.message}. Check that SUPABASE_SERVICE_ROLE_KEY belongs to this Supabase project.`)
-    email = data?.user?.email ?? null
-    const meta = (data?.user?.user_metadata ?? {}) as Record<string, unknown>
-    metaName = (typeof meta.full_name === "string" && meta.full_name.trim()) || (typeof meta.name === "string" && meta.name.trim()) || null
+    email = data.user?.email ?? null
+    const meta = (data.user?.user_metadata ?? {}) as Record<string, unknown>
+    metaName = textOf(meta.full_name) ?? textOf(meta.name)
   }
   return {
     profileMissing: !p,
     lookupError: problems.length ? problems.join(" ") : null,
     id: userId,
-    name: (p?.full_name as string | null)?.trim() || metaName || email || "Unnamed user",
+    name: firstFilled((p?.full_name as string | null)?.trim(), metaName, email, "Unnamed user"),
     email,
     avatarUrl: (p?.avatar_url as string | null) ?? null,
-    affiliation: p?.affiliation ? AFFILIATION_LABELS[p.affiliation as Affiliation] ?? String(p.affiliation) : null,
-    campus: p?.campus ? CAMPUS_LABELS[p.campus as Campus] ?? String(p.campus) : null,
-    course: programLabel(p?.course as string | null, { short: true }) || collegeLabel(p?.department as string | null, { short: true }) || null,
+    affiliation: p?.affiliation ? lookUp(AFFILIATION_LABELS, String(p.affiliation)) ?? String(p.affiliation) : null,
+    campus: p?.campus ? lookUp(CAMPUS_LABELS, String(p.campus)) ?? String(p.campus) : null,
+    course: firstFilled(programLabel(p?.course as string | null, { short: true }), collegeLabel(p?.department as string | null, { short: true }), null),
     contact: (p?.contact as string | null) ?? null,
     verification: (p?.verification_status as string | null) ?? "unverified",
     verified: !!p?.is_identity_verified,
@@ -110,8 +115,8 @@ async function supportOrderImpl(orderId: string): Promise<SupportOrder | null> {
   const { data: o, error } = await db.from("orders").select("id, status, total, created_at, seller_id, order_items(product_name, variant, quantity, seller_id)").eq("id", orderId).maybeSingle()
   if (error) throw new Error(`Could not load the order: ${error.message}`)
   if (!o) return null
-  const items = (o.order_items ?? []) as { product_name: string; variant: string | null; quantity: number; seller_id: string }[]
-  const storeId = (o.seller_id as string | null) ?? items[0]?.seller_id ?? null
+  const items = o.order_items as { product_name: string; variant: string | null; quantity: number; seller_id: string }[]
+  const storeId = (o.seller_id as string | null) ?? items.at(0)?.seller_id ?? null
   const { data: store } = storeId ? await db.from("seller_profiles").select("org_name").eq("id", storeId).maybeSingle() : { data: null }
   return {
     id: o.id as string, status: o.status as string, total: Number(o.total), createdAt: o.created_at as string,

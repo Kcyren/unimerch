@@ -3,6 +3,7 @@ import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { TERMS_UPDATED, hasAcceptedTerms, safeNext } from "@/lib/legal"
 import { AcceptTermsForm } from "./accept-terms-form"
+import { maybe } from "@/lib/maybe"
 
 /**
  * Asked once before using UniMerch when the account hasn't agreed to the current Terms and
@@ -16,7 +17,7 @@ export default async function AcceptTermsPage({ searchParams }: { searchParams: 
   if (!user) redirect("/auth/login")
   if (hasAcceptedTerms(user.user_metadata)) redirect(next)
 
-  const returning = typeof user.user_metadata?.terms_version === "string"
+  const returning = typeof maybe(user.user_metadata)?.terms_version === "string"
 
   return (
     <main className="flex min-h-dvh items-center justify-center bg-background px-6 py-12">

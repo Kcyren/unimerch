@@ -2,10 +2,10 @@ const assert = require("node:assert/strict")
 const test = require("node:test")
 const vm = require("node:vm")
 const ts = require("typescript")
-const { readProjectFile, sandboxRequire } = require("./support/safe.cjs")
+const { readProjectFile, sandboxRequire, smallHelpers } = require("./support/safe.cjs")
 
 const source = readProjectFile("lib", "approval-variants.ts")
-const context = { exports: {} }
+const context = { exports: {}, require: sandboxRequire(smallHelpers()) }
 vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2015 } }).outputText, context)
 const { approvalAdditionalName, approvalVariantGroups, approvalVariantLabel } = context.exports
 const row = (id, options, extra = {}) => ({ id, name: id, size: null, color: null, stock: 0, price: 1, imageUrl: null, sku: null, options, ...extra })
@@ -69,7 +69,7 @@ test("rendered review shows product and design totals and does not offer a missi
   const componentSource = readProjectFile("components", "bao", "approval-variant-groups.tsx")
   const componentContext = {
     exports: {},
-    require: sandboxRequire({ "@/lib/approval-variants": context.exports, "@/components/ui/photo-viewer": {} }),
+    require: sandboxRequire({ ...smallHelpers(), "@/lib/approval-variants": context.exports, "@/components/ui/photo-viewer": {} }),
   }
   vm.runInNewContext(ts.transpileModule(componentSource, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2015, jsx: ts.JsxEmit.ReactJSX },

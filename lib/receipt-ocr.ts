@@ -11,12 +11,10 @@ type Worker = { recognize: (image: Blob) => Promise<{ data: { text: string } }>;
 let workerPromise: Promise<Worker> | null = null
 
 async function getWorker(): Promise<Worker> {
-  if (!workerPromise) {
-    workerPromise = (async () => {
-      const { createWorker } = await import("tesseract.js")
-      return (await createWorker("eng")) as unknown as Worker
-    })().catch((e) => { workerPromise = null; throw e })
-  }
+  workerPromise ??= (async () => {
+    const { createWorker } = await import("tesseract.js")
+    return (await createWorker("eng")) as unknown as Worker
+  })().catch((e) => { workerPromise = null; throw e })
   return await workerPromise
 }
 

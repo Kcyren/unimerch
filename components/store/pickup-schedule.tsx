@@ -53,7 +53,7 @@ export function WeeklyPattern({ storeId, defaultPlace, onCreated }: { storeId: s
   const load = useCallback(async () => {
     const { data, error: err } = await createClient().from("pickup_weekly_pattern")
       .select("id, weekday, starts, ends, capacity, location").eq("store_id", storeId).order("weekday").order("starts")
-    setRows(err ? null : ((data ?? [])))
+    setRows(err ? null : data)
   }, [storeId])
   useEffect(() => { void Promise.resolve().then(load) }, [load])
   // The store's pick-up place arrives after the first render: use it as the starting place

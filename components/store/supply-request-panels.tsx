@@ -15,6 +15,7 @@ import type { ModuleKey } from "@/lib/modules"
 import { pesoFmt, type SupplyRequest } from "@/lib/supply-request-shape"
 import { cn } from "@/lib/utils"
 import { confirmAction } from "@/components/ui/confirm"
+import { firstFilled } from "@/lib/first-filled"
 
 function useRun() {
   const router = useRouter()
@@ -47,7 +48,7 @@ export function RequesterPanel({ request: r, module, basePath, storeId }: { requ
       if (method !== "cash") {
         if (!file) throw new Error("Upload the payment receipt.")
         const supabase = createClient()
-        const ext = file.name.split(".").pop() || "jpg"
+        const ext = firstFilled(file.name.split(".").pop(), "jpg")
         const path = `supply/${storeId}/${crypto.randomUUID()}.${ext}`
         const { error: e } = await supabase.storage.from("order-receipts").upload(path, file)
         if (e) throw new Error("The receipt couldn't be uploaded. Please try again.")
@@ -142,7 +143,7 @@ export function MainPanel({ request: r }: { request: SupplyRequest }) {
                 <ProductThumb src={i.image_url} alt="" size="sm" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{i.name}</p>
-                  <p className="text-xs text-muted-foreground">{i.size || "One size"} × {i.quantity}{i.uses_logo ? " · logo" : ""}
+                  <p className="text-xs text-muted-foreground">{firstFilled(i.size, "One size")} × {i.quantity}{i.uses_logo ? " · logo" : ""}
                     {Number.isFinite(unit(i.id)) && <> · <span className="font-semibold tabular-nums text-foreground">{pesoFmt(unit(i.id) * i.quantity)}</span></>}</p>
                 </div>
                 <label className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">₱

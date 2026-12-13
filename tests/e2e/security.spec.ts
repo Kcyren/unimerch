@@ -49,11 +49,11 @@ test("a buyer can't see someone else's orders or mark their own order paid", asy
   const guest = await login("GUEST"), buyer = await login("BUYER")
   const [product] = await (await api("service", `/rest/v1/products?id=eq.${process.env.TEST_PRODUCT_ID}&select=seller_id`)).body as { seller_id: string }[]
   // Each places an order of their own (as the app does)
-  const place = async (who: Who, id: string) => ((await api(who, "/rest/v1/orders", { method: "POST", body: JSON.stringify({ buyer_id: id, seller_id: product.seller_id, total: 0, status: "pending", payment_method: "cash" }) })).body as { id: string }[])[0]
+  const place = async (who: Who, id: string) => ((await api(who, "/rest/v1/orders", { method: "POST", body: JSON.stringify({ buyer_id: id, seller_id: product.seller_id, total: 0, status: "pending", payment_method: "cash" }) })).body as { id: string }[]).at(0)
   const guestOrder = await place("GUEST", guest.id)
   const own = await place("BUYER", buyer.id)
   try {
-    expect(guestOrder?.id && own?.id, "both orders were placed").toBeTruthy()
+    if (!guestOrder || !own) throw new Error("An order wasn't placed")
     const peek = await api("BUYER", `/rest/v1/orders?id=eq.${guestOrder.id}&select=id,total`)
     expect(peek.body, "another buyer's order is hidden").toEqual([])
     const steal = await api("BUYER", `/rest/v1/orders?id=eq.${guestOrder.id}`, { method: "PATCH", body: JSON.stringify({ status: "cancelled" }) })
@@ -65,7 +65,7 @@ test("a buyer can't see someone else's orders or mark their own order paid", asy
     expect(after.status).toBe("pending")
     expect(Number(after.amount_paid)).toBe(0)
   } finally {
-    for (const o of [guestOrder, own]) if (o?.id) await api("service", `/rest/v1/orders?id=eq.${o.id}`, { method: "DELETE" })
+    for (const o of [guestOrder, own]) if (o) await api("service", `/rest/v1/orders?id=eq.${o.id}`, { method: "DELETE" })
   }
 })
 
@@ -138,8 +138,8 @@ test("a guest can't run admin actions or open other people's I.D. files", async 
   const guest = await login("GUEST")
   const take = await api("GUEST", "/rest/v1/rpc/transfer_main_admin", { method: "POST", body: JSON.stringify({ p_dashboard: dash.id, p_user: guest.id, p_pages: [] }) })
   expect(take.status, "refused").toBeGreaterThanOrEqual(400)
-  const [main] = await (await api("service", `/rest/v1/dashboard_members?dashboard_id=eq.${dash.id}&user_id=eq.${guest.id}&select=is_main`)).body as { is_main: boolean }[]
-  expect(main?.is_main ?? false).toBe(false)
+  const members = (await api("service", `/rest/v1/dashboard_members?dashboard_id=eq.${dash.id}&user_id=eq.${guest.id}&select=is_main`)).body as { is_main: boolean }[]
+  expect(members.at(0)?.is_main ?? false).toBe(false)
 
   // Someone else's I.D. (the test buyer's, put in the private buckets here)
   const buyer = await login("BUYER")

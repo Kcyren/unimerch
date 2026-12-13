@@ -22,6 +22,7 @@ import { RestrictionPicker } from "@/components/seller/restriction-picker"
 import { parseAllowed } from "@/lib/campus-catalog"
 import { confirmAction } from "@/components/ui/confirm"
 import { randomId } from "@/lib/random-id"
+import { firstFilled } from "@/lib/first-filled"
 
 /** The product row as the store's Products page loads it (select *) */
 export type EditableProduct = {
@@ -167,7 +168,7 @@ export function EditProductButton({ product, storeId, module, royaltyEligible = 
       for (const p of photos) {
         if (!p.file) { urls.push(p.url); continue }
         const file = await compressImage(p.file)
-        const ext = file.name.split(".").pop() || "jpg"
+        const ext = firstFilled(file.name.split(".").pop(), "jpg")
         const path = `${storeId}/${Date.now()}-${randomId()}.${ext}`
         const { error: upErr } = await supabase.storage.from("product-images").upload(path, file, { cacheControl: "3600", upsert: false })
         if (upErr) throw new Error("A photo couldn't be uploaded. Please try again.")

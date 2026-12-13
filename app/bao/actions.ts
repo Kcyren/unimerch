@@ -9,7 +9,7 @@ import { logAudit } from "@/lib/admin"
 /** BAO pulls a product with a violation off the marketplace (hidden from buyers until restored). */
 async function pullProductImpl(formData: FormData) {
   const productId = formData.get("product_id") as string
-  const reason = ((formData.get("reason") as string) ?? "").trim()
+  const reason = ((formData.get("reason") as string | null) ?? "").trim()
   if (!productId) throw new Error("Missing product")
   if (reason.length < 5) throw new Error("Give the reason for pulling this product (at least 5 characters).")
 
@@ -44,7 +44,7 @@ async function restoreProductImpl(formData: FormData) {
 async function flagStoreViolationImpl(formData: FormData) {
   const storeId = formData.get("store_id") as string
   const productId = (formData.get("product_id") as string) || null
-  const reason = ((formData.get("reason") as string) ?? "").trim()
+  const reason = ((formData.get("reason") as string | null) ?? "").trim()
   const severity = formData.get("severity") === "serious" ? "serious" : "warning"
   if (!storeId) throw new Error("Missing store")
   if (reason.length < 5) throw new Error("Describe the violation (at least 5 characters).")
@@ -68,7 +68,7 @@ async function flagStoreViolationImpl(formData: FormData) {
 async function reviewSalesReportImpl(formData: FormData) {
   const reportId = formData.get("report_id") as string
   const decision = formData.get("decision") as string
-  const note = ((formData.get("note") as string) ?? "").trim() || null
+  const note = ((formData.get("note") as string | null) ?? "").trim() || null
   if (!reportId || !["acknowledged", "flagged"].includes(decision)) throw new Error("Invalid decision")
 
   const { supabase, userId } = await assertDashboard("bao", "reports")
@@ -86,7 +86,7 @@ async function reviewSalesReportImpl(formData: FormData) {
 async function reviewRoyaltyRemittanceImpl(formData: FormData) {
   const remittanceId = formData.get("remittance_id") as string
   const decision = formData.get("decision") as string
-  const note = ((formData.get("note") as string) ?? "").trim() || null
+  const note = ((formData.get("note") as string | null) ?? "").trim() || null
   if (!remittanceId || !["approved", "rejected"].includes(decision)) throw new Error("Invalid decision")
   if (decision === "rejected" && !note) throw new Error("Tell the store why the remittance is rejected.")
 

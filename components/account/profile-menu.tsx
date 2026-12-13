@@ -10,6 +10,7 @@ import Image from "@/components/ui/smart-image"
 import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
 import { toast } from "@/components/ui/toaster"
+import { firstFilled } from "@/lib/first-filled"
 
 type Item = { label: string; href: string; icon?: "profile" | "settings" | "support" }
 
@@ -89,18 +90,18 @@ export function ProfileMenu({ name, email, subtitle, avatarUrl, initials, items,
         className={cn("flex items-center gap-2.5 rounded-full", buttonClassName)}>
         <span className="sr-only">Account menu: </span>
         {children}
-        {showName && <span className="hidden text-sm font-medium lg:block">{name?.split(" ")[0] || "User"}</span>}
+        {showName && <span className="hidden text-sm font-medium lg:block">{firstFilled(name?.split(" ")[0], "User")}</span>}
       </button>
       {open && (
         <div role="menu" className="absolute right-0 top-full z-50 mt-2 w-60 rounded-xl border border-border bg-card text-foreground shadow-xl">
           <div className="flex items-center gap-3 border-b border-border px-3 py-3">
-            {(avatarUrl || initials) && (
+            {(!!avatarUrl || !!initials) && (
               <span className="relative flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
                 {avatarUrl ? <Image src={avatarUrl} alt="" fill sizes="40px" className="rounded-full object-cover" /> : initials}
               </span>
             )}
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold">{name || "Account"}</p>
+              <p className="truncate text-sm font-semibold">{firstFilled(name, "Account")}</p>
               {subtitle && <p className="truncate text-xs font-medium text-primary">{subtitle}</p>}
               {email && <p className="truncate text-xs text-muted-foreground">{email}</p>}
             </div>

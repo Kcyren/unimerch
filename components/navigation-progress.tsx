@@ -43,7 +43,7 @@ function ProgressBar() {
     function onClick(e: MouseEvent) {
       // (Not e.defaultPrevented: Next.js <Link> prevents the browser navigation to do its own)
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
-      const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null
+      const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[href]") : null
       if (!a || a.target === "_blank" || a.hasAttribute("download")) return
       const url = new URL(a.href, window.location.href)
       if (url.origin !== window.location.origin) return

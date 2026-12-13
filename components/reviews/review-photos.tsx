@@ -3,11 +3,12 @@
 import { useState } from "react"
 import { PhotoViewer } from "@/components/ui/photo-viewer"
 import { cn } from "@/lib/utils"
+import { maybe } from "@/lib/maybe"
 
 /** A review's photos as small thumbnails; a tap opens them full size. */
 export function ReviewPhotos({ urls, alt, className }: { urls: string[]; alt: string; className?: string }) {
   const [open, setOpen] = useState<number | null>(null)
-  if (!urls?.length) return null
+  if (!maybe(urls)?.length) return null
   return (
     <>
       <ul className={cn("flex flex-wrap gap-2", className)} aria-label="Review photos">

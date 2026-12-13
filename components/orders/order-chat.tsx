@@ -32,7 +32,7 @@ export function OrderChat({ orderId, asStore = false, otherParty, className }: {
       .order("created_at")
       .then(({ data, error: err }) => {
         if (err) setError(err.message.includes("order_messages") ? "Chat isn't set up yet. Run scripts/23_order_chat.sql in Supabase." : err.message)
-        else setMessages(data ?? [])
+        else setMessages(data)
         setLoading(false)
       })
 

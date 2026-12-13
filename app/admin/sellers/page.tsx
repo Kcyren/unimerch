@@ -16,6 +16,7 @@ import { ActionForm } from "@/components/ui/action-form"
 import { updateSellerClassification } from "./actions"
 import { STORE_CAMPUSES, effectiveCampus } from "@/lib/campus-catalog"
 import { ConfirmSubmit } from "@/components/ui/confirm"
+import { lookUp } from "@/lib/look-up"
 
 type OrgRow = {
   id: string
@@ -138,7 +139,7 @@ export default async function OrganizationsPage({ searchParams }: { searchParams
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold text-foreground">{shop?.org_name ?? o.name}</p>
                   <p className="text-xs text-muted-foreground">{shop?.category ?? "Organization"}</p>
-                  <p className="text-xs text-muted-foreground">{CAMPUS_LABELS[shop?.campus as Campus] ?? "No campus"}</p>
+                  <p className="text-xs text-muted-foreground">{lookUp(CAMPUS_LABELS, shop?.campus) ?? "No campus"}</p>
                 </div>
                 <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize",
                   status === "active" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" : "bg-destructive/10 text-destructive")}>

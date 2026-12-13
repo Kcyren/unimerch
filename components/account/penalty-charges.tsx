@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input"
 import { createClient, currentUserId } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
 import { noop } from "@/lib/noop"
+import { firstFilled } from "@/lib/first-filled"
 
 type Penalty = {
   id: string; order_id: string | null; amount: number; reason: string; status: "unpaid" | "pending_review" | "paid" | "waived"
@@ -42,7 +43,7 @@ export function PenaltyCharges() {
     const { data, error } = await supabase.from("buyer_penalties")
       .select("id, order_id, amount, reason, status, created_at, store_id")
       .eq("buyer_id", userId).order("created_at", { ascending: false }).limit(30)
-    if (error || !data?.length) return [] // table arrives with scripts/29
+    if (error || !data.length) return [] // table arrives with scripts/29
     const storeIds = [...new Set(data.map((p) => p.store_id))]
     type Shop = { id: string; org_name: string | null; store_hours?: string | null; pickup_location?: string | null; gcash_qr_url?: string | null; qr_status?: string | null }
     const loadShops = async (columns: string) =>
@@ -54,7 +55,7 @@ export function PenaltyCharges() {
       const s = byId.get(p.store_id)
       return {
         ...p, amount: Number(p.amount), status: p.status as Penalty["status"],
-        shop: { name: s?.org_name ?? "Shop", hours: s?.store_hours ?? null, location: s?.pickup_location ?? null, qrUrl: s?.qr_status === "active" ? s?.gcash_qr_url ?? null : null },
+        shop: { name: s?.org_name ?? "Shop", hours: s?.store_hours ?? null, location: s?.pickup_location ?? null, qrUrl: s?.qr_status === "active" ? s.gcash_qr_url ?? null : null },
       }
     })
   }
@@ -138,7 +139,7 @@ function PayOnline({ penalty, onDone, onCancel }: { penalty: Penalty; onDone: ()
     setBusy(true)
     setError(null)
     const supabase = createClient()
-    const ext = file.name.split(".").pop() || "jpg"
+    const ext = firstFilled(file.name.split(".").pop(), "jpg")
     const path = `penalties/${crypto.randomUUID()}.${ext}`
     const { error: upErr } = await supabase.storage.from("order-receipts").upload(path, file)
     if (upErr) { setError("The receipt couldn't be uploaded. Please try again."); setBusy(false); return }

@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/select"
 import { Loader2, Upload, FileText, X, AlertCircle } from "lucide-react"
 import { confirmAction } from "@/components/ui/confirm"
+import { firstFilled } from "@/lib/first-filled"
 
 const MEMBER_AFFILIATIONS = (Object.entries(AFFILIATION_LABELS) as [Affiliation, string][]).filter(
   ([v]) => v !== "external",
@@ -161,7 +162,7 @@ export function VerifyForm({
 
     // Files are namespaced by user id so storage RLS accepts them.
     async function upload(kind: "id" | "cor", f: File) {
-      const ext = f.name.split(".").pop() || "bin"
+      const ext = firstFilled(f.name.split(".").pop(), "bin")
       const path = `${userId}/${kind}-${Date.now()}.${ext}`
       const { error: uploadError } = await supabase.storage
         .from("verification-docs")

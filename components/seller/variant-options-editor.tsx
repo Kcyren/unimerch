@@ -11,6 +11,8 @@ import { VariantGroupPhoto } from "@/components/seller/variant-group-photo"
 import { VariantIncompleteSummary } from "@/components/seller/variant-incomplete-summary"
 import { VALUE_PRESETS, activeOptions, availabilityFor, cartesian, deriveOptions, formatValue, inheritGroupPhotos, optionId, photoGroupKey, preferredOptions, sortValues, suggestSku, syncVariants, type Availability, type ProductOption } from "@/lib/variant-options"
 import { confirmAction } from "@/components/ui/confirm"
+import { lookUp } from "@/lib/look-up"
+import { firstFilled } from "@/lib/first-filled"
 
 const PRESETS = ["Design", "Color", "Size"]
 const PAGE_SIZE = 6
@@ -111,8 +113,8 @@ export function VariantOptionsEditor({ rows, onChange, lockStock: lockFromMain =
 
   function apply(next: ProductOption[], av: Availability = availability) {
     let ordered = preferredOptions(next)
-    const oldPrimary = activeOptions(options)[0]
-    const newPrimary = activeOptions(ordered)[0]
+    const oldPrimary = activeOptions(options).at(0)
+    const newPrimary = activeOptions(ordered).at(0)
     let nextAvailability = av
     const oldActive = activeOptions(options)
     const nextActive = activeOptions(ordered)
@@ -171,7 +173,8 @@ export function VariantOptionsEditor({ rows, onChange, lockStock: lockFromMain =
     const given = new Set<string>()
     onChange(synced.map((r) => {
       const d = r.options?.Design ?? ""
-      const g = gallery[Number.parseInt(d.replace(/\D/g, ""), 10) - 1]
+      const place = Number.parseInt(d.replace(/\D/g, ""), 10) - 1
+      const g = place >= 0 ? gallery.at(place) : undefined
       if (!g || r.imageFile || r.imageUrl) return r
       const own = groupKey(r, sizeNameOf(next))
       if (given.has(d) && !given.has(`${d}|${own}`)) return r
@@ -183,7 +186,7 @@ export function VariantOptionsEditor({ rows, onChange, lockStock: lockFromMain =
   const commitRename = () => apply(options.map((o) => ({ ...o, name: o.name.trim(), values: sortValues(o.name, o.values) })))
 
   function toggleAvailable(primaryValueId: string, o: ProductOption, valueId: string) {
-    const current = availability[primaryValueId]?.[o.id] ?? o.values.map((v) => v.id)
+    const current = lookUp(availability, primaryValueId)?.[o.id] ?? o.values.map((v) => v.id)
     const list = current.includes(valueId) ? current.filter((x) => x !== valueId) : [...current, valueId]
     apply(options, { ...availability, [primaryValueId]: { ...availability[primaryValueId], [o.id]: list } })
   }
@@ -214,12 +217,12 @@ export function VariantOptionsEditor({ rows, onChange, lockStock: lockFromMain =
     }
     // New values of a non-first option are available for every item that already has a chosen list
     const oldIds = (options.find((o) => o.id === id)?.values ?? []).map((v) => v.id)
-    const first = activeOptions(options)[0]
+    const first = activeOptions(options).at(0)
     const av: Availability = { ...availability }
     for (const pv of first?.values ?? []) {
       const per = av[pv.id] ?? {}
       if (onlyFor) av[pv.id] = { ...per, [id]: [...new Set([...(per[id] ?? oldIds), ...(pv.id === onlyFor ? added : [])])] }
-      else if (per[id]) av[pv.id] = { ...per, [id]: [...per[id], ...added] }
+      else if (lookUp(per, id)) av[pv.id] = { ...per, [id]: [...per[id], ...added] }
     }
     apply(next, av)
   }
@@ -240,7 +243,7 @@ export function VariantOptionsEditor({ rows, onChange, lockStock: lockFromMain =
   // Design (+ Color) without sizes: pick a design, then edit its colors row by row, each with its own photo
   const designOnly = !focused && !!designOption && !sizeOption && designOption.values.length > 0
   const focusedRows = focused && design && color
-    ? rows.filter((r) => r.options?.[designOption.name.trim()] === design.value && r.options?.[colorOption.name.trim()] === color.value)
+    ? rows.filter((r) => r.options?.[designOption.name.trim()] === design.value && r.options[colorOption.name.trim()] === color.value)
     : designOnly && design
       ? rows.filter((r) => r.options?.[designOption.name.trim()] === design.value)
       : rows
@@ -359,7 +362,7 @@ export function VariantOptionsEditor({ rows, onChange, lockStock: lockFromMain =
   // Design, Color, ... then Size last, each in its own column
   const columns = activeOptions(options).map((o) => o.name).sort((a, b) => Number(a === sizeName) - Number(b === sizeName))
   // With a design picked above, its column is redundant (unless it's the only option)
-  const tableColumns = designOnly && columns.length > 1 ? columns.filter((c) => c !== designOption?.name) : columns
+  const tableColumns = designOnly && columns.length > 1 ? columns.filter((c) => c !== designOption.name) : columns
   const photoControls = (r: VariantDraft) => (
     <div className="flex flex-wrap items-center gap-1">
       <input ref={(el) => { fileRefs.current[r.key] = el }} type="file" accept="image/*" className="sr-only"
@@ -394,7 +397,7 @@ export function VariantOptionsEditor({ rows, onChange, lockStock: lockFromMain =
           ))}
           <button type="button" onClick={() => fileRefs.current[r.key]?.click()} aria-label={`Upload a photo for ${r.size}`}
             className="flex size-8 shrink-0 items-center justify-center rounded-md border border-dashed border-border bg-background hover:border-primary/50"><ImagePlus className="size-4 text-muted-foreground/60" /></button>
-          {!gallery && (r.imageFile || (r.imageUrl && !savedPhotos.includes(r.imageUrl))) && (
+          {!gallery && (!!r.imageFile || !!(r.imageUrl && !savedPhotos.includes(r.imageUrl))) && (
             <>
               {r.preview && <span className="size-8 overflow-hidden rounded-md border border-primary">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -414,7 +417,7 @@ export function VariantOptionsEditor({ rows, onChange, lockStock: lockFromMain =
             : <ImagePlus className="size-4 text-muted-foreground/60" />}
         </button>
       )}
-      {!gallery && (r.imageFile || r.imageUrl) && (
+      {!gallery && (!!r.imageFile || !!r.imageUrl) && (
         <button type="button" onClick={() => { void (async () => { if (!confirmRemovals || await confirmAction("Remove this variant photo?")) update(r.key, { imageFile: null, imageUrl: null, preview: null }) })() }}
           aria-label={`Remove photo for ${r.size}`} className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-destructive"><X className="size-4" /></button>
       )}
@@ -463,7 +466,7 @@ export function VariantOptionsEditor({ rows, onChange, lockStock: lockFromMain =
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); addValues(o.id) } }} onBlur={() => addValues(o.id)}
                 placeholder="Add value, press Enter" aria-label={`Add ${o.name || "option"} value`} className="h-7 w-40 text-xs" />
             </div>
-            {VALUE_PRESETS[o.name.trim().toLowerCase()] && (
+            {lookUp(VALUE_PRESETS, o.name.trim().toLowerCase()) && (
               <div className="mt-2 flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
                 Quick add:
                 {VALUE_PRESETS[o.name.trim().toLowerCase()].filter((p) => !o.values.some((v) => v.value.toLowerCase() === p.toLowerCase())).map((p) => (
@@ -488,7 +491,7 @@ export function VariantOptionsEditor({ rows, onChange, lockStock: lockFromMain =
         </div>
       </div>
 
-      {!focused && primary && others.length > 0 && (
+      {!focused && others.length > 0 && (
         <div className="flex max-h-72 flex-col gap-2 overflow-y-auto rounded-xl border border-border p-2.5">
           <p className="text-xs font-semibold">Available options for each {primary.name.trim().toLowerCase()}</p>
           <p className="text-[11px] text-muted-foreground">Choose the options available for each {primary.name.trim().toLowerCase()}. Highlighted values are available; tap a value to change it.</p>
@@ -497,14 +500,14 @@ export function VariantOptionsEditor({ rows, onChange, lockStock: lockFromMain =
               <button type="button" aria-expanded={!foldedItems.has(pv.id)} onClick={() => toggleIn(foldedItems, pv.id, setFoldedItems)} className="flex w-full items-center gap-1.5 text-left text-xs font-semibold">
                 <ChevronDown className={foldedItems.has(pv.id) ? "size-4 shrink-0 -rotate-90 text-muted-foreground" : "size-4 shrink-0 text-muted-foreground"} />
                 {(() => {
-                  const photo = rows.find((r) => r.options?.[primary.name.trim()] === pv.value && (r.preview || r.imageUrl))
+                  const photo = rows.find((r) => r.options?.[primary.name.trim()] === pv.value && (!!r.preview || !!r.imageUrl))
                   // eslint-disable-next-line @next/next/no-img-element
-                  return photo && <img src={photo.preview || photo.imageUrl || ""} alt="" className="size-8 rounded-md object-cover" />
+                  return photo && <img src={firstFilled(photo.preview, photo.imageUrl, "")} alt="" className="size-8 rounded-md object-cover" />
                 })()}
                 {pv.value}
                 {foldedItems.has(pv.id) && (
                   <span className="truncate font-normal text-muted-foreground">
-                    {others.map((o) => `${(availability[pv.id]?.[o.id] ?? o.values.map((v) => v.id)).length} ${o.name.trim().toLowerCase()}`).join(" · ")}
+                    {others.map((o) => `${(lookUp(availability, pv.id)?.[o.id] ?? o.values.map((v) => v.id)).length} ${o.name.trim().toLowerCase()}`).join(" · ")}
                   </span>
                 )}
               </button>
@@ -512,7 +515,7 @@ export function VariantOptionsEditor({ rows, onChange, lockStock: lockFromMain =
                 <div key={o.id} className="mb-1 mt-1 flex flex-wrap items-center gap-1 last:mb-0">
                   <span className="w-14 shrink-0 text-[11px] text-muted-foreground">{o.name.trim()}</span>
                   {o.values.map((v) => {
-                    const on = availability[pv.id]?.[o.id] ? availability[pv.id][o.id].includes(v.id) : true
+                    const on = lookUp(availability, pv.id)?.[o.id] ? availability[pv.id][o.id].includes(v.id) : true
                     return (
                       <button key={v.id} type="button" aria-pressed={on} onClick={() => { void (async () => {
                         if (!on || !confirmRemovals || await confirmAction(`Make "${v.value}" unavailable for "${pv.value}"? Its associated variants will be removed when saved.`)) toggleAvailable(pv.id, o, v.id)
@@ -584,7 +587,7 @@ export function VariantOptionsEditor({ rows, onChange, lockStock: lockFromMain =
               <li><span className="font-medium text-foreground">SKU</span>: your own item code. Optional{sizeName ? "; sizes of the same design share one" : ""}.</li>
             </ul>
           </div>}
-          {focused && designOption && colorOption && sizeOption && design && color && (
+          {focused && design && color && (
             <section className="space-y-3 rounded-xl border border-border p-3" aria-label="Sizes, stock and photos">
               <div>
                 <p className="text-sm font-semibold">Sizes, stock and photos</p>
@@ -721,7 +724,7 @@ export function VariantOptionsEditor({ rows, onChange, lockStock: lockFromMain =
               </>}
             </section>
           )}
-          {designOnly && designOption && design && <section className="space-y-2" aria-label="Choose a design">
+          {designOnly && design && <section className="space-y-2" aria-label="Choose a design">
             <div className="flex flex-wrap items-end gap-2">
               <label className="min-w-0 flex-1 text-xs font-medium">Choose design
                 <select value={design.id} onChange={(e) => { setSelectedDesign(e.target.value); setPage(0) }} className="mt-1 h-9 w-full rounded-lg border border-input bg-background px-2 text-sm">
@@ -743,7 +746,7 @@ export function VariantOptionsEditor({ rows, onChange, lockStock: lockFromMain =
               <div className="mt-1.5 flex flex-wrap gap-1.5" role="tablist" aria-label="Choose design or color">
                 {[...photoGroups].map(([key, group]) => {
                   const on = key === selectedGroupKey
-                  const ready = group.rows.every((r) => r.price !== "" && (lockStock || preOrder || r.stock !== ""))
+                  const ready = group.rows.every((r) => r.price !== "" && (lockStock || r.stock !== ""))
                   return (
                     <button key={key} type="button" role="tab" aria-selected={on} onClick={() => { setSelectedPhotoGroup(key); setPage(0) }}
                       className={cn("inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors",

@@ -4,7 +4,7 @@ const assert = require("node:assert/strict")
 const test = require("node:test")
 const vm = require("node:vm")
 const ts = require("typescript")
-const { readProjectFile } = require("./support/safe.cjs")
+const { readProjectFile, smallHelpers } = require("./support/safe.cjs")
 
 function load(file, dependencies, globals = {}) {
   const source = readProjectFile(file)
@@ -58,7 +58,7 @@ async function buy({ quantity = 3, sale = SALE, used = { total: 0, mine: 0 }, bu
   const { submitOrder } = load("app/marketplace/checkout/actions.ts", {
     "@/lib/action-result": { attempt: async (fn) => { try { return { ok: true, data: await fn() } } catch (error) { return { ok: false, error: error.message } } } },
     "@/lib/supabase/server": { createClient: async () => db },
-    "@/lib/omit": load("lib/omit.ts", {}),
+    ...smallHelpers(),
     "@/lib/profile-rules": { validateFullName: () => null },
     "@/lib/product-pricing": { PAYMENT_METHOD_MODE: { cash: "walk_in", gcash: "online" }, parsePaymentModes: () => ["walk_in", "online"] },
     "@/lib/variants": { loadVariants: async () => new Map() },

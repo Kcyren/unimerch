@@ -7,6 +7,8 @@ import { redirect } from "next/navigation"
 import { createClient as createServiceClient } from "@supabase/supabase-js"
 import { requireAdminActor, logAudit } from "@/lib/admin"
 import { noop } from "@/lib/noop"
+import { firstFilled } from "@/lib/first-filled"
+import { maybe } from "@/lib/maybe"
 
 /**
  * Changes someone's profile and confirms it really changed. The database answers "OK, 0 rows" (no
@@ -15,7 +17,7 @@ import { noop } from "@/lib/noop"
 async function updateProfileOrFail(supabase: Awaited<ReturnType<typeof requireAdminActor>>["supabase"], userId: string, change: Record<string, unknown>) {
   const { data, error } = await supabase.from("profiles").update(change).eq("id", userId).select("id")
   if (error) throw new Error(error.message)
-  if (!data?.length) {
+  if (!data.length) {
     throw new Error("The account couldn't be updated: the database didn't allow it. Run scripts/65_admin_reads_profiles.sql in Supabase, then try again.")
   }
 }
@@ -134,7 +136,7 @@ async function deleteUserImpl(formData: FormData) {
   }
 
   // The user row is gone, so the log names them in the reason instead of linking to them.
-  const who = `${target?.full_name || "Unnamed user"}${target?.student_employee_id ? ` (${target.student_employee_id})` : ""}`
+  const who = `${firstFilled(target?.full_name, "Unnamed user")}${target?.student_employee_id ? ` (${target.student_employee_id})` : ""}`
   await logAudit(supabase, actorId, { action: "account_deleted", reason: reason ? `${who} — ${reason}` : who })
 
   revalidatePath("/admin", "layout")
@@ -218,8 +220,8 @@ async function createMissingProfileImpl(formData: FormData) {
   if (!url || !key) throw new Error("Missing service role configuration.")
   const service = createServiceClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } })
   const { data, error: userError } = await service.auth.admin.getUserById(userId)
-  if (userError || !data.user) throw new Error(userError?.message ?? "This login no longer exists.")
-  const meta = (data.user.user_metadata ?? {}) as Record<string, unknown>
+  if (userError) throw new Error(userError.message)
+  const meta = (maybe(data.user.user_metadata) ?? {}) as Record<string, unknown>
   const fullName = (typeof meta.full_name === "string" && meta.full_name.trim()) || (typeof meta.name === "string" && meta.name.trim()) || null
   const avatarUrl = (typeof meta.avatar_url === "string" && meta.avatar_url) || (typeof meta.picture === "string" && meta.picture) || null
   const { error } = await service.from("profiles").upsert({ id: userId, full_name: fullName, avatar_url: avatarUrl }, { onConflict: "id", ignoreDuplicates: true })

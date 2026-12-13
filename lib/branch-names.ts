@@ -1,5 +1,6 @@
 import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
 import { collegeLabel } from "@/lib/campus-catalog"
+import { lookUp } from "@/lib/look-up"
 
 /** What a Supply Office branch serves. Centralized branches still belong to a campus location. */
 export type CashierScope = "campus" | "department" | "centralized"
@@ -12,7 +13,7 @@ export const CASHIER_SCOPE_LABELS: Record<CashierScope, string> = {
 
 /** Short campus name, e.g. "Bulan Campus" → used in branch names. */
 function campusShort(campus: string | null | undefined) {
-  return CAMPUS_LABELS[campus as Campus] ?? "Unknown campus"
+  return lookUp(CAMPUS_LABELS, campus) ?? "Unknown campus"
 }
 
 export function cashierBranchName(campus: Campus, scope: CashierScope, department?: string | null) {

@@ -9,13 +9,14 @@ import { appointMainAdmin } from "@/app/dashboard-actions"
 import { BuyerAccessChoice } from "@/components/management/buyer-access"
 import { Crown, MapPin, Plus, Users, Wallet } from "lucide-react"
 import { profilesById } from "@/lib/admin"
-import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
+import { CAMPUS_LABELS } from "@/lib/roles"
 import { CASHIER_SCOPE_LABELS, type CashierScope } from "@/lib/branch-names"
 import { storefrontHref } from "@/lib/storefront-theme"
 import { cn } from "@/lib/utils"
 import { ActionForm } from "@/components/ui/action-form"
 import { EditDashboardButton } from "@/components/admin/edit-dashboard-button"
 import { collegeLabel } from "@/lib/campus-catalog"
+import { lookUp } from "@/lib/look-up"
 
 type Branch = {
   id: string; name: string; store_id: string | null; campus: string | null; scope: CashierScope | null; department: string | null
@@ -68,7 +69,7 @@ export default async function CashierBranchesPage({ searchParams }: { searchPara
 
           {[...groups.entries()].map(([campusKey, list]) => (
             <section key={campusKey || "none"}>
-              <h2 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-muted-foreground"><MapPin className="size-4" />{CAMPUS_LABELS[campusKey as Campus] ?? "No campus set"}</h2>
+              <h2 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-muted-foreground"><MapPin className="size-4" />{lookUp(CAMPUS_LABELS, campusKey) ?? "No campus set"}</h2>
               <div className="grid gap-3 sm:grid-cols-2">
                 {list.map((b) => {
                   const main = b.dashboard_members.find((m) => m.is_main)

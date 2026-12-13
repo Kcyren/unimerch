@@ -9,6 +9,7 @@ import { ChevronRight, Search } from "lucide-react"
 import { PROFILE_COLUMNS, type AdminProfile } from "@/lib/admin"
 import { cn } from "@/lib/utils"
 import { collegeLabel } from "@/lib/campus-catalog"
+import { firstFilled } from "@/lib/first-filled"
 
 const FILTERS = [
   { key: "all",        label: "All" },
@@ -96,7 +97,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
             {users.map((u) => (
               <tr key={u.id} className="border-b border-border/60 last:border-0 hover:bg-muted/30">
                 <td className="px-4 py-2.5">
-                  <Link href={`/admin/users/${u.id}`} className="font-medium text-foreground hover:text-primary hover:underline">{u.full_name || "Unnamed user"}</Link>
+                  <Link href={`/admin/users/${u.id}`} className="font-medium text-foreground hover:text-primary hover:underline">{firstFilled(u.full_name, "Unnamed user")}</Link>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <VerifiedBadge verified={u.is_identity_verified} affiliation={u.affiliation} className="mt-0.5" />
                     {requesting.includes(u.id) && (
@@ -106,7 +107,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                     )}
                   </div>
                 </td>
-                <td className="px-4 py-2.5 text-muted-foreground">{u.student_employee_id || "—"} · {collegeLabel(u.department, { short: true }) || "—"}</td>
+                <td className="px-4 py-2.5 text-muted-foreground">{firstFilled(u.student_employee_id, "—")} · {firstFilled(collegeLabel(u.department, { short: true }), "—")}</td>
                 <td className="px-4 py-2.5 text-xs">{membershipsByUser.get(u.id)?.join(", ") ?? <span className="text-muted-foreground">—</span>}</td>
                 <td className="px-4 py-2.5">
                   <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize", ACCOUNT_STYLES[u.account_status ?? "active"])}>{u.account_status ?? "active"}</span>
@@ -116,7 +117,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                     <Link href={`/admin/users/${u.id}`} className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
                       Details <ChevronRight className="size-3" />
                     </Link>
-                    {u.id !== ctx.userId && <DeleteUserButton userId={u.id} name={u.full_name || "this user"} compact />}
+                    {u.id !== ctx.userId && <DeleteUserButton userId={u.id} name={firstFilled(u.full_name, "this user")} compact />}
                   </div>
                 </td>
               </tr>

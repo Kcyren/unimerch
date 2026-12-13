@@ -2,9 +2,11 @@
 
 import { attempt } from "@/lib/action-result"
 import { assertDashboard } from "@/lib/dashboards"
-import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
+import { CAMPUS_LABELS } from "@/lib/roles"
 import type { ModuleKey } from "@/lib/modules"
 import { must } from "@/lib/must"
+import { firstFilled } from "@/lib/first-filled"
+import { lookUp } from "@/lib/look-up"
 
 /** One sold item line in a downloaded sales report */
 export type ExportLine = {
@@ -77,7 +79,7 @@ async function salesExportImpl(input: { module: ModuleKey; from: string; to: str
   if (!isBao && !STORE_MODULES.includes(input.module)) throw new Error("This dashboard has no sales to download.")
   const { supabase, storeId: ownStore } = await assertDashboard(input.module, isBao ? "reports" : "orders")
   // Stores only ever get their own sales; BAO may choose a store and/or campus
-  const storeFilter = isBao ? input.storeId || null : ownStore
+  const storeFilter = isBao ? firstFilled(input.storeId, null) : ownStore
   if (!isBao && !storeFilter) throw new Error("This dashboard has no store.")
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.from) || !/^\d{4}-\d{2}-\d{2}$/.test(input.to)) throw new Error("Choose a From and To date.")
@@ -92,7 +94,7 @@ async function salesExportImpl(input: { module: ModuleKey; from: string; to: str
   else if (input.campus) storesQuery = input.campus === "sorsogon_city_main" ? storesQuery.in("campus", ["sorsogon_city_main", "sorsogon_city_baribag"]) : storesQuery.eq("campus", input.campus)
   const { data: stores, error: storeError } = await storesQuery
   if (storeError) throw new Error(`Could not load stores: ${storeError.message}`)
-  const storeById = new Map((stores ?? []).map((s) => [s.id as string, s]))
+  const storeById = new Map(stores.map((s) => [s.id as string, s]))
   const storeIds = [...storeById.keys()]
   if (storeIds.length === 0) return { lines: [], storeName: null, from: input.from, to: input.to, capped: false }
 
@@ -116,7 +118,7 @@ async function salesExportImpl(input: { module: ModuleKey; from: string; to: str
     if (res.error && refunds && /refunded_amount/.test(res.error.message)) { refunds = false; res = await fetchPage(i, royalty) }
     if (res.error && royalty && /royalty_/.test(res.error.message)) { royalty = false; res = await fetchPage(i, false) }
     if (res.error) throw new Error(`Could not load sales: ${res.error.message}`)
-    const data = (res.data ?? []) as unknown as Row[]
+    const data = res.data as unknown as Row[]
     rows.push(...data)
     if (data.length < PAGE) break
     if (rows.length >= MAX_ROWS) { capped = true; break }
@@ -140,7 +142,7 @@ async function salesExportImpl(input: { module: ModuleKey; from: string; to: str
       payment: PAYMENT[o.payment_method ?? ""] ?? (o.payment_method ?? ""),
       storeId: r.seller_id,
       store: (s?.org_name as string | undefined) ?? "Store",
-      campus: s?.campus ? CAMPUS_LABELS[s.campus as Campus] ?? String(s.campus) : "",
+      campus: s?.campus ? lookUp(CAMPUS_LABELS, s.campus) ?? String(s.campus) : "",
       product: r.product_name,
       ...parts,
       variant: r.variant ?? "",
@@ -166,6 +168,6 @@ export async function getExportStores() {
     const { supabase } = await assertDashboard("bao", "reports")
     const { data, error } = await supabase.from("seller_profiles").select("id, org_name, campus").order("org_name")
     if (error) throw new Error(error.message)
-    return (data ?? []).map((s) => ({ id: s.id as string, name: (s.org_name as string) ?? "Store", campus: (s.campus as string | null) ?? null }))
+    return data.map((s) => ({ id: s.id as string, name: (s.org_name as string | null) ?? "Store", campus: (s.campus as string | null) ?? null }))
   })
 }

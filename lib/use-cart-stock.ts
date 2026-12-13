@@ -36,7 +36,7 @@ export function useCartStock(items: CartItem[]) {
         variantIds.length ? supabase.from("product_variants").select("id, stock").in("id", variantIds) : Promise.resolve({ data: [], error: null }),
       ])
       if (cancelled || prod.error) return // can't tell: say nothing (checkout still checks)
-      const products = new Map((prod.data ?? []).map((p) => [p.id as string, p as { stock: number; status: string; badge: string; sell_until: string | null }]))
+      const products = new Map(prod.data.map((p) => [p.id as string, p as { stock: number; status: string; badge: string; sell_until: string | null }]))
       const variants = new Map(((vars.data ?? []) as { id: string; stock: number }[]).map((v) => [v.id, v.stock]))
       const next = new Map<string, LineStock>()
       for (const i of lines) {

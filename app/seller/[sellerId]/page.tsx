@@ -15,6 +15,7 @@ import {
   getStorefrontOnce, getStorefrontCategories, getStorefrontCollections, getStorefrontProducts, manageStorefrontHref, storefrontHref,
 } from "@/lib/storefront"
 import { BackLink } from "@/components/navigation/history-nav"
+import { firstFilled } from "@/lib/first-filled"
 
 type Props = {
   params: Promise<{ sellerId: string }>
@@ -44,7 +45,7 @@ export default async function SellerStorefrontPage({ params, searchParams }: Pro
   const storefront = await getStorefrontOnce(sellerId)
   if (!storefront) notFound()
 
-  const category = rawCategory?.trim() || null
+  const category = firstFilled(rawCategory?.trim(), null)
   const page = Math.max(1, Number.parseInt(rawPage ?? "1", 10) || 1)
   const user = await getCurrentUser()
 

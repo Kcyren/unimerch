@@ -167,7 +167,7 @@ async function netFetch(input: string, init?: RequestInit): Promise<Response> {
     try {
       return await safeFetch(input, init)
     } catch (e) {
-      const code = (e as { cause?: { code?: string } })?.cause?.code
+      const code = (e as { cause?: { code?: string } } | null)?.cause?.code
       if (attempt >= 4 || !["UND_ERR_CONNECT_TIMEOUT", "ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "ENETUNREACH"].includes(code ?? "")) throw e
       await new Promise((r) => setTimeout(r, 500 * attempt))
     }

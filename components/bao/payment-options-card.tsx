@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { confirmAction } from "@/components/ui/confirm"
+import { firstFilled } from "@/lib/first-filled"
 
 export type BaoPaymentOptions = {
   gcash_enabled: boolean; gcash_number: string | null; gcash_account_name: string | null; gcash_qr_url: string | null
@@ -48,7 +49,7 @@ export function BaoPaymentOptionsCard() {
     setUploading(true)
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
-    const path = `${user?.id}/bao-gcash-qr-${Date.now()}.${file.name.split(".").pop() || "png"}`
+    const path = `${user?.id}/bao-gcash-qr-${Date.now()}.${firstFilled(file.name.split(".").pop(), "png")}`
     const { error } = await supabase.storage.from("product-images").upload(path, file, { upsert: true })
     setUploading(false)
     if (error) { setMessage({ ok: false, text: `The QR couldn't be uploaded: ${error.message}` }); return }

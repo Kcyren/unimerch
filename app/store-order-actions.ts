@@ -4,8 +4,9 @@ import { attempt } from "@/lib/action-result"
 
 import { createClient as createServiceClient } from "@supabase/supabase-js"
 import { assertDashboard } from "@/lib/dashboards"
-import { AFFILIATION_LABELS, type Affiliation } from "@/lib/roles"
+import { AFFILIATION_LABELS } from "@/lib/roles"
 import type { ModuleKey } from "@/lib/modules"
+import { lookUp } from "@/lib/look-up"
 
 export type BuyerIdentity = {
   buyerName: string | null
@@ -102,7 +103,7 @@ async function getBuyerIdentityImpl(orderId: string, module: ModuleKey): Promise
     buyerName: profile?.full_name ?? null,
     verified: !!profile?.is_identity_verified,
     corOnly: !!profile?.is_identity_verified && !request?.document_url && !!request?.cor_url,
-    affiliation: profile?.is_identity_verified ? AFFILIATION_LABELS[profile.affiliation as Affiliation] ?? profile.affiliation : null,
+    affiliation: profile?.is_identity_verified ? lookUp(AFFILIATION_LABELS, profile.affiliation) ?? profile.affiliation : null,
     idNumber: profile?.student_employee_id ?? null,
     department: profile?.department ?? null,
     restrictedItems,
@@ -148,7 +149,7 @@ async function restrictedOrderIdsImpl(module: ModuleKey, orderIds: string[]): Pr
   // order line to products instead took ~14 s for a store with many orders, and held up the buyer names.
   const { data: restricted, error } = await supabase.from("products").select("id").eq("seller_id", storeId ?? "").eq("is_restricted", true)
   if (error) throw new Error(error.message)
-  const restrictedIds = new Set((restricted ?? []).map((p) => p.id as string))
+  const restrictedIds = new Set(restricted.map((p) => p.id as string))
   if (restrictedIds.size === 0) return []
   // This store's lines of those orders, matched to the restricted products here. Putting every
   // restricted product id into each request made it huge and slow (~10 s with a few hundred products).
@@ -175,7 +176,7 @@ async function getOrderBuyersImpl(module: ModuleKey, orderIds: string[]): Promis
   // store is checked above and only its own lines are read, so the per-row order checks are skipped.
   type Line = { order_id: string; orders: { buyer_id: string } | { buyer_id: string }[] | null }
   const lines = await inBatches<Line>(orderIds, (batch) => serviceClient()
-    .from("order_items").select("order_id, orders!inner(buyer_id)").eq("seller_id", storeId ?? "").in("order_id", batch))
+    .from("order_items").select("order_id, orders!inner(buyer_id)").eq("seller_id", storeId).in("order_id", batch))
   const buyerOf = new Map<string, string>()
   for (const l of lines) {
     const o = Array.isArray(l.orders) ? l.orders[0] : l.orders

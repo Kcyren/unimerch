@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase/server"
 import { assertDashboard } from "@/lib/dashboards"
 import { logAudit } from "@/lib/admin"
 import { notifyUserFromServer } from "@/lib/notify-server"
+import { firstFilled } from "@/lib/first-filled"
+import { maybe } from "@/lib/maybe"
 
 /**
  * The "Buyer account: Yes / No" setting of people on dashboards (scripts/72).
@@ -27,7 +29,7 @@ async function isStoreLogin(userId: string) {
   const svc = service()
   if (!svc) return false
   const { data } = await svc.auth.admin.getUserById(userId)
-  return data.user?.app_metadata?.store_login === true
+  return (data.user ? maybe(data.user.app_metadata) : null)?.store_login === true
 }
 
 function revalidateAll(userId: string) {
@@ -93,7 +95,7 @@ async function requestBuyerAccessChangeImpl(formData: FormData) {
   if (!user) throw new Error("Not authenticated")
   const want = formData.get("want") === "yes"
   const reason = String(formData.get("reason") ?? "").trim().slice(0, 500) || null
-  if (want && user.app_metadata?.store_login === true) {
+  if (want && maybe(user.app_metadata)?.store_login === true) {
     throw new Error("This is a store login. It can't have a buyer account: sign in with your own account to shop.")
   }
 
@@ -109,7 +111,7 @@ async function requestBuyerAccessChangeImpl(formData: FormData) {
   if (svc) {
     const { data: admins } = await svc.from("dashboard_members").select("user_id, dashboards!inner(module)").eq("dashboards.module", "verification")
     const { data: me } = await svc.from("profiles").select("full_name").eq("id", user.id).maybeSingle()
-    const name = me?.full_name || user.email || "Someone"
+    const name = firstFilled(me?.full_name, user.email, "Someone")
     await Promise.all(((admins ?? []) as { user_id: string }[]).map((a) =>
       notifyUserFromServer(a.user_id, "Buyer account request",
         `${name} asks to ${want ? "turn on their buyer account" : "make their account work only"}.`,

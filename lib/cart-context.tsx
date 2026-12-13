@@ -148,11 +148,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const device = deviceId()
     let channel: ReturnType<typeof supabase.channel> | null = null
     let cancelled = false
+    const isCancelled = () => cancelled
 
     void currentUserId().then(async (userId) => {
-      if (!userId || cancelled) return
+      if (!userId || isCancelled()) return
       const { data: row, error } = await supabase.from("user_carts").select("items").eq("user_id", userId).maybeSingle()
-      if (error || cancelled) return // table not created yet: stay local-only
+      if (error || isCancelled()) return // table not created yet: stay local-only
       let owner: string | null = null
       try { owner = localStorage.getItem(OWNER_KEY) } catch { /* storage is blocked (private window): carry on without it */ }
       // Never carry another account's leftover cart into this one. Use the cart as it is now, not as it

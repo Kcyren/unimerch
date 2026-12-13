@@ -14,6 +14,8 @@ import { getSizeRequestBuyers } from "@/app/size-request-actions"
 import { unwrap } from "@/lib/action-result"
 import { MODULES, type DashboardCtx } from "@/lib/modules"
 import { cn } from "@/lib/utils"
+import { lookUp } from "@/lib/look-up"
+import { firstFilled } from "@/lib/first-filled"
 
 type Req = {
   id: string; product_id: string; base_variant: string | null; size: string; color: string | null; measurements: string | null
@@ -45,7 +47,7 @@ export function SizeRequestsPage({ ctx }: { ctx: DashboardCtx }) {
       .select("id, product_id, base_variant, size, color, measurements, quantity, note, status, price, store_note, created_at, decided_at, products(name, image_url, price)")
       .eq("store_id", storeId).order("created_at", { ascending: false }).limit(300)
     if (error) { setMissing(/special_size_requests/.test(error.message)); setRows([]); return }
-    const list = (data ?? []) as unknown as Req[]
+    const list = data as unknown as Req[]
     setRows(list)
     if (list.length) void getSizeRequestBuyers(ctx.module, list.map((r) => r.id)).then((res) => { try { setBuyers(unwrap(res)) } catch { /* names are optional */ } })
   }, [storeId, ctx.module])
@@ -95,7 +97,7 @@ export function SizeRequestsPage({ ctx }: { ctx: DashboardCtx }) {
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
                 <Link href={`/marketplace/product/${r.product_id}`} target="_blank" className="font-semibold hover:underline">{r.products?.name ?? "Product"}</Link>
-                <p className="text-xs text-muted-foreground">{buyers[r.id]?.name ?? "Buyer"}{buyers[r.id]?.contact ? ` · ${buyers[r.id].contact}` : ""} · {day(r.created_at)}</p>
+                <p className="text-xs text-muted-foreground">{lookUp(buyers, r.id)?.name ?? "Buyer"}{lookUp(buyers, r.id)?.contact ? ` · ${buyers[r.id].contact}` : ""} · {day(r.created_at)}</p>
               </div>
               <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold",
                 r.status === "pending" ? "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"
@@ -105,9 +107,9 @@ export function SizeRequestsPage({ ctx }: { ctx: DashboardCtx }) {
             </div>
             <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
               <div><dt className="text-[11px] text-muted-foreground">Size</dt><dd className="font-semibold">{r.size}</dd></div>
-              <div><dt className="text-[11px] text-muted-foreground">Color</dt><dd>{r.color || "—"}</dd></div>
+              <div><dt className="text-[11px] text-muted-foreground">Color</dt><dd>{firstFilled(r.color, "—")}</dd></div>
               <div><dt className="text-[11px] text-muted-foreground">How many</dt><dd>{r.quantity}</dd></div>
-              <div><dt className="text-[11px] text-muted-foreground">Based on</dt><dd>{r.base_variant || "—"}</dd></div>
+              <div><dt className="text-[11px] text-muted-foreground">Based on</dt><dd>{firstFilled(r.base_variant, "—")}</dd></div>
             </dl>
             {r.measurements && <p className="mt-2 text-sm"><span className="text-muted-foreground">Measurements:</span> {r.measurements}</p>}
             {r.note && <p className="mt-1 text-sm"><span className="text-muted-foreground">Note:</span> {r.note}</p>}

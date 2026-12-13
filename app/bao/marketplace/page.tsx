@@ -7,11 +7,12 @@ import { ProductControl } from "@/components/bao/product-control"
 import { CheckSquare, Clock, Search, ShieldAlert, Store } from "lucide-react"
 import { peso, storeNames } from "@/lib/analytics"
 import { cn } from "@/lib/utils"
-import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
+import { CAMPUS_LABELS } from "@/lib/roles"
 import { loadVariants, priceRangeLabel } from "@/lib/variants"
 import { StockList, type StockItem } from "@/components/store/stock-list"
 import { RunningSales } from "@/components/bao/running-sales"
 import { must } from "@/lib/must"
+import { lookUp } from "@/lib/look-up"
 
 const FILTERS = [
   { key: "approved", label: "Live" },
@@ -84,12 +85,12 @@ export default async function ProductMonitorPage({ searchParams }: { searchParam
     subtitle: <>
       <span>{p.category} · {p.badge}</span>
       <Link href={`/bao/sellers/${p.seller_id}`} className="text-foreground/80 hover:text-primary hover:underline">{names.get(p.seller_id) ?? "Unknown store"}</Link>
-      <span>{CAMPUS_LABELS[campusOf.get(p.seller_id) as Campus] ?? "No campus set"}</span>
+      <span>{lookUp(CAMPUS_LABELS, campusOf.get(p.seller_id)) ?? "No campus set"}</span>
       {p.has_logo && <span className="rounded bg-gold/20 px-1.5 py-0.5 text-[11px] font-medium text-foreground">Official logo</span>}
       {p.is_restricted && <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium text-foreground">Restricted</span>}
       {p.status === "pulled" && p.pulled_reason && <span className="text-destructive">Pulled: {p.pulled_reason}</span>}
     </>,
-    sizes: (variantsByProduct.get(p.id) ?? []).map((v) => ({ id: v.id, name: v.name, stock: v.stock, sku: v.sku, options: v.options ?? null, image: v.imageUrl ?? null, price: v.price })),
+    sizes: (variantsByProduct.get(p.id) ?? []).map((v) => ({ id: v.id, name: v.name, stock: v.stock, sku: v.sku, options: v.options, image: v.imageUrl ?? null, price: v.price })),
   }))
 
   const count = async (s: string) => {
@@ -102,7 +103,7 @@ export default async function ProductMonitorPage({ searchParams }: { searchParam
     { label: "Live listings", value: live, icon: CheckSquare, hint: "Visible to buyers", accent: "green" },
     { label: "Pulled out", value: pulled, icon: ShieldAlert, hint: "Hidden for violations", accent: "red" },
     { label: "Pending approval", value: pending, icon: Clock, hint: "See Product Approvals", accent: "gold" },
-    { label: "Stores listed", value: names.size, icon: Store, hint: campus ? CAMPUS_LABELS[campus as Campus] ?? "No campus set" : "In this view", accent: "primary" },
+    { label: "Stores listed", value: names.size, icon: Store, hint: campus ? lookUp(CAMPUS_LABELS, campus) ?? "No campus set" : "In this view", accent: "primary" },
   ]
 
   return (

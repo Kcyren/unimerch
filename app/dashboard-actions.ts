@@ -24,7 +24,7 @@ async function authorize(dashboardId: string, scope: "main" | "appoint") {
   const verification = memberships.find((m) => m.module === "verification")
   const isVerificationAppointer = !!verification && (verification.isMain || verification.permissions.includes("dashboards") || verification.permissions.includes("organizations") || verification.permissions.includes("cashiers"))
 
-  const allowed = scope === "main" ? own?.isMain || isVerificationAppointer : isVerificationAppointer
+  const allowed = scope === "main" ? !!own?.isMain || isVerificationAppointer : isVerificationAppointer
   if (!allowed) throw new Error("Only this dashboard's Main Admin can manage its members.")
 
   const { data: dashboard } = await supabase.from("dashboards").select("id, module, name").eq("id", dashboardId).maybeSingle()
@@ -52,7 +52,7 @@ async function findUser(supabase: Awaited<ReturnType<typeof createClient>>, emai
 
 async function addMemberImpl(formData: FormData) {
   const dashboardId = formData.get("dashboard_id") as string
-  const email = (formData.get("email") as string) ?? ""
+  const email = (formData.get("email") as string | null) ?? ""
   const { supabase, actorId, dashboard } = await authorize(dashboardId, "main")
   if (!email.trim()) throw new Error("Enter the member's email.")
 
@@ -146,7 +146,7 @@ async function transferMainAdminImpl(formData: FormData) {
 /** Verification Admin appoints (or replaces) any dashboard's Main Admin by email. */
 async function appointMainAdminImpl(formData: FormData) {
   const dashboardId = formData.get("dashboard_id") as string
-  const email = (formData.get("email") as string) ?? ""
+  const email = (formData.get("email") as string | null) ?? ""
   const { supabase, actorId, dashboard } = await authorize(dashboardId, "appoint")
   if (!email.trim()) throw new Error("Enter the new Main Admin's email.")
 

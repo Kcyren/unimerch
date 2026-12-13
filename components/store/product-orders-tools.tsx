@@ -5,6 +5,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toaster"
 import { cn } from "@/lib/utils"
+import { firstFilled } from "@/lib/first-filled"
 
 /** One size of a product (scripts/104 product_order_sizes) */
 export type SizeRow = { variant: string; not_paid: number; waiting: number; ready: number; picked_up: number; in_stock: number }
@@ -50,7 +51,7 @@ export function whoText(buyers: number, orders: number) {
 /** Ready-made messages; some also pick the group they're for */
 export function templates(product: string, place: string | null): { label: string; text: string; audience?: Audience }[] {
   return [
-    { label: "Pick-up place changed", text: `Pick-up place for ${product} is now ${place || "[write the new place]"}. Your pick-up day and time stay the same.` },
+    { label: "Pick-up place changed", text: `Pick-up place for ${product} is now ${firstFilled(place, "[write the new place]")}. Your pick-up day and time stay the same.` },
     { label: "Delayed", text: `Sorry, ${product} is delayed. We will tell you as soon as it is ready. Your place in line is kept.` },
     { label: "Bring your I.D.", text: `When you pick up ${product}, please bring your school I.D. (or COR) and your pick-up QR.` },
     { label: "Please pick up", audience: "ready", text: `Your ${product} is ready. Please pick it up on your chosen day and bring your pick-up QR.` },

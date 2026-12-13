@@ -24,7 +24,7 @@ export async function compressImage(file: File, { maxSide = 1600, quality = 0.82
     const ctx = canvas.getContext("2d")
     if (!ctx) return file
     ctx.drawImage(bitmap, 0, 0, width, height)
-    bitmap.close?.()
+    if ("close" in bitmap) bitmap.close()
 
     const toBlob = (type: string) => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality))
     let blob = await toBlob("image/webp")

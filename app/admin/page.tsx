@@ -10,6 +10,7 @@ import { ShieldCheck, UserCheck, Users, AlertOctagon, Store, ClipboardList, Chev
 import { canUse } from "@/lib/modules"
 import { StorageCleanup } from "@/components/admin/storage-cleanup"
 import { ACTION_LABELS, findDuplicateGroups, formatDateTime, profilesById } from "@/lib/admin"
+import { lookUp } from "@/lib/look-up"
 
 const SECTIONS = [
   { perm: "queue", href: "/admin/queue",      label: "Verification Queue",  desc: "Review profile details and uploaded I.D. / COR, then approve or decline.", icon: ShieldCheck },
@@ -82,7 +83,7 @@ export default async function AdminPage() {
                 <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
                   <span>
                     <strong className="text-foreground">{people.get(l.actor_id ?? "")?.full_name ?? "Admin"}</strong>{" "}
-                    {(ACTION_LABELS[l.action] ?? l.action).toLowerCase()}
+                    {(lookUp(ACTION_LABELS, l.action) ?? l.action).toLowerCase()}
                     {l.user_id && <> · <Link href={`/admin/users/${l.user_id}`} className="text-primary underline underline-offset-2">{people.get(l.user_id)?.full_name ?? "user"}</Link></>}
                   </span>
                   <span>{formatDateTime(l.created_at)}</span>

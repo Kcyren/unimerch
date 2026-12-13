@@ -11,9 +11,11 @@ import { ProductControl } from "@/components/bao/product-control"
 import { Coins, ExternalLink, Flag, Package, ShoppingCart, Store } from "lucide-react"
 import { FlagViolationForm } from "@/components/bao/flag-violation-form"
 import { byMonth, loadSales, peso, totals } from "@/lib/analytics"
-import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
+import { CAMPUS_LABELS } from "@/lib/roles"
 import { profilesById, formatDateTime } from "@/lib/admin"
 import { BackLink } from "@/components/navigation/history-nav"
+import { lookUp } from "@/lib/look-up"
+import { firstFilled } from "@/lib/first-filled"
 
 type ProductRow = {
   id: string; name: string; category: string; price: number; stock: number; status: string; image_url: string | null
@@ -64,7 +66,7 @@ export default async function SellerDetailPage({ params }: { params: Promise<{ i
           <div className="relative flex size-14 items-center justify-center overflow-hidden rounded-2xl bg-primary/10">
             {s.logo_url ? <Image src={s.logo_url} alt="" fill className="object-cover" sizes="56px" /> : <Store className="size-6 text-primary" />}
           </div>
-          <PageHeading title={s.org_name ?? "Store"} description={`${s.category ?? "Store"} · ${CAMPUS_LABELS[s.campus as Campus] ?? "No campus"} · status: ${s.status ?? "active"}`} />
+          <PageHeading title={s.org_name ?? "Store"} description={`${s.category ?? "Store"} · ${lookUp(CAMPUS_LABELS, s.campus) ?? "No campus"} · status: ${s.status ?? "active"}`} />
         </div>
         {/* Solid button so it stands out; opens the marketplace showing this store's products */}
         <Link href={`/bao/browse?store=${id}`} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
@@ -83,9 +85,9 @@ export default async function SellerDetailPage({ params }: { params: Promise<{ i
           <CardHeader><CardTitle className="font-serif text-base">Store information</CardTitle></CardHeader>
           <CardContent>
             <dl className="space-y-2 text-sm">
-              <div><dt className="text-xs text-muted-foreground">Description</dt><dd>{s.description || "—"}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">Pickup location</dt><dd>{s.pickup_location || "—"}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">GCash</dt><dd>{s.gcash_number || "—"}</dd></div>
+              <div><dt className="text-xs text-muted-foreground">Description</dt><dd>{firstFilled(s.description, "—")}</dd></div>
+              <div><dt className="text-xs text-muted-foreground">Pickup location</dt><dd>{firstFilled(s.pickup_location, "—")}</dd></div>
+              <div><dt className="text-xs text-muted-foreground">GCash</dt><dd>{firstFilled(s.gcash_number, "—")}</dd></div>
               <div><dt className="text-xs text-muted-foreground">Joined</dt><dd>{s.created_at ? formatDateTime(s.created_at) : "—"}</dd></div>
               <div>
                 <dt className="text-xs text-muted-foreground">Managed by</dt>

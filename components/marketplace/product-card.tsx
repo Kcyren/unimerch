@@ -9,9 +9,10 @@ import { ProductOptionsSheet } from "@/components/marketplace/product-options-sh
 import { prefetchPurchaseOptions } from "@/components/marketplace/variant-picker"
 import { RatingSummary } from "@/components/reviews/stars"
 import { priceRangeLabel } from "@/lib/variants"
-import { CAMPUS_LABELS, CAMPUS_SHORT_LABELS, type Campus } from "@/lib/roles"
+import { CAMPUS_LABELS, CAMPUS_SHORT_LABELS } from "@/lib/roles"
 import { useProductSale } from "@/lib/sales-context"
 import { salePrice } from "@/lib/sales"
+import { lookUp } from "@/lib/look-up"
 
 export type ProductBadge = "Available" | "Pre-Order" | "Interest Check" | "Sold Out"
 
@@ -120,11 +121,11 @@ export function ProductCard({ product, readOnly = false }: { product: Product; r
           className="object-cover transition-transform duration-300 group-hover:scale-105" sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 240px" />
         {/* Which campus the seller is from */}
         {product.campus && (
-          <span title={CAMPUS_LABELS[product.campus as Campus] ?? product.campus}
+          <span title={lookUp(CAMPUS_LABELS, product.campus) ?? product.campus}
             className="absolute left-1.5 top-1.5 z-10 flex max-w-[calc(100%-0.75rem)] items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
             <MapPin className="size-3 shrink-0" aria-hidden />
-            <span className="truncate">{CAMPUS_SHORT_LABELS[product.campus as Campus] ?? product.campus}</span>
-            <span className="sr-only"> — {CAMPUS_LABELS[product.campus as Campus] ?? product.campus}</span>
+            <span className="truncate">{lookUp(CAMPUS_SHORT_LABELS, product.campus) ?? product.campus}</span>
+            <span className="sr-only"> — {lookUp(CAMPUS_LABELS, product.campus) ?? product.campus}</span>
           </span>
         )}
         {sale && (

@@ -38,7 +38,7 @@ export function PreorderIdReview({ orderId, idPath, idStatus = "pending", onDone
     setError(null)
     const { data, error: err } = await createClient().storage.from("preorder-ids").createSignedUrl(idPath, 60 * 10)
     setBusy(null)
-    if (err || !data) setError("The I.D. photo couldn't be opened.")
+    if (err) setError("The I.D. photo couldn't be opened.")
     else setUrl(data.signedUrl)
   }
 

@@ -13,6 +13,8 @@ import { CATEGORIES, MAX_EXTRA_CATEGORIES } from "@/lib/categories"
 import { noop } from "@/lib/noop"
 import { omit } from "@/lib/omit"
 import { must } from "@/lib/must"
+import { firstFilled } from "@/lib/first-filled"
+import { maybe } from "@/lib/maybe"
 
 const NEEDS_SCRIPT_28 = "Sizes with their own price and stock need scripts/28_product_variants.sql. Ask the admin to run it in Supabase."
 
@@ -103,7 +105,7 @@ async function addProductImpl(formData: FormData) {
     ? { est_price_min: estMin ?? estMax, est_price_max: estMax ?? estMin, est_price_note: String(formData.get("est_price_note") ?? "").trim().slice(0, 200) || null }
     : {}
 
-  if (!name?.trim()) throw new Error("Product name is required.")
+  if (!maybe(name)?.trim()) throw new Error("Product name is required.")
   if (!draft && !interest && (!Number.isFinite(price) || price < 0.01)) throw new Error("Enter a price of at least ₱0.01 for every variant.")
   if (!draft && !interest && (isNaN(stock) || stock < 0)) throw new Error("Enter a valid stock quantity.")
   if (!draft && images.length === 0) throw new Error("At least one product image is required.")
@@ -114,7 +116,7 @@ async function addProductImpl(formData: FormData) {
     name, description, category: category || "General", price: interest ? 0 : Number.isFinite(price) ? price : 0, stock: interest || variants.length ? 0 : Number.isFinite(stock) ? stock : 0, badge,
     image_url: images[0] ?? null,
     images,
-    sku: sku || null,
+    sku: firstFilled(sku, null),
     tags,
     variations,
     is_restricted: isRestricted,
@@ -204,7 +206,7 @@ async function saveVariantsImpl(productId: string, module: ModuleKey, variantsJs
     const structural = variants.length !== current.length || variants.some((v) => {
       const c = v.id ? byId.get(v.id) : undefined
       return !c || variantName(v.size, v.color) !== c.name || (v.sku ?? null) !== (c.sku ?? null)
-        || JSON.stringify(v.options ?? {}) !== JSON.stringify(c.options ?? {})
+        || JSON.stringify(v.options ?? {}) !== JSON.stringify(c.options)
     })
     if (structural) {
       const why = (reason ?? "").trim()
@@ -394,7 +396,7 @@ async function updateProductImpl(formData: FormData) {
     for (const f of REQUEST_FIELDS) {
       if (!(f in current)) continue // column not in this database yet
       const before = current[f] ?? (f === "supply_office_collab" || f === "has_logo" || f === "is_restricted" ? false : f === "tags" || f === "allowed_roles" ? [] : null)
-      const changed = f === "sell_until" ? !sameTime(next[f], before) : f === "description" ? (next[f] || "") !== (before || "") : !same(next[f], before)
+      const changed = f === "sell_until" ? !sameTime(next[f], before) : f === "description" ? firstFilled(next[f], "") !== firstFilled(before, "") : !same(next[f], before)
       if (changed && !(f === "supply_office_collab" && current.supply_office_collab === undefined)) changes[f] = next[f]
     }
     if (Object.keys(changes).length > 0 && reason.length < 3) throw new Error(NEEDS_REASON)
@@ -524,7 +526,7 @@ async function publishDraftImpl(productId: string, module: ModuleKey = "seller")
     if (unpriced) throw new Error(`Set a price of at least ₱0.01 for ${unpriced.name} in Sizes & Prices before submitting.`)
     if (!rows.length && !(Number(draft.price) >= 0.01)) throw new Error("Set a price of at least ₱0.01 in Edit product before submitting.")
   }
-  if (draft && !draft.image_url && !(Array.isArray(draft.images) && draft.images.length)) {
+  if (!draft.image_url && !(Array.isArray(draft.images) && draft.images.length)) {
     throw new Error("Add at least one photo (Edit) before submitting it for review.")
   }
 

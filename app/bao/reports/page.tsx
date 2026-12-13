@@ -14,6 +14,7 @@ import { SalesExportPanel } from "@/components/reports/sales-export"
 import { RefundReportPanel } from "@/components/reports/refund-report"
 import { BackupPanel } from "@/components/reports/backup-panel"
 import { quickRanges } from "@/lib/date-ranges"
+import { lookUp } from "@/lib/look-up"
 
 const TABS = [
   { key: "submitted", label: "To review" },
@@ -86,7 +87,7 @@ export default async function BaoReportsPage({ searchParams }: { searchParams: P
               <div>
                 <p className="font-semibold">
                   <Link href={`/bao/sellers/${r.store_id}`} className="hover:text-primary hover:underline">{names.get(r.store_id) ?? "Unknown store"}</Link>
-                  <span className="ml-2 text-xs font-normal text-muted-foreground">{MODULES[r.module]?.name}</span>
+                  <span className="ml-2 text-xs font-normal text-muted-foreground">{lookUp(MODULES, r.module)?.name}</span>
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {r.period_start} → {r.period_end} · submitted {formatDateTime(r.created_at)} by {people.get(r.submitted_by ?? "")?.full_name ?? "store staff"}

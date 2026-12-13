@@ -82,7 +82,7 @@ export function StoreSales({ ctx }: { ctx: DashboardCtx }) {
     setNow(Date.now())
     setLoading(false)
     if (err) { setUnavailable(true); return }
-    const rows = ((data ?? []) as unknown as (StoreSale & { store_sale_products: { product_id: string }[] | null })[])
+    const rows = (data as unknown as (StoreSale & { store_sale_products: { product_id: string }[] | null })[])
       .map(({ store_sale_products, ...s }) => ({ ...s, product_ids: (store_sale_products ?? []).map((p) => p.product_id) }))
     // Pieces sold at the sale price, for sales that are live or over
     const withUsed = await Promise.all(rows.map(async (s) => saleStatus(s) === "scheduled" ? s : { ...s, used: (await saleUnitsUsed(supabase, s.id)).total }))
@@ -167,7 +167,7 @@ export function StoreSales({ ctx }: { ctx: DashboardCtx }) {
       setDraft(null)
       void load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String((err as { message?: string })?.message ?? err))
+      setError(err instanceof Error ? err.message : String((err as { message?: string } | null)?.message ?? err))
     } finally {
       setBusy(false)
     }

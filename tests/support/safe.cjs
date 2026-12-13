@@ -77,6 +77,17 @@ const sandboxRequire = (standIns) => (name) => {
   throw new Error(`Unexpected dependency: ${name}`)
 }
 
+/** The app's own one-line helpers (lib/…), for tests that load a file with stand-ins for what it imports */
+function smallHelpers() {
+  const vm = require("node:vm"), ts = require("typescript")
+  return Object.fromEntries(["first-filled", "look-up", "maybe", "must", "noop", "omit"].map((name) => {
+    const context = { exports: {} }
+    const options = { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+    vm.runInNewContext(ts.transpileModule(readProjectFile("lib", `${name}.ts`), { compilerOptions: options }).outputText, context)
+    return [`@/lib/${name}`, context.exports]
+  }))
+}
+
 /** A random number from 0 up to (not including) 1, like Math.random but from node:crypto */
 const random = () => randomInt(0, 2 ** 32) / 2 ** 32
 
@@ -111,4 +122,4 @@ function must(value, what = "A needed value") {
  */
 const orderIdIn = (url) => must(new URL(url).searchParams.get("orders"), "The order number").split(",")[0]
 
-module.exports = { readProjectFile, readEnvFile, safeFetch, sandboxRequire, random, noop, env, must, orderIdIn }
+module.exports = { readProjectFile, readEnvFile, safeFetch, sandboxRequire, smallHelpers, random, noop, env, must, orderIdIn }

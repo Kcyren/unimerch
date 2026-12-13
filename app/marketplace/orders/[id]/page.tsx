@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button"
 import { peso } from "@/lib/order-status"
 import { BackLink } from "@/components/navigation/history-nav"
 import { noop } from "@/lib/noop"
+import { maybe } from "@/lib/maybe"
 
 const PAYMENT_LABELS: Record<string, string> = { gcash: "GCash", cash: "Cash (walk-in)", bank: "Bank transfer" }
 const REFUND_METHODS: Record<string, string> = { gcash: "GCash", cash: "cash", bank: "bank transfer" }
@@ -38,7 +39,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
     getBuyerOrders(supabase, { buyerId: user.id, ids: [id], limit: 1 }),
     supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
   ])
-  if (!order) notFound()
+  if (!maybe(order)) notFound()
 
   // The pick-up QR's secret code (scripts/74; none before it is run)
   let pickupToken: string | null = null

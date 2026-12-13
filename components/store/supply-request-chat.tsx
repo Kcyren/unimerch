@@ -25,7 +25,7 @@ export function SupplyRequestChat({ requestId, asMain, otherParty }: { requestId
     const { data, error: err } = await createClient().from("supply_request_messages")
       .select("id, from_main, message, created_at").eq("request_id", requestId).order("created_at")
     if (err) setError(err.message)
-    else setMessages(data ?? [])
+    else setMessages(data)
     setLoading(false)
   }, [requestId])
 

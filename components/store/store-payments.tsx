@@ -22,7 +22,7 @@ export async function StorePayments({ ctx }: { ctx: DashboardCtx }) {
   type OrderRow = { id: string; status: string; total: number; payment_method: string; created_at: string; items: string[] }
   const orders = new Map<string, OrderRow>()
   for (const item of orderItems ?? []) {
-    const order = Array.isArray(item.orders) ? item.orders[0] : item.orders
+    const order = Array.isArray(item.orders) ? item.orders.at(0) : item.orders
     if (!order) continue
     const current: OrderRow = orders.get(order.id) ?? { ...order, total: Number(order.total), items: [] }
     current.items.push(`${item.product_name} (Qty ${item.quantity})`)

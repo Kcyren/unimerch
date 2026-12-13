@@ -78,7 +78,7 @@ export async function getBuyerOrders(supabase: Supabase, opts: { buyerId: string
   if (rows.length === 0) return []
 
   // Store (seller) of each order
-  const storeIds = [...new Set(rows.map((o) => o.seller_id ?? o.order_items[0]?.seller_id).filter(Boolean))]
+  const storeIds = [...new Set(rows.map((o) => o.seller_id ?? o.order_items.at(0)?.seller_id).filter(Boolean))]
   let stores: unknown[] | null = []
   if (storeIds.length) {
     const full = await supabase.from("seller_profiles").select("id, org_name, logo_url, pickup_location, pickup_notes").in("id", storeIds)
@@ -107,12 +107,12 @@ export async function getBuyerOrders(supabase: Supabase, opts: { buyerId: string
     .in("order_id", ids)
     .order("created_at")))).flatMap((r) => r.data ?? [])
   const historyByOrder = new Map<string, { status: string; created_at: string }[]>()
-  for (const h of (historyRows ?? []) as { order_id: string; status: string; created_at: string }[]) {
+  for (const h of historyRows as { order_id: string; status: string; created_at: string }[]) {
     historyByOrder.set(h.order_id, [...(historyByOrder.get(h.order_id) ?? []), h])
   }
 
   return rows.map((o) => {
-    const storeId = o.seller_id ?? o.order_items[0]?.seller_id ?? null
+    const storeId = o.seller_id ?? o.order_items.at(0)?.seller_id ?? null
     const store = storeId ? storeById.get(storeId) : undefined
     return {
       id: o.id,

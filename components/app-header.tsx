@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { LogOut } from "lucide-react"
 import { ProfileMenu } from "@/components/account/profile-menu"
 import { NotificationBell } from "@/components/notifications/notification-bell"
+import { firstFilled } from "@/lib/first-filled"
 
 export function AppHeader({
   fullName,
@@ -16,7 +17,7 @@ export function AppHeader({
   email: string
 }) {
   const initials =
-    (fullName || email)
+    firstFilled(fullName, email)
       .split(" ")
       .map((p) => p[0])
       .slice(0, 2)
@@ -51,7 +52,7 @@ export function AppHeader({
               {initials}
             </span>
             <span className="hidden text-left leading-tight sm:block">
-              <span className="block text-sm font-medium">{fullName || "Member"}</span>
+              <span className="block text-sm font-medium">{firstFilled(fullName, "Member")}</span>
               <span className="block text-xs text-muted-foreground">{email}</span>
             </span>
           </ProfileMenu>

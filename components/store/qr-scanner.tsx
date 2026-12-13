@@ -5,6 +5,7 @@ import { Camera, Flashlight, Keyboard, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { noop } from "@/lib/noop"
+import { maybe } from "@/lib/maybe"
 
 /** Minimal typing for the browser's built-in QR reader (Chrome on Android, Samsung Internet, some others) */
 type Detector = { detect: (source: CanvasImageSource) => Promise<{ rawValue: string }[]> }
@@ -36,7 +37,7 @@ export function QrScanner({ onResult, onClose }: { onResult: (text: string) => v
     function finish(text: string) {
       if (done.current || stopped) return
       done.current = true
-      navigator.vibrate?.(60)
+      if ("vibrate" in navigator) navigator.vibrate(60)
       onResult(text)
     }
 
@@ -52,7 +53,7 @@ export function QrScanner({ onResult, onClose }: { onResult: (text: string) => v
     }
 
     async function start() {
-      if (!navigator.mediaDevices?.getUserMedia) { setError("This browser can't use the camera. Type the order number instead."); return }
+      if (!maybe(navigator.mediaDevices)?.getUserMedia) { setError("This browser can't use the camera. Type the order number instead."); return }
       const camera = navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
         audio: false,
@@ -71,10 +72,10 @@ export function QrScanner({ onResult, onClose }: { onResult: (text: string) => v
       await v.play().catch(noop)
 
       // Sharper reads: continuous focus where supported; show the light button if there is a torch
-      const t = stream.getVideoTracks()[0]
+      const t = stream.getVideoTracks().at(0)
       track.current = t ?? null
-      const caps = (t?.getCapabilities?.() ?? {}) as { focusMode?: string[]; torch?: boolean }
-      if (caps.focusMode?.includes("continuous")) t.applyConstraints({ advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet] }).catch(noop)
+      const caps = (t && "getCapabilities" in t ? t.getCapabilities() : {}) as { focusMode?: string[]; torch?: boolean }
+      if (caps.focusMode?.includes("continuous")) t?.applyConstraints({ advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet] }).catch(noop)
       if (caps.torch) setTorch(false)
 
       const tick = async () => {
@@ -89,7 +90,7 @@ export function QrScanner({ onResult, onClose }: { onResult: (text: string) => v
             canvas.width = size; canvas.height = size
             ctx.drawImage(v, sx, sy, side, side, 0, 0, size, size)
             if (reader.native) {
-              const [hit] = await reader.native.detect(canvas)
+              const hit = (await reader.native.detect(canvas)).at(0)
               if (hit?.rawValue) { finish(hit.rawValue); return }
             } else if (reader.jsQR) {
               const img = ctx.getImageData(0, 0, size, size)

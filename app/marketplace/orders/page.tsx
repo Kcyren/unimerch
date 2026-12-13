@@ -117,7 +117,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       ) : (
         <div className="mt-5">
           <PagedRows variant="plain" pageSize={5} items={orders.map((order) => {
-            const first = order.items[0]
+            const first = order.items.at(0)
             const count = order.items.reduce((n, i) => n + i.quantity, 0)
             return (
               <div key={order.id} className="overflow-hidden rounded-2xl border border-primary/10 bg-card shadow-sm transition hover:border-primary/30 hover:shadow-md">

@@ -68,7 +68,7 @@ export function PreorderOffer({ orderId, status }: { orderId: string; status: st
 
   return (
     <div className="rounded-xl border border-gold/30 bg-gold/8 p-4 text-sm">
-      {open && offer && (
+      {open && (
         <>
           <p className="flex items-center gap-2 font-semibold"><PackageCheck className="size-4 text-emerald-700 dark:text-emerald-400" />{take} of your {ordered} pieces arrived</p>
           <ul className="mt-1 text-xs text-muted-foreground">

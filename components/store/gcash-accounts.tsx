@@ -10,6 +10,7 @@ import { confirmAction } from "@/components/ui/confirm"
 import { normalizeNumber } from "@/lib/gcash-statement"
 import { AlertCircle, Check, Info, Loader2, Plus, QrCode, Trash2, Upload } from "lucide-react"
 import { must } from "@/lib/must"
+import { firstFilled } from "@/lib/first-filled"
 
 type Account = {
   id?: string
@@ -45,7 +46,7 @@ export function GcashAccounts({ storeId, onAvailable }: { storeId: string; onAva
       .select("id, account_name, number, qr_url, monthly_limit, position, is_active").eq("store_id", storeId).order("position")
     if (error) { onAvailable(false); setRows([]); return }
     onAvailable(true)
-    setRows((data ?? []).map((a) => ({ ...a, account_name: a.account_name ?? "", monthly_limit: a.monthly_limit != null ? String(a.monthly_limit) : "" })))
+    setRows(data.map((a) => ({ ...a, account_name: a.account_name ?? "", monthly_limit: a.monthly_limit != null ? String(a.monthly_limit) : "" })))
   }, [storeId, onAvailable])
   useEffect(() => { void Promise.resolve().then(load) }, [load])
 
@@ -140,7 +141,7 @@ function AccountCard({ a, storeId, busy, msg, onChange, onSave, onRemove }: {
     if (file.size > 5 * 1024 * 1024) { setUpErr("Images must be under 5 MB."); return }
     setUploading(true); setUpErr(null)
     const supabase = createClient()
-    const ext = file.name.split(".").pop() || "png"
+    const ext = firstFilled(file.name.split(".").pop(), "png")
     const path = `${storeId}/gcash-qr-${Date.now()}.${ext}` // QR codes are never compressed, so they still scan
     const { error } = await supabase.storage.from("product-images").upload(path, file, { upsert: true })
     setUploading(false)

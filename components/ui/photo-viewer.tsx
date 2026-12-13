@@ -24,7 +24,7 @@ export function PhotoViewer({ photos, initialIndex, onClose }: {
   const close = useRef(onClose)
   const [index, setIndex] = useState(initialIndex)
   const [zoomed, setZoomed] = useState(false)
-  const photo = photos[index]
+  const photo = index < 0 ? undefined : photos.at(index)
   useEffect(() => { close.current = onClose }, [onClose])
 
   useEffect(() => {

@@ -8,6 +8,7 @@ import { loadBaoPaymentOptions, type BaoPaymentOptions } from "@/components/bao/
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
+import { firstFilled } from "@/lib/first-filled"
 
 /**
  * Remit the royalty of all paid, not-yet-remitted sales: pay BAO, upload the receipt, send.
@@ -39,7 +40,7 @@ export function RemitRoyaltyForm({ storeId, amount }: { storeId: string; amount:
     setBusy(true)
     setError(null)
     const supabase = createClient()
-    const ext = file.name.split(".").pop() || "jpg"
+    const ext = firstFilled(file.name.split(".").pop(), "jpg")
     const path = `royalty/${storeId}/${crypto.randomUUID()}.${ext}`
     const { error: upErr } = await supabase.storage.from("order-receipts").upload(path, file)
     if (upErr) { setError("The receipt couldn't be uploaded. Please try again."); setBusy(false); return }
@@ -59,7 +60,7 @@ export function RemitRoyaltyForm({ storeId, amount }: { storeId: string; amount:
         Pay BAO <strong className="text-foreground">₱{amount.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>,
         the royalty of your paid sales, then send the receipt for BAO to approve.
       </p>
-      <div className={cn("grid gap-2", options?.gcash_enabled && options?.manual_enabled ? "grid-cols-2" : "grid-cols-1")}>
+      <div className={cn("grid gap-2", options?.gcash_enabled && options.manual_enabled ? "grid-cols-2" : "grid-cols-1")}>
         {([["gcash", "GCash", Smartphone, options?.gcash_enabled], ["manual", "Manual payment", Banknote, options?.manual_enabled]] as const).filter(([, , , on]) => on).map(([value, label, Icon]) => (
           <button key={value} type="button" onClick={() => setMethod(value)} aria-pressed={method === value}
             className={cn("flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors",

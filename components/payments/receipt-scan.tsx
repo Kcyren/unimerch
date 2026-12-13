@@ -30,17 +30,18 @@ export function ReceiptScan({ files, expected, onScanned, mismatchShownElsewhere
 
   useEffect(() => {
     let cancelled = false
+    const isCancelled = () => cancelled
     void Promise.resolve().then(async () => {
-      if (cancelled) return
+      if (isCancelled()) return
       if (!files.length) { setState({ status: "idle" }); report.current(null, false); return }
       setState({ status: "scanning" })
       report.current(null, true)
       try {
         const read = await Promise.all(files.map(async (f) => omit(await scanReceipt(f), "text")))
         const { fields, conflict } = mergeReceipts(read)
-        if (!cancelled) { setState({ status: "done", fields, conflict }); report.current(fields, false) }
+        if (!isCancelled()) { setState({ status: "done", fields, conflict }); report.current(fields, false) }
       } catch {
-        if (!cancelled) { setState({ status: "failed" }); report.current({ amount: null, ref: null, paidAt: null, toNumber: null, toName: null }, false) }
+        if (!isCancelled()) { setState({ status: "failed" }); report.current({ amount: null, ref: null, paidAt: null, toNumber: null, toName: null }, false) }
       }
     })
     return () => { cancelled = true }

@@ -28,6 +28,7 @@ export { CATEGORIES } from "@/lib/categories"
 import { CATEGORIES } from "@/lib/categories"
 import { randomId } from "@/lib/random-id"
 import { must } from "@/lib/must"
+import { firstFilled } from "@/lib/first-filled"
 export const BADGES = ["Available", "Pre-Order", "Interest Check"]
 /** What each listing type means, shown under the Listing Type picker */
 export const BADGE_HINTS: Record<string, string> = {
@@ -227,7 +228,7 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
       const uploadedByFile = new Map<File, string>()
       for (const original of imageFiles) {
         const file = await compressImage(original)
-        const ext = file.name.split(".").pop() || "jpg"
+        const ext = firstFilled(file.name.split(".").pop(), "jpg")
         const path = `${sellerId}/${Date.now()}-${randomId()}.${ext}`
         const { error: uploadError } = await supabase.storage
           .from("product-images")

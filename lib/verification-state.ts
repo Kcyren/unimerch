@@ -12,7 +12,7 @@ export function verificationState(p: {
   is_identity_verified?: boolean | null; verification_status?: string | null
   affiliation?: string | null; campus?: string | null; department?: string | null; course?: string | null
 } | null): VerificationState {
-  const applied = p?.is_identity_verified || p?.verification_status === "pending" || p?.verification_status === "rejected"
+  const applied = !!p?.is_identity_verified || p?.verification_status === "pending" || p?.verification_status === "rejected"
   // Already applied or verified, but their details predate the official catalog → ask them to update
   if (p && applied && !identityOnCatalog(p)) return "update"
   if (p?.is_identity_verified) return "verified"

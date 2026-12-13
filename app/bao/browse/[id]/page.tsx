@@ -13,6 +13,7 @@ import { ProductVariantSelector } from "@/components/bao/product-variant-selecto
 import { ProductReviewPhotos } from "@/components/bao/product-review-photos"
 import { BackLink } from "@/components/navigation/history-nav"
 import { describeAllowed } from "@/lib/campus-catalog"
+import { firstFilled } from "@/lib/first-filled"
 
 type ProductRow = {
   id: string; name: string; description: string | null; category: string; price: number; stock: number; badge: string; status: string
@@ -56,7 +57,7 @@ export default async function BaoProductReviewPage({ params }: { params: Promise
 
           <section>
             <h2 className="text-sm font-semibold">Description</h2>
-            <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">{product.description || "No description provided."}</p>
+            <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">{firstFilled(product.description, "No description provided.")}</p>
           </section>
 
           {variants.length ? <ProductVariantSelector variants={variants} badge={product.badge} /> : <div className="rounded-lg bg-muted/40 px-3 py-2 text-sm"><p className="text-xs text-muted-foreground">Variations</p><p>{variations.length ? variations.join(", ") : "None"}</p></div>}

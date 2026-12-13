@@ -45,11 +45,11 @@ export function RescheduleRequest({ orderId, storeId, userId, canAsk }: { orderI
   useEffect(() => {
     createClient().from("pickup_reschedules").select("id, requested_date, status, seller_note, created_at")
       .eq("order_id", orderId).order("created_at", { ascending: false })
-      .then(({ data, error: err }) => setReqs(err ? null : ((data ?? []) as Req[])))
+      .then(({ data, error: err }) => setReqs(err ? null : (data as Req[])))
   }, [orderId])
 
   if (reqs === null) return null // scripts/75 not run yet
-  const latest = reqs[0]
+  const latest = reqs.at(0)
   const waiting = latest?.status === "pending"
   const approvedCount = reqs.filter((r) => r.status === "approved").length
   const canSend = canAsk && !waiting && approvedCount < 2

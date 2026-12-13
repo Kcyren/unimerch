@@ -1,10 +1,11 @@
 import type { Variant } from "@/lib/variants"
+import { firstFilled } from "@/lib/first-filled"
 
 export type ApprovalColorGroup = { color: string | null; variants: Variant[]; stock: number }
 export type ApprovalDesignGroup = { design: string | null; colors: ApprovalColorGroup[]; stock: number; count: number }
 
 function optionValue(variant: Variant, name: string) {
-  return Object.entries(variant.options).find(([key]) => key.trim().toLowerCase() === name)?.[1]?.trim() || null
+  return firstFilled(Object.entries(variant.options).find(([key]) => key.trim().toLowerCase() === name)?.[1]?.trim(), null)
 }
 
 export function approvalVariantGroups(variants: Variant[]): ApprovalDesignGroup[] {
@@ -13,7 +14,7 @@ export function approvalVariantGroups(variants: Variant[]): ApprovalDesignGroup[
     const design = optionValue(variant, "design")
     const color = optionValue(variant, "color") ?? variant.color?.trim() ?? null
     const colors = designs.get(design) ?? new Map<string | null, Variant[]>()
-    colors.set(color || null, [...(colors.get(color || null) ?? []), variant])
+    colors.set(firstFilled(color, null), [...(colors.get(firstFilled(color, null)) ?? []), variant])
     designs.set(design, colors)
   }
   return [...designs].map(([design, colors]) => {

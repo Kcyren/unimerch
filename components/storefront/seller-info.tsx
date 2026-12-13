@@ -1,10 +1,12 @@
 import Link from "next/link"
 import { CalendarDays, MapPin, Star, Tag, Users } from "lucide-react"
-import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
+import { CAMPUS_LABELS } from "@/lib/roles"
 import { ACCENTS, storefrontHref, type Storefront } from "@/lib/storefront"
 import { formatJoinDate } from "@/components/storefront/seller-header"
 import { cn } from "@/lib/utils"
 import { ShopClosedNotice } from "@/components/orders/shop-closed-notice"
+import { firstFilled } from "@/lib/first-filled"
+import { lookUp } from "@/lib/look-up"
 
 /** About the seller: description, facts and the seller's own categories. */
 export function SellerInfo({
@@ -40,14 +42,14 @@ export function SellerInfo({
       <div className="rounded-2xl border border-border bg-card p-5">
         <h2 className="font-serif text-base font-semibold text-foreground">About {storefront.name}</h2>
         <p className="mt-2 whitespace-pre-line text-sm text-muted-foreground">
-          {storefront.description || "This seller hasn't added a description yet."}
+          {firstFilled(storefront.description, "This seller hasn't added a description yet.")}
         </p>
         <dl className="mt-4 space-y-2 text-xs text-muted-foreground">
           <div className="flex items-center gap-2"><Star className="size-3.5 fill-gold text-gold" />
             <dd>{storefront.rating > 0 ? `${storefront.rating.toFixed(1)} out of 5 · ${storefront.ratingCount} rating${storefront.ratingCount === 1 ? "" : "s"}` : "No ratings yet"}</dd></div>
           <div className="flex items-center gap-2"><CalendarDays className="size-3.5" /><dd>Joined {formatJoinDate(storefront.joinedAt)}</dd></div>
           {storefront.campus && (
-            <div className="flex items-center gap-2"><MapPin className="size-3.5" /><dd>{CAMPUS_LABELS[storefront.campus as Campus] ?? storefront.campus}</dd></div>
+            <div className="flex items-center gap-2"><MapPin className="size-3.5" /><dd>{lookUp(CAMPUS_LABELS, storefront.campus) ?? storefront.campus}</dd></div>
           )}
           {storefront.orgCategory && <div className="flex items-center gap-2"><Tag className="size-3.5" /><dd>{storefront.orgCategory}</dd></div>}
           {storefront.pickupLocation && (

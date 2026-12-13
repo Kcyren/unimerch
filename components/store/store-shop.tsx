@@ -21,6 +21,7 @@ import { CENTER } from "@/lib/image-position"
 import { confirmAction } from "@/components/ui/confirm"
 import { GcashAccounts } from "@/components/store/gcash-accounts"
 import { DayLoadHint } from "@/components/store/day-load-hint"
+import { firstFilled } from "@/lib/first-filled"
 
 type ShopProfile = {
   org_name: string; description: string; gcash_number: string
@@ -131,7 +132,7 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
     // Logos and banners are shrunk; QR codes must stay exactly as uploaded so they still scan
     if (kind === "logo") file = await compressImage(file, { maxSide: 512 })
     else if (kind === "banner") file = await compressImage(file, { maxSide: 1600 })
-    const ext = file.name.split(".").pop() || "png"
+    const ext = firstFilled(file.name.split(".").pop(), "png")
     const path = kind === "logo" || kind === "banner"
       ? `${storeId}/storefront-${kind}-${file.lastModified}-${file.size}.${ext}`
       : `${storeId}/${kind}-qr-${Date.now()}.${ext}`
@@ -157,8 +158,8 @@ export function StoreShop({ ctx, viewHref }: { ctx: DashboardCtx; viewHref: stri
       ...rest,
       ...(legacyGcash ? { gcash_number, gcash_qr_url, qr_status: qrStatus, qr_updated_at: new Date().toISOString() } : {}),
       ...(brandingAvailable ? { logo_url, banner_url, theme: shopTheme ?? DEFAULT_THEME } : {}),
-      ...(pickupAvailable ? { pickup_location: pickup_location?.trim() || null, pickup_notes: pickup_notes?.trim() || null } : {}),
-      ...(hoursAvailable ? { store_hours: store_hours?.trim() || null, claim_window_days: Math.min(7, Math.max(3, Math.round(Number(claim_window_days) || 7))) } : {}),
+      ...(pickupAvailable ? { pickup_location: firstFilled(pickup_location?.trim(), null), pickup_notes: firstFilled(pickup_notes?.trim(), null) } : {}),
+      ...(hoursAvailable ? { store_hours: firstFilled(store_hours?.trim(), null), claim_window_days: Math.min(7, Math.max(3, Math.round(Number(claim_window_days) || 7))) } : {}),
       ...(penaltyAvailable ? { preorder_penalty: Math.min(10000, Math.max(0, Math.round((Number(preorder_penalty) || 0) * 100) / 100)) } : {}),
       ...(downpaymentAvailable ? { preorder_downpayment: preorder_downpayment === 50 ? 50 : preorder_downpayment === 0 ? 0 : 100 } : {}),
       ...(capAvailable ? { daily_pickup_cap: daily_pickup_cap && Number(daily_pickup_cap) > 0 ? Math.min(5000, Math.round(Number(daily_pickup_cap))) : null } : {}),

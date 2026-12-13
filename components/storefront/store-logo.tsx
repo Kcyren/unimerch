@@ -9,6 +9,7 @@ import { compressImage } from "@/lib/image-compress"
 import { PhotoViewer } from "@/components/ui/photo-viewer"
 import { confirmAction } from "@/components/ui/confirm"
 import { must } from "@/lib/must"
+import { firstFilled } from "@/lib/first-filled"
 
 /**
  * The storefront logo. Buyers tap it to view it full size. Store staff (`manageStoreId` set) tap it
@@ -50,7 +51,7 @@ export function StoreLogo({ logoUrl, storeName, manageStoreId }: { logoUrl: stri
     setBusy(true)
     try {
       const file = await compressImage(picked, { maxSide: 512 })
-      const ext = file.name.split(".").pop() || "png"
+      const ext = firstFilled(file.name.split(".").pop(), "png")
       const path = `${manageStoreId}/storefront-logo-${Date.now()}.${ext}`
       const supabase = createClient()
       const { error: upErr } = await supabase.storage.from("product-images").upload(path, file, { upsert: true })

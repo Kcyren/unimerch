@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { must } from "@/lib/must"
+import { firstFilled } from "@/lib/first-filled"
 
 /**
  * Two screenshots of one payment (e.g. GCash "Transaction Details" + the "Send Money" receipt) joined
@@ -29,7 +30,7 @@ async function joinOrThrow(files: File[]): Promise<File> {
 }
 
 export async function uploadPaymentReceipt(supabase: SupabaseClient, receipt: File): Promise<string> {
-  const ext = receipt.name.split(".").pop() || "jpg"
+  const ext = firstFilled(receipt.name.split(".").pop(), "jpg")
   const path = `receipts/${crypto.randomUUID()}.${ext}`
   const bucket = supabase.storage.from("order-receipts")
   const { error } = await bucket.upload(path, receipt)

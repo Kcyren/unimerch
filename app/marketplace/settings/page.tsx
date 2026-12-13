@@ -13,8 +13,10 @@ import { PasswordChange } from "@/components/account/password-change"
 import { SavedId } from "@/components/account/saved-id"
 import { createClient } from "@/lib/supabase/server"
 import { getCurrentUser } from "@/lib/auth"
-import { AFFILIATION_LABELS, type Affiliation } from "@/lib/roles"
+import { AFFILIATION_LABELS } from "@/lib/roles"
 import { PHONE_OTP_ENABLED } from "@/lib/features"
+import { lookUp } from "@/lib/look-up"
+import { maybe } from "@/lib/maybe"
 
 function Section({ id, title, icon: Icon, children }: { id: string; title: string; icon: React.ElementType; children: React.ReactNode }) {
   return (
@@ -56,8 +58,8 @@ export default async function SettingsPage() {
   const { data: savedId, error: savedIdError } = await supabase.from("profiles").select("saved_id_path").eq("id", user.id).maybeSingle()
   const pending = request?.status === "pending" || request?.status === "under_review"
   const redo = request?.status === "rejected" || request?.status === "needs_resubmission"
-  const affiliation = AFFILIATION_LABELS[(profile?.affiliation ?? "external") as Affiliation] ?? "Guest"
-  const signInMethod = (user.app_metadata?.providers as string[] | undefined)?.includes("google") ? "Google" : "Email & password"
+  const affiliation = lookUp(AFFILIATION_LABELS, profile?.affiliation ?? "external") ?? "Guest"
+  const signInMethod = (maybe(user.app_metadata)?.providers as string[] | undefined)?.includes("google") ? "Google" : "Email & password"
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6">
@@ -102,7 +104,7 @@ export default async function SettingsPage() {
             desc={verified
               ? "Your affiliation is confirmed. Restricted items for your role are unlocked."
               : pending ? "The Verification Admin is reviewing your documents."
-              : redo ? (request?.review_reason ? `Reviewer note: ${request.review_reason}` : "You can reapply with updated documents.")
+              : redo ? (request.review_reason ? `Reviewer note: ${request.review_reason}` : "You can reapply with updated documents.")
               : "Students: upload your I.D. and COR. Faculty & staff: upload your I.D. to unlock restricted items."}
           >
             {!verified && !pending && (

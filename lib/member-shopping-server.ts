@@ -1,6 +1,7 @@
 import { cache } from "react"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { createClient } from "@/lib/supabase/server"
+import { firstFilled } from "@/lib/first-filled"
 
 /**
  * The person's "Buyer account" setting (scripts/72): true / false when it's set, null when it isn't
@@ -17,7 +18,7 @@ export async function buyerAccessById(supabase: SupabaseClient, userIds: string[
   if (userIds.length === 0) return new Map()
   const { data, error } = await supabase.from("buyer_access").select("user_id, allowed").in("user_id", userIds)
   if (error) return new Map()
-  return new Map(((data ?? []) as { user_id: string; allowed: boolean }[]).map((r) => [r.user_id, r.allowed]))
+  return new Map((data as { user_id: string; allowed: boolean }[]).map((r) => [r.user_id, r.allowed]))
 }
 
 /**
@@ -33,7 +34,7 @@ export async function recordFirstBuyerAccess(supabase: SupabaseClient, userId: s
     throw new Error(error.message)
   }
   if (typeof data === "boolean" && data !== wanted) {
-    return `${name || "This person"} already has Buyer account: ${data ? "Yes" : "No"} from before, so that was kept. Only the Verification Admin can change it.`
+    return `${firstFilled(name, "This person")} already has Buyer account: ${data ? "Yes" : "No"} from before, so that was kept. Only the Verification Admin can change it.`
   }
   return null
 }

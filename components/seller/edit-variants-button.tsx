@@ -89,7 +89,7 @@ export function EditVariantsButton({
       const result = unwrap(await saveVariants(productId, module, JSON.stringify(inputs), reason))
       setOpen(false)
       setSaved(true)
-      setRequested(!!result?.requested)
+      setRequested(!!result.requested)
       router.refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't save the sizes.")

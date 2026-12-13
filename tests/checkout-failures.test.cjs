@@ -2,7 +2,7 @@ const assert = require("node:assert/strict")
 const test = require("node:test")
 const vm = require("node:vm")
 const ts = require("typescript")
-const { readProjectFile } = require("./support/safe.cjs")
+const { readProjectFile, smallHelpers } = require("./support/safe.cjs")
 
 function load(file, dependencies, globals = {}) {
   const source = readProjectFile(file)
@@ -22,7 +22,7 @@ function load(file, dependencies, globals = {}) {
 
 test("receipt upload returns a URL on success and stops checkout on storage failure", async () => {
   const logged = []
-  const { uploadPaymentReceipt } = load("lib/payment-receipt.ts", { "@/lib/must": load("lib/must.ts", {}) }, {
+  const { uploadPaymentReceipt } = load("lib/payment-receipt.ts", smallHelpers(), {
     crypto: { randomUUID: () => "uuid" },
     console: { error: (...args) => logged.push(args) },
   })
@@ -74,7 +74,7 @@ function checkout(variants, { preorder = false, downpayment = 100, oneStep = tru
   const { submitOrder } = load("app/marketplace/checkout/actions.ts", {
     "@/lib/action-result": { attempt: async (fn) => { try { return { ok: true, data: await fn() } } catch (error) { return { ok: false, error: error.message } } } },
     "@/lib/supabase/server": { createClient: async () => db },
-    "@/lib/omit": load("lib/omit.ts", {}),
+    ...smallHelpers(),
     "@/lib/profile-rules": { validateFullName: () => null },
     "@/lib/product-pricing": { PAYMENT_METHOD_MODE: { cash: "walk_in", gcash: "online" }, parsePaymentModes: () => ["walk_in", "online"] },
     "@/lib/variants": { loadVariants: async () => variants },

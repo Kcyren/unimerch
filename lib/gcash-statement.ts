@@ -225,7 +225,7 @@ export function buyerPayments(st: Statement, accountNumber: string): StatementRo
  */
 export function bankTransfer(description: string): { bank: string; last4: string | null; invno: string | null } | null {
   const m = description.match(/^Received GCash from (.+?) with account ending in (\d{3,6})(?:\s+and)?(?:\s*invno:\s*(\S+))?/i)
-  if (m) return { bank: m[1].trim(), last4: m[2], invno: m[3] ?? null }
+  if (m) return { bank: m[1].trim(), last4: m[2], invno: m.at(3) ?? null }
   if (/^Received Remittance\b/i.test(description)) return { bank: "Remittance", last4: null, invno: null }
   return null
 }

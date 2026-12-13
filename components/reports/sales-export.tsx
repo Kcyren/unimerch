@@ -9,6 +9,7 @@ import { CAMPUS_LABELS } from "@/lib/roles"
 import { statusDef } from "@/lib/order-status"
 import type { ModuleKey } from "@/lib/modules"
 import { cn } from "@/lib/utils"
+import { lookUp } from "@/lib/look-up"
 
 const peso = (n: number) => `₱${n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const day = (iso: string) => new Date(iso).toLocaleString("en-PH", { timeZone: "Asia/Manila", year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
@@ -79,7 +80,7 @@ export function SalesExportPanel({ module, from: initialFrom, to: initialTo, bao
     } finally { setBusy(null) }
   }
 
-  const scopeLabel = (d: SalesExport) => d.storeName ?? (bao ? (campus ? `All stores · ${CAMPUS_LABELS[campus as keyof typeof CAMPUS_LABELS] ?? campus}` : "All stores") : "My store")
+  const scopeLabel = (d: SalesExport) => d.storeName ?? (bao ? (campus ? `All stores · ${lookUp(CAMPUS_LABELS, campus) ?? campus}` : "All stores") : "My store")
   const field = "h-9 rounded-lg border border-input bg-background px-2 text-sm"
 
   return (

@@ -8,11 +8,13 @@ import { ProfileDetails, DocumentPreview } from "@/components/admin/profile-deta
 import { AlertTriangle } from "lucide-react"
 import { decideVerification } from "../../verification-actions"
 import { findDuplicateGroups, formatDateTime, profilesById, signedDocUrl, type AdminProfile } from "@/lib/admin"
-import { AFFILIATION_LABELS, type Affiliation } from "@/lib/roles"
+import { AFFILIATION_LABELS } from "@/lib/roles"
 import { ActionForm } from "@/components/ui/action-form"
 import { BackLink } from "@/components/navigation/history-nav"
 import { collegeLabel, programLabel } from "@/lib/campus-catalog"
 import { ConfirmSubmit } from "@/components/ui/confirm"
+import { lookUp } from "@/lib/look-up"
+import { firstFilled } from "@/lib/first-filled"
 
 export default async function VerificationRequestPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -58,7 +60,7 @@ export default async function VerificationRequestPage({ params }: { params: Prom
       <BackLink href="/admin/queue" className="mb-3 -ml-2 rounded-lg px-2 py-1.5 font-medium text-foreground hover:bg-muted" />
       <PageHeading
         title={`Verification request — ${request.full_name}`}
-        description={`Applying as ${AFFILIATION_LABELS[request.claimed_affiliation as Affiliation] ?? request.claimed_affiliation} · submitted ${formatDateTime(request.created_at)} · status: ${request.status.replace(/_/g, " ")}`}
+        description={`Applying as ${lookUp(AFFILIATION_LABELS, request.claimed_affiliation) ?? request.claimed_affiliation} · submitted ${formatDateTime(request.created_at)} · status: ${request.status.replace(/_/g, " ")}`}
       />
 
       <div className={`mt-4 rounded-xl border p-3 text-sm ${alreadyVerified
@@ -114,9 +116,9 @@ export default async function VerificationRequestPage({ params }: { params: Prom
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
               <dt className="text-muted-foreground">Name on request</dt><dd>{request.full_name}</dd>
               <dt className="text-muted-foreground">I.D. number</dt><dd>{request.student_employee_id}</dd>
-              <dt className="text-muted-foreground">College</dt><dd>{collegeLabel(request.department) || "—"}</dd>
-              <dt className="text-muted-foreground">Course / program</dt><dd>{programLabel(request.course) || "—"}</dd>
-              <dt className="text-muted-foreground">Applying as</dt><dd>{AFFILIATION_LABELS[request.claimed_affiliation as Affiliation] ?? request.claimed_affiliation}</dd>
+              <dt className="text-muted-foreground">College</dt><dd>{firstFilled(collegeLabel(request.department), "—")}</dd>
+              <dt className="text-muted-foreground">Course / program</dt><dd>{firstFilled(programLabel(request.course), "—")}</dd>
+              <dt className="text-muted-foreground">Applying as</dt><dd>{lookUp(AFFILIATION_LABELS, request.claimed_affiliation) ?? request.claimed_affiliation}</dd>
               {request.note && (<><dt className="text-muted-foreground">Note</dt><dd className="font-medium text-amber-700 dark:text-amber-300">{request.note}</dd></>)}
               {request.review_reason && (<><dt className="text-muted-foreground">Reviewer note</dt><dd>{request.review_reason}</dd></>)}
             </dl>

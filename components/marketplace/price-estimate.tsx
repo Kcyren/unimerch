@@ -1,5 +1,6 @@
 import { InfoTip } from "@/components/ui/info-tip"
 import { estimateLabel, type PriceEstimate } from "@/lib/interest-checks"
+import { firstFilled } from "@/lib/first-filled"
 
 const DEFAULT_NOTE = "Estimate only. The final price depends on the supplier and on how many people are interested."
 
@@ -8,7 +9,7 @@ export function PriceEstimateTag({ estimate, compact = false }: { estimate: Pric
   return (
     <span className={compact ? "inline-flex items-center text-xs" : "inline-flex items-center text-sm"}>
       <span className="font-semibold text-foreground">{estimateLabel(estimate)}</span>
-      <InfoTip text={estimate.note || DEFAULT_NOTE} label="About this estimated price" />
+      <InfoTip text={firstFilled(estimate.note, DEFAULT_NOTE)} label="About this estimated price" />
     </span>
   )
 }

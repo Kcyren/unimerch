@@ -1,4 +1,5 @@
 import type { Affiliation, Campus, UserRole, VerificationStatus } from "@/lib/roles"
+import { firstFilled } from "@/lib/first-filled"
 
 export type Profile = {
   full_name: string | null
@@ -27,10 +28,7 @@ export function profileFromUser(user: {
 }): Profile {
   const metadata = user.user_metadata ?? {}
   const fullName =
-    (typeof metadata.full_name === "string" && metadata.full_name.trim()) ||
-    (typeof metadata.name === "string" && metadata.name.trim()) ||
-    user.email?.split("@")[0] ||
-    null
+    firstFilled(typeof metadata.full_name === "string" && metadata.full_name.trim(), typeof metadata.name === "string" && metadata.name.trim(), user.email?.split("@")[0], null)
 
   // Roles don't come from (user-editable) metadata; dashboard access is membership-based.
   const role: UserRole = "buyer"

@@ -34,7 +34,7 @@ export function isPersonalAccount(account: ShopAccount): boolean {
   return account?.app_metadata?.provider === "google" || providers.includes("google") || /@gmail\.com$/i.test(account?.email ?? "")
 }
 
-const verifiedMember = (profile: Profile) => !!profile?.is_identity_verified && UNIVERSITY_MEMBERS.includes(profile?.affiliation ?? "")
+const verifiedMember = (profile: Profile) => !!profile?.is_identity_verified && UNIVERSITY_MEMBERS.includes(profile.affiliation ?? "")
 
 /**
  * `buyerAccess` is the person's "Buyer account" setting (public.buyer_access.allowed): true / false

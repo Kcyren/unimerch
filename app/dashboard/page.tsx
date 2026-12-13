@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { BadgeCheck, ShoppingBag, ShieldCheck, ArrowRight, Building2, Crown } from "lucide-react"
 import type { Affiliation, UserRole, VerificationStatus } from "@/lib/roles"
+import { firstFilled } from "@/lib/first-filled"
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
   const { denied } = await searchParams
@@ -50,7 +51,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         {/* Welcome */}
         <div className="mb-6">
           <h1 className="font-serif text-3xl font-semibold tracking-tight">
-            Welcome, {resolved.full_name?.split(" ")[0] || "member"} 👋
+            Welcome, {firstFilled(resolved.full_name?.split(" ")[0], "member")} 👋
           </h1>
           <p className="mt-1 text-muted-foreground">
             {AFFILIATION_LABELS[affiliation]} · SorSU UniMerch Marketplace

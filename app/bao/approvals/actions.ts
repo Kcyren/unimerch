@@ -4,6 +4,7 @@ import { attempt } from "@/lib/action-result"
 
 import { assertDashboard } from "@/lib/dashboards"
 import { revalidatePath } from "next/cache"
+import { maybe } from "@/lib/maybe"
 
 async function approveProductImpl(productId: string) {
   const { supabase } = await assertDashboard("bao", "approvals")
@@ -22,7 +23,7 @@ async function approveProductImpl(productId: string) {
 async function rejectProductImpl(formData: FormData) {
   const productId = formData.get("product_id") as string
   const comment = formData.get("comment") as string
-  if (!comment?.trim()) throw new Error("Please provide a reason for rejection.")
+  if (!maybe(comment)?.trim()) throw new Error("Please provide a reason for rejection.")
   const { supabase } = await assertDashboard("bao", "approvals")
   const { data, error } = await supabase
     .from("products")
@@ -39,7 +40,7 @@ async function rejectProductImpl(formData: FormData) {
 async function sendBaoMessageImpl(formData: FormData) {
   const productId = formData.get("product_id") as string
   const message = formData.get("message") as string
-  if (!message?.trim()) return
+  if (!maybe(message)?.trim()) return
   const { supabase } = await assertDashboard("bao", "approvals")
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error("Not authenticated")
@@ -77,7 +78,7 @@ async function approveProductEditImpl(requestId: string) {
 }
 
 async function declineProductEditImpl(requestId: string, comment: string) {
-  if (!comment?.trim()) throw new Error("Tell the store why the edit was declined.")
+  if (!maybe(comment)?.trim()) throw new Error("Tell the store why the edit was declined.")
   const { supabase } = await assertDashboard("bao", "approvals")
   const { error } = await supabase.rpc("decline_product_change", { p_request: requestId, p_comment: comment.trim() })
   if (error) throw new Error(error.message)

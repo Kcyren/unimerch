@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { ProductThumb } from "@/components/ui/product-thumb"
 import { OPEN_STATUSES, SUPPLY_STATUS, pesoFmt, requestCode, type SupplyRequest, type SupplyStatus } from "@/lib/supply-request-shape"
 import { cn } from "@/lib/utils"
+import { maybe } from "@/lib/maybe"
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" })
 
@@ -28,7 +29,7 @@ export function SupplyRequestList({ requests, mode, hrefBase, newHref }: {
     if (tab === "closed" && OPEN_STATUSES.includes(r.status)) return false
     if (who && r.requester_module !== who) return false
     if (type && (r.kind ?? "stock") !== type) return false
-    return !q || [r.title, r.requester_name, requestCode(r.id), ...r.items.map((i) => i.name)].some((v) => v?.toLowerCase().includes(q))
+    return !q || [r.title, r.requester_name, requestCode(r.id), ...r.items.map((i) => i.name)].some((v) => maybe(v)?.toLowerCase().includes(q))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [requests, tab, q, who, type, mode])
   const count = (t: typeof tab) => requests.filter((r) => t === "todo" ? todo.includes(r.status) : t === "open" ? OPEN_STATUSES.includes(r.status) : t === "closed" ? !OPEN_STATUSES.includes(r.status) : true).length

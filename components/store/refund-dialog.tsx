@@ -9,9 +9,10 @@ import { toast } from "@/components/ui/toaster"
 import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
 import { noop } from "@/lib/noop"
+import { firstFilled } from "@/lib/first-filled"
 
 type Item = { id: string; product_name: string; variant: string | null; quantity: number; unit_price: number }
-type Refund = { id: string; amount: number; method: string; reason: string; created_at: string; items: { order_item_id: string; qty: number }[] }
+type Refund = { id: string; amount: number; method: string; reason: string; created_at: string; items: { order_item_id: string; qty: number }[] | null }
 export type RefundPrefill = { requestId: string; reason: string; items: { order_item_id: string; qty: number }[] }
 
 const REASONS = ["Not to the buyer's liking", "Wrong size", "Defective", "Out of stock", "Buyer cancelled"]
@@ -58,7 +59,7 @@ export function RefundDialog({ orderId, open, onClose, onDone, prefill }: {
       supabase.from("order_refunds").select("id, amount, method, reason, created_at, items").eq("order_id", orderId).order("created_at"),
     ]).then(([o, it, r]) => {
       if (o.error) { setError(/refunded_amount/.test(o.error.message) ? "Run scripts/81_refunds_deals.sql in Supabase to turn on refunds." : o.error.message); return }
-      const row = o.data as { total: number; amount_paid: number | null; refunded_amount: number; status: string; payment_method: string }
+      const row = o.data as { total: number; amount_paid: number | null; refunded_amount: number | null; status: string; payment_method: string }
       setOrder({ ...row, total: Number(row.total), amount_paid: Number(row.amount_paid ?? 0), refunded_amount: Number(row.refunded_amount ?? 0) })
       setItems(((it.data ?? []) as Item[]).map((x) => ({ ...x, unit_price: Number(x.unit_price) })))
       setPast(((r.data ?? []) as Refund[]).map((x) => ({ ...x, amount: Number(x.amount) })))
@@ -90,7 +91,7 @@ export function RefundDialog({ orderId, open, onClose, onDone, prefill }: {
     const supabase = createClient()
     let receipt: string | null = null
     if (file) {
-      const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "")
+      const ext = firstFilled(file.name.split(".").pop(), "jpg").toLowerCase().replace(/[^a-z0-9]/g, "")
       const path = `refunds/${orderId}/${crypto.randomUUID()}.${ext}`
       const { error: up } = await supabase.storage.from("order-receipts").upload(path, file, { contentType: file.type })
       if (up) { setBusy(false); setError(`Receipt not uploaded: ${up.message}`); return }

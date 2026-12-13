@@ -49,7 +49,7 @@ export function StockControl({ module, productId, variantId, current, branchStor
   const def = must(MODES.find((m) => m.value === mode))
   const qty = quantity.trim() === "" ? null : Number(quantity)
   const valid = qty !== null && Number.isInteger(qty) && (mode === "set" ? qty >= 0 : qty >= 1) && !(mode === "remove" && qty > current)
-  const preview = !valid || qty === null ? null : mode === "add" ? current + qty : mode === "remove" ? current - qty : qty
+  const preview = !valid ? null : mode === "add" ? current + qty : mode === "remove" ? current - qty : qty
   const problem =
     qty === null ? null
     : !Number.isInteger(qty) ? "Enter a whole number."

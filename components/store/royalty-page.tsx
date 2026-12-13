@@ -52,7 +52,7 @@ export async function RoyaltyPage({ ctx }: { ctx: DashboardCtx }) {
     // Royalty on money refunded since the last remittance (scripts/81): taken off the next one
     supabase.from("royalty_credits").select("amount").eq("store_id", storeId).is("applied_remittance_id", null),
   ])
-  const credits = creditsRes.error ? 0 : (creditsRes.data ?? []).reduce((n, c) => n + Number(c.amount), 0)
+  const credits = creditsRes.error ? 0 : creditsRes.data.reduce((n, c) => n + Number(c.amount), 0)
 
   // Database not updated yet (scripts/32_performance.sql adds remittances)
   if (linesRes.error) {

@@ -4,11 +4,11 @@ const vm = require("node:vm")
 const ts = require("typescript")
 const React = require("react")
 const { renderToStaticMarkup } = require("react-dom/server")
-const { readProjectFile, sandboxRequire } = require("./support/safe.cjs")
+const { readProjectFile, sandboxRequire, smallHelpers } = require("./support/safe.cjs")
 
 function load(file, dependencies = {}) {
   const source = readProjectFile(file)
-  const context = { exports: {}, require: sandboxRequire(dependencies) }
+  const context = { exports: {}, require: sandboxRequire({ ...smallHelpers(), ...dependencies }) }
   vm.runInNewContext(ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2015, jsx: ts.JsxEmit.ReactJSX },
   }).outputText, context)
@@ -18,7 +18,6 @@ function load(file, dependencies = {}) {
 const grouping = load("lib\\approval-variants.ts")
 const cn = (...parts) => parts.filter(Boolean).join(" ")
 const stockList = load("components\\store\\stock-list.tsx", {
-  "@/lib/must": load("lib/must.ts"),
   "@/components/ui/product-thumb": { ProductThumb: () => null },
   "@/components/ui/paged-rows": { PagedRows: () => null },
   "@/lib/utils": { cn },

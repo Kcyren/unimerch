@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client"
 import { lineKey, useCart, type CartItem } from "@/lib/cart-context"
 import { cn } from "@/lib/utils"
 import { loadVariants } from "@/lib/variants"
+import { firstFilled } from "@/lib/first-filled"
 
 type ReorderItem = { productId: string | null; variant: string | null; quantity: number }
 
@@ -44,7 +45,7 @@ export function ReorderButton({ items, storeName, className }: { items: ReorderI
       const line: CartItem = {
         id: p.id, sellerId: p.seller_id, name: p.name, seller: storeName,
         price: variant ? variant.price : Number(p.price),
-        image: variant?.imageUrl || (p.image_url ?? "/placeholder.jpg"), badge: p.badge as CartItem["badge"], quantity,
+        image: firstFilled(variant?.imageUrl, p.image_url ?? "/placeholder.jpg"), badge: p.badge as CartItem["badge"], quantity,
         variant: variant?.name ?? item.variant ?? undefined, variantId: variant?.id, sku: variant?.sku ?? undefined,
       }
       addItem(line)

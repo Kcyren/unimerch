@@ -5,10 +5,12 @@ import { ManagementShell } from "@/components/management/management-shell"
 import { PageHeading } from "@/components/management/dashboard-ui"
 import { AlertTriangle, ChevronRight, FileText, Search, ShieldCheck } from "lucide-react"
 import { findDuplicateGroups, formatDateTime } from "@/lib/admin"
-import { AFFILIATION_LABELS, type Affiliation } from "@/lib/roles"
+import { AFFILIATION_LABELS } from "@/lib/roles"
 import { cn } from "@/lib/utils"
 import { PagedRows } from "@/components/ui/paged-rows"
 import { collegeLabel } from "@/lib/campus-catalog"
+import { lookUp } from "@/lib/look-up"
+import { firstFilled } from "@/lib/first-filled"
 
 const TABS = [
   { key: "pending",  label: "Pending",  statuses: ["pending", "under_review"] },
@@ -123,7 +125,7 @@ export default async function VerificationQueuePage({ searchParams }: { searchPa
                 )}
               </p>
               <p className="text-xs text-muted-foreground">
-                {AFFILIATION_LABELS[r.claimed_affiliation as Affiliation] ?? r.claimed_affiliation} · I.D. {r.student_employee_id} · {collegeLabel(r.department, { short: true }) || "No college"}
+                {lookUp(AFFILIATION_LABELS, r.claimed_affiliation) ?? r.claimed_affiliation} · I.D. {r.student_employee_id} · {firstFilled(collegeLabel(r.department, { short: true }), "No college")}
               </p>
               <p className="flex items-center gap-1 text-xs text-muted-foreground">
                 <FileText className="size-3" />

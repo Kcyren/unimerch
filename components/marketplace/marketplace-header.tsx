@@ -10,13 +10,15 @@ import { ProfileMenu } from "@/components/account/profile-menu"
 import { NotificationBell } from "@/components/notifications/notification-bell"
 import { MessagesLink } from "@/components/messages/messages-link"
 import { ThemeToggle } from "@/components/theme-select"
-import { AFFILIATION_LABELS, type Affiliation } from "@/lib/roles"
+import { AFFILIATION_LABELS } from "@/lib/roles"
 import { dashboardHref, type DashboardSummary } from "@/lib/modules"
 import { useCart } from "@/lib/cart-context"
 import { cn } from "@/lib/utils"
 import { useBadges } from "@/components/navigation/use-badges"
 import { getBuyerBadges } from "@/app/nav-badge-actions"
 import { HistoryButtons } from "@/components/navigation/history-nav"
+import { firstFilled } from "@/lib/first-filled"
+import { lookUp } from "@/lib/look-up"
 
 export function MarketplaceHeader({
   dashboards = [],
@@ -44,7 +46,7 @@ export function MarketplaceHeader({
   const isGuest = !email
   const hasDashboards = dashboards.length > 0
   const dashHref = dashboards.length === 1 ? dashboardHref(dashboards[0]) : "/dashboard"
-  const initials = (fullName || "U").split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase()
+  const initials = firstFilled(fullName, "U").split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase()
 
   return (
     <>
@@ -121,7 +123,7 @@ export function MarketplaceHeader({
                 Log in
               </Link>
             ) : <ProfileMenu name={fullName} email={email} avatarUrl={avatarUrl} initials={initials} buttonClassName="ml-1"
-              subtitle={isVerified ? `Verified ${AFFILIATION_LABELS[affiliation as Affiliation] ?? "member"}` : "Guest · not verified"}
+              subtitle={isVerified ? `Verified ${lookUp(AFFILIATION_LABELS, affiliation) ?? "member"}` : "Guest · not verified"}
               items={[
                 { label: "My Profile", href: "/marketplace/account", icon: "profile" },
                 { label: "Chat Support", href: "/marketplace/support", icon: "support" },
@@ -129,7 +131,7 @@ export function MarketplaceHeader({
               ]}>
               <span
                 className="relative flex size-8 items-center justify-center rounded-full bg-gold text-on-gold text-xs font-bold"
-                title={isVerified ? `Verified ${AFFILIATION_LABELS[affiliation as Affiliation] ?? ""}`.trim() : "Guest — not verified"}
+                title={isVerified ? `Verified ${lookUp(AFFILIATION_LABELS, affiliation) ?? ""}`.trim() : "Guest — not verified"}
               >
                 {avatarUrl ? <Image src={avatarUrl} alt="" fill sizes="32px" className="rounded-full object-cover" /> : initials}
                 {isVerified && (

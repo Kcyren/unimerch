@@ -17,10 +17,11 @@ import { cn } from "@/lib/utils"
 import type { DashboardCtx } from "@/lib/modules"
 import { noop } from "@/lib/noop"
 import { must } from "@/lib/must"
+import { lookUp } from "@/lib/look-up"
 
 type Req = {
   id: string; order_id: string; reason: string; details: string | null; photo_path: string | null; created_at: string
-  items: { order_item_id: string; qty: number }[]; status: "pending" | "approved" | "declined"; store_note: string | null
+  items: { order_item_id: string; qty: number }[] | null; status: "pending" | "approved" | "declined"; store_note: string | null
   refund_id: string | null; decided_at: string | null
 }
 type Given = {
@@ -75,8 +76,8 @@ export function RefundsPage({ ctx }: { ctx: DashboardCtx }) {
           : res),
     ])
     if (r.error || g.error) { setMissing(true); setReqs([]); return } // before scripts/81
-    const rows = (r.data ?? []) as unknown as Req[]
-    const gave = ((g.data ?? []) as Given[]).map((x) => ({ ...x, amount: Number(x.amount) }))
+    const rows = r.data as unknown as Req[]
+    const gave = (g.data as Given[]).map((x) => ({ ...x, amount: Number(x.amount) }))
     setReqs(rows); setGiven(gave)
     const ids = [...new Set([...rows.map((x) => x.order_id), ...gave.map((x) => x.order_id)])]
     getOrderBuyers(ctx.module, ids).then(unwrap).then(setBuyers).catch(noop)
@@ -127,7 +128,7 @@ export function RefundsPage({ ctx }: { ctx: DashboardCtx }) {
     ;[14, 12, 28, 12, 14, 18, 32, 13, 13, 40].forEach((w, i) => { ws.getColumn(i + 1).width = w })
     ws.getColumn(4).numFmt = '"₱"#,##0.00'
     for (const g of given) {
-      ws.addRow([day(g.created_at), code(g.order_id), buyers[g.order_id]?.name ?? "", g.amount, METHOD[g.method] ?? g.method,
+      ws.addRow([day(g.created_at), code(g.order_id), lookUp(buyers, g.order_id)?.name ?? "", g.amount, METHOD[g.method] ?? g.method,
         g.reference ?? "", g.reason, g.return_condition ?? "", g.restocked ? "Yes" : "No", g.receipt_url ?? ""])
     }
     const buf = await wb.xlsx.writeBuffer()
@@ -194,7 +195,7 @@ export function RefundsPage({ ctx }: { ctx: DashboardCtx }) {
                       <li key={r.id} className="rounded-xl border border-border bg-card p-3 text-sm">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           <span className="font-semibold">Order {code(r.order_id)}</span>
-                          <span className="text-muted-foreground">· {buyers[r.order_id]?.name ?? "Buyer"}</span>
+                          <span className="text-muted-foreground">· {lookUp(buyers, r.order_id)?.name ?? "Buyer"}</span>
                           <span className={cn("ml-auto rounded-full px-2 py-0.5 text-[11px] font-semibold", st.cls)}>{st.label}</span>
                         </div>
                         <p className="mt-1">
@@ -239,7 +240,7 @@ export function RefundsPage({ ctx }: { ctx: DashboardCtx }) {
                         )}
                         {chatFor === r.id && (
                           <div className="mt-3 rounded-lg border border-border p-2">
-                            <OrderChat orderId={r.order_id} asStore otherParty={buyers[r.order_id]?.name ?? "Buyer"} />
+                            <OrderChat orderId={r.order_id} asStore otherParty={lookUp(buyers, r.order_id)?.name ?? "Buyer"} />
                           </div>
                         )}
                       </li>
@@ -261,7 +262,7 @@ export function RefundsPage({ ctx }: { ctx: DashboardCtx }) {
                   {given.map((g) => (
                     <li key={g.id} className="flex flex-wrap items-start gap-x-3 gap-y-1 p-3 text-sm">
                       <div className="min-w-0 flex-1">
-                        <p className="font-semibold">Order {code(g.order_id)} <span className="font-normal text-muted-foreground">· {buyers[g.order_id]?.name ?? "Buyer"}</span></p>
+                        <p className="font-semibold">Order {code(g.order_id)} <span className="font-normal text-muted-foreground">· {lookUp(buyers, g.order_id)?.name ?? "Buyer"}</span></p>
                         <p className="text-xs text-muted-foreground">
                           {day(g.created_at)} · {METHOD[g.method] ?? g.method}{g.reference ? ` · Ref ${g.reference}` : ""} · {g.reason}{g.return_condition ? ` · ${CONDITION[g.return_condition]}` : ""}{g.restocked ? " · back to stock" : ""}
                         </p>

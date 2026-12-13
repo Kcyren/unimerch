@@ -11,7 +11,7 @@ export function parseSellUntil(value: unknown, { required = false, badge = "" } 
   }
   const m = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}))?$/.exec(raw)
   if (!m) throw new Error("Enter a valid date and time for when it closes.")
-  const [, day, time] = m
+  const day = m[1], time = m.at(2)
   const date = new Date(`${day}T${time ?? "23:59"}:${time ? "00" : "59"}+08:00`)
   if (!Number.isFinite(date.getTime()) || new Date(date.getTime() + 8 * 3600e3).toISOString().slice(0, 10) !== day) throw new Error("Enter a valid date and time for when it closes.")
   return date.toISOString()

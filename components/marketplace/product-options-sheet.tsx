@@ -9,6 +9,7 @@ import { useCart, type CartItem } from "@/lib/cart-context"
 import { BUY_NOW_CHECKOUT, setBuyNowItem } from "@/lib/buy-now"
 import { VariantPicker, describeSelection, usePurchaseOptions, usesOptionRows, type PurchaseOptions, type Selection } from "@/components/marketplace/variant-picker"
 import { cn } from "@/lib/utils"
+import { firstFilled } from "@/lib/first-filled"
 
 export type SheetProduct = {
   id: string
@@ -28,7 +29,7 @@ export type SheetProduct = {
 export function cartLine(product: SheetProduct, sel: Selection, price: number, quantity: number): CartItem {
   return {
     id: product.id, sellerId: product.sellerId, name: product.name, seller: product.seller,
-    price, image: sel.variant?.imageUrl || product.image, badge: product.badge, quantity,
+    price, image: firstFilled(sel.variant?.imageUrl, product.image), badge: product.badge, quantity,
     variant: sel.variant?.name ?? sel.legacySize ?? undefined,
     variantId: sel.variant?.id, sku: sel.variant?.sku ?? undefined,
   }
@@ -119,7 +120,7 @@ export function ProductOptionsSheet({
         {/* Selected variant: image, exact price (or range), stock, SKU */}
         <div className="flex gap-3 pr-8">
           <div className="relative size-20 shrink-0 overflow-hidden rounded-xl border border-border bg-muted">
-            <Image src={preview || d.image || "/placeholder.jpg"} alt={product.name} fill className="object-cover" sizes="80px" />
+            <Image src={firstFilled(preview, d.image, "/placeholder.jpg")} alt={product.name} fill className="object-cover" sizes="80px" />
           </div>
           <div className="flex min-w-0 flex-col justify-end">
             <p className="line-clamp-2 text-sm font-medium text-foreground">{product.name}</p>

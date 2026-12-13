@@ -31,15 +31,15 @@ export async function createOrganization(formData: FormData): Promise<{ error: s
 async function insertOrganization(formData: FormData) {
   const { supabase, userId: actorId } = await assertDashboard("verification", "organizations")
 
-  const orgName = (formData.get("org_name") as string)?.trim()
+  const orgName = (formData.get("org_name") as string | null)?.trim()
   const description = (formData.get("description") as string) || null
   const category = formData.get("category") as string
   const campus = effectiveCampus(formData.get("campus") as string) ?? ""
   const department = ((formData.get("department") as string | null) ?? "").trim() || null
   const adminMode = formData.get("admin_mode") === "new" ? "new" : "existing"
-  const email = (formData.get("email") as string)?.trim()
+  const email = (formData.get("email") as string | null)?.trim()
   const password = formData.get("password") as string
-  const adminName = (formData.get("admin_name") as string)?.trim()
+  const adminName = (formData.get("admin_name") as string | null)?.trim()
   const sellerType = formData.get("seller_type")
 
   if (!orgName || !category || !campus || !email) throw new Error("Please fill in every required field.")
@@ -77,7 +77,7 @@ async function insertOrganization(formData: FormData) {
       // A store login: it runs the organization and can never shop (lib/member-shopping.ts)
       app_metadata: { store_login: true },
     })
-    if (createError || !created.user) throw new Error(createError?.message ?? "Failed to create the login.")
+    if (createError) throw new Error(createError.message)
     mainAdminId = created.user.id
     const newId = mainAdminId
     removeNewLogin = () => admin.auth.admin.deleteUser(newId)

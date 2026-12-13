@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { attempt } from "@/lib/action-result"
 import { assertDashboard } from "@/lib/dashboards"
+import { firstFilled } from "@/lib/first-filled"
 
 /**
  * Supply Office branches are stocked by the Main Supply Office (scripts/31). A branch asks for a
@@ -28,8 +29,8 @@ async function sendRequestImpl(args: {
   if (!Number.isInteger(args.quantity) || args.quantity < 1) throw new Error("Enter how many units (1 or more).")
   if (args.kind === "return" && !args.reason) throw new Error("Choose why the items go back: damaged, defective or other.")
   const { error } = await supabase.from("branch_stock_requests").insert({
-    branch_store_id: storeId, kind: args.kind, product_id: args.productId, variant_id: args.variantId || null,
-    quantity: args.quantity, reason: args.kind === "return" ? args.reason : null, note: args.note?.trim().slice(0, 500) || null,
+    branch_store_id: storeId, kind: args.kind, product_id: args.productId, variant_id: firstFilled(args.variantId, null),
+    quantity: args.quantity, reason: args.kind === "return" ? args.reason : null, note: firstFilled(args.note?.trim().slice(0, 500), null),
   })
   if (error) throw new Error(setupError(error.message))
   refresh()
@@ -45,7 +46,7 @@ async function withdrawRequestImpl(id: string) {
 async function reviewRequestImpl(args: { id: string; decision: "fulfil" | "approve" | "decline"; quantity?: number; note?: string }) {
   const { supabase } = await assertDashboard("supply_office", "inventory")
   const { error } = await supabase.rpc("review_branch_request", {
-    p_id: args.id, p_decision: args.decision, p_quantity: args.quantity ?? null, p_note: args.note?.trim() || null,
+    p_id: args.id, p_decision: args.decision, p_quantity: args.quantity ?? null, p_note: firstFilled(args.note?.trim(), null),
   })
   if (error) throw new Error(setupError(error.message))
   refresh()
@@ -58,10 +59,10 @@ async function adjustBranchStockImpl(formData: FormData): Promise<{ before: numb
   const { data, error } = await supabase.rpc("main_adjust_branch_stock", {
     p_store: String(formData.get("branch_store_id") ?? ""),
     p_product: String(formData.get("product_id") ?? ""),
-    p_variant: (formData.get("variant_id") as string | null) || null,
+    p_variant: firstFilled(formData.get("variant_id") as string | null, null),
     p_mode: String(formData.get("mode") ?? ""),
     p_quantity: Number(formData.get("quantity")),
-    p_note: ((formData.get("note") as string) ?? "").trim() || null,
+    p_note: ((formData.get("note") as string | null) ?? "").trim() || null,
   })
   if (error) throw new Error(setupError(error.message))
   refresh()
@@ -82,7 +83,7 @@ async function sendCollabStockOrderImpl(args: {
   const { data, error } = await supabase.rpc("send_collab_stock_order", {
     p_product: args.productId,
     p_lines: lines.map((l) => ({ variant_id: l.variantId ?? null, quantity: l.quantity, unit_price: l.unitPrice })),
-    p_note: args.note?.trim() || null, p_fulfilment: args.fulfilment, p_address: args.address?.trim() || null,
+    p_note: firstFilled(args.note?.trim(), null), p_fulfilment: args.fulfilment, p_address: firstFilled(args.address?.trim(), null),
   })
   if (error) throw new Error(setupError(error.message))
   refresh()
@@ -97,10 +98,10 @@ async function adjustCollabStockImpl(formData: FormData): Promise<{ before: numb
   const before = Number(formData.get("current"))
   const { data, error } = await supabase.rpc("main_adjust_collab_stock", {
     p_product: String(formData.get("product_id") ?? ""),
-    p_variant: (formData.get("variant_id") as string | null) || null,
+    p_variant: firstFilled(formData.get("variant_id") as string | null, null),
     p_mode: String(formData.get("mode") ?? ""),
     p_quantity: Number(formData.get("quantity")),
-    p_note: ((formData.get("note") as string) ?? "").trim() || null,
+    p_note: ((formData.get("note") as string | null) ?? "").trim() || null,
   })
   if (error) throw new Error(setupError(error.message))
   refresh()

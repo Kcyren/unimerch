@@ -7,6 +7,7 @@ import { loadVariants, type Variant } from "@/lib/variants"
 import { sharedVariantPhoto } from "@/lib/variant-photo-selection"
 import { availableOption, changeOption } from "@/lib/variant-choice"
 import { cn } from "@/lib/utils"
+import { firstFilled } from "@/lib/first-filled"
 
 /**
  * What the buyer can choose for one product. With variants (scripts/28) each size has its own
@@ -97,21 +98,21 @@ export function describeSelection(
     priceLabel: sel.variant || min === max ? `₱${price.toLocaleString()}` : `₱${min.toLocaleString()} – ₱${max.toLocaleString()}`,
     stockLabel: !options ? "Loading…" : preOrder ? "Pre-order" : needsChoice ? `${hasVariants ? options.variants.reduce((n, v) => n + v.stock, 0) : stock} in stock across sizes` : soldOut ? "Out of stock" : `${stock} in stock`,
     sku: sel.variant?.sku ?? null,
-    image: sel.variant?.imageUrl || base.image,
+    image: firstFilled(sel.variant?.imageUrl, base.image),
   }
 }
 
 /** Option names in display order: Design first, then others (Color...), Size last. */
 export function optionNames(variants: Variant[]): string[] {
   const names: string[] = []
-  for (const v of variants) for (const k of Object.keys(v.options ?? {})) if (!names.includes(k)) names.push(k)
+  for (const v of variants) for (const k of Object.keys(v.options)) if (!names.includes(k)) names.push(k)
   const rank = (n: string) => { const l = n.trim().toLowerCase(); return l === "design" ? 0 : l === "color" ? 1 : l === "size" ? 2 : 3 }
   return names.map((n, i) => ({ n, i })).sort((a, b) => rank(a.n) - rank(b.n) || a.i - b.i).map((x) => x.n)
 }
 export const usesOptionRows = (options: PurchaseOptions) => {
   const names = Object.keys(options.variants[0]?.options ?? {})
   return names.length > 0 && options.variants.every((v) =>
-    Object.keys(v.options ?? {}).length === names.length && names.every((name) => !!v.options[name]))
+    Object.keys(v.options).length === names.length && names.every((name) => !!v.options[name]))
 }
 
 /** Size buttons; sold-out sizes are shown but can't be picked (pre-orders aren't limited by stock). */

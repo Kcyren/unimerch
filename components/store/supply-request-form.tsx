@@ -17,6 +17,7 @@ import { KIND_INFO, SupplyItemDialog, newKey, type ItemDraft } from "@/component
 import { cn } from "@/lib/utils"
 import { confirmAction } from "@/components/ui/confirm"
 import { must } from "@/lib/must"
+import { firstFilled } from "@/lib/first-filled"
 
 type FileDraft = { key: string; file?: File; existing?: SupplyAttachment; preview?: string }
 const field = "mt-1.5 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
@@ -116,7 +117,7 @@ export function SupplyRequestForm({ module, storeId, basePath, catalog, collab, 
       if (img.existing) { out.push({ url: img.existing.url, name: img.existing.name, kind: "image" }); continue }
       const original = must(img.file)
       const file = await compressImage(original)
-      const ext = file.name.split(".").pop() || "jpg"
+      const ext = firstFilled(file.name.split(".").pop(), "jpg")
       const path = `${storeId}/supply/${crypto.randomUUID()}.${ext}`
       const { error: e } = await supabase.storage.from("product-images").upload(path, file, { cacheControl: "3600", upsert: false })
       if (e) throw new Error("A photo couldn't be uploaded. Please try again.")

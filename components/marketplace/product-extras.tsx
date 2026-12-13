@@ -83,7 +83,7 @@ export function BackInStockButton({ productId, signedIn }: { productId: string; 
  * The store's size chart, folded under the description. Tops, bottoms, dresses and other items are
  * measured at different places (lib/size-guide.ts); only the measurements the store filled in show.
  */
-export function SizeGuideBox({ guide: raw }: { guide: SizeGuide | null }) {
+export function SizeGuideBox({ guide: raw }: { guide: SizeGuide }) {
   const guide = readSizeGuide(raw)
   if (!guide) return null
   const cols = shownColumns(guide)

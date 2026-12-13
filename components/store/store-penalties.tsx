@@ -8,6 +8,7 @@ import { getOrderBuyers, type OrderBuyer } from "@/app/store-order-actions"
 import { unwrap } from "@/lib/action-result"
 import type { ModuleKey } from "@/lib/modules"
 import { confirmAction } from "@/components/ui/confirm"
+import { firstFilled } from "@/lib/first-filled"
 
 type Penalty = {
   id: string; order_id: string | null; amount: number; status: "unpaid" | "pending_review"
@@ -30,7 +31,7 @@ export function StorePenalties({ storeId, module }: { storeId: string; module: M
       .select("id, order_id, amount, status, payment_method, receipt_url, reference_number, created_at")
       .eq("store_id", storeId).in("status", ["unpaid", "pending_review"]).order("created_at", { ascending: false })
     if (error) return { rows: [], buyers: {} } // table arrives with scripts/29
-    const rows = (data ?? []).map((p) => ({ ...p, amount: Number(p.amount) })) as Penalty[]
+    const rows = data.map((p) => ({ ...p, amount: Number(p.amount) })) as Penalty[]
     const orderIds = rows.map((p) => p.order_id).filter((id): id is string => !!id)
     const buyers = orderIds.length ? await getOrderBuyers(module, orderIds).then(unwrap).catch(() => ({})) : {}
     return { rows, buyers }
@@ -70,7 +71,7 @@ export function StorePenalties({ storeId, module }: { storeId: string; module: M
             <li key={p.id} className="rounded-xl border border-border bg-card p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0 text-sm">
-                  <p className="font-medium">{buyer?.name || "Buyer"} <span className="text-xs text-muted-foreground">{buyer?.contact}</span></p>
+                  <p className="font-medium">{firstFilled(buyer?.name, "Buyer")} <span className="text-xs text-muted-foreground">{buyer?.contact}</span></p>
                   <p className="text-xs text-muted-foreground">
                     Order #{p.order_id?.slice(0, 8) ?? "—"} · {new Date(p.created_at).toLocaleDateString()}
                     {p.status === "pending_review" && <> · <span className="font-semibold text-amber-700 dark:text-amber-300">Paid online — check receipt</span></>}

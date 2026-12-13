@@ -34,7 +34,7 @@ async function authAdmin(path: string, init: RequestInit = {}) {
 }
 async function userIdByEmail(email: string): Promise<string | null> {
   for (let page = 1; page <= 20; page++) {
-    const { users } = await authAdmin(`users?page=${page}&per_page=200`) as { users: { id: string; email: string }[] }
+    const { users } = await authAdmin(`users?page=${page}&per_page=200`) as { users: { id: string; email?: string }[] }
     const hit = users.find((u) => u.email?.toLowerCase() === email.toLowerCase())
     if (hit) return hit.id
     if (users.length < 200) return null
@@ -250,7 +250,7 @@ test("a new account becomes an organization's Main Admin and sells its first pro
       await tidy("classification", () => db(`seller_royalty_classifications?store_id=eq.${storeId}`, { method: "DELETE" }))
       await tidy("store", () => db(`seller_profiles?id=eq.${storeId}`, { method: "DELETE" }))
     }
-    if (!userId) userId = await userIdByEmail(email).catch(() => null)
+    userId ??= await userIdByEmail(email).catch(() => null)
     if (userId) await tidy("account", () => authAdmin(`users/${userId}`, { method: "DELETE" }))
   }
 })

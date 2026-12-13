@@ -11,6 +11,7 @@ import Link from "next/link"
 import { confirmAction } from "@/components/ui/confirm"
 import { getSupportNames, getSupportOrder, getSupportUser, type SupportOrder, type SupportUser } from "@/app/admin/support/actions"
 import { peso } from "@/lib/order-status"
+import { firstFilled } from "@/lib/first-filled"
 
 export const SUPPORT_EMAIL = "support@unimerch.sorsu.edu.ph"
 export const SUPPORT_TOPICS = [
@@ -62,7 +63,7 @@ export function SupportChat({ asAdmin = false, initialId = null, initialOrder = 
     const supabase = createClient()
     const { data, error: err } = await supabase.from("support_threads").select("*").order("last_message_at", { ascending: false }).limit(100)
     if (err) { setError(/support_|schema cache|does not exist/i.test(err.message) ? "Chat Support isn't set up yet. Run scripts/35_support_chat.sql in Supabase." : err.message); setLoading(false); return }
-    const rows = (data ?? []) as ThreadRow[]
+    const rows = data as ThreadRow[]
     if (asAdmin && rows.length) {
       // Read on the server: other people's profiles are private to the admin's browser session
       const res = await getSupportNames(rows.map((r) => r.user_id))
@@ -454,7 +455,7 @@ function ThreadView({ thread, asAdmin, onBack, onChanged, initialInput = "" }: {
               {[["Affiliation", who.affiliation], ["Course", who.course], ["Campus", who.campus], ["Contact", who.contact],
                 ["Joined", who.joinedAt ? new Date(who.joinedAt).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" }) : null],
                 ["Topic", thread.topic]].map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-3"><dt className="text-muted-foreground">{k}</dt><dd className="min-w-0 truncate text-right font-medium">{v || "—"}</dd></div>
+                <div key={k} className="flex justify-between gap-3"><dt className="text-muted-foreground">{k}</dt><dd className="min-w-0 truncate text-right font-medium">{firstFilled(v, "—")}</dd></div>
               ))}
             </dl>
             {order && (

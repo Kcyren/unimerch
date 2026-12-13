@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ShieldCheck, Info, BadgeCheck, Clock } from "lucide-react"
 import { BackLink } from "@/components/navigation/history-nav"
 import { DocumentViewer } from "@/components/admin/document-viewer"
+import { firstFilled } from "@/lib/first-filled"
 
 export default async function VerifyPage({ searchParams }: { searchParams: Promise<{ update?: string }> }) {
   const wantsUpdate = (await searchParams).update === "1"
@@ -31,11 +32,11 @@ export default async function VerifyPage({ searchParams }: { searchParams: Promi
     verification_status: (profile.verification_status ?? "unverified") as VerificationStatus,
     is_identity_verified: profile.is_identity_verified ?? false,
   }
-  const studentEmployeeId = (!error && profile?.student_employee_id) || null
-  const department = (!error && profile?.department) || null
-  const campus = (!error && profile?.campus) || null
-  const course = (!error && profile?.course) || null
-  const birthday = (!error && profile?.birthday) || null
+  const studentEmployeeId = firstFilled(!error && profile?.student_employee_id, null)
+  const department = firstFilled(!error && profile?.department, null)
+  const campus = firstFilled(!error && profile?.campus, null)
+  const course = firstFilled(!error && profile?.course, null)
+  const birthday = firstFilled(!error && profile?.birthday, null)
 
   const { data: latestRequest } = await supabase
     .from("verification_requests")
@@ -46,7 +47,7 @@ export default async function VerifyPage({ searchParams }: { searchParams: Promi
     .maybeSingle()
 
   // Verified: the documents that were approved, to view (private files, short-lived links)
-  const verified = resolvedProfile.is_identity_verified || resolvedProfile.verification_status === "approved"
+  const verified = resolvedProfile.is_identity_verified === true || resolvedProfile.verification_status === "approved"
   let approvedDocs: { idUrl: string | null; corUrl: string | null; idPath: string | null; corPath: string | null; when: string | null } | null = null
   if (verified) {
     const { data: approved } = await supabase.from("verification_requests").select("document_url, cor_url, updated_at")
@@ -113,7 +114,7 @@ export default async function VerifyPage({ searchParams }: { searchParams: Promi
                 <p className="text-sm font-semibold">Your documents</p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <MyDoc label={corOnly ? "School I.D. (not added yet)" : "School I.D."} url={approvedDocs?.idUrl ?? null} path={approvedDocs?.idPath ?? null} />
-                  {(approvedDocs?.corPath || affiliation === "student") && <MyDoc label="Certificate of Registration (COR)" url={approvedDocs?.corUrl ?? null} path={approvedDocs?.corPath ?? null} />}
+                  {(!!approvedDocs?.corPath || affiliation === "student") && <MyDoc label="Certificate of Registration (COR)" url={approvedDocs?.corUrl ?? null} path={approvedDocs?.corPath ?? null} />}
                 </div>
                 {approvedDocs?.when && <p className="text-xs text-muted-foreground">Approved {new Date(approvedDocs.when).toLocaleDateString("en-PH", { month: "long", day: "numeric", year: "numeric" })}. Only you, the Verification Admin and shops checking an order can see them.</p>}
               </CardContent>

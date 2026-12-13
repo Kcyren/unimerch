@@ -9,6 +9,7 @@ import { ProductThumb } from "@/components/ui/product-thumb"
 import { ITEM_KIND_LABEL, type PickProduct, type SupplyItemKind } from "@/lib/supply-request-shape"
 import { cn } from "@/lib/utils"
 import { randomId } from "@/lib/random-id"
+import { lookUp } from "@/lib/look-up"
 
 /** One item of a supply request while it's being written. Sizes are quantities per size. */
 export type ItemDraft = {
@@ -192,7 +193,7 @@ export function SupplyItemDialog({ open, onClose, onSave, initial, kinds, catalo
                   ))}
                 </ul>
               ) : (
-                <Qty label={product?.name ?? "this item"} value={draft.qty.one ?? ""} onChange={(v) => set({ qty: { one: v } })} />
+                <Qty label={product?.name ?? "this item"} value={lookUp(draft.qty, "one") ?? ""} onChange={(v) => set({ qty: { one: v } })} />
               )}
             </section>
           )}

@@ -84,7 +84,7 @@ export async function SalesReportsPage({ ctx, from: fromRaw, to: toRaw }: { ctx:
       (error: unknown) => ({ lines: null, error: error instanceof Error ? error.message : "Could not load sales." }),
     ),
     loadSales(supabase, { storeId: ctx.storeId, from: new Date(now.getFullYear(), now.getMonth() - 5, 1) }),
-    supabase.from("sales_reports").select("id, period_start, period_end, gross_sales, royalty_due, status, bao_note, created_at").eq("store_id", ctx.storeId ?? "").order("created_at", { ascending: false }).limit(20),
+    supabase.from("sales_reports").select("id, period_start, period_end, gross_sales, royalty_due, status, bao_note, created_at").eq("store_id", ctx.storeId).order("created_at", { ascending: false }).limit(20),
   ])
   if (!salesResult.lines) {
     return (
@@ -163,8 +163,8 @@ export async function SalesReportsPage({ ctx, from: fromRaw, to: toRaw }: { ctx:
       <Card className="mt-4">
         <CardHeader><CardTitle className="font-serif text-base">Submitted reports (latest 20)</CardTitle></CardHeader>
         <CardContent className="text-sm">
-          {pastError ? <p role="alert" className="text-destructive">Could not load submitted reports: {pastError.message}</p> : (past ?? []).length === 0 ? <p className="text-muted-foreground">No reports submitted yet.</p> : (
-            <PagedRows variant="list" pageSize={5} items={(past ?? []).map((r) => (
+          {pastError ? <p role="alert" className="text-destructive">Could not load submitted reports: {pastError.message}</p> : past.length === 0 ? <p className="text-muted-foreground">No reports submitted yet.</p> : (
+            <PagedRows variant="list" pageSize={5} items={past.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span>
                   {r.period_start} → {r.period_end} · {peso(Number(r.gross_sales))} · royalty {peso(Number(r.royalty_due))}

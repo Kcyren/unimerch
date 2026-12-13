@@ -4,9 +4,11 @@ import { createClient } from "@/lib/supabase/server"
 import { ManagementShell } from "@/components/management/management-shell"
 import { PageHeading } from "@/components/management/dashboard-ui"
 import { ACTION_LABELS, formatDateTime, profilesById } from "@/lib/admin"
-import { AFFILIATION_LABELS, type Affiliation } from "@/lib/roles"
+import { AFFILIATION_LABELS } from "@/lib/roles"
 import { cn } from "@/lib/utils"
 import { PagedRows } from "@/components/ui/paged-rows"
+import { lookUp } from "@/lib/look-up"
+import { firstFilled } from "@/lib/first-filled"
 
 /**
  * Activity Logs — user account management only: new sign-ups, verification submissions and the
@@ -82,7 +84,7 @@ export default async function ActivityLogsPage({ searchParams }: { searchParams:
       at: l.created_at,
       category: l.action.startsWith("verification_") ? "verification" : l.action.startsWith("identity_change_") ? "identity"
         : l.action === "email_changed" ? "email" : "account",
-      action: ACTION_LABELS[l.action] ?? l.action,
+      action: lookUp(ACTION_LABELS, l.action) ?? l.action,
       actorId: l.actor_id,
       userId: l.user_id,
       requestId: l.request_id,
@@ -96,7 +98,7 @@ export default async function ActivityLogsPage({ searchParams }: { searchParams:
       actorId: null,
       userId: p.id,
       requestId: null,
-      details: p.affiliation ? AFFILIATION_LABELS[p.affiliation as Affiliation] ?? p.affiliation : null,
+      details: p.affiliation ? lookUp(AFFILIATION_LABELS, p.affiliation) ?? p.affiliation : null,
     })),
     ...(requests?.data ?? []).map((r): Entry => ({
       id: `request-${r.id}`,
@@ -157,12 +159,12 @@ export default async function ActivityLogsPage({ searchParams }: { searchParams:
               <tr key={e.id} className="border-b border-border/60 last:border-0">
                 <td className="whitespace-nowrap px-4 py-2.5 text-xs text-muted-foreground">{formatDateTime(e.at)}</td>
                 <td className="px-4 py-2.5">
-                  {e.userId ? <Link href={`/admin/users/${e.userId}`} className="text-primary hover:underline">{people.get(e.userId)?.full_name || "View user"}</Link> : "—"}
+                  {e.userId ? <Link href={`/admin/users/${e.userId}`} className="text-primary hover:underline">{firstFilled(people.get(e.userId)?.full_name, "View user")}</Link> : "—"}
                   {e.requestId && <> · <Link href={`/admin/queue/${e.requestId}`} className="text-xs text-primary hover:underline">request</Link></>}
                 </td>
                 <td className="px-4 py-2.5 font-medium text-foreground">{e.action}</td>
                 <td className="px-4 py-2.5 text-muted-foreground">{e.actorId ? people.get(e.actorId)?.full_name ?? "Admin" : "The user"}</td>
-                <td className="px-4 py-2.5 text-xs text-muted-foreground">{e.details || "—"}</td>
+                <td className="px-4 py-2.5 text-xs text-muted-foreground">{firstFilled(e.details, "—")}</td>
               </tr>
             ))} />
       </div>

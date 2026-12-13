@@ -17,7 +17,7 @@ export async function getEstimates(supabase: Supabase, ids: string[]): Promise<M
   if (ids.length === 0) return new Map()
   const { data, error } = await supabase.from("products").select("id, est_price_min, est_price_max, est_price_note").in("id", ids).not("est_price_min", "is", null)
   if (error) return new Map()
-  return new Map(((data ?? []) as { id: string; est_price_min: number; est_price_max: number | null; est_price_note: string | null }[])
+  return new Map((data as { id: string; est_price_min: number; est_price_max: number | null; est_price_note: string | null }[])
     .map((r) => [r.id, { min: Number(r.est_price_min), max: Number(r.est_price_max ?? r.est_price_min), note: r.est_price_note }]))
 }
 

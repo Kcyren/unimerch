@@ -11,6 +11,7 @@ import { buyerAccessWanted, recordFirstBuyerAccess } from "@/lib/member-shopping
 import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
 import { cashierBranchName, type CashierScope } from "@/lib/branch-names"
 import { STORE_CAMPUSES, getCollege } from "@/lib/campus-catalog"
+import { firstFilled } from "@/lib/first-filled"
 
 /**
  * Verification Admin creates a Cashier branch: its dashboard + store (the store is created
@@ -20,12 +21,12 @@ async function createCashierBranchImpl(formData: FormData) {
   const { supabase, userId: actorId } = await assertDashboard("verification", "cashiers")
 
   const campus = formData.get("campus") as Campus
-  const scope = (formData.get("scope") as CashierScope) || "campus"
-  const department = ((formData.get("department") as string) ?? "").trim()
+  const scope = firstFilled(formData.get("scope") as CashierScope | null, "campus")
+  const department = ((formData.get("department") as string | null) ?? "").trim()
   const adminMode = formData.get("admin_mode") === "new" ? "new" : "existing"
-  const email = ((formData.get("email") as string) ?? "").trim()
+  const email = ((formData.get("email") as string | null) ?? "").trim()
   const password = formData.get("password") as string
-  const adminName = ((formData.get("admin_name") as string) ?? "").trim()
+  const adminName = ((formData.get("admin_name") as string | null) ?? "").trim()
 
   if (!(campus in CAMPUS_LABELS)) throw new Error("Choose the campus this Supply Office branch belongs to.")
   if (!["campus", "department", "centralized"].includes(scope)) throw new Error("Choose what the branch serves.")
@@ -56,7 +57,7 @@ async function createCashierBranchImpl(formData: FormData) {
       // A store login: it runs the branch and can never shop (lib/member-shopping.ts)
       app_metadata: { store_login: true },
     })
-    if (error || !created.user) throw new Error(error?.message ?? "Failed to create the login.")
+    if (error) throw new Error(error.message)
     mainAdminId = created.user.id
     await admin.from("profiles").upsert({ id: mainAdminId, full_name: adminName, role: "buyer", affiliation: "staff", campus }, { onConflict: "id" })
   }
@@ -66,8 +67,8 @@ async function createCashierBranchImpl(formData: FormData) {
     .insert({ module: "cashier", name, campus, scope, department: scope === "department" ? department : null, created_by: actorId })
     .select("id")
     .single()
-  if (dashError || !dashboard) {
-    throw new Error(dashError?.message.includes("scope") ? "Run scripts/19_cashier_branches.sql in Supabase first." : dashError?.message ?? "Failed to create the branch.")
+  if (dashError) {
+    throw new Error(dashError.message.includes("scope") ? "Run scripts/19_cashier_branches.sql in Supabase first." : dashError.message)
   }
 
   // The store buyers see says it's the Supply Office, e.g. "SorSU Supply Office – Bulan Campus"

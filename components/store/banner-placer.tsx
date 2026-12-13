@@ -5,6 +5,7 @@ import { Move } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 import { clampPercent as clamp, parsePosition, toPosition } from "@/lib/image-position"
+import { lookUp } from "@/lib/look-up"
 
 export { parsePosition }
 
@@ -50,7 +51,7 @@ export function BannerPlacer({ src, position, onChange, aspectClass, label, titl
   function onKeyDown(e: React.KeyboardEvent) {
     const step = e.shiftKey ? 10 : 2
     const moves: Record<string, [number, number]> = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }
-    const m = moves[e.key]
+    const m = lookUp(moves, e.key)
     if (!m) return
     e.preventDefault()
     onChange(toPosition(clamp(x + m[0]), clamp(y + m[1])))

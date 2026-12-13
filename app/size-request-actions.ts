@@ -4,6 +4,7 @@ import { createClient as createServiceClient } from "@supabase/supabase-js"
 import { attempt } from "@/lib/action-result"
 import { assertDashboard } from "@/lib/dashboards"
 import type { ModuleKey } from "@/lib/modules"
+import { firstFilled } from "@/lib/first-filled"
 
 const STORE_MODULES: ModuleKey[] = ["seller", "cashier", "supply_office"]
 
@@ -25,7 +26,7 @@ async function getSizeRequestBuyersImpl(module: ModuleKey, requestIds: string[])
   const byId = new Map(((people ?? []) as { id: string; full_name: string | null; contact: string | null }[]).map((p) => [p.id, p]))
   return Object.fromEntries(list.map((r) => {
     const p = byId.get(r.buyer_id)
-    return [r.id, { name: p?.full_name?.trim() || "Buyer", contact: p?.contact ?? null }]
+    return [r.id, { name: firstFilled(p?.full_name?.trim(), "Buyer"), contact: p?.contact ?? null }]
   }))
 }
 

@@ -4,6 +4,7 @@ import type { Product } from "@/components/marketplace/product-card"
 import { withPriceRange } from "@/lib/variants"
 import { ACCENTS, DEFAULT_THEME, type StorefrontTheme } from "@/lib/storefront-theme"
 import { validPosition } from "@/lib/image-position"
+import { firstFilled } from "@/lib/first-filled"
 
 export { ACCENTS, storefrontHref } from "@/lib/storefront-theme"
 export type { StorefrontAccent, StorefrontLayout, StorefrontTheme } from "@/lib/storefront-theme"
@@ -88,7 +89,7 @@ export async function getStorefront(supabase: Supabase, sellerId: string): Promi
 
   return {
     id: row.id,
-    name: row.org_name?.trim() || "Campus Seller",
+    name: firstFilled(row.org_name?.trim(), "Campus Seller"),
     description: row.description,
     logoUrl: row.logo_url ?? null,
     bannerUrl: row.banner_url ?? null,
@@ -130,7 +131,7 @@ export async function getStorefrontProducts(
 
   const { data, count, error } = await query
   if (error) throw new Error(`Could not load store products: ${error.message}`)
-  const products: StorefrontProduct[] = (data ?? []).map((p) => ({
+  const products: StorefrontProduct[] = data.map((p) => ({
     id: p.id,
     name: p.name,
     price: Number(p.price),
@@ -151,7 +152,7 @@ export async function getStorefrontCategories(supabase: Supabase, sellerId: stri
     .or(`sell_until.is.null,sell_until.gt.${new Date().toISOString()}`)
   if (error) throw new Error(`Could not load store categories: ${error.message}`)
   const counts = new Map<string, number>()
-  for (const { category } of data ?? []) if (category) counts.set(category, (counts.get(category) ?? 0) + 1)
+  for (const { category } of data) if (category) counts.set(category, (counts.get(category) ?? 0) + 1)
   return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([name, count]) => ({ name, count }))
 }
 
@@ -169,10 +170,10 @@ export async function getStoreCollections(supabase: Supabase, storeId: string): 
     .order("position")
     .order("created_at")
   if (error) return []
-  return (data ?? []).map((c) => ({
+  return data.map((c) => ({
     id: c.id as string,
     name: c.name as string,
-    productIds: ((c.store_collection_items ?? []) as { product_id: string; position: number }[])
+    productIds: (c.store_collection_items as { product_id: string; position: number }[])
       .sort((a, b) => a.position - b.position).map((i) => i.product_id),
   }))
 }
