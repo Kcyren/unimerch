@@ -28,7 +28,10 @@ const buyer = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABAS
 const NUMBER = "09170000001"
 const NAME = "Maria Sana Torres"
 const MASKED = "MAeooA SAeA T."
-const DAY = "2026-11-20"
+// Days counted back from today (Philippine time): orders made by this test are dated today, so the GCash
+// history must cover today too, or the store is not told "isn't in this GCash history"
+const daysAgo = (n) => new Date(Date.now() + 8 * 3600_000 - n * 86_400_000).toISOString().slice(0, 10)
+const DAY = daysAgo(1)
 const startedAt = new Date().toISOString()
 let storeId, otherStoreId, buyerId, accountId, otherAccountId, sellerUserId
 const createdOrders = []
@@ -59,7 +62,7 @@ async function makeOrder({ total, plan = null, status = "pending", method = "gca
 }
 const getOrder = async (id) => (await admin.from("orders").select("status, total, amount_paid, match_status, match_note").eq("id", id).single()).data
 async function importRows(rows, client = seller, account = accountId) {
-  const { data, error } = await client.rpc("import_gcash_statement", { p_account: account, p_from: "2026-11-01", p_to: "2026-11-30", p_rows: rows })
+  const { data, error } = await client.rpc("import_gcash_statement", { p_account: account, p_from: daysAgo(30), p_to: daysAgo(0), p_rows: rows })
   if (error) throw new Error(error.message)
   return data
 }
@@ -137,7 +140,7 @@ test("GCash auto-marking: only exact payments are marked paid", async (t) => {
 
   // ── Receipt doesn't agree with GCash ──
   { const ref = newRef(); const id = await makeOrder({ total: 250, ref, receipt: { paidAt: ts("17:52") } }); rows.push(credit(ref, 250, "17:53")); mustStayUnpaid("receipt time one minute off", id, "isn't the GCash time") }
-  { const ref = newRef(); const id = await makeOrder({ total: 250, ref, receipt: { paidAt: ts("17:53", "2026-11-19") } }); rows.push(credit(ref, 250, "17:53")); mustStayUnpaid("same time, different day", id, "isn't the GCash time") }
+  { const ref = newRef(); const id = await makeOrder({ total: 250, ref, receipt: { paidAt: ts("17:53", daysAgo(2)) } }); rows.push(credit(ref, 250, "17:53")); mustStayUnpaid("same time, different day", id, "isn't the GCash time") }
   { const ref = newRef(); const id = await makeOrder({ total: 250, ref, receipt: { toNumber: "09180000004" } }); rows.push(credit(ref, 250)); mustStayUnpaid("receipt sent to another number", id, "09180000004") }
   { const ref = newRef(); const id = await makeOrder({ total: 250, ref, receipt: { toName: "RAeel H." } }); rows.push(credit(ref, 250)); mustStayUnpaid("receiver name is someone else", id, "RAeel H.") }
 
