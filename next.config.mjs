@@ -17,6 +17,8 @@ const storageHost = (() => {
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Excel reports are made in the browser. The server never runs this package, so it is not bundled there
+  serverExternalPackages: ["exceljs"],
   images: {
     // Only Storage photos are optimized (components/ui/smart-image.tsx leaves other hosts as they are)
     remotePatterns: storageHost ? [{ protocol: "https", hostname: storageHost, pathname: "/storage/v1/object/public/**" }] : [],
