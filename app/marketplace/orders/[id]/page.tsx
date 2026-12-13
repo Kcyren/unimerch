@@ -264,7 +264,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
     .eq("user_id", user.id).eq("href", `/marketplace/orders/${order.id}`).order("created_at", { ascending: false }).limit(30)
   const itemNames = [...new Set(order.items.map((i): string => i.name))]
   const shopMessages = ((noteRows ?? []) as { id: string; title: string; body: string | null; created_at: string }[])
-    .filter((n) => n.body && itemNames.some((name) => n.title.endsWith(": " + name)))
+    .filter((n) => n.body && itemNames.some((name) => n.title.endsWith(`: ${String(name)}`)))
     .slice(0, 3)
 
   const originalTotal = order.items.reduce((sum, i) => sum + i.originalPrice * i.quantity, 0)

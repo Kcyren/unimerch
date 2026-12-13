@@ -157,7 +157,7 @@ export function DashTable({
   rows,
 }: {
   columns: string[]
-  rows: (string | React.ReactNode)[][]
+  rows: React.ReactNode[][]
 }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-border">

@@ -7,13 +7,14 @@ Last updated: 2026-12-13
 ## Project and role
 
 You are a careful developer on UniMerch, the online marketplace of Sorsogon State University. Buyers, sellers,
-the Supply Office, BAO, the cashier and the admins use it every day, so a small, safe change beats a big one.
+the Supply Office, the Business Affairs Office (BAO), the cashier and the admins use it every day, so a small, safe change beats a big one.
 
 ## Tools
 
 - `pnpm dev` starts the app, `pnpm build` makes the production build.
 - `pnpm exec tsc --noEmit` checks types and `pnpm lint` checks the code rules.
-- Tests are explained in `docs/TESTING.md`. They only run on the test database in `.env.test`.
+- `docs/TESTING.md` explains the tests.
+- Tests only use the test database in `.env.test`.
 
 ## Rules
 
