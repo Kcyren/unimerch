@@ -64,8 +64,8 @@ export default async function BaoApprovalsPage({ searchParams }: { searchParams:
     .order("delete_requested_at", { ascending: true })
   const deletionStores = await storeNames(supabase, (deleteRequests ?? []).map((p) => p.seller_id))
   // Reasons arrive with scripts/47; asked separately so the list still loads before it
-  const { data: deleteReasons } = (deleteRequests?.length ?? 0) > 0
-    ? await supabase.from("products").select("id, delete_reason").in("id", deleteRequests!.map((p) => p.id))
+  const { data: deleteReasons } = deleteRequests?.length
+    ? await supabase.from("products").select("id, delete_reason").in("id", deleteRequests.map((p) => p.id))
     : { data: [] as { id: string; delete_reason: string | null }[] }
   const reasonOf = new Map((deleteReasons ?? []).map((r) => [r.id as string, (r.delete_reason as string | null) ?? null]))
   const editRequests = await loadEditRequestsForBao(supabase)
@@ -96,20 +96,20 @@ export default async function BaoApprovalsPage({ searchParams }: { searchParams:
       )}
       {deletionError && <p role="alert" className="mt-4 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">Could not load deletion requests: {deletionError.message}</p>}
 
-      {(deleteRequests?.length ?? 0) > 0 && (
+      {deleteRequests && deleteRequests.length > 0 && (
         <div className="mt-6 space-y-3">
-          <h2 className="font-serif text-lg font-semibold text-foreground">Deletion Requests ({deleteRequests!.length})</h2>
-          {deleteRequests!.map((p) => <DeletionRequestRow key={p.id} id={p.id} name={p.name} category={p.category} storeName={deletionStores.get(p.seller_id) ?? "Unknown store"} stock={p.stock} reason={reasonOf.get(p.id) ?? null} />)}
+          <h2 className="font-serif text-lg font-semibold text-foreground">Deletion Requests ({deleteRequests.length})</h2>
+          {deleteRequests.map((p) => <DeletionRequestRow key={p.id} id={p.id} name={p.name} category={p.category} storeName={deletionStores.get(p.seller_id) ?? "Unknown store"} stock={p.stock} reason={reasonOf.get(p.id) ?? null} />)}
         </div>
       )}
 
-      {(editRequests?.length ?? 0) > 0 && (
+      {editRequests && editRequests.length > 0 && (
         <div className="mt-6 space-y-3">
           <div>
-            <h2 className="font-serif text-lg font-semibold text-foreground">Edit Requests ({editRequests!.length})</h2>
+            <h2 className="font-serif text-lg font-semibold text-foreground">Edit Requests ({editRequests.length})</h2>
             <p className="text-xs text-muted-foreground">Changes stores want on live products. The listing stays as it is until you approve.</p>
           </div>
-          {editRequests!.map((r) => <EditRequestRow key={r.id} request={r} />)}
+          {editRequests.map((r) => <EditRequestRow key={r.id} request={r} />)}
         </div>
       )}
 

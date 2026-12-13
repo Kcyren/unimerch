@@ -56,7 +56,7 @@ function ToastCard({ t }: { t: ToastItem }) {
         {t.description && <p className="mt-0.5 text-xs text-muted-foreground">{t.description}</p>}
       </div>
       {t.action && (
-        <button type="button" onClick={() => { t.action!.onClick(); dismissToast(t.id) }}
+        <button type="button" onClick={() => { t.action?.onClick(); dismissToast(t.id) }}
           className="-my-1 shrink-0 self-center rounded-lg px-3 py-1.5 text-sm font-semibold text-primary hover:bg-primary/10 dark:text-gold">
           {t.action.label}
         </button>

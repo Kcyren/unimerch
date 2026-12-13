@@ -17,6 +17,7 @@ import { ACTION_LABELS, formatDateTime, profilesById, signedDocUrl } from "@/lib
 import { MODULES, type ModuleKey } from "@/lib/modules"
 import { ActionForm } from "@/components/ui/action-form"
 import { BackLink } from "@/components/navigation/history-nav"
+import { must } from "@/lib/must"
 
 const FIELD_LABELS: Record<string, string> = {
   full_name: "Full name", role: "Role", affiliation: "Affiliation", student_employee_id: "I.D. number",
@@ -297,10 +298,10 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
               ) : (
                 <ul className="divide-y divide-border">
                   {dashboardsOfUser.map((m) => (
-                    <li key={m.dashboards!.id} className="flex items-center justify-between gap-2 py-2 text-xs">
+                    <li key={must(m.dashboards).id} className="flex items-center justify-between gap-2 py-2 text-xs">
                       <span>
-                        <span className="font-medium text-foreground">{m.dashboards!.name}</span>
-                        <span className="text-muted-foreground"> · {MODULES[m.dashboards!.module].name}</span>
+                        <span className="font-medium text-foreground">{must(m.dashboards).name}</span>
+                        <span className="text-muted-foreground"> · {MODULES[must(m.dashboards).module].name}</span>
                       </span>
                       {m.is_main
                         ? <span className="inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-gold"><Crown className="size-3" />Main Admin</span>

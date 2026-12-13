@@ -11,6 +11,7 @@ import { formatOrderTime, peso } from "@/lib/order-status"
 import { cn } from "@/lib/utils"
 import { PagedRows } from "@/components/ui/paged-rows"
 import { noop } from "@/lib/noop"
+import { must } from "@/lib/must"
 
 type Row = { status: string; pickupDate: string | null; isPreorder: boolean }
 /** One tab per step, in the order an order moves through them; an order moves on as soon as it's updated */
@@ -24,6 +25,7 @@ const TABS: { id: string; label: string; match: (o: Row) => boolean; empty: stri
   { id: "cancelled", label: "Cancelled", match: (o) => o.status === "cancelled", empty: "No cancelled orders.", past: true },
 ]
 /** Inside "To Pay": nothing paid yet, or the 50% down payment made and the balance still due */
+const averageOf = (ratings: number[]) => ratings.reduce((a, b) => a + b, 0) / ratings.length
 const PAY = [
   ["all", "All", (o: Row) => o.status === "pending" || o.status === "partially_paid", "Nothing to pay."],
   ["full", "Pay in full", (o: Row) => o.status === "pending", "No orders waiting for payment or a payment check."],
@@ -48,7 +50,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const countFor = (t: (typeof TABS)[number]) => allOrders.filter((o) => t.match(o)).length
   // No tab chosen: the first step that has something for the buyer to do (or their history)
   const tab = TABS.find((t) => t.id === tabParam)
-    ?? TABS.find((t) => !t.past && countFor(t) > 0) ?? TABS.find((t) => t.id === "completed")!
+    ?? TABS.find((t) => !t.past && countFor(t) > 0) ?? must(TABS.find((t) => t.id === "completed"))
   const pay = PAY.find(([k]) => k === payParam) ?? PAY[0]
   const orders = allOrders.filter((o) => tab.match(o) && (tab.id !== "to-pay" || pay[2](o)))
   const isPast = !!tab.past
@@ -155,7 +157,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                   <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-4 py-2.5">
                     {order.status === "completed" && (stars.has(order.id) ? (
                       <span className="mr-auto inline-flex items-center gap-1 text-xs font-semibold text-amber-800 dark:text-amber-300">
-                        <Star className="size-3.5 fill-amber-500 text-amber-500" />Rated {(stars.get(order.id)!.reduce((a, b) => a + b, 0) / stars.get(order.id)!.length).toFixed(1).replace(/.0$/, "")}
+                        <Star className="size-3.5 fill-amber-500 text-amber-500" />Rated {averageOf(must(stars.get(order.id))).toFixed(1).replace(/\.0$/, "")}
                       </span>
                     ) : (
                       <Link href={`/marketplace/orders/${order.id}#rate`}

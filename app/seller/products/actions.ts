@@ -12,6 +12,7 @@ import { parseAllowed } from "@/lib/campus-catalog"
 import { CATEGORIES, MAX_EXTRA_CATEGORIES } from "@/lib/categories"
 import { noop } from "@/lib/noop"
 import { omit } from "@/lib/omit"
+import { must } from "@/lib/must"
 
 const NEEDS_SCRIPT_28 = "Sizes with their own price and stock need scripts/28_product_variants.sql. Ask the admin to run it in Supabase."
 
@@ -218,7 +219,7 @@ async function saveVariantsImpl(productId: string, module: ModuleKey, variantsJs
     }
     const notes: string[] = []
     for (const [i, v] of variants.entries()) {
-      const c = byId.get(v.id!)!
+      const c = must(byId.get(v.id ?? ""))
       const patch: Record<string, unknown> = {}
       if (v.price !== c.price) { patch.price = v.price; notes.push(`${c.name} ₱${c.price} → ₱${v.price}`) }
       if ((v.imageUrl ?? null) !== (c.imageUrl ?? null)) { patch.image_url = v.imageUrl ?? null; notes.push(`${c.name} photo`) }

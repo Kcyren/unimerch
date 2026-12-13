@@ -16,6 +16,7 @@ import { ITEM_KIND_LABEL, type PickProduct, type SupplyAttachment, type SupplyIt
 import { KIND_INFO, SupplyItemDialog, newKey, type ItemDraft } from "@/components/store/supply-item-dialog"
 import { cn } from "@/lib/utils"
 import { confirmAction } from "@/components/ui/confirm"
+import { must } from "@/lib/must"
 
 type FileDraft = { key: string; file?: File; existing?: SupplyAttachment; preview?: string }
 const field = "mt-1.5 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
@@ -113,20 +114,22 @@ export function SupplyRequestForm({ module, storeId, basePath, catalog, collab, 
     const out: SupplyPayload["attachments"] = []
     for (const img of images) {
       if (img.existing) { out.push({ url: img.existing.url, name: img.existing.name, kind: "image" }); continue }
-      const file = await compressImage(img.file!)
+      const original = must(img.file)
+      const file = await compressImage(original)
       const ext = file.name.split(".").pop() || "jpg"
       const path = `${storeId}/supply/${crypto.randomUUID()}.${ext}`
       const { error: e } = await supabase.storage.from("product-images").upload(path, file, { cacheControl: "3600", upsert: false })
       if (e) throw new Error("A photo couldn't be uploaded. Please try again.")
-      out.push({ url: supabase.storage.from("product-images").getPublicUrl(path).data.publicUrl, name: img.file!.name, kind: "image" })
+      out.push({ url: supabase.storage.from("product-images").getPublicUrl(path).data.publicUrl, name: original.name, kind: "image" })
     }
     for (const doc of docs) {
       if (doc.existing) { out.push({ path: doc.existing.path, name: doc.existing.name, kind: "document" }); continue }
-      const safe = doc.file!.name.replace(/[^\w.\- ]+/g, "_").slice(-80)
+      const file = must(doc.file)
+      const safe = file.name.replace(/[^\w.\- ]+/g, "_").slice(-80)
       const path = `${storeId}/${crypto.randomUUID()}/${safe}`
-      const { error: e } = await supabase.storage.from("supply-requests").upload(path, doc.file!, { upsert: false })
+      const { error: e } = await supabase.storage.from("supply-requests").upload(path, file, { upsert: false })
       if (e) throw new Error(/bucket/i.test(e.message) ? "File uploads need the latest scripts/31_supply_office_branches.sql." : "The document couldn't be uploaded. Please try again.")
-      out.push({ path, name: doc.file!.name, kind: "document" })
+      out.push({ path, name: file.name, kind: "document" })
     }
     return out
   }

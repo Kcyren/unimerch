@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { confirmPopup, runId, signIn } from "./helpers"
+import { must } from "../support/safe.cjs"
 
 // Chat Support: picking a topic saves nothing; the first message starts ONE ongoing chat that comes
 // back on the next visit; "Mark as solved" closes it and the admin sees it.
@@ -30,7 +31,7 @@ test("support chat is saved only on the first message and stays one conversation
   const picker = buyer.getByLabel("Which order?")
   await expect(picker).toBeVisible()
   const firstOrder = picker.locator("option").nth(1)
-  const orderNo = (await firstOrder.textContent())!.match(/#[0-9a-f]{8}/)![0]
+  const orderNo = must(must(await firstOrder.textContent()).match(/#[0-9a-f]{8}/))[0]
   await picker.selectOption({ index: 1 })
   await buyer.getByLabel("Your message").fill(text)
   await buyer.getByRole("button", { name: "Send" }).click()

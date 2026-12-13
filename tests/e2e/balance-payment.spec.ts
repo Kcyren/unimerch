@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test"
 import { confirmPopup, needs, placeWalkInOrder, sellerOrderCard, signIn } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { env, safeFetch } from "../support/safe.cjs"
 
 async function service(path: string, init: RequestInit = {}) {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY!
+  const key = env("SUPABASE_SERVICE_ROLE_KEY")
   const res = await safeFetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
   return { ok: res.ok, body: await res.json().catch(() => null) }
 }
@@ -31,7 +31,7 @@ test("buyer pays the balance of a part-paid order and the shop approves it", asy
   const ready = (await service("order_payments?select=id&limit=1")).ok
   test.skip(!ready, "Run scripts/66_balance_payments.sql on the test database to check sending and approving")
   // Sent as the buyer (the receipt upload itself is covered by checkout tests)
-  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  const anon = env("NEXT_PUBLIC_SUPABASE_ANON_KEY")
   const auth = await safeFetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: anon, "Content-Type": "application/json" },
     body: JSON.stringify({ email: process.env.TEST_BUYER_EMAIL, password: process.env.TEST_BUYER_PASSWORD }) }).then((r) => r.json())
   const sent = await safeFetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/rpc/submit_balance_payment`, { method: "POST",

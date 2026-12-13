@@ -23,6 +23,12 @@ const BADGE_STYLES: Record<string, string> = {
 
 const SWIPE_DELETE_PX = 90
 
+/** The line's total: from the sale quote, or price × quantity while there's none */
+function CartLinePrice({ quote, price, quantity }: { quote: React.ComponentProps<typeof LinePrice>["quote"] | null | undefined; price: number; quantity: number }) {
+  if (quote) return <LinePrice quote={quote} quantity={quantity} className="text-base" />
+  return <span className="text-base font-bold text-gold">₱{(price * quantity).toLocaleString()}</span>
+}
+
 /** Drag a row left to delete it; vertical scrolling is left to the browser. */
 function SwipeToDelete({ onDelete, children }: { onDelete: () => void; children: React.ReactNode }) {
   const [dx, setDx] = useState(0)
@@ -217,7 +223,7 @@ export default function CartPage({ searchParams }: { searchParams: Promise<{ reo
                       )
                     })()}
                     <div className="mt-auto flex items-center justify-between pt-2">
-                      {quoteFor(item) ? <LinePrice quote={quoteFor(item)!} quantity={item.quantity} className="text-base" /> : <span className="text-base font-bold text-gold">₱{(item.price * item.quantity).toLocaleString()}</span>}
+                      <CartLinePrice quote={quoteFor(item)} price={item.price} quantity={item.quantity} />
                       <div className="flex items-center gap-1 rounded-full border border-border bg-background px-1">
                         <button type="button" aria-label={`Decrease quantity of ${item.name}`} onClick={() => updateQty(lineKey(item), -1)} className="flex size-7 items-center justify-center rounded-full text-primary transition-colors hover:bg-gold/15">
                           <Minus className="size-3.5" />

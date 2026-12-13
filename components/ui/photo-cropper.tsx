@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { Loader2, Minus, Move, Plus, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { must } from "@/lib/must"
 
 const OUT = 1200 // the saved photo is OUT × OUT pixels
 
@@ -67,7 +68,7 @@ export function PhotoCropper({ src, name = "photo", onCancel, onDone }: {
       const canvas = document.createElement("canvas")
       canvas.width = OUT
       canvas.height = OUT
-      const ctx = canvas.getContext("2d")!
+      const ctx = must(canvas.getContext("2d"))
       // Frame pixels → photo pixels
       const scale = 1 / (base * zoom)
       const size = box * scale

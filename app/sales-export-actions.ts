@@ -4,6 +4,7 @@ import { attempt } from "@/lib/action-result"
 import { assertDashboard } from "@/lib/dashboards"
 import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
 import type { ModuleKey } from "@/lib/modules"
+import { must } from "@/lib/must"
 
 /** One sold item line in a downloaded sales report */
 export type ExportLine = {
@@ -122,7 +123,7 @@ async function salesExportImpl(input: { module: ModuleKey; from: string; to: str
   }
 
   const lines: ExportLine[] = rows.map((r) => {
-    const o = one(r.orders)!
+    const o = must(one(r.orders))
     const v = one(r.product_variants)
     const parts = splitOptions(v?.options ?? null, v?.size ?? null, r.variant)
     const s = storeById.get(r.seller_id)

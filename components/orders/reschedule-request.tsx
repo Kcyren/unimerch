@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils"
 import { SessionPicker } from "@/components/orders/session-picker"
 import { loadSessions, sessionText, type PickupSession } from "@/lib/pickup-sessions"
 import { noop } from "@/lib/noop"
+import { must } from "@/lib/must"
 
 type Req = { id: string; requested_date: string; status: "pending" | "approved" | "declined"; seller_note: string | null; created_at: string }
 const REASONS = ["Sick", "Class / exam", "Travelling / out of town", "Family emergency"]
@@ -75,7 +76,7 @@ export function RescheduleRequest({ orderId, storeId, userId, canAsk }: { orderI
         ? await supabase.rpc("request_reschedule_session", { p_order: orderId, p_session: sessionId, p_reason: reason.trim(), p_proof: proof })
         : await supabase.rpc("request_reschedule", { p_order: orderId, p_date: date, p_reason: reason.trim(), p_proof: proof })
       if (err) { setError(err.message); return }
-      setReqs([{ id: "new", requested_date: useSessions ? sessions.find((x) => x.id === sessionId)!.day : date, status: "pending", seller_note: null, created_at: new Date().toISOString() }, ...reqs!])
+      setReqs([{ id: "new", requested_date: useSessions ? must(sessions.find((x) => x.id === sessionId)).day : date, status: "pending", seller_note: null, created_at: new Date().toISOString() }, ...(reqs ?? [])])
       setDate(""); setReason(""); setFile(null)
       setOpen(false)
       router.refresh()

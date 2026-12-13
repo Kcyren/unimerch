@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils"
 import { PagedRows } from "@/components/ui/paged-rows"
 import { SalesExportPanel } from "@/components/reports/sales-export"
 import { quickRanges } from "@/lib/date-ranges"
+import { must } from "@/lib/must"
 
 function isoDay(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
@@ -62,7 +63,7 @@ export async function SalesReportsPage({ ctx, from: fromRaw, to: toRaw }: { ctx:
   const now = new Date()
   const defaultFrom = new Date(now.getFullYear(), now.getMonth(), 1)
   const from = parseDay(fromRaw) ?? defaultFrom
-  const to = parseDay(toRaw, true) ?? parseDay(isoDay(now), true)!
+  const to = parseDay(toRaw, true) ?? must(parseDay(isoDay(now), true))
   const fromValue = isoDay(from)
   const toValue = isoDay(to)
 

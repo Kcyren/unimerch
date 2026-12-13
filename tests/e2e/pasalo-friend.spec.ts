@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { db, needs, placeWalkInOrder, signIn } from "./helpers"
-import { noop, safeFetch } from "../support/safe.cjs"
+import { env, must, noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * Pasalo with a verified friend (scripts/105): the buyer confirms whose I.D. number it is (partly
@@ -11,7 +11,7 @@ test.setTimeout(4 * 60_000)
 
 async function userId(who: "BUYER" | "GUEST") {
   const r = await safeFetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/token?grant_type=password`, {
-    method: "POST", headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, "Content-Type": "application/json" },
+    method: "POST", headers: { apikey: env("NEXT_PUBLIC_SUPABASE_ANON_KEY"), "Content-Type": "application/json" },
     body: JSON.stringify({ email: process.env[`TEST_${who}_EMAIL`], password: process.env[`TEST_${who}_PASSWORD`] }),
   }).then((x) => x.json())
   return r.user.id as string
@@ -54,7 +54,7 @@ test("pasalo to a verified friend: confirm who it is, the friend sees the PIN an
     await ask.getByRole("button", { name: /yes, that's them/i }).click()
     const pinText = await dialog.locator(".font-mono").first().textContent({ timeout: 20_000 })
     await expect.poll(async () => (await dialog.locator(".font-mono").first().textContent())?.replace(/\D/g, "").length, { timeout: 20_000 }).toBe(6)
-    const pin = (await dialog.locator(".font-mono").first().textContent())!.replace(/\D/g, "")
+    const pin = must(await dialog.locator(".font-mono").first().textContent()).replace(/\D/g, "")
     expect(pinText).toBeTruthy()
 
     // The friend accepts and sees the PIN (no copying)

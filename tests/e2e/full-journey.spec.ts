@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { needs, placeWalkInOrder, runId, signIn, testPhoto, openDetails } from "./helpers"
-import { noop, safeFetch } from "../support/safe.cjs"
+import { env, noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * The whole life of a new seller, everything created through the app like a real person would:
@@ -16,8 +16,8 @@ import { noop, safeFetch } from "../support/safe.cjs"
 test.describe.configure({ mode: "serial" })
 test.setTimeout(6 * 60_000)
 
-const URL_ = () => process.env.NEXT_PUBLIC_SUPABASE_URL!
-const KEY = () => process.env.SUPABASE_SERVICE_ROLE_KEY!
+const URL_ = () => env("NEXT_PUBLIC_SUPABASE_URL")
+const KEY = () => env("SUPABASE_SERVICE_ROLE_KEY")
 const headers = () => ({ apikey: KEY(), Authorization: `Bearer ${KEY()}`, "Content-Type": "application/json" })
 
 async function db(path: string, init: RequestInit = {}) {

@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test"
 import { confirmPopup, needs, runId, signIn } from "./helpers"
-import { noop, safeFetch } from "../support/safe.cjs"
+import { env, noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * One "Buyer account: Yes / No" setting per person on a dashboard (scripts/72).
@@ -10,9 +10,9 @@ import { noop, safeFetch } from "../support/safe.cjs"
  */
 test.beforeEach(({}, info) => { test.skip(info.project.name !== "desktop", "Account settings: once is enough") })
 
-const url = () => process.env.NEXT_PUBLIC_SUPABASE_URL!
+const url = () => env("NEXT_PUBLIC_SUPABASE_URL")
 const headers = () => {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY!
+  const key = env("SUPABASE_SERVICE_ROLE_KEY")
   return { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" }
 }
 

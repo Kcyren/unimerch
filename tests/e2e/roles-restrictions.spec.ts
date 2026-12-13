@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test"
 import { db, dismissVerifyPrompt, needs, runId, signIn, signInAs, testPhoto } from "./helpers"
-import { noop } from "../support/safe.cjs"
+import { must, noop } from "../support/safe.cjs"
 
 /**
  * Who sees and buys restricted products, with several accounts working at the same time:
@@ -185,8 +185,8 @@ test("each role sees only the products meant for it, with many accounts at once"
 
     // ── Allowed buyers reach checkout with their product ──
     for (const [who, key] of [["verified faculty", "faculty"], ["verified student", "student"]] as const) {
-      const r = results.find((x) => x.who === who)!
-      const product = all.find((p) => p.key === key)!
+      const r = must(results.find((x) => x.who === who))
+      const product = must(all.find((p) => p.key === key))
       await r.page.goto(`/marketplace/product/${product.id}`)
       await r.page.getByRole("button", { name: /buy now/i }).click()
       await expect(r.page, `${who} reaches checkout`).toHaveURL(/\/marketplace\/checkout/, { timeout: 20_000 })

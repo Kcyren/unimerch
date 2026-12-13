@@ -157,7 +157,7 @@ export function PickupList({ ctx }: { ctx: DashboardCtx }) {
         || (r.proxy ? r.proxy.fullName.toLowerCase().includes(q) || r.proxy.idNumber.toLowerCase().includes(q) : false))
     : groups[tab]
   // Pre-order deliveries (scripts/77): print and hand over one batch at a time
-  const batchOptions = [...new Map((rows ?? []).filter((r) => r.batch).map((r) => [r.batch!.id, r.batch!.label])).entries()]
+  const batchOptions = [...new Map((rows ?? []).flatMap((r) => (r.batch ? [[r.batch.id, r.batch.label] as const] : []))).entries()]
   const batch = batchOptions.find(([id]) => id === batchId)
   const shown = batch ? listed.filter((r) => r.batch?.id === batch[0]) : listed
   const view = (searching ? `Search "${query.trim()}"` : tab === "today" ? `Today (${dayLabel(today)})` : tab === "week" ? `${dayLabel(today)} – ${dayLabel(weekEnd)}` : TAB_LABELS[tab]) + (batch ? ` · ${batch[1]}` : "")

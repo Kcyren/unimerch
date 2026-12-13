@@ -1,12 +1,13 @@
 import { expect, test } from "@playwright/test"
 import { needs, signIn } from "./helpers"
+import { must } from "../support/safe.cjs"
 
 // Removing a cart item happens at once (no "Are you sure?"), with a short "Undo" that brings it back.
 test("removing from the cart is instant and can be undone", async ({ page }) => {
   needs("TEST_PRODUCT_ID")
   await signIn(page, "BUYER")
   await page.goto(`/marketplace/product/${process.env.TEST_PRODUCT_ID}`)
-  const name = (await page.getByRole("heading", { level: 1 }).textContent())!.trim()
+  const name = must(await page.getByRole("heading", { level: 1 }).textContent()).trim()
   await page.getByRole("button", { name: /add to cart/i }).filter({ visible: true }).first().click()
   await expect(page.getByRole("button", { name: /added .* to cart/i }).filter({ visible: true }).first()).toBeVisible()
 

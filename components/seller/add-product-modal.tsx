@@ -27,6 +27,7 @@ import { AlsoShowIn, cleanExtraCategories } from "@/components/seller/also-show-
 export { CATEGORIES } from "@/lib/categories"
 import { CATEGORIES } from "@/lib/categories"
 import { randomId } from "@/lib/random-id"
+import { must } from "@/lib/must"
 export const BADGES = ["Available", "Pre-Order", "Interest Check"]
 /** What each listing type means, shown under the Listing Type picker */
 export const BADGE_HINTS: Record<string, string> = {
@@ -178,7 +179,7 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
   const isInterest = badge === "Interest Check"
   // BAO reviews every campus organization product (scripts/91); the Supply Office posts directly
   const needsReview = !isInterest && royaltyEligible
-  const paymentModes: PaymentMode[] = PAYMENT_CHOICES.find((c) => c.value === payment)!.modes
+  const paymentModes: PaymentMode[] = must(PAYMENT_CHOICES.find((c) => c.value === payment)).modes
   const effectiveModes: PaymentMode[] = paymentModes
 
 
@@ -345,7 +346,8 @@ export function AddProductModal({ sellerId, module = "seller", royaltyEligible =
   function showProblem(p: { message: string; field?: string }) {
     setError(p.message)
     formRef.current?.scrollTo({ top: 0, behavior: "smooth" })
-    if (p.field) setTimeout(() => document.getElementById(p.field!)?.focus(), 50)
+    const { field } = p
+    if (field) setTimeout(() => document.getElementById(field)?.focus(), 50)
   }
   function goTo(next: number) {
     // Moving forward checks every step on the way; going back is always allowed

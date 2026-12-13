@@ -50,8 +50,8 @@ export default async function DashboardsPage() {
               <p className="mt-3 flex items-center gap-1.5 text-sm">
                 <Crown className="size-4 text-gold" />
                 Main Admin:{" "}
-                {mainProfile ? (
-                  <Link href={`/admin/users/${main!.user_id}`} className="font-medium text-primary hover:underline">{mainProfile.full_name ?? "Unnamed user"}</Link>
+                {main && mainProfile ? (
+                  <Link href={`/admin/users/${main.user_id}`} className="font-medium text-primary hover:underline">{mainProfile.full_name ?? "Unnamed user"}</Link>
                 ) : (
                   <span className="font-medium text-destructive">Not appointed</span>
                 )}

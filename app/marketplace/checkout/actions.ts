@@ -145,7 +145,8 @@ async function submitOrderImpl(args: {
   // Stock is checked per variant (or per product when it has none): add up repeated lines first
   const wanted = new Map<string, number>()
   const resolved = args.items.map((item) => {
-    const product = productById.get(item.id)!
+    const product = productById.get(item.id)
+    if (!product) throw new Error("An item in your cart is no longer available.")
     if (!Number.isInteger(item.quantity) || item.quantity < 1) throw new Error(`Choose a quantity for ${product.name}.`)
     const variants = variantsByProduct.get(product.id) ?? []
     // Older carts may only carry the size name
@@ -223,7 +224,7 @@ async function submitOrderImpl(args: {
   const refDigits = typeof r?.ref === "string" ? r.ref.replace(/\D/g, "") : ""
   if (r && /^\d{6,20}$/.test(refDigits) && process.env.SUPABASE_SERVICE_ROLE_KEY) {
     const { createClient: createServiceClient } = await import("@supabase/supabase-js")
-    const service = createServiceClient(process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY,
+    const service = createServiceClient(process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? "", process.env.SUPABASE_SERVICE_ROLE_KEY,
       { auth: { autoRefreshToken: false, persistSession: false } })
     for (const storeId of byStore.keys()) {
       const { data: usedBy } = await service.rpc("gcash_ref_used_by", { p_store: storeId, p_ref: refDigits })

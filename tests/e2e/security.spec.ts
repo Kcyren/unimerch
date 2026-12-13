@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { needs, runId } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { env, safeFetch } from "../support/safe.cjs"
 
 /**
  * Backend checks: the database itself refuses what each role must not do, even when someone skips
@@ -8,9 +8,9 @@ import { safeFetch } from "../support/safe.cjs"
  */
 test.beforeEach(({}, info) => { test.skip(info.project.name !== "desktop", "API checks: once is enough") })
 
-const URL_ = () => process.env.NEXT_PUBLIC_SUPABASE_URL!
-const ANON = () => process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-const SERVICE = () => process.env.SUPABASE_SERVICE_ROLE_KEY!
+const URL_ = () => env("NEXT_PUBLIC_SUPABASE_URL")
+const ANON = () => env("NEXT_PUBLIC_SUPABASE_ANON_KEY")
+const SERVICE = () => env("SUPABASE_SERVICE_ROLE_KEY")
 
 type Who = "BUYER" | "SELLER" | "GUEST"
 const tokens: Partial<Record<Who, { token: string; id: string }>> = {}

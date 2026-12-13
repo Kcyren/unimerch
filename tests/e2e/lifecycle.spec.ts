@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { confirmPopup, needs, runId, signIn, testPhoto, openDetails } from "./helpers"
-import { noop, safeFetch } from "../support/safe.cjs"
+import { env, noop, orderIdIn, safeFetch } from "../support/safe.cjs"
 
 /**
  * Everything after "add": declining, fixing and resubmitting, deleting, paying online, guests buying,
@@ -9,7 +9,7 @@ import { noop, safeFetch } from "../support/safe.cjs"
 test.setTimeout(5 * 60_000)
 
 async function db(path: string, init: RequestInit = {}) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.SUPABASE_SERVICE_ROLE_KEY!
+  const url = env("NEXT_PUBLIC_SUPABASE_URL"), key = env("SUPABASE_SERVICE_ROLE_KEY")
   const res = await safeFetch(`${url}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
   const body = await res.json().catch(() => null)
   if (!res.ok) throw new Error(`${path}: ${JSON.stringify(body)}`)
@@ -150,7 +150,7 @@ test("buyer pays by GCash with a receipt; the shop confirms, prepares and hands 
   await expect(buyer.getByText("Receipt uploaded").first()).toBeVisible()
   await buyer.getByRole("button", { name: /send receipt & place order|mark as paid & place order|pay & order/i }).filter({ visible: true }).first().click()
   await buyer.waitForURL(/order-success\?orders=/, { timeout: 30_000 })
-  const orderId = new URL(buyer.url()).searchParams.get("orders")!.split(",")[0]
+  const orderId = orderIdIn(buyer.url())
 
   let card = await orderCard(seller, orderId)
   await expect(card.getByRole("button", { name: /^receipt$/i })).toBeVisible()
@@ -185,7 +185,7 @@ test("a guest buys a regular item and pays at the counter", async ({ browser }) 
   await guest.getByText("Cash (Walk-in)").first().click()
   await guest.getByRole("button", { name: /^place order/i }).filter({ visible: true }).first().click()
   await guest.waitForURL(/order-success\?orders=/, { timeout: 30_000 })
-  const orderId = new URL(guest.url()).searchParams.get("orders")!.split(",")[0]
+  const orderId = orderIdIn(guest.url())
 
   const card = await orderCard(seller, orderId)
   await card.getByRole("button", { name: /receive payment/i }).click()
@@ -213,7 +213,7 @@ test("pre-order: paid, made ready, the buyer picks a pick-up day and then moves 
   await buyer.getByText("Cash (Walk-in)").first().click()
   await buyer.getByRole("button", { name: /^pre-order/i }).filter({ visible: true }).first().click()
   await buyer.waitForURL(/order-success\?orders=/, { timeout: 30_000 })
-  const orderId = new URL(buyer.url()).searchParams.get("orders")!.split(",")[0]
+  const orderId = orderIdIn(buyer.url())
 
   let card = await orderCard(seller, orderId)
   await card.getByRole("button", { name: /receive payment/i }).click()

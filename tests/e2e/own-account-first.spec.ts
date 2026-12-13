@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test"
 import { needs, runId } from "./helpers"
-import { noop, safeFetch } from "../support/safe.cjs"
+import { env, noop, safeFetch } from "../support/safe.cjs"
 
 // A Gmail account that also works on a store dashboard lands on its own buyer account first;
 // its dashboard is under "My work". (Created straight in the TEST database: no email is sent.)
 test("a Gmail account with a store job opens its buyer account first", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The menu checked here is the desktop sidebar")
   needs("SUPABASE_SERVICE_ROLE_KEY", "TEST_PRODUCT_ID")
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.SUPABASE_SERVICE_ROLE_KEY!
+  const url = env("NEXT_PUBLIC_SUPABASE_URL"), key = env("SUPABASE_SERVICE_ROLE_KEY")
   const h = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" }
   const email = `unimerch.${runId()}@gmail.com`, password = `Own-${runId()}-pw`
   const user = await (await safeFetch(`${url}/auth/v1/admin/users`, { method: "POST", headers: h, body: JSON.stringify({
@@ -44,7 +44,7 @@ test("a Gmail account with a store job opens its buyer account first", async ({ 
 test("a store login stays on its dashboard and can't open the marketplace", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Once is enough")
   needs("SUPABASE_SERVICE_ROLE_KEY", "TEST_PRODUCT_ID")
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.SUPABASE_SERVICE_ROLE_KEY!
+  const url = env("NEXT_PUBLIC_SUPABASE_URL"), key = env("SUPABASE_SERVICE_ROLE_KEY")
   const h = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" }
   const email = `store.login.${runId()}@gmail.com`, password = `Store-${runId()}-pw`
   const user = await (await safeFetch(`${url}/auth/v1/admin/users`, { method: "POST", headers: h, body: JSON.stringify({

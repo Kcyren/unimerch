@@ -91,7 +91,7 @@ export default function AccountPage() {
       return
     }
     setConfirmFields(null)
-    setProfile((p) => ({ ...p!, ...(form) }))
+    setProfile((p) => (p ? { ...p, ...form } : p))
     if (result.reverification) {
       setVerify({ verified: false, status: "pending", reason: null })
       setSaveNotice("Saved. Your verified status was removed and a re-verification request was sent to the Verification Admin.")

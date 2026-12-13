@@ -172,8 +172,8 @@ export function VerifyForm({
 
     let uploadMessage = ""
     // Kept documents reuse last time's file instead of uploading again
-    const idPath = keepId ? previous!.documentUrl : idFile ? await upload("id", idFile) : null
-    const corPath = !needsCor ? null : keepCor ? previous!.corUrl : corFile ? await upload("cor", corFile) : null
+    const idPath = keepId ? previous?.documentUrl ?? null : idFile ? await upload("id", idFile) : null
+    const corPath = !needsCor ? null : keepCor ? previous?.corUrl ?? null : corFile ? await upload("cor", corFile) : null
     // An attached I.D. must upload even when it's optional; none attached is fine only for first-years
     if ((!idPath && (!idOptional || !!idFile)) || (needsCor && !corPath)) {
       setError(`Could not upload your documents${uploadMessage ? ` (${uploadMessage})` : ""}. Please try again.`)

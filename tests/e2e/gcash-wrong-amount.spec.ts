@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { db, gcashAmountDue, needs, signIn } from "./helpers"
-import { noop } from "../support/safe.cjs"
+import { noop, orderIdIn } from "../support/safe.cjs"
 
 /**
  * GCash checkout stops a payment that doesn't match: a screenshot read clearly with the wrong amount,
@@ -53,7 +53,7 @@ test("a wrong amount stops the order (with a 'read wrong' override); a used refe
     await expect(placeButton(page)).toBeEnabled()
     await placeButton(page).click()
     await page.waitForURL(/order-success\?orders=/, { timeout: 30_000 })
-    const firstId = new URL(page.url()).searchParams.get("orders")!.split(",")[0]
+    const firstId = orderIdIn(page.url())
     orders.push(firstId)
     const [first] = await db(`orders?id=eq.${firstId}&select=receipt_ref,status`)
     expect(first).toMatchObject({ receipt_ref: ref, status: "pending" })

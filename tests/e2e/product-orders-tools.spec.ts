@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { db, needs, placeWalkInOrder, signIn } from "./helpers"
-import { noop } from "../support/safe.cjs"
+import { env, noop } from "../support/safe.cjs"
 
 /**
  * Orders by product (scripts/104): the orders per size, choosing who gets a message (with the
@@ -8,7 +8,7 @@ import { noop } from "../support/safe.cjs"
  */
 test.setTimeout(4 * 60_000)
 
-const PRODUCT = () => process.env.TEST_PRODUCT_ID!
+const PRODUCT = () => env("TEST_PRODUCT_ID")
 
 test.beforeEach(async () => {
   needs("TEST_PRODUCT_ID", "SUPABASE_SERVICE_ROLE_KEY")

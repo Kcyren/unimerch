@@ -26,8 +26,8 @@ type Supabase = Parameters<typeof findProducts>[0]
 
 /** No cookies, no user: exactly what a visitor may see */
 function visitor(): Supabase {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
-  const key = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)!
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? ""
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
 }
 

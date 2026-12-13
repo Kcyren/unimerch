@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
+import { must } from "@/lib/must"
 
 /**
  * Two screenshots of one payment (e.g. GCash "Transaction Details" + the "Send Money" receipt) joined
@@ -18,7 +19,7 @@ async function joinOrThrow(files: File[]): Promise<File> {
   const canvas = document.createElement("canvas")
   canvas.width = width
   canvas.height = heights.reduce((a, b) => a + b, 0) + gap * (images.length - 1)
-  const ctx = canvas.getContext("2d")!
+  const ctx = must(canvas.getContext("2d"))
   ctx.fillStyle = "#ffffff"
   ctx.fillRect(0, 0, canvas.width, canvas.height)
   let y = 0

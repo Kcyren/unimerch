@@ -18,6 +18,7 @@ function load(file, dependencies = {}) {
 const grouping = load("lib\\approval-variants.ts")
 const cn = (...parts) => parts.filter(Boolean).join(" ")
 const stockList = load("components\\store\\stock-list.tsx", {
+  "@/lib/must": load("lib/must.ts"),
   "@/components/ui/product-thumb": { ProductThumb: () => null },
   "@/components/ui/paged-rows": { PagedRows: () => null },
   "@/lib/utils": { cn },

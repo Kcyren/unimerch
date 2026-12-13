@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { needs, placeWalkInOrder, runId, signIn } from "./helpers"
-import { noop, safeFetch } from "../support/safe.cjs"
+import { env, noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * Orders and products, organized: store order step tabs (Available / Pre-Orders kept apart), buyer
@@ -9,7 +9,7 @@ import { noop, safeFetch } from "../support/safe.cjs"
 test.setTimeout(3 * 60_000)
 
 async function db(path: string, init: RequestInit = {}) {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY!
+  const key = env("SUPABASE_SERVICE_ROLE_KEY")
   const res = await safeFetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
   const body = await res.json().catch(() => null)
   if (!res.ok) throw new Error(`${path}: ${JSON.stringify(body)}`)
@@ -140,7 +140,7 @@ test("a buyer asks for a special size; the store accepts and only that buyer get
     const [prod] = await db(`products?id=eq.${p.id}&select=price_max,variations`)
     expect(Number(prod.price_max)).toBe(400)
     // Visitors don't see it
-    const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    const anon = env("NEXT_PUBLIC_SUPABASE_ANON_KEY")
     const seen = await safeFetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/product_variants?product_id=eq.${p.id}&select=id`, { headers: { apikey: anon, Authorization: `Bearer ${anon}` } }).then((r) => r.json())
     expect(seen.length).toBe(2)
     await buyer.reload()

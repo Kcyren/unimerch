@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { db, gcashAmountDue, needs, signIn } from "./helpers"
-import { noop, safeFetch } from "../support/safe.cjs"
+import { env, noop, orderIdIn, safeFetch } from "../support/safe.cjs"
 
 /**
  * GCash at checkout without a screenshot (paid at a store, couldn't save it): the buyer types the
@@ -24,7 +24,7 @@ test("typed Reference No. and amount instead of a screenshot; a used reference i
   needs("SUPABASE_SERVICE_ROLE_KEY", "TEST_PRODUCT_ID")
   const [product] = await db(`products?id=eq.${process.env.TEST_PRODUCT_ID}&select=seller_id,price`)
   test.skip(!(await safeFetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/store_gcash_accounts?select=id&limit=1`, {
-    headers: { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY!, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}` } })).ok, "Run scripts/96 first")
+    headers: { apikey: env("SUPABASE_SERVICE_ROLE_KEY"), Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}` } })).ok, "Run scripts/96 first")
   await db(`store_gcash_accounts?store_id=eq.${product.seller_id}`, { method: "DELETE" })
   await db("store_gcash_accounts", { method: "POST", body: JSON.stringify({ store_id: product.seller_id, number: NUMBER, account_name: "JUAN DELA CRUZ", position: 1 }) })
   const ref = "9" + String(Date.now()).slice(-12) // 13 digits, never a real one
@@ -44,7 +44,7 @@ test("typed Reference No. and amount instead of a screenshot; a used reference i
     await expect(placeButton(page)).toBeEnabled()
     await placeButton(page).click()
     await page.waitForURL(/order-success\?orders=/, { timeout: 30_000 })
-    const typedId = new URL(page.url()).searchParams.get("orders")!.split(",")[0]
+    const typedId = orderIdIn(page.url())
     orders.push(typedId)
     const [typed] = await db(`orders?id=eq.${typedId}&select=receipt_url,receipt_ref,receipt_amount,payment_method,match_status`)
     expect(typed).toMatchObject({ receipt_url: null, receipt_ref: ref, payment_method: "gcash", match_status: "unchecked" })
@@ -77,7 +77,7 @@ test("typed Reference No. and amount instead of a screenshot; a used reference i
     await expect(placeButton(page)).toBeEnabled({ timeout: 60_000 })
     await placeButton(page).click()
     await page.waitForURL(/order-success\?orders=/, { timeout: 30_000 })
-    const twoId = new URL(page.url()).searchParams.get("orders")!.split(",")[0]
+    const twoId = orderIdIn(page.url())
     orders.push(twoId)
     const [two] = await db(`orders?id=eq.${twoId}&select=receipt_url`)
     expect(two.receipt_url, "the two screenshots are saved as one receipt").toMatch(/\.jpg$/)

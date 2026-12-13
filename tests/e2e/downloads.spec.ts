@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 import ExcelJS from "exceljs"
 import { asBao, needs, placeWalkInOrder, signIn } from "./helpers"
-import { noop, safeFetch } from "../support/safe.cjs"
+import { env, must, noop, safeFetch } from "../support/safe.cjs"
 
 /** Click a button that downloads an Excel file, then open the file and return its sheets as text rows */
 async function downloadXlsx(page: Page, click: () => Promise<void>) {
@@ -19,7 +19,7 @@ async function downloadXlsx(page: Page, click: () => Promise<void>) {
 }
 
 async function service(path: string, init: RequestInit = {}) {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY!
+  const key = env("SUPABASE_SERVICE_ROLE_KEY")
   return await safeFetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...init.headers } })
 }
 
@@ -38,7 +38,7 @@ test("seller downloads this month's sales as Excel and PDF", async ({ browser })
 
   const file = await downloadXlsx(page, () => page.getByRole("button", { name: "Download Excel" }).click())
   const rows = file.sheets.Sales
-  const header = rows.find((r) => r.includes("Product"))!
+  const header = must(rows.find((r) => r.includes("Product")))
   for (const col of ["Date", "Order #", "Product", "Design", "Color", "Size", "Qty", "Unit price", "Total", "Payment", "Status"]) expect(header).toContain(col)
   expect(rows.length).toBeGreaterThan(5)
   expect(rows[rows.length - 1][0]).toBe("Total")
@@ -58,7 +58,7 @@ test("BAO downloads sales for one store and for all stores", async ({ page }) =>
 
   const all = await downloadXlsx(page, () => panel.getByRole("button", { name: "Download Excel" }).click())
   expect(all.name).toContain("All stores")
-  const header = all.sheets.Sales.find((r) => r.includes("Product"))!
+  const header = must(all.sheets.Sales.find((r) => r.includes("Product")))
   for (const col of ["Store", "Campus", "Design", "Color", "Size"]) expect(header).toContain(col)
   expect(all.sheets["By store"]?.length ?? 0).toBeGreaterThan(1)
 
@@ -99,7 +99,7 @@ test("seller downloads the orders list with a To prepare sheet", async ({ page }
   const button = page.getByRole("button", { name: /download this list/i })
   await expect(button).toBeEnabled({ timeout: 15_000 })
   const file = await downloadXlsx(page, () => button.click())
-  const header = file.sheets.Orders.find((r) => r.includes("Buyer"))!
+  const header = must(file.sheets.Orders.find((r) => r.includes("Buyer")))
   for (const col of ["Order #", "Buyer", "Product", "Design / color / size", "Qty", "Balance", "Pick-up day"]) expect(header).toContain(col)
   expect(file.sheets["To prepare"].length).toBeGreaterThan(1)
 })
@@ -109,7 +109,7 @@ test("seller is told when a product runs low", async ({ page }) => {
   needs("TEST_PRODUCT_ID", "SUPABASE_SERVICE_ROLE_KEY", "TEST_BAO_EMAIL", "TEST_BAO_PASSWORD")
   const ready = await service("rpc/low_stock_threshold", { method: "POST", body: "{}" }).then((r) => r.ok)
   test.skip(!ready, "Run scripts/63_low_stock_alerts.sql on the test database to check low-stock alerts")
-  const id = process.env.TEST_PRODUCT_ID!
+  const id = env("TEST_PRODUCT_ID")
   const [before] = await (await service(`products?id=eq.${id}&select=stock,name`)).json()
   try {
     await asBao(`products?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ stock: 10 }) })

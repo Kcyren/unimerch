@@ -48,6 +48,7 @@ type OrderRow = {
   }[]
 }
 
+const numberOrNull = (value: number | null | undefined) => (value === null || value === undefined ? null : Number(value))
 const ITEM_COLUMNS = "id, product_id, seller_id, product_name, product_image_url, variant, quantity, unit_price"
 const BASE = `id, status, created_at, total, payment_method, reference_number, receipt_url`
 
@@ -130,7 +131,7 @@ export async function getBuyerOrders(supabase: Supabase, opts: { buyerId: string
       // Every ready order has a pick-up day since scripts/74: only older databases (no is_preorder) go by the day
       isPreorder: extraByOrder.get(o.id)?.is_preorder ?? !!extraByOrder.get(o.id)?.pickup_date,
       pickupDate: extraByOrder.get(o.id)?.pickup_date ?? null,
-      amountPaid: extraByOrder.get(o.id)?.amount_paid != null ? Number(extraByOrder.get(o.id)!.amount_paid) : null,
+      amountPaid: numberOrNull(extraByOrder.get(o.id)?.amount_paid),
       paymentPlan: extraByOrder.get(o.id)?.payment_plan ?? null,
       items: o.order_items.map((i) => {
         const product = Array.isArray(i.products) ? i.products[0] : i.products

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { needs, runId, signIn } from "./helpers"
-import { noop, safeFetch } from "../support/safe.cjs"
+import { env, noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * Holding up under load: the cart warns about sold-out items before checkout, checkout saves all
@@ -8,9 +8,9 @@ import { noop, safeFetch } from "../support/safe.cjs"
  */
 test.setTimeout(3 * 60_000)
 
-const URL_ = () => process.env.NEXT_PUBLIC_SUPABASE_URL!
+const URL_ = () => env("NEXT_PUBLIC_SUPABASE_URL")
 async function db(path: string, init: RequestInit = {}) {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY!
+  const key = env("SUPABASE_SERVICE_ROLE_KEY")
   const res = await safeFetch(`${URL_()}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
   const body = await res.json().catch(() => null)
   if (!res.ok) throw new Error(`${path}: ${JSON.stringify(body)}`)
@@ -65,7 +65,7 @@ test("the cart says when an item is short or sold out, before checkout", async (
 
 test("checkout saves all of it or nothing: a sold-out item leaves no order behind (scripts/86)", async () => {
   needs("TEST_BUYER_EMAIL", "TEST_BUYER_PASSWORD")
-  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  const anon = env("NEXT_PUBLIC_SUPABASE_ANON_KEY")
   const auth = await safeFetch(`${URL_()}/auth/v1/token?grant_type=password`, {
     method: "POST", headers: { apikey: anon, "Content-Type": "application/json" },
     body: JSON.stringify({ email: process.env.TEST_BUYER_EMAIL, password: process.env.TEST_BUYER_PASSWORD }),

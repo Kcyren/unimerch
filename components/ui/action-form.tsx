@@ -38,7 +38,8 @@ export function ActionForm({
         // An action may return { message } to say something more specific than successMessage
         const own = result.data && typeof result.data === "object" && typeof (result.data as { message?: unknown }).message === "string"
           ? (result.data as { message: string }).message : null
-        if (own || successMessage) toast({ title: own ?? successMessage! })
+        const title = own ?? successMessage
+        if (title) toast({ title })
         if (resetOnSuccess) formRef.current?.reset()
       } else if (successMessage) {
         toast({ title: "That didn't work", description: result.error, variant: "error" })

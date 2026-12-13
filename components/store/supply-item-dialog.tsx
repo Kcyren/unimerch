@@ -181,9 +181,9 @@ export function SupplyItemDialog({ open, onClose, onSave, initial, kinds, catalo
                       onClick={() => set({ lines: [...draft.lines, { key: newKey(), size: "", qty: "" }] })}>+ Other</button>
                   </div>
                 </>
-              ) : product!.sizes.length ? (
+              ) : product?.sizes.length ? (
                 <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
-                  {product!.sizes.map((s) => (
+                  {product.sizes.map((s) => (
                     <li key={s.id} className={cn("flex items-center gap-3 px-3 py-2", Number(draft.qty[s.id]) > 0 && "bg-primary/5")}>
                       <span className="min-w-12 rounded-md bg-muted px-2 py-0.5 text-center text-sm font-semibold">{s.name}</span>
                       {draft.kind === "catalog" && <span className="text-xs text-muted-foreground">₱{s.price.toLocaleString()}</span>}
@@ -192,7 +192,7 @@ export function SupplyItemDialog({ open, onClose, onSave, initial, kinds, catalo
                   ))}
                 </ul>
               ) : (
-                <Qty label={product!.name} value={draft.qty.one ?? ""} onChange={(v) => set({ qty: { one: v } })} />
+                <Qty label={product?.name ?? "this item"} value={draft.qty.one ?? ""} onChange={(v) => set({ qty: { one: v } })} />
               )}
             </section>
           )}

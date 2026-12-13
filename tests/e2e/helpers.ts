@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
-import { noop, safeFetch } from "../support/safe.cjs"
+import { env, must, noop, orderIdIn, safeFetch } from "../support/safe.cjs"
 
 /**
  * Shared steps for the click-through tests. Accounts and data come from .env.test (docs/TESTING.md):
@@ -15,7 +15,7 @@ export function needs(...names: string[]) {
 
 export async function signIn(page: Page, who: "BUYER" | "SELLER" | "ADMIN" | "BAO" | "GUEST") {
   needs(`TEST_${who}_EMAIL`, `TEST_${who}_PASSWORD`)
-  await signInAs(page, process.env[`TEST_${who}_EMAIL`]!, process.env[`TEST_${who}_PASSWORD`]!)
+  await signInAs(page, env(`TEST_${who}_EMAIL`), env(`TEST_${who}_PASSWORD`))
   // Guests are invited to verify about a second after a page opens: answer "Remind me tomorrow" once
   if (who === "GUEST") await dismissVerifyPrompt(page)
 }
@@ -51,7 +51,7 @@ export async function signInAs(page: Page, email: string, password: string) {
 
 /** The test database through the service key (test database only: .env.test) */
 export async function db(path: string, init: RequestInit = {}) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.SUPABASE_SERVICE_ROLE_KEY!
+  const url = env("NEXT_PUBLIC_SUPABASE_URL"), key = env("SUPABASE_SERVICE_ROLE_KEY")
   const res = await netFetch(`${url}/${path.startsWith("auth/") || path.startsWith("storage/") ? "" : "rest/v1/"}${path}`, {
     ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers },
   })
@@ -74,7 +74,7 @@ export function testPhoto(name = "test-photo.png") {
 export const runId = () => `e2e-${Date.now().toString(36)}`
 
 /** Buyer: Buy Now → walk-in (cash) → Place Order. Returns the new order's id. */
-export async function placeWalkInOrder(page: Page, productId = process.env.TEST_PRODUCT_ID!) {
+export async function placeWalkInOrder(page: Page, productId = env("TEST_PRODUCT_ID")) {
   await page.goto(`/marketplace/product/${productId}`)
   await page.getByRole("button", { name: /buy now/i }).click()
   await expect(page).toHaveURL(/\/marketplace\/checkout/)
@@ -82,7 +82,7 @@ export async function placeWalkInOrder(page: Page, productId = process.env.TEST_
   await page.getByRole("button", { name: /^place order/i }).filter({ visible: true }).first().click()
   // The order number is in the address as soon as it changes; don't wait for every image to load
   await page.waitForURL(/order-success\?orders=/, { timeout: 30_000, waitUntil: "commit" })
-  return new URL(page.url()).searchParams.get("orders")!.split(",")[0]
+  return orderIdIn(page.url())
 }
 
 /** Seller's Orders page: the card of one order (found with the order-number search) */
@@ -119,7 +119,7 @@ export async function confirmPopup(page: Page) {
 
 /** The same change made as the BAO account (live products can only be changed through BAO) */
 export async function asBao(path: string, init: RequestInit) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!, anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  const url = env("NEXT_PUBLIC_SUPABASE_URL"), anon = env("NEXT_PUBLIC_SUPABASE_ANON_KEY")
   const auth = await netFetch(`${url}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: anon, "Content-Type": "application/json" },
     body: JSON.stringify({ email: process.env.TEST_BAO_EMAIL, password: process.env.TEST_BAO_PASSWORD }) }).then((r) => r.json())
   const res = await netFetch(`${url}/rest/v1/${path}`, { ...init, headers: { apikey: anon, Authorization: `Bearer ${auth.access_token}`, "Content-Type": "application/json", Prefer: "return=representation" } })
@@ -154,7 +154,7 @@ export async function noSideScroll(page: Page, where: string) {
 export async function gcashAmountDue(page: Page) {
   const line = page.getByText(/Send exactly ₱/).first()
   await expect(line).toBeVisible({ timeout: 30_000 })
-  const m = (await line.textContent())!.match(/₱([0-9,]+[.][0-9]{2})/)!
+  const m = must(must(await line.textContent()).match(/₱([0-9,]+[.][0-9]{2})/))
   return Number(m[1].replace(/,/g, ""))
 }
 

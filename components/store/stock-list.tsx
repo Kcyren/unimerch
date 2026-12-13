@@ -3,6 +3,7 @@ import { ProductThumb } from "@/components/ui/product-thumb"
 import { AlertTriangle, ChevronDown, PackageX } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { PagedRows } from "@/components/ui/paged-rows"
+import { must } from "@/lib/must"
 
 export const LOW_STOCK = 5
 
@@ -18,11 +19,12 @@ function designGroups(sizes: StockSize[]): DesignGroup[] {
   if (sizes.some((s) => keyOf(s) === null)) return [{ design: null, image: null, rows: sizes.map((s) => ({ ...s, color: "", size: s.name })) }]
   const groups = new Map<string, DesignGroup>()
   for (const s of sizes) {
-    const k = keyOf(s)!
-    const design = s.options![k]
+    const k = must(keyOf(s))
+    const chosen = s.options ?? {}
+    const design = chosen[k]
     const g = groups.get(design) ?? { design, image: null, rows: [] }
     g.image ??= s.image ?? null
-    const rest = Object.entries(s.options!).filter(([key]) => key !== k)
+    const rest = Object.entries(chosen).filter(([key]) => key !== k)
     const pick = (n: string) => rest.find(([key]) => key.trim().toLowerCase() === n)?.[1] ?? ""
     const other = rest.filter(([key]) => !["color", "size"].includes(key.trim().toLowerCase())).map(([, v]) => v).join(" / ")
     g.rows.push({ ...s, color: [pick("color"), other].filter(Boolean).join(" / "), size: pick("size") })

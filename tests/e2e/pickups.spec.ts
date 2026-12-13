@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { confirmPopup, needs, placeWalkInOrder, runId, signIn } from "./helpers"
-import { noop, safeFetch } from "../support/safe.cjs"
+import { env, must, noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * Walk-in pick-up (scripts/74–78): the buyer chooses a day and gets a QR; the store finds the buyer on
@@ -10,7 +10,7 @@ import { noop, safeFetch } from "../support/safe.cjs"
 test.setTimeout(4 * 60_000)
 
 async function db(path: string, init: RequestInit = {}) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.SUPABASE_SERVICE_ROLE_KEY!
+  const url = env("NEXT_PUBLIC_SUPABASE_URL"), key = env("SUPABASE_SERVICE_ROLE_KEY")
   const res = await safeFetch(`${url}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
   const body = await res.json().catch(() => null)
   if (!res.ok) throw new Error(`${path}: ${JSON.stringify(body)}`)
@@ -146,7 +146,7 @@ test("pasalo: the buyer names a guest and gets a PIN; a wrong PIN is refused; th
     await dialog.getByRole("button", { name: /save and get pin/i }).click()
     const pinBox = dialog.locator("span[aria-live=polite]")
     await expect(pinBox).toHaveText(/^\d{6}$/, { timeout: 15_000 })
-    const pin = (await pinBox.textContent())!.trim()
+    const pin = must(await pinBox.textContent()).trim()
     await dialog.getByRole("button", { name: /^hide$/i }).click()
     await expect(pinBox).toHaveText("••••••")
 
@@ -203,7 +203,7 @@ test("pre-order stock arrives: the oldest paid order gets a partial offer; the b
     await expect(buyer.getByText(`of your ${want} pieces arrived`)).toBeVisible({ timeout: 20_000 })
     await buyer.getByRole("button", { name: /^take \d+ now$/i }).click()
     await buyer.waitForURL((u) => u.pathname.startsWith("/marketplace/orders/") && !u.pathname.endsWith(pre.id), { timeout: 30_000 })
-    const split = buyer.url().split("/").pop()!
+    const split = must(buyer.url().split("/").pop())
     ids.push(split)
     const [ready, rest] = [await order(split), await order(pre.id)]
     expect(ready.status).toBe("ready_for_pickup")

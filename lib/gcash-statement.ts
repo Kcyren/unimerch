@@ -110,11 +110,11 @@ export function parseStatementItems(all: PdfTextItem[]): Statement {
       if (LABELS.some((l) => { const li = onPage.find((x) => x.str === l); return li && Math.abs(li.y - i.y) < 1 })) continue
       let best: (typeof anchors)[number] | null = null
       for (const a of anchors) if (Math.abs(a.y - i.y) <= 6 && (!best || Math.abs(a.y - i.y) < Math.abs(best.y - i.y))) best = a
-      if (best) rowItems.get(best)!.push(i)
+      if (best) rowItems.get(best)?.push(i)
     }
 
     for (const a of anchors) {
-      const parts = rowItems.get(a)!
+      const parts = rowItems.get(a) ?? []
       const row: StatementRow = { at: toLocalIso(a.str) ?? a.str, description: "", ref: "", debit: null, credit: null, balance: null, fromNumber: null, toNumber: null }
       const desc: typeof parts = []
       for (const p of parts) {

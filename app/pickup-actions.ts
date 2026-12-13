@@ -110,6 +110,11 @@ async function toRows(service: ReturnType<typeof serviceClient>, orders: OrderRo
     service.from("preorder_batches").select("id, product_name, arrived_label, created_at").in("id", b)) : []
   const batchLabel = new Map(batches.map((b) => [b.id, [b.product_name, b.arrived_label, new Date(b.created_at).toLocaleDateString("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric" })].filter(Boolean).join(" · ")]))
   const batchOf = new Map(batchRows.map((r) => [r.id, r.batch_id]))
+  const batchFor = (orderId: string) => {
+    const id = batchOf.get(orderId)
+    const label = id ? batchLabel.get(id) : undefined
+    return id && label !== undefined ? { id, label } : null
+  }
   // Pick-up sessions (empty before scripts/80)
   type SessionRow = { id: string; day: string; starts: string; ends: string; location: string | null }
   const sessionRows = await inBatches<{ id: string; pickup_session_id: string | null }>(ids, (b) => service.from("orders").select("id, pickup_session_id").in("id", b))
@@ -146,7 +151,7 @@ async function toRows(service: ReturnType<typeof serviceClient>, orders: OrderRo
         .map((l) => ({ name: l.product_name, variant: l.variant, quantity: l.quantity, imageUrl: l.product_image_url })),
       proxy: proxyByOrder.get(o.id) ?? null,
       session: sessionOf.get(o.id) ?? null,
-      batch: batchOf.get(o.id) && batchLabel.has(batchOf.get(o.id)!) ? { id: batchOf.get(o.id)!, label: batchLabel.get(batchOf.get(o.id)!)! } : null,
+      batch: batchFor(o.id),
     }
   })
 }

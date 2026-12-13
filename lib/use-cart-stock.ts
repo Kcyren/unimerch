@@ -43,7 +43,7 @@ export function useCartStock(items: CartItem[]) {
         const p = products.get(i.id)
         if (!p || p.status !== "approved" || (p.sell_until && new Date(p.sell_until) <= new Date())) { next.set(lineKey(i), { kind: "gone" }); continue }
         if (p.badge === "Pre-Order" || p.badge === "Interest Check") continue
-        const left = i.variantId && variants.has(i.variantId) ? variants.get(i.variantId)! : p.stock
+        const left = (i.variantId ? variants.get(i.variantId) : undefined) ?? p.stock
         if (left <= 0 || p.badge === "Sold Out") next.set(lineKey(i), { kind: "sold_out" })
         else if (left < i.quantity) next.set(lineKey(i), { kind: "short", left })
       }

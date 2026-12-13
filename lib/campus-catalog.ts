@@ -215,9 +215,13 @@ export function parseAllowed(raw: unknown): string[] {
     } else if (t.startsWith("college:") && isCollegeCode(t.slice(8))) colleges.add(t.slice(8))
     else if (t.startsWith("program:") && isProgramCode(t.slice(8))) programs.add(t.slice(8))
   }
-  for (const p of programs) colleges.delete(getProgram(p)!.college)
-  for (const p of programs) campuses.delete(effectiveCampus(getCollege(getProgram(p)!.college)!.campus)!)
-  for (const c of colleges) campuses.delete(effectiveCampus(getCollege(c)!.campus)!)
+  const campusOf = (college: string) => effectiveCampus(getCollege(college)?.campus) ?? ""
+  for (const p of programs) {
+    const college = getProgram(p)?.college ?? ""
+    colleges.delete(college)
+    campuses.delete(campusOf(college))
+  }
+  for (const c of colleges) campuses.delete(campusOf(c))
   return [
     ...roles,
     ...[...campuses].map((c) => `campus:${c}`),

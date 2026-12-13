@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { needs, runId, signIn, testPhoto } from "./helpers"
-import { noop, safeFetch } from "../support/safe.cjs"
+import { env, noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * "Also show in" (scripts/95): a product listed under Merch & Souvenirs that also shows in Shirts &
@@ -9,7 +9,7 @@ import { noop, safeFetch } from "../support/safe.cjs"
 test.setTimeout(3 * 60_000)
 
 async function db(path: string, init: RequestInit = {}) {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY!
+  const key = env("SUPABASE_SERVICE_ROLE_KEY")
   const res = await safeFetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
   const body = await res.json().catch(() => null)
   if (!res.ok) throw new Error(`${path}: ${JSON.stringify(body)}`)

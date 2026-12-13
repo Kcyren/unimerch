@@ -9,6 +9,7 @@ import { adjustStock } from "@/app/store-actions"
 import { adjustBranchStock, adjustCollabStock } from "@/app/branch-stock-actions"
 import { unwrap } from "@/lib/action-result"
 import { cn } from "@/lib/utils"
+import { must } from "@/lib/must"
 
 type Mode = "add" | "remove" | "set"
 
@@ -45,7 +46,7 @@ export function StockControl({ module, productId, variantId, current, branchStor
     return () => clearTimeout(t)
   }, [done])
 
-  const def = MODES.find((m) => m.value === mode)!
+  const def = must(MODES.find((m) => m.value === mode))
   const qty = quantity.trim() === "" ? null : Number(quantity)
   const valid = qty !== null && Number.isInteger(qty) && (mode === "set" ? qty >= 0 : qty >= 1) && !(mode === "remove" && qty > current)
   const preview = !valid || qty === null ? null : mode === "add" ? current + qty : mode === "remove" ? current - qty : qty

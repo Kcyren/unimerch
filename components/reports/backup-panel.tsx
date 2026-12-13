@@ -8,10 +8,11 @@ import { toast } from "@/components/ui/toaster"
 import { getBackup } from "@/app/backup-actions"
 import { unwrap } from "@/lib/action-result"
 import { quickRanges } from "@/lib/date-ranges"
+import { must } from "@/lib/must"
 
 /** BAO: download everything for a period (default: this semester) as one Excel file, a sheet per table. */
 export function BackupPanel() {
-  const semester = useMemo(() => quickRanges().find((r) => r.key === "semester")!, [])
+  const semester = useMemo(() => must(quickRanges().find((r) => r.key === "semester")), [])
   const [from, setFrom] = useState(semester.from)
   const [to, setTo] = useState(semester.to)
   const [busy, setBusy] = useState(false)

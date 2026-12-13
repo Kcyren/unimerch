@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { Bell, X } from "lucide-react"
 import { createClient, currentUserId } from "@/lib/supabase/client"
 import { showSystemNotification } from "@/lib/pwa"
+import { must } from "@/lib/must"
 
 type Alert = { id: string; title: string; body: string | null; href: string | null }
 
@@ -84,7 +85,7 @@ export function LiveAlerts() {
             <p className="text-sm font-semibold leading-snug">{a.title}</p>
             {a.body && <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{a.body}</p>}
             {a.href && (
-              <button type="button" onClick={() => { dismiss(a.id); router.push(a.href!) }} className="mt-1.5 text-xs font-semibold text-primary hover:underline">View</button>
+              <button type="button" onClick={() => { dismiss(a.id); router.push(must(a.href)) }} className="mt-1.5 text-xs font-semibold text-primary hover:underline">View</button>
             )}
           </div>
           <button type="button" onClick={() => dismiss(a.id)} aria-label="Dismiss alert" className="rounded-lg p-1 text-muted-foreground hover:bg-muted"><X className="size-4" /></button>

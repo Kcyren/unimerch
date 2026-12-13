@@ -169,8 +169,7 @@ export async function findDeals(supabase: Supabase, limit = 60): Promise<(Produc
   if (best.size === 0) return []
   const products = await findProducts(supabase, { ids: [...best.keys()], limit: 200 })
   return products
-    .filter((p) => best.get(p.id)?.storeId === p.sellerId)
-    .map((p) => ({ ...p, ...best.get(p.id)! }))
+    .flatMap((p) => { const deal = best.get(p.id); return deal && deal.storeId === p.sellerId ? [{ ...p, ...deal }] : [] })
     .sort((a, b) => b.percentOff - a.percentOff || a.saleEndsAt.localeCompare(b.saleEndsAt))
     .slice(0, limit)
 }

@@ -76,7 +76,7 @@ export async function draftsToInputs(supabase: SupabaseClient, storeId: string, 
   const uploaded = new Map<File, string>() // rows sharing one photo upload it once
   for (const r of rows) {
     let imageUrl = r.imageUrl
-    if (r.imageFile && uploaded.has(r.imageFile)) imageUrl = uploaded.get(r.imageFile)!
+    if (r.imageFile && uploaded.has(r.imageFile)) imageUrl = uploaded.get(r.imageFile) ?? null
     else if (r.imageFile) {
       const file = await compressImage(r.imageFile)
       const ext = file.name.split(".").pop() || "jpg"

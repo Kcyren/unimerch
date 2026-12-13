@@ -6,7 +6,7 @@
  * Password-reset and sign-up emails are sent by Supabase itself; point Supabase's SMTP settings at
  * Resend so those reach any inbox too (see docs/OPERATIONS.md).
  */
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!)
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c)
 
 export async function sendEmail({ to, subject, text, href }: { to: string; subject: string; text: string; href?: string | null }) {
   const key = process.env.RESEND_API_KEY

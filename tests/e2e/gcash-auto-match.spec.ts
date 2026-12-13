@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test"
 import { needs, signIn, testPhoto } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { env, must, orderIdIn, safeFetch } from "../support/safe.cjs"
 
 // The whole GCash check, clicked through like a person would (scripts/96):
 //  1. the store adds its GCash account (registered name, number, QR, monthly limit)
@@ -15,7 +15,7 @@ const MASKED = "MA••A SA•A T."
 const NUMBER = "09170000001"
 
 async function service(path: string, init: RequestInit = {}) {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY!
+  const key = env("SUPABASE_SERVICE_ROLE_KEY")
   const res = await safeFetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
   return { ok: res.ok, body: await res.json().catch(() => null) }
 }
@@ -94,7 +94,7 @@ async function payByGcash(page: Page, receipt: Buffer, expectMatch: boolean) {
   }
   await page.getByRole("button", { name: /place order|pay & order/i }).filter({ visible: true }).first().click()
   await page.waitForURL(/order-success\?orders=/, { timeout: 30_000 })
-  return new URL(page.url()).searchParams.get("orders")!.split(",")[0]
+  return orderIdIn(page.url())
 }
 
 test("GCash: receipts are read, the GCash history marks only the exact payment paid", async ({ browser }, info) => {
@@ -141,7 +141,7 @@ test("GCash: receipts are read, the GCash history marks only the exact payment p
 
     // What the receipts said was saved with the orders (read from the screenshots, not typed)
     const saved = (await service(`orders?id=in.(${exactId},${shortId})&select=id,receipt_ref,receipt_amount,receipt_to_number,match_status`)).body as { id: string; receipt_ref: string; receipt_amount: number; receipt_to_number: string; match_status: string }[]
-    const exact = saved.find((o) => o.id === exactId)!, short = saved.find((o) => o.id === shortId)!
+    const exact = must(saved.find((o) => o.id === exactId)), short = must(saved.find((o) => o.id === shortId))
     expect(exact).toMatchObject({ receipt_ref: refExact, receipt_to_number: NUMBER, match_status: "unchecked" })
     expect(Number(exact.receipt_amount)).toBe(100)
     expect(short.match_status).toBe("mismatch") // flagged at checkout already
@@ -169,7 +169,7 @@ test("GCash: receipts are read, the GCash history marks only the exact payment p
     // The database agrees: only the exact payment is paid
     const after = (await service(`orders?id=in.(${exactId},${shortId})&select=id,status,amount_paid,match_status`)).body as { id: string; status: string; amount_paid: number; match_status: string }[]
     expect(after.find((o) => o.id === exactId)).toMatchObject({ status: "paid", match_status: "matched" })
-    expect(Number(after.find((o) => o.id === exactId)!.amount_paid)).toBe(100)
+    expect(Number(must(after.find((o) => o.id === exactId)).amount_paid)).toBe(100)
     expect(after.find((o) => o.id === shortId)).toMatchObject({ status: "pending", match_status: "mismatch" })
 
     // Wrong password / not a PDF: clear messages, nothing imported

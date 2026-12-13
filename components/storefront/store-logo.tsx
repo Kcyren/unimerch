@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client"
 import { compressImage } from "@/lib/image-compress"
 import { PhotoViewer } from "@/components/ui/photo-viewer"
 import { confirmAction } from "@/components/ui/confirm"
+import { must } from "@/lib/must"
 
 /**
  * The storefront logo. Buyers tap it to view it full size. Store staff (`manageStoreId` set) tap it
@@ -36,7 +37,7 @@ export function StoreLogo({ logoUrl, storeName, manageStoreId }: { logoUrl: stri
   }, [menu])
 
   async function save(url: string | null) {
-    const { error: err } = await createClient().from("seller_profiles").update({ logo_url: url }).eq("id", manageStoreId!)
+    const { error: err } = await createClient().from("seller_profiles").update({ logo_url: url }).eq("id", must(manageStoreId))
     if (err) { setError(`The logo couldn't be saved: ${err.message}`); return false }
     router.refresh()
     return true

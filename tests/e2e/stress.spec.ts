@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { confirmPopup, needs, noSideScroll, runId, signIn, testPhoto } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { env, must, safeFetch } from "../support/safe.cjs"
 
 /**
  * Stress checks: lots of data and very long text must not break the layout.
@@ -13,17 +13,16 @@ const LONG = "Sorsogon State University Official Org Shirt"
 const long40 = (prefix: string) => `${prefix} ${LONG}`.slice(0, 40)
 
 async function fitsOnScreen(page: Page, selector: string, where: string) {
-  const box = await page.locator(selector).first().boundingBox()
-  const vp = page.viewportSize()!
-  expect(box, `${where}: not found`).not.toBeNull()
-  expect(box!.x, `${where}: starts off screen`).toBeGreaterThanOrEqual(-1)
-  expect(box!.x + box!.width, `${where}: wider than the screen`).toBeLessThanOrEqual(vp.width + 1)
-  expect(box!.height, `${where}: taller than the screen`).toBeLessThanOrEqual(vp.height + 1)
+  const box = must(await page.locator(selector).first().boundingBox(), `${where}: the box`)
+  const vp = must(page.viewportSize())
+  expect(box.x, `${where}: starts off screen`).toBeGreaterThanOrEqual(-1)
+  expect(box.x + box.width, `${where}: wider than the screen`).toBeLessThanOrEqual(vp.width + 1)
+  expect(box.height, `${where}: taller than the screen`).toBeLessThanOrEqual(vp.height + 1)
 }
 
 /** Service-key access to the TEST database, only for looking up ids and cleaning up */
 async function db(path: string, init: RequestInit = {}) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.SUPABASE_SERVICE_ROLE_KEY!
+  const url = env("NEXT_PUBLIC_SUPABASE_URL"), key = env("SUPABASE_SERVICE_ROLE_KEY")
   const res = await safeFetch(`${url}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
   return res.json()
 }
@@ -69,9 +68,9 @@ test("20 store categories with long names stay tidy, and can all be deleted", as
   await expect(cats.getByRole("link", { name: `${names[19]} 1 product`, exact: true })).toBeAttached()
   await expect(cats.getByRole("link", { name: `${names[0]} 0 products`, exact: true })).toBeAttached()
   await noSideScroll(buyer, "Storefront with 20 categories")
-  const vp = buyer.viewportSize()!
-  const grid = await buyer.locator("#storefront-products").boundingBox()
-  expect(grid!.y, "products start within two screens").toBeLessThan(vp.height * 2 + 400)
+  const vp = must(buyer.viewportSize())
+  const grid = must(await buyer.locator("#storefront-products").boundingBox(), "The product list")
+  expect(grid.y, "products start within two screens").toBeLessThan(vp.height * 2 + 400)
   await shot(buyer, "storefront")
   await cats.getByText(names[19]).click()
   await expect(buyer.locator("#storefront-products")).toHaveText(names[19], { timeout: 15_000 })

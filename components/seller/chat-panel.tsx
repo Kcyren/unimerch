@@ -39,6 +39,7 @@ export function SellerChatPanel({ products, storeId, teamIds }: { products: Prod
   useEffect(() => {
     if (!selectedProduct) return
     const supabase = createClient()
+    const productId = selectedProduct.id
     const markRead = () => supabase.rpc("mark_bao_messages_read", { p_product: selectedProduct.id }).then(noop, noop)
     markRead()
 
@@ -46,7 +47,7 @@ export function SellerChatPanel({ products, storeId, teamIds }: { products: Prod
       const { data } = await supabase
         .from("product_messages")
         .select("id, sender_id, message, created_at")
-        .eq("product_id", selectedProduct!.id)
+        .eq("product_id", productId)
         .order("created_at", { ascending: true })
       setMessages(data ?? [])
     }

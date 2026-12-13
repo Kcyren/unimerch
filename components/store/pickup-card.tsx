@@ -13,6 +13,7 @@ import { unwrap } from "@/lib/action-result"
 import { peso } from "@/lib/order-status"
 import { cn } from "@/lib/utils"
 import type { ModuleKey } from "@/lib/modules"
+import { must } from "@/lib/must"
 
 export const dayLabel = (ymd: string) => new Date(`${ymd}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { timeZone: "Asia/Manila", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
@@ -182,7 +183,7 @@ export function PickupCard({ row, module, warning, onClose, onClaimed }: {
  * name and I.D. number here, type the 6-digit PIN the buyer gave them, and hand over.
  */
 function ProxyPanel({ row, module, ready, onClaimed }: { row: PickupRow; module: ModuleKey; ready: boolean; onClaimed: () => void }) {
-  const p = row.proxy!
+  const p = must(row.proxy)
   const [pin, setPin] = useState("")
   const [matches, setMatches] = useState(false)
   const [busy, setBusy] = useState(false)

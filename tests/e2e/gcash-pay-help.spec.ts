@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test"
 import { needs, signIn, testPhoto } from "./helpers"
-import { noop, safeFetch } from "../support/safe.cjs"
+import { env, noop, safeFetch } from "../support/safe.cjs"
 
-const url = () => process.env.NEXT_PUBLIC_SUPABASE_URL!
-const key = () => process.env.SUPABASE_SERVICE_ROLE_KEY!
+const url = () => env("NEXT_PUBLIC_SUPABASE_URL")
+const key = () => env("SUPABASE_SERVICE_ROLE_KEY")
 const service = (path: string, init: RequestInit = {}) => safeFetch(`${url()}${path}`, {
   ...init, headers: { apikey: key(), Authorization: `Bearer ${key()}`, "Content-Type": "application/json", Prefer: "return=representation", ...(init.headers ?? {}) },
 })

@@ -124,7 +124,7 @@ export function ProductOrders({ storeId, onDone }: { storeId: string; onDone: ()
     const all = mode === "all"
     const summary = all
       ? `All ${row.ready_to_mark} paid in-stock order${row.ready_to_mark === 1 ? "" : "s"} with ${row.product_name} become ready. Each buyer chooses a pick-up ${sessions?.length ? "session" : "day"}.`
-      : plan.filter((p) => p.s && p.take).map((p) => `${p.take} → ${sessionWhen(p.s!)}`).join("; ") + `. ${groups.rest} stay waiting.`
+      : plan.flatMap((p) => (p.s && p.take ? [`${p.take} → ${sessionWhen(p.s)}`] : [])).join("; ") + `. ${groups.rest} stay waiting.`
     if (!(await confirmAction({ title: all ? `Notify all ${row.ready_to_mark}?` : `Notify the first ${total}?`, message: summary, confirmLabel: "Mark ready & notify", tone: "default" }))) return
     setBusy("ready"); setError(null)
     const supabase = createClient()
@@ -239,7 +239,7 @@ export function ProductOrders({ storeId, onDone }: { storeId: string; onDone: ()
                                 <Input type="number" min={1} inputMode="numeric" value={p.count} aria-label={`How many for session ${i + 1}`} placeholder="How many"
                                   onChange={(e) => setParts((ps) => ps.map((x, j) => j === i ? { ...x, count: e.target.value } : x))} className="h-9 w-28 text-xs" />
                                 {parts.length > 1 && <button type="button" aria-label={`Remove session ${i + 1}`} onClick={() => setParts((ps) => ps.filter((_, j) => j !== i))} className="rounded-full p-1 text-muted-foreground hover:bg-muted"><X className="size-4" /></button>}
-                                {p.over && <p className="basis-full text-xs font-medium text-destructive">Only {p.s!.seats_left} seats left in this session.</p>}
+                                {p.over && <p className="basis-full text-xs font-medium text-destructive">Only {p.s?.seats_left ?? 0} seats left in this session.</p>}
                               </div>
                             ))}
                             <div className="flex flex-wrap gap-2">

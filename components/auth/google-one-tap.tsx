@@ -54,14 +54,14 @@ export function GoogleOneTap() {
     let cancelled = false
 
     async function init() {
-      if (!window.google || cancelled) return
+      if (!clientId || !window.google || cancelled) return
       // Web Crypto (subtle/randomUUID) requires a secure context; bail out quietly if unavailable.
       if (typeof crypto === "undefined" || !crypto.subtle) return
       const rawNonce = randomUUID()
       const hashedNonce = await sha256Hex(rawNonce)
 
       window.google.accounts.id.initialize({
-        client_id: clientId!,
+        client_id: clientId,
         nonce: hashedNonce,
         use_fedcm_for_prompt: true,
         callback: ({ credential }) => { void (async () => {

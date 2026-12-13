@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label"
 import { confirmAction } from "@/components/ui/confirm"
 import { normalizeNumber } from "@/lib/gcash-statement"
 import { AlertCircle, Check, Info, Loader2, Plus, QrCode, Trash2, Upload } from "lucide-react"
+import { must } from "@/lib/must"
 
 type Account = {
   id?: string
@@ -24,7 +25,7 @@ type Account = {
 export function gcashMask(name: string): string {
   const words = name.toUpperCase().replace(/[^A-Z\s]/g, " ").split(/\s+/).filter(Boolean)
   if (words.length < 2) return ""
-  const last = words.pop()!
+  const last = words.pop() ?? ""
   const first = words.map((w) => (w.length <= 3 ? w.slice(0, 2) + "•".repeat(Math.max(0, w.length - 2)) : w.slice(0, 2) + "•".repeat(w.length - 3) + w.slice(-1)))
   return `${first.join(" ")} ${last[0]}.`
 }
@@ -50,10 +51,10 @@ export function GcashAccounts({ storeId, onAvailable }: { storeId: string; onAva
 
   if (rows === null) return <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />Loading GCash accounts…</p>
 
-  const update = (i: number, patch: Partial<Account>) => setRows((r) => r!.map((a, k) => (k === i ? { ...a, ...patch } : a)))
+  const update = (i: number, patch: Partial<Account>) => setRows((r) => (r ?? []).map((a, k) => (k === i ? { ...a, ...patch } : a)))
 
   async function save(i: number) {
-    const a = rows![i]
+    const a = must(rows)[i]
     const number = normalizeNumber(a.number)
     if (!number) { setMsg({ i, ok: false, text: "Enter the GCash number, e.g. 09171234567." }); return }
     if (a.account_name.trim().split(/\s+/).length < 2) { setMsg({ i, ok: false, text: "Enter the full name exactly as registered in GCash (first and last name)." }); return }
@@ -73,7 +74,7 @@ export function GcashAccounts({ storeId, onAvailable }: { storeId: string; onAva
   }
 
   async function remove(i: number) {
-    const a = rows![i]
+    const a = must(rows)[i]
     if (a.id && !(await confirmAction(`Remove GCash ${a.number}? Buyers won't be asked to pay into it any more.`))) return
     if (a.id) {
       setBusy(i)
@@ -85,9 +86,10 @@ export function GcashAccounts({ storeId, onAvailable }: { storeId: string; onAva
   }
 
   function add() {
-    const used = new Set(rows!.map((a) => a.position))
-    const position = [1, 2, 3].find((p) => !used.has(p)) ?? rows!.length + 1
-    setRows([...rows!, { account_name: "", number: "", qr_url: null, monthly_limit: "", position, is_active: true }])
+    const current = must(rows)
+    const used = new Set(current.map((a) => a.position))
+    const position = [1, 2, 3].find((p) => !used.has(p)) ?? current.length + 1
+    setRows([...current, { account_name: "", number: "", qr_url: null, monthly_limit: "", position, is_active: true }])
   }
 
   return (

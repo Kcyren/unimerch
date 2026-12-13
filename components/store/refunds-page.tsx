@@ -16,6 +16,7 @@ import { unwrap } from "@/lib/action-result"
 import { cn } from "@/lib/utils"
 import type { DashboardCtx } from "@/lib/modules"
 import { noop } from "@/lib/noop"
+import { must } from "@/lib/must"
 
 type Req = {
   id: string; order_id: string; reason: string; details: string | null; photo_path: string | null; created_at: string
@@ -81,7 +82,7 @@ export function RefundsPage({ ctx }: { ctx: DashboardCtx }) {
     getOrderBuyers(ctx.module, ids).then(unwrap).then(setBuyers).catch(noop)
     const withPhoto = rows.filter((x) => x.photo_path && x.status === "pending")
     const urls = await Promise.all(withPhoto.map(async (x) =>
-      [x.id, (await supabase.storage.from("preorder-ids").createSignedUrl(x.photo_path!, 600)).data?.signedUrl ?? ""] as const))
+      [x.id, (await supabase.storage.from("preorder-ids").createSignedUrl(x.photo_path ?? "", 600)).data?.signedUrl ?? ""] as const))
     setPhotos(Object.fromEntries(urls.filter(([, u]) => u)))
   }, [storeId, ctx.module])
   useEffect(() => { startTransition(() => { void load() }) }, [load])
@@ -208,7 +209,7 @@ export function RefundsPage({ ctx }: { ctx: DashboardCtx }) {
                         )}
                         {r.status === "approved" && (
                           <p className="mt-1.5 flex items-center gap-1 text-xs text-emerald-800 dark:text-emerald-300">
-                            <Check className="size-3.5" />Refunded{r.refund_id && amountOf.has(r.refund_id) ? ` ${peso(amountOf.get(r.refund_id)!)}` : ""}{r.decided_at ? ` on ${day(r.decided_at)}` : ""}
+                            <Check className="size-3.5" />Refunded{r.refund_id && amountOf.has(r.refund_id) ? ` ${peso(must(amountOf.get(r.refund_id)))}` : ""}{r.decided_at ? ` on ${day(r.decided_at)}` : ""}
                           </p>
                         )}
                         {r.status === "declined" && (

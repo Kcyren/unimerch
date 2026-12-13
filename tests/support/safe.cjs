@@ -85,4 +85,30 @@ function noop() {
   // Nothing to do
 }
 
-module.exports = { readProjectFile, readEnvFile, safeFetch, sandboxRequire, random, noop }
+/**
+ * A setting from .env.test, or "" when it isn't there (the test is then skipped by needs())
+ * @param {string} name
+ * @returns {string}
+ */
+const env = (name) => process.env[name] ?? ""
+
+/**
+ * The value, or a clear error when the page or the database didn't give one
+ * @template T
+ * @param {T | null | undefined} value
+ * @param {string} [what]
+ * @returns {T}
+ */
+function must(value, what = "A needed value") {
+  if (value === null || value === undefined) throw new Error(`${what} is missing`)
+  return value
+}
+
+/**
+ * The first order number in the address of the "order placed" page
+ * @param {string} url
+ * @returns {string}
+ */
+const orderIdIn = (url) => must(new URL(url).searchParams.get("orders"), "The order number").split(",")[0]
+
+module.exports = { readProjectFile, readEnvFile, safeFetch, sandboxRequire, random, noop, env, must, orderIdIn }

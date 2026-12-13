@@ -153,7 +153,7 @@ function PayOnline({ penalty, onDone, onCancel }: { penalty: Penalty; onDone: ()
     <div className="mt-3 space-y-3 rounded-xl border border-primary/15 bg-muted/30 p-3">
       <div className="flex flex-col items-center gap-1.5">
         <div className="relative size-40 overflow-hidden rounded-xl border border-border bg-card">
-          <Image src={penalty.shop.qrUrl!} alt={`${penalty.shop.name} GCash QR`} fill className="object-contain" sizes="160px" />
+          <Image src={penalty.shop.qrUrl ?? ""} alt={`${penalty.shop.name} GCash QR`} fill className="object-contain" sizes="160px" />
         </div>
         <p className="text-xs text-muted-foreground">Scan with GCash and pay exactly <span className="font-semibold text-foreground">₱{penalty.amount.toLocaleString()}</span></p>
       </div>

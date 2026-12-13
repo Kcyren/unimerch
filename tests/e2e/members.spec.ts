@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test"
 import { confirmPopup, needs, signIn } from "./helpers"
-import { safeFetch } from "../support/safe.cjs"
+import { env, must, safeFetch } from "../support/safe.cjs"
 
 /** Service-key access to the TEST database, only to put the members back afterwards */
 async function db(path: string, init: RequestInit = {}) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.SUPABASE_SERVICE_ROLE_KEY!
+  const url = env("NEXT_PUBLIC_SUPABASE_URL"), key = env("SUPABASE_SERVICE_ROLE_KEY")
   const res = await safeFetch(`${url}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation", ...init.headers } })
   const body = await res.json().catch(() => null)
   if (!res.ok) throw new Error(`${path}: ${JSON.stringify(body)}`)
@@ -20,8 +20,8 @@ test("main admin adds, edits, hands over and gets back a dashboard", async ({ br
   await seller.goto("/seller/members")
   const dashboardId = await seller.locator("input[name=dashboard_id]").first().inputValue()
   const before = await db(`dashboard_members?dashboard_id=eq.${dashboardId}&select=user_id,is_main,permissions`) as { user_id: string; is_main: boolean; permissions: string[] }[]
-  const main = before.find((m) => m.is_main)!
-  const buyerEmail = process.env.TEST_BUYER_EMAIL!
+  const main = must(before.find((m) => m.is_main))
+  const buyerEmail = env("TEST_BUYER_EMAIL")
   try {
     // Leftover from an earlier failed run
     const card = () => seller.locator("div.rounded-2xl").filter({ hasText: buyerEmail })
@@ -52,7 +52,7 @@ test("main admin adds, edits, hands over and gets back a dashboard", async ({ br
     await expect(seller.getByRole("alert").filter({ hasText: /row-level security/ })).toHaveCount(0)
     const after = await db(`dashboard_members?dashboard_id=eq.${dashboardId}&select=user_id,is_main,permissions`) as typeof before
     expect(after.filter((m) => m.is_main)).toHaveLength(1)
-    const oldMain = after.find((m) => m.user_id === main.user_id)!
+    const oldMain = must(after.find((m) => m.user_id === main.user_id))
     expect(oldMain.is_main).toBe(false)
     expect(oldMain.permissions.length, "the old Main Admin keeps every page").toBeGreaterThan(0)
 
@@ -61,7 +61,7 @@ test("main admin adds, edits, hands over and gets back a dashboard", async ({ br
     await signIn(buyer, "BUYER")
     await buyer.goto(`/dashboards/switch?id=${dashboardId}`)
     await buyer.goto("/seller/members")
-    const back = buyer.locator("div.rounded-2xl").filter({ hasText: process.env.TEST_SELLER_EMAIL! })
+    const back = buyer.locator("div.rounded-2xl").filter({ hasText: env("TEST_SELLER_EMAIL") })
     await back.getByRole("button", { name: "Make Main Admin" }).click()
     await confirmPopup(buyer)
     await expect(buyer.getByText(/is now the Main Admin\./)).toBeVisible({ timeout: 15_000 })

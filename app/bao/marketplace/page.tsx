@@ -11,6 +11,7 @@ import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
 import { loadVariants, priceRangeLabel } from "@/lib/variants"
 import { StockList, type StockItem } from "@/components/store/stock-list"
 import { RunningSales } from "@/components/bao/running-sales"
+import { must } from "@/lib/must"
 
 const FILTERS = [
   { key: "approved", label: "Live" },
@@ -160,7 +161,7 @@ export default async function ProductMonitorPage({ searchParams }: { searchParam
       <div className="mt-4">
         <StockList items={items} empty="No products in this view."
           productAction={(item) => {
-            const p = byId.get(item.id)!
+            const p = must(byId.get(item.id))
             const sizes = variantsByProduct.get(p.id) ?? []
             return (
               <div className="flex w-full flex-wrap items-center gap-x-5 gap-y-2 sm:w-auto">

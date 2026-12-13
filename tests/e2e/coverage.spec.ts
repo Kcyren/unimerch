@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { needs, placeWalkInOrder, runId, signIn, openDetails } from "./helpers"
-import { noop, safeFetch } from "../support/safe.cjs"
+import { env, noop, safeFetch } from "../support/safe.cjs"
 
 /**
  * More of each account, checked by what people SEE: photos open, stock moves between the Main
@@ -9,8 +9,8 @@ import { noop, safeFetch } from "../support/safe.cjs"
  */
 test.setTimeout(5 * 60_000)
 
-const URL_ = () => process.env.NEXT_PUBLIC_SUPABASE_URL!
-const KEY = () => process.env.SUPABASE_SERVICE_ROLE_KEY!
+const URL_ = () => env("NEXT_PUBLIC_SUPABASE_URL")
+const KEY = () => env("SUPABASE_SERVICE_ROLE_KEY")
 const H = () => ({ apikey: KEY(), Authorization: `Bearer ${KEY()}`, "Content-Type": "application/json" })
 async function db(path: string, init: RequestInit = {}) {
   const res = await safeFetch(`${URL_()}/rest/v1/${path}`, { ...init, headers: { ...H(), Prefer: "return=representation", ...init.headers } })

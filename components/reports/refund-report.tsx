@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client"
 import { quickRanges } from "@/lib/date-ranges"
 import { CAMPUS_LABELS } from "@/lib/roles"
 import { cn } from "@/lib/utils"
+import { must } from "@/lib/must"
 
 type Row = { month: string; store_id: string; refunds: number; amount: number; royalty_credit: number }
 type Store = { id: string; org_name: string; campus: string | null }
@@ -61,7 +62,7 @@ export function RefundReportPanel() {
     const wb = new ExcelJS.Workbook()
     wb.creator = "UniMerch"
     const ws = wb.addWorksheet("Refunds", { views: [{ state: "frozen", ySplit: 4 }] })
-    const r = ranges.find((x) => x.key === range)!
+    const r = must(ranges.find((x) => x.key === range))
     ws.addRow([`Refunds by store · ${r.label} (${r.from} to ${r.to})`]).font = { bold: true, size: 14 }
     ws.addRow([`${total.n} refunds · ${peso(total.amount)} refunded · ${peso(total.credit)} royalty credited back`])
     ws.addRow([])

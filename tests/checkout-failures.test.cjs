@@ -22,7 +22,7 @@ function load(file, dependencies, globals = {}) {
 
 test("receipt upload returns a URL on success and stops checkout on storage failure", async () => {
   const logged = []
-  const { uploadPaymentReceipt } = load("lib/payment-receipt.ts", {}, {
+  const { uploadPaymentReceipt } = load("lib/payment-receipt.ts", { "@/lib/must": load("lib/must.ts", {}) }, {
     crypto: { randomUUID: () => "uuid" },
     console: { error: (...args) => logged.push(args) },
   })

@@ -99,7 +99,7 @@ export function inheritGroupPhotos(next: ProductVariant[], existing: ProductVari
 
 /** Regenerates the variant rows; rows whose combination still exists keep their price, stock, SKU and image. */
 export function syncVariants(options: ProductOption[], availability: Availability, existing: ProductVariant[], make: (label: string, combo: OptionCombo) => ProductVariant): ProductVariant[] {
-  const byCombo = new Map(existing.filter((r) => r.options && Object.keys(r.options).length).map((r) => [comboKey(r.options!), r]))
+  const byCombo = new Map(existing.flatMap((r) => (r.options && Object.keys(r.options).length ? [[comboKey(r.options), r] as const] : [])))
   const byLabel = new Map(existing.map((r) => [r.size.trim().toLowerCase(), r]))
   const combos = cartesian(options, availability)
   const subset = (old: OptionCombo, next: OptionCombo) => Object.entries(old).every(([name, value]) => next[name] === value)
@@ -108,7 +108,7 @@ export function syncVariants(options: ProductOption[], availability: Availabilit
     let kept = byCombo.get(comboKey(combo)) ?? byLabel.get(label.toLowerCase())
     if (!kept) {
       const candidates = existing.filter((r) => r.options && Object.keys(r.options).length > 0 && subset(r.options, combo))
-      if (candidates.length === 1 && combos.filter((c) => subset(candidates[0].options!, c)).length === 1) kept = candidates[0]
+      if (candidates.length === 1 && combos.filter((c) => subset(candidates[0].options ?? {}, c)).length === 1) kept = candidates[0]
     }
     return kept ? { ...kept, size: label, color: "", options: combo } : make(label, combo)
   })

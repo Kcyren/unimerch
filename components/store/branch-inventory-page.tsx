@@ -9,6 +9,7 @@ import { CollabStockOrder } from "@/components/store/collab-stock-order"
 import { StockList, type StockItem } from "@/components/store/stock-list"
 import type { DashboardCtx } from "@/lib/modules"
 import { cn } from "@/lib/utils"
+import { must } from "@/lib/must"
 
 type Branch = { store_id: string; name: string; campus: string | null }
 type InvRow = {
@@ -123,7 +124,7 @@ export async function BranchInventoryPage({ ctx, tab, branchId }: { ctx: Dashboa
                     <h2 className="flex items-center gap-2 font-serif text-base font-semibold"><Handshake className="size-4 text-gold" />{list[0]?.store}</h2>
                     <StockList items={list}
                       productAction={(p) => {
-                        const c = org.get(p.id)!
+                        const c = must(org.get(p.id))
                         const sizes = c.sizes.length ? c.sizes.map((s) => ({ id: s.id, name: s.name, price: c.prices[s.id] ?? c.price, stock: s.stock })) : [{ id: null, name: "One size", price: c.price, stock: c.stock }]
                         return <CollabStockOrder productId={p.id} productName={p.name} image={p.image} storeName={c.store} logo={c.logo} sizes={sizes} />
                       }}
