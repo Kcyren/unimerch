@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 import ExcelJS from "exceljs"
 import { asBao, needs, placeWalkInOrder, signIn } from "./helpers"
-import { env, must, noop, safeFetch } from "../support/safe.cjs"
+import { env, must, safeFetch } from "../support/safe.cjs"
 
 /** Click a button that downloads an Excel file, then open the file and return its sheets as text rows */
 async function downloadXlsx(page: Page, click: () => Promise<void>) {
@@ -44,7 +44,7 @@ test("seller downloads this month's sales as Excel and PDF", async ({ browser })
   expect(rows[rows.length - 1][0]).toBe("Total")
 
   // Headless browsers "finish printing" at once; keep the print layout up to look at it
-  await page.evaluate(() => { window.print = noop })
+  await page.evaluate(() => { window.print = () => undefined })
   await page.getByRole("button", { name: /print \/ save as pdf/i }).click()
   await expect(page.locator("#report-print")).toContainText("UniMerch sales report", { timeout: 15_000 })
 })
@@ -85,7 +85,7 @@ test("buyer prints a receipt for an order", async ({ page }) => {
   await signIn(page, "BUYER")
   const orderId = await placeWalkInOrder(page)
   await page.goto(`/marketplace/orders/${orderId}`)
-  await page.evaluate(() => { window.print = noop })
+  await page.evaluate(() => { window.print = () => undefined })
   await page.getByRole("button", { name: /receipt \(pdf\)/i }).click()
   const receipt = page.locator("#report-print")
   await expect(receipt).toContainText(`Order #${orderId.slice(0, 8)}`, { timeout: 15_000 })

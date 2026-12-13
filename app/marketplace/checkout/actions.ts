@@ -335,7 +335,7 @@ async function saveStoreOrder(supabase: SupabaseClient, { args, userId, storeId,
     ({ data: order, error: orderError } = await supabase.from("orders").insert(row).select("id").single())
     if (!orderError?.message.includes("column")) break
   }
-  if (orderError || !order) throw orderInsertError(orderError, !!preOrder)
+  if (!!orderError || !order) throw orderInsertError(orderError, !!preOrder)
   const orderId = order.id
 
   let rows: Record<string, unknown>[] = items.map((item) => ({ ...omit(item, "pre_order"), order_id: orderId }))

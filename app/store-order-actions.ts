@@ -76,11 +76,11 @@ async function loadOrderDocuments(module: ModuleKey, orderId: string) {
   return { restrictedItems, order, idRow, docRow }
 }
 
-function isVerifiedByCorOnly(profile: { full_name: any; affiliation: any; is_identity_verified: any; student_employee_id: any; department: any; saved_id_path: any } | null, request: { document_url: any; cor_url: any } | null) {
+function isVerifiedByCorOnly(profile: { full_name: string | null; affiliation: string | null; is_identity_verified: boolean; student_employee_id: string | null; department: string | null; saved_id_path: string | null } | null, request: { document_url: string | null; cor_url: string | null } | null) {
   return !!profile?.is_identity_verified && !request?.document_url && !!request?.cor_url
 }
 
-function verifiedAs(profile: { full_name: any; affiliation: any; is_identity_verified: any; student_employee_id: any; department: any; saved_id_path: any } | null) {
+function verifiedAs(profile: { full_name: string | null; affiliation: string | null; is_identity_verified: boolean; student_employee_id: string | null; department: string | null; saved_id_path: string | null } | null) {
   return profile?.is_identity_verified ? lookUp(AFFILIATION_LABELS, profile.affiliation) ?? profile.affiliation : null
 }
 

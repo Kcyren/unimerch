@@ -22,6 +22,42 @@ type ProductRow = {
   is_restricted: boolean | null; has_logo: boolean | null; is_royalty_product: boolean | null; royalty_amount: number | null; pulled_reason?: string | null
 }
 
+function StoreInformation({ store: s, managers }: { store: Record<string, string | null>; managers: string[] }) {
+  return (
+    <dl className="space-y-2 text-sm">
+      <div><dt className="text-xs text-muted-foreground">Description</dt><dd>{firstFilled(s.description, "—")}</dd></div>
+      <div><dt className="text-xs text-muted-foreground">Pickup location</dt><dd>{firstFilled(s.pickup_location, "—")}</dd></div>
+      <div><dt className="text-xs text-muted-foreground">GCash</dt><dd>{firstFilled(s.gcash_number, "—")}</dd></div>
+      <div><dt className="text-xs text-muted-foreground">Joined</dt><dd>{s.created_at ? formatDateTime(s.created_at) : "—"}</dd></div>
+      <div>
+        <dt className="text-xs text-muted-foreground">Managed by</dt>
+        <dd>{firstFilled(managers.join(", "), "—")}</dd>
+      </div>
+    </dl>
+  )
+}
+
+function ProductLine({ product: p }: { product: ProductRow }) {
+  return (
+    <tr className="border-b border-border/60 align-top last:border-0">
+      <td className="py-2 pr-3">
+        <div className="flex items-center gap-2">
+          <div className="relative size-9 shrink-0 overflow-hidden rounded-lg bg-muted">{p.image_url && <Image src={p.image_url} alt="" fill className="object-cover" sizes="36px" />}</div>
+          <Link href={`/bao/browse/${p.id}`} className="font-medium hover:text-primary hover:underline">{p.name}</Link>
+        </div>
+      </td>
+      <td className="py-2 pr-3 text-muted-foreground">{p.category}</td>
+      <td className="py-2 pr-3 text-right tabular-nums">{peso(Number(p.price))}</td>
+      <td className="py-2 pr-3 text-right tabular-nums">{p.stock}</td>
+      <td className="py-2 pr-3 text-xs">
+        {p.has_logo && <span className="mr-1 rounded bg-gold/20 px-1.5 py-0.5">Logo{p.is_royalty_product ? ` · ${peso(Number(p.royalty_amount ?? 0))} royalty` : " · no new royalty"}</span>}
+        {p.is_restricted && <span className="rounded bg-muted px-1.5 py-0.5">Restricted</span>}
+      </td>
+      <td className="py-2"><ProductControl id={p.id} status={p.status} pulledReason={p.pulled_reason} /></td>
+    </tr>
+  )
+}
+
 /** One store, as seen by BAO: information, members, products (with pull-out), sales and reports. */
 export default async function SellerDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -84,16 +120,7 @@ export default async function SellerDetailPage({ params }: { params: Promise<{ i
         <Card>
           <CardHeader><CardTitle className="font-serif text-base">Store information</CardTitle></CardHeader>
           <CardContent>
-            <dl className="space-y-2 text-sm">
-              <div><dt className="text-xs text-muted-foreground">Description</dt><dd>{firstFilled(s.description, "—")}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">Pickup location</dt><dd>{firstFilled(s.pickup_location, "—")}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">GCash</dt><dd>{firstFilled(s.gcash_number, "—")}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">Joined</dt><dd>{s.created_at ? formatDateTime(s.created_at) : "—"}</dd></div>
-              <div>
-                <dt className="text-xs text-muted-foreground">Managed by</dt>
-                <dd>{members.length === 0 ? "—" : members.map((m) => `${people.get(m.user_id)?.full_name ?? "Unnamed"}${m.is_main ? " (Main Admin)" : ""}`).join(", ")}</dd>
-              </div>
-            </dl>
+            <StoreInformation store={s} managers={members.map((m) => `${people.get(m.user_id)?.full_name ?? "Unnamed"}${m.is_main ? " (Main Admin)" : ""}`)} />
           </CardContent>
         </Card>
       </div>
@@ -109,22 +136,7 @@ export default async function SellerDetailPage({ params }: { params: Promise<{ i
             <tbody>
               {products.length === 0 && <tr><td colSpan={6} className="py-6 text-center text-muted-foreground">No products.</td></tr>}
               {products.map((p) => (
-                <tr key={p.id} className="border-b border-border/60 align-top last:border-0">
-                  <td className="py-2 pr-3">
-                    <div className="flex items-center gap-2">
-                      <div className="relative size-9 shrink-0 overflow-hidden rounded-lg bg-muted">{p.image_url && <Image src={p.image_url} alt="" fill className="object-cover" sizes="36px" />}</div>
-                      <Link href={`/bao/browse/${p.id}`} className="font-medium hover:text-primary hover:underline">{p.name}</Link>
-                    </div>
-                  </td>
-                  <td className="py-2 pr-3 text-muted-foreground">{p.category}</td>
-                  <td className="py-2 pr-3 text-right tabular-nums">{peso(Number(p.price))}</td>
-                  <td className="py-2 pr-3 text-right tabular-nums">{p.stock}</td>
-                  <td className="py-2 pr-3 text-xs">
-                    {p.has_logo && <span className="mr-1 rounded bg-gold/20 px-1.5 py-0.5">Logo{p.is_royalty_product ? ` · ${peso(Number(p.royalty_amount ?? 0))} royalty` : " · no new royalty"}</span>}
-                    {p.is_restricted && <span className="rounded bg-muted px-1.5 py-0.5">Restricted</span>}
-                  </td>
-                  <td className="py-2"><ProductControl id={p.id} status={p.status} pulledReason={p.pulled_reason} /></td>
-                </tr>
+                <ProductLine key={p.id} product={p} />
               ))}
             </tbody>
           </table>

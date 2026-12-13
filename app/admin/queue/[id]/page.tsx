@@ -16,8 +16,9 @@ import { ConfirmSubmit } from "@/components/ui/confirm"
 import { lookUp } from "@/lib/look-up"
 import { firstFilled } from "@/lib/first-filled"
 import type { DashboardCtx } from "@/lib/modules"
+import type { VerificationRequest } from "@/lib/table-rows"
 
-function RequestDetails({ applicant, request, isStudent, previous, sameId, idUrl, sameCor, corUrl }: { applicant: AdminProfile; request: any; isStudent: boolean; previous: any; sameId: boolean; idUrl: string | null; sameCor: boolean; corUrl: string | null }) {
+function RequestDetails({ applicant, request, isStudent, previous, sameId, idUrl, sameCor, corUrl }: { applicant: AdminProfile; request: VerificationRequest; isStudent: boolean; previous: VerificationRequest | null; sameId: boolean; idUrl: string | null; sameCor: boolean; corUrl: string | null }) {
   return (
     <div className="mt-5 grid gap-5 lg:grid-cols-2">
       <div className="space-y-5">
@@ -52,7 +53,7 @@ function RequestDetails({ applicant, request, isStudent, previous, sameId, idUrl
   )
 }
 
-function compareWithPrevious({ previous, request, ctx, alreadyVerified, others, prevFix, sameId, isStudent, applicant, idUrl, corUrl, isOpen }: { previous: any; request: any; ctx: DashboardCtx; alreadyVerified: boolean; others: { userId: string; name: string | null; source: "profile" | "request"; status: string; verified: boolean }[]; prevFix: string[]; sameId: boolean; isStudent: boolean; applicant: AdminProfile; idUrl: string | null; corUrl: string | null; isOpen: boolean }) {
+function compareWithPrevious({ previous, request, ctx, alreadyVerified, others, prevFix, sameId, isStudent, applicant, idUrl, corUrl, isOpen }: { previous: VerificationRequest | null; request: VerificationRequest; ctx: DashboardCtx; alreadyVerified: boolean; others: { userId: string; name: string | null; source: "profile" | "request"; status: string; verified: boolean }[]; prevFix: string[]; sameId: boolean; isStudent: boolean; applicant: AdminProfile; idUrl: string | null; corUrl: string | null; isOpen: boolean }) {
   const sameCor = !!previous && !!request.cor_url && previous.cor_url === request.cor_url
   const FIX_LABELS: Record<string, string> = { id: "School I.D.", cor: "COR", details: "Name / I.D. number / course" }
 

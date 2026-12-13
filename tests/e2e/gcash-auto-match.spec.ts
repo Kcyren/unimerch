@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test"
 import { needs, signIn, testPhoto } from "./helpers"
 import { env, must, orderIdIn, safeFetch } from "../support/safe.cjs"
+import { fillHtml } from "../../lib/html"
 
 // The whole GCash check, clicked through like a person would (scripts/96):
 //  1. the store adds its GCash account (registered name, number, QR, monthly limit)
@@ -33,20 +34,20 @@ const newRef = () => "0047" + String(Date.now()).slice(-9)
 async function receiptPng(browser: Browser, amount: string, ref: string, when: string) {
   const page = await browser.newPage({ viewport: { width: 540, height: 900 } })
   const spaced = ref.replace(/^(\d{4})(\d{3})(\d+)$/, "$1 $2 $3")
-  await page.setContent(`<!doctype html><html><body style="margin:0;background:#0007f5;font-family:Arial,Helvetica,sans-serif">
+  await page.setContent(fillHtml(`<!doctype html><html><body style="margin:0;background:#0007f5;font-family:Arial,Helvetica,sans-serif">
     <div id="r" style="margin:40px 24px;background:#fff;border-radius:16px;padding:40px 32px;color:#0b2a6f">
-      <div style="text-align:center;font-size:30px;font-weight:bold;color:#1f3fb0">${MASKED}</div>
+      <div style="text-align:center;font-size:30px;font-weight:bold;color:#1f3fb0">{{masked}}</div>
       <div style="text-align:center;font-size:28px;margin-top:12px">+63 917 000 0001</div>
       <div style="text-align:center;font-size:20px;color:#8a94a6;margin-top:8px">Sent via GCash</div>
       <hr style="margin:28px 0;border:0;border-top:1px solid #ccd">
-      <div style="display:flex;justify-content:space-between;font-size:26px"><b>Amount</b><span>${amount}</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:26px"><b>Amount</b><span>{{amount}}</span></div>
       <hr style="margin:28px 0;border:0;border-top:1px solid #ccd">
-      <div style="display:flex;justify-content:space-between;font-size:26px"><b>Total Amount Sent</b><b>₱${amount}</b></div>
+      <div style="display:flex;justify-content:space-between;font-size:26px"><b>Total Amount Sent</b><b>₱{{amount}}</b></div>
       <div style="background:#f3f6fc;margin:28px -32px -40px;padding:28px 32px;text-align:center;font-size:24px">
-        <div><span style="color:#6a7a96">Ref No.</span> <b>${spaced}</b></div>
-        <div style="margin-top:8px">${when}</div>
+        <div><span style="color:#6a7a96">Ref No.</span> <b>{{spaced}}</b></div>
+        <div style="margin-top:8px">{{when}}</div>
       </div>
-    </div></body></html>`)
+    </div></body></html>`, { masked: MASKED, amount, spaced, when }))
   const png = await page.locator("#r").screenshot()
   await page.close()
   return png
@@ -58,20 +59,20 @@ async function historyPdf(browser: Browser, ymd: string, rows: { ref: string; ti
   let bal = 0
   const body = rows.map((r) => {
     bal += r.amount
-    return `<tr><td>${ymd} ${r.time}</td><td>Transfer from 09180000006 to ${NUMBER}</td><td>${r.ref}</td><td class="n"></td><td class="n">${r.amount.toFixed(2)}</td><td class="n">${bal.toFixed(2)}</td></tr>`
+    return fillHtml(`<tr><td>{{ymd}} {{time}}</td><td>Transfer from 09180000006 to {{number}}</td><td>{{ref}}</td><td class="n"></td><td class="n">{{amount}}</td><td class="n">{{balance}}</td></tr>`, { ymd, time: r.time, number: NUMBER, ref: r.ref, amount: r.amount.toFixed(2), balance: bal.toFixed(2) })
   }).join("")
   const total = rows.reduce((s, r) => s + r.amount, 0)
-  await page.setContent(`<!doctype html><html><head><style>
+  await page.setContent(fillHtml(`<!doctype html><html><head><style>
     body{font-family:Arial,Helvetica,sans-serif;font-size:9px} table{border-collapse:collapse;width:100%} td,th{padding:3px 6px;text-align:left;white-space:nowrap} .n{text-align:right}
   </style></head><body>
-    <h3 style="text-align:center">GCash Transaction History</h3><p style="text-align:center">${ymd} to ${ymd}</p>
+    <h3 style="text-align:center">GCash Transaction History</h3><p style="text-align:center">{{ymd}} to {{ymd}}</p>
     <table><tr><th>Date and Time</th><th>Description</th><th>Reference No.</th><th class="n">Debit</th><th class="n">Credit</th><th class="n">Balance</th></tr>
     <tr><td></td><td>STARTING BALANCE</td><td></td><td class="n"></td><td class="n"></td><td class="n">0.00</td></tr>
-    ${body}
-    <tr><td></td><td>ENDING BALANCE</td><td></td><td class="n"></td><td class="n"></td><td class="n">${bal.toFixed(2)}</td></tr>
+    {{{body}}}
+    <tr><td></td><td>ENDING BALANCE</td><td></td><td class="n"></td><td class="n"></td><td class="n">{{balance}}</td></tr>
     <tr><td></td><td>Total Debit</td><td></td><td class="n">0.00</td><td class="n"></td><td class="n"></td></tr>
-    <tr><td></td><td>Total Credit</td><td></td><td class="n"></td><td class="n">${total.toFixed(2)}</td><td class="n"></td></tr>
-    </table></body></html>`)
+    <tr><td></td><td>Total Credit</td><td></td><td class="n"></td><td class="n">{{total}}</td><td class="n"></td></tr>
+    </table></body></html>`, { ymd, body, balance: bal.toFixed(2), total: total.toFixed(2) }))
   const pdf = await page.pdf({ format: "A4" })
   await page.close()
   return pdf

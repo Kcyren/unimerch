@@ -13,7 +13,7 @@ import type { Variant } from "@/lib/variants"
 
 type ReorderItem = { productId: string | null; variant: string | null; quantity: number }
 
-function findReorderItem(item: ReorderItem, byId: Map<any, { id: any; seller_id: any; name: any; price: any; image_url: any; badge: any; stock: any }>, variantsByProduct: Map<string, Variant[]> | null) {
+function findReorderItem(item: ReorderItem, byId: Map<string, { id: string; seller_id: string; name: string; price: number; image_url: string | null; badge: string; stock: number }>, variantsByProduct: Map<string, Variant[]> | null) {
   const p = item.productId ? byId.get(item.productId) : undefined
   const variants = p ? variantsByProduct?.get(p.id) ?? [] : []
   const variant = variants.find((v) => v.name === item.variant)

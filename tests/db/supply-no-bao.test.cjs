@@ -15,7 +15,7 @@ const opts = { auth: { persistSession: false, autoRefreshToken: false }, global:
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, opts)
 const client = () => createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, opts)
 const supply = client(), branch = client(), seller = client(), bao = client()
-const PASSWORD = "UniTest#2026" // docs/TESTING.md
+const PASSWORD = env.TEST_SELLER_PASSWORD // every test account has the same one (docs/TESTING.md)
 const made = []
 let supplyStore, branchStore, sellerStore, applied = true
 const startedAt = new Date().toISOString()

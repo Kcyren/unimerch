@@ -296,7 +296,7 @@ function RequestFields({ items, setDialog, productOf, designImage, sizesOf, setI
   )
 }
 
-const filled = (d: ItemDraft) => Object.entries(d.qty).filter(([, v]) => Number(v) > 0)
+const filled = (d: ItemDraft): [string, string][] => Object.entries(d.qty).filter(([, v]) => Number(v) > 0)
 
 function unitsOf(d: ItemDraft) {
   const counts = d.kind === "custom" ? d.lines.map((l) => l.qty) : Object.values(d.qty)

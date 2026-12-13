@@ -22,7 +22,7 @@ type ProductRow = {
   is_restricted: boolean | null; allowed_roles: string[] | null; has_logo: boolean | null; is_royalty_product: boolean | null; royalty_amount: number | null; pulled_reason?: string | null
 }
 
-function ProductDetails({ product, variants, variations, store, violations }: { product: ProductRow; variants: Variant[]; variations: string[]; store: { id: any; org_name: any; category: any; status: any } | null; violations: { reason: any; severity: any; product_name: any; created_at: any }[] | null }) {
+function ProductDetails({ product, variants, variations, store, violations }: { product: ProductRow; variants: Variant[]; variations: string[]; store: { id: string; org_name: string; category: string; status: string } | null; violations: { reason: string; severity: string; product_name: string | null; created_at: string }[] | null }) {
   return (
     <div className="space-y-4">
       <div>

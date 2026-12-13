@@ -11,6 +11,7 @@ import { firstFilled } from "@/lib/first-filled"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import type { PaymentMode } from "@/lib/product-pricing"
 import type { Variant } from "@/lib/variants"
+import type { StoreProduct } from "@/lib/table-rows"
 
 const STORE_MODULES: ModuleKey[] = ["seller", "cashier", "supply_office"]
 
@@ -93,7 +94,7 @@ export async function insertChangeRequest(supabase: Supa, productId: string, sto
   }
 }
 
-function fieldsToReview(current: any, next: Record<"name" | "description" | "category" | "badge" | "sku" | "tags" | "supply_office_collab" | "sell_until" | "has_logo" | "payment_modes" | "is_restricted" | "allowed_roles", unknown>) {
+function fieldsToReview(current: StoreProduct, next: Record<"name" | "description" | "category" | "badge" | "sku" | "tags" | "supply_office_collab" | "sell_until" | "has_logo" | "payment_modes" | "is_restricted" | "allowed_roles", unknown>) {
   const changes: Record<string, unknown> = {}
   for (const f of REQUEST_FIELDS) {
     if (!(f in current)) continue // column not in this database yet
@@ -104,7 +105,7 @@ function fieldsToReview(current: any, next: Record<"name" | "description" | "cat
   return changes
 }
 
-function checkLiveChanges({ current, next, reason, hasSizes, price, images, interest }: { current: any; next: Record<"name" | "description" | "category" | "has_logo" | "supply_office_collab" | "badge" | "sku" | "tags" | "payment_modes" | "is_restricted" | "allowed_roles" | "sell_until", unknown>; reason: string; hasSizes: boolean; price: number; images: string[]; interest: boolean }) {
+function checkLiveChanges({ current, next, reason, hasSizes, price, images, interest }: { current: StoreProduct; next: Record<"name" | "description" | "category" | "has_logo" | "supply_office_collab" | "badge" | "sku" | "tags" | "payment_modes" | "is_restricted" | "allowed_roles" | "sell_until", unknown>; reason: string; hasSizes: boolean; price: number; images: string[]; interest: boolean }) {
   const changes = fieldsToReview(current, next)
   if (Object.keys(changes).length > 0 && reason.length < 3) throw new Error(NEEDS_REASON)
   if (changes.badge && changes.badge !== INTEREST && !hasSizes && !(price >= 0.01)) throw new Error("Set a price of at least ₱0.01 before changing the availability.")
@@ -116,7 +117,7 @@ function checkLiveChanges({ current, next, reason, hasSizes, price, images, inte
   return { changes, photosChanged, priceChanged }
 }
 
-async function saveProductRow({ current, row, supabase, paymentModes, productId, storeId, liveInterest, path, resubmit, status }: { current: any; row: { updated_at: string; pulled_reason?: null | undefined; pulled_at?: null | undefined; pulled_by?: null | undefined; bao_comment?: null | undefined; status: any; max_per_buyer?: number | null | undefined; preorder_limit?: number | null | undefined; name: string; description: string; category: string; images: string[]; has_logo: boolean; supply_office_collab: boolean; is_restricted: boolean; allowed_roles: string[]; image_url: string; badge: string; sku: string | null; tags: string[]; price: number; sell_until: string | null }; supabase: SupabaseClient; paymentModes: PaymentMode[]; productId: string; storeId: string; liveInterest: boolean; path: string; resubmit: boolean; status: any }) {
+async function saveProductRow({ current, row, supabase, paymentModes, productId, storeId, liveInterest, path, resubmit, status }: { current: StoreProduct; row: { updated_at: string; pulled_reason?: null | undefined; pulled_at?: null | undefined; pulled_by?: null | undefined; bao_comment?: null | undefined; status: string; max_per_buyer?: number | null | undefined; preorder_limit?: number | null | undefined; name: string; description: string; category: string; images: string[]; has_logo: boolean; supply_office_collab: boolean; is_restricted: boolean; allowed_roles: string[]; image_url: string; badge: string; sku: string | null; tags: string[]; price: number; sell_until: string | null }; supabase: SupabaseClient; paymentModes: PaymentMode[]; productId: string; storeId: string; liveInterest: boolean; path: string; resubmit: boolean; status: string }) {
   if (current.supply_office_collab === undefined) delete (row as Partial<typeof row>).supply_office_collab
 
   let { error } = await supabase.from("products").update({ ...row, payment_modes: paymentModes }).eq("id", productId).eq("seller_id", storeId)
@@ -139,7 +140,7 @@ async function saveProductRow({ current, row, supabase, paymentModes, productId,
   return { status: nowStatus, sentForReview: resubmit && nowStatus === "pending", requested: false }
 }
 
-async function saveUnpublishedProduct({ current, liveInterest, interest, variants, productId, hasSizes, price, name, description, category, images, hasLogo, supplyOfficeCollab, isRestricted, allowedRoles, badge, sku, tags, sellUntil, limitChanged, preorderLimit, maxChanged, maxPerBuyer, supabase, paymentModes, storeId, path }: { current: any; liveInterest: boolean; interest: boolean; variants: Map<string, Variant[]> | null; productId: string; hasSizes: boolean; price: number; name: string; description: string; category: string; images: string[]; hasLogo: boolean; supplyOfficeCollab: boolean; isRestricted: boolean; allowedRoles: string[]; badge: string; sku: string | null; tags: string[]; sellUntil: string | null; limitChanged: boolean; preorderLimit: number | null; maxChanged: boolean; maxPerBuyer: number | null; supabase: SupabaseClient; paymentModes: PaymentMode[]; storeId: string; path: string }) {
+async function saveUnpublishedProduct({ current, liveInterest, interest, variants, productId, hasSizes, price, name, description, category, images, hasLogo, supplyOfficeCollab, isRestricted, allowedRoles, badge, sku, tags, sellUntil, limitChanged, preorderLimit, maxChanged, maxPerBuyer, supabase, paymentModes, storeId, path }: { current: StoreProduct; liveInterest: boolean; interest: boolean; variants: Map<string, Variant[]> | null; productId: string; hasSizes: boolean; price: number; name: string; description: string; category: string; images: string[]; hasLogo: boolean; supplyOfficeCollab: boolean; isRestricted: boolean; allowedRoles: string[]; badge: string; sku: string | null; tags: string[]; sellUntil: string | null; limitChanged: boolean; preorderLimit: number | null; maxChanged: boolean; maxPerBuyer: number | null; supabase: SupabaseClient; paymentModes: PaymentMode[]; storeId: string; path: string }) {
   const resubmit = current.status === "rejected" || current.status === "pulled" || (liveInterest && !interest)
   const status = resubmit ? "pending" : current.status
   if (status === "pending" && !interest) {
@@ -166,7 +167,7 @@ async function saveUnpublishedProduct({ current, liveInterest, interest, variant
   return await saveProductRow({ current, row, supabase, paymentModes, productId, storeId, liveInterest, path, resubmit, status })
 }
 
-async function saveDirectChanges({ photosChanged, priceChanged, limitChanged, maxChanged, supabase, images, price, preorderLimit, maxPerBuyer, productId, storeId, current }: { photosChanged: boolean; priceChanged: boolean; limitChanged: boolean; maxChanged: boolean; supabase: SupabaseClient; images: string[]; price: number; preorderLimit: number | null; maxPerBuyer: number | null; productId: string; storeId: string; current: any }) {
+async function saveDirectChanges({ photosChanged, priceChanged, limitChanged, maxChanged, supabase, images, price, preorderLimit, maxPerBuyer, productId, storeId, current }: { photosChanged: boolean; priceChanged: boolean; limitChanged: boolean; maxChanged: boolean; supabase: SupabaseClient; images: string[]; price: number; preorderLimit: number | null; maxPerBuyer: number | null; productId: string; storeId: string; current: StoreProduct }) {
   if (photosChanged || priceChanged || limitChanged || maxChanged) {
     const { error } = await supabase.from("products")
       .update({ images, image_url: images[0], price, ...(limitChanged ? { preorder_limit: preorderLimit } : {}), ...(maxChanged ? { max_per_buyer: maxPerBuyer } : {}), updated_at: new Date().toISOString() })
@@ -180,12 +181,12 @@ async function saveDirectChanges({ photosChanged, priceChanged, limitChanged, ma
   }
 }
 
-function isClosingDateRequired(badge: string, current: any) {
+function isClosingDateRequired(badge: string, current: StoreProduct) {
   const untilRequired = needsUntil(badge) && (current.status !== "approved" || badge !== current.badge || !!current.sell_until)
   return untilRequired
 }
 
-export async function applyProductChanges({ badge, current, formData, name, description, category, sku, tags, paymentModes, isRestricted, allowedRoles, hasLogo, supplyOfficeCollab, supabase, storeId, interest, hasSizes, price, images, limitChanged, preorderLimit, maxChanged, maxPerBuyer, productId, path, reason, variants }: { badge: string; current: any; formData: FormData; name: string; description: string; category: string; sku: string | null; tags: string[]; paymentModes: PaymentMode[]; isRestricted: boolean; allowedRoles: string[]; hasLogo: boolean; supplyOfficeCollab: boolean; supabase: SupabaseClient; storeId: string; interest: boolean; hasSizes: boolean; price: number; images: string[]; limitChanged: boolean; preorderLimit: number | null; maxChanged: boolean; maxPerBuyer: number | null; productId: string; path: string; reason: string; variants: Map<string, Variant[]> | null }) {
+export async function applyProductChanges({ badge, current, formData, name, description, category, sku, tags, paymentModes, isRestricted, allowedRoles, hasLogo, supplyOfficeCollab, supabase, storeId, interest, hasSizes, price, images, limitChanged, preorderLimit, maxChanged, maxPerBuyer, productId, path, reason, variants }: { badge: string; current: StoreProduct; formData: FormData; name: string; description: string; category: string; sku: string | null; tags: string[]; paymentModes: PaymentMode[]; isRestricted: boolean; allowedRoles: string[]; hasLogo: boolean; supplyOfficeCollab: boolean; supabase: SupabaseClient; storeId: string; interest: boolean; hasSizes: boolean; price: number; images: string[]; limitChanged: boolean; preorderLimit: number | null; maxChanged: boolean; maxPerBuyer: number | null; productId: string; path: string; reason: string; variants: Map<string, Variant[]> | null }) {
   const untilRequired = isClosingDateRequired(badge, current)
   const sellUntil = parseSellUntil(formData.get("sell_until"), { required: untilRequired, badge })
 
@@ -241,7 +242,7 @@ export async function applyProductChanges({ badge, current, formData, name, desc
   return await saveUnpublishedProduct({ current, liveInterest, interest, variants, productId, hasSizes, price, name, description, category, images, hasLogo, supplyOfficeCollab, isRestricted, allowedRoles, badge, sku, tags, sellUntil, limitChanged, preorderLimit, maxChanged, maxPerBuyer, supabase, paymentModes, storeId, path })
 }
 
-function readLimitChanges({ formData, current, name, category }: { formData: FormData; current: any; name: string; category: string }) {
+function readLimitChanges({ formData, current, name, category }: { formData: FormData; current: StoreProduct; name: string; category: string }) {
   const limitSent = formData.has("preorder_limit")
   const preorderLimit = parsePreorderLimit(formData.get("preorder_limit"))
   if (limitSent && !("preorder_limit" in current) && preorderLimit !== null) throw new Error(NEEDS_SCRIPT_48)
@@ -257,12 +258,12 @@ function readLimitChanges({ formData, current, name, category }: { formData: For
   return { preorderLimit, limitChanged, maxPerBuyer, maxChanged }
 }
 
-export async function checkProductChanges({ badge, formData, current, name, category, supabase, productId, storeId, images, isRestricted, allowedRoles }: { badge: string; formData: FormData; current: any; name: string; category: string; supabase: SupabaseClient; productId: string; storeId: string; images: string[]; isRestricted: boolean; allowedRoles: string[] }) {
+export async function checkProductChanges({ badge, formData, current, name, category, supabase, productId, storeId, images, isRestricted, allowedRoles }: { badge: string; formData: FormData; current: StoreProduct; name: string; category: string; supabase: SupabaseClient; productId: string; storeId: string; images: string[]; isRestricted: boolean; allowedRoles: string[] }) {
   const interest = badge === INTEREST
   // The pre-order limit is operational: it saves directly, even on a live product
   const { preorderLimit, limitChanged, maxPerBuyer, maxChanged } = readLimitChanges({ formData, current, name, category })
   if (formData.get("extra_categories_sent") && "extra_categories" in current) {
-    const extras = parseExtraCategories(formData, [category, String(current.category ?? "")])
+    const extras = parseExtraCategories(formData, [category, current.category])
     if (!same(extras, current.extra_categories ?? [])) {
       const { error } = await supabase.from("products").update({ extra_categories: extras }).eq("id", productId).eq("seller_id", storeId)
       if (error) throw new Error(error.message)
@@ -278,7 +279,7 @@ export async function checkProductChanges({ badge, formData, current, name, cate
   return { interest, preorderLimit, limitChanged, maxPerBuyer, maxChanged, variants, hasSizes }
 }
 
-export function readProductForm(current: any, formData: FormData) {
+export function readProductForm(current: StoreProduct | null, formData: FormData) {
   if (!current) throw new Error("Product not found in your store.")
   if (current.status === "pending") throw new Error(PENDING_LOCKED)
 

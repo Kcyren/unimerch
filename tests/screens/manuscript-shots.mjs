@@ -8,6 +8,7 @@
  */
 import { chromium } from "@playwright/test"
 import { loadTestEnv, safeFetch, saveResult } from "../support/safe.cjs"
+import { fillHtml } from "../../lib/html.ts"
 
 loadTestEnv()
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -169,10 +170,10 @@ const fresh = async (page, url) => { await page.goto("about:blank"); await page.
 /** One figure: its parts side by side (or stacked), each with a short label */
 async function compose(browser, file, parts, { columns = parts.length } = {}) {
   const page = await browser.newPage({ viewport: { width: 2400, height: 1000 }, deviceScaleFactor: 1 })
-  const cells = parts.map((p) => `<figure><img src="data:image/png;base64,${p.png}"/><figcaption>${p.label}</figcaption></figure>`).join("")
-  await page.setContent(`<html><body style="margin:0;background:#fff;font:600 30px Arial, sans-serif;color:#333">
-    <div id="g" style="display:grid;grid-template-columns:repeat(${columns},auto);gap:36px;padding:32px;align-items:start;justify-content:start;width:max-content">${cells}</div>
-    <style>figure{margin:0}img{display:block;max-height:1700px;border:2px solid #ddd;border-radius:12px}figcaption{margin-top:12px;text-align:center}</style></body></html>`)
+  const cells = parts.map((p) => fillHtml(`<figure><img src="data:image/png;base64,{{png}}"/><figcaption>{{label}}</figcaption></figure>`, { png: p.png, label: p.label })).join("")
+  await page.setContent(fillHtml(`<html><body style="margin:0;background:#fff;font:600 30px Arial, sans-serif;color:#333">
+    <div id="g" style="display:grid;grid-template-columns:repeat({{columns}},auto);gap:36px;padding:32px;align-items:start;justify-content:start;width:max-content">{{{cells}}}</div>
+    <style>figure{margin:0}img{display:block;max-height:1700px;border:2px solid #ddd;border-radius:12px}figcaption{margin-top:12px;text-align:center}</style></body></html>`, { columns: String(columns), cells }))
   const g = page.locator("#g")
   saveResult(OUT, file, await g.screenshot({ type: "png" }))
   await page.close()

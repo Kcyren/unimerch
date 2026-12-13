@@ -22,6 +22,7 @@ import { lookUp } from "@/lib/look-up"
 import type { ForwardRefExoticComponent } from "react"
 import type { LucideProps } from "lucide-react"
 import type { RefAttributes } from "react"
+import type { StoreProduct } from "@/lib/table-rows"
 
 const STATUS_STYLES = {
   draft:    { label: "Draft", icon: FilePenLine, color: "bg-muted text-muted-foreground" },
@@ -31,7 +32,7 @@ const STATUS_STYLES = {
   pulled:   { label: "Hidden", icon: XCircle, color: "bg-destructive/90 text-destructive-foreground" },
 }
 
-function SizeGuideOrNote({ product }: { product: any }) {
+function SizeGuideOrNote({ product }: { product: StoreProduct }) {
   return (
     "size_guide" in product && (product.badge !== "Interest Check" ? <SizeGuideButton productId={product.id} productName={product.name} guide={product.size_guide ?? null} />
       // Interest checks have no size guide: keep the space so the buttons line up across the row
@@ -39,7 +40,7 @@ function SizeGuideOrNote({ product }: { product: any }) {
   )
 }
 
-function ProductPhoto({ product, s, Icon }: { product: any; s: { label: any; icon: ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>>; color: string; }; Icon: ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>> }) {
+function ProductPhoto({ product, s, Icon }: { product: StoreProduct; s: { label: string; icon: ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>>; color: string; }; Icon: ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>> }) {
   return (
     <div className="relative aspect-square w-full overflow-hidden bg-muted">
       {product.image_url ? (

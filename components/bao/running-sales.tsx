@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import { BadgePercent, Loader2, StopCircle } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { loadAllRunningSales, saleAudience, type RunningSale } from "@/lib/sales-data"
+import { lookUp } from "@/lib/look-up"
 
 const fmt = (iso: string) => new Date(iso).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
 
@@ -27,7 +28,7 @@ export function RunningSales() {
   useEffect(() => { void Promise.resolve().then(load) }, [load])
 
   async function end(s: RunningSale) {
-    const reason = window.prompt(`End "${s.name}" for ${stores[s.store_id] ?? "this shop"} now? Prices go back to normal and the shop is notified.\n\nReason (optional):`)
+    const reason = window.prompt(`End "${s.name}" for ${lookUp(stores, s.store_id) ?? "this shop"} now? Prices go back to normal and the shop is notified.\n\nReason (optional):`)
     if (reason === null) return
     setBusy(s.id); setError(null)
     const { error: err } = await createClient().rpc("end_store_sale", { p_sale: s.id, p_reason: reason.trim() || null })
@@ -47,7 +48,7 @@ export function RunningSales() {
           const audience = saleAudience(s)
           return (
             <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border bg-card px-3 py-2 text-sm">
-              <span className="font-semibold">{stores[s.store_id] ?? "Store"}</span>
+              <span className="font-semibold">{lookUp(stores, s.store_id) ?? "Store"}</span>
               <span>{s.name}</span>
               <span className="rounded-full bg-rose-600 px-2 py-0.5 text-xs font-bold text-white">−{s.percent_off}%</span>
               <span className="text-xs text-muted-foreground">

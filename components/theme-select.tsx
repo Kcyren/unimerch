@@ -2,11 +2,11 @@
 
 import { useSyncExternalStore } from "react"
 import { Moon, Sun } from "lucide-react"
-import { getTheme, setTheme, subscribeTheme } from "@/lib/theme"
+import { getTheme, setTheme, subscribeTheme, type ThemeChoice } from "@/lib/theme"
 import { cn } from "@/lib/utils"
 
 /** Current theme; renders "light" on the server and before hydration (the default). */
-export function useTheme() {
+export function useTheme(): ThemeChoice {
   return useSyncExternalStore(subscribeTheme, getTheme, () => "light" as const)
 }
 

@@ -37,7 +37,7 @@ export function BackupPanel() {
       const a = document.createElement("a")
       a.href = url; a.download = `UniMerch backup ${from} to ${to}.xlsx`; a.click()
       setTimeout(() => URL.revokeObjectURL(url), 2000)
-      const total = Object.values(data).reduce((n, r) => n + r.length, 0)
+      const total = Object.values(data).reduce((n: number, r) => n + Number(r.length), 0)
       toast({ title: "Backup downloaded", description: `${total.toLocaleString()} rows in ${Object.keys(data).length} sheets.`, variant: "success" })
     } catch (e) {
       toast({ title: "Backup failed", description: e instanceof Error ? e.message : String(e), variant: "error" })

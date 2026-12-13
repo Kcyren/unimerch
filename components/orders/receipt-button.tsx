@@ -7,6 +7,7 @@ import { FileDown } from "lucide-react"
 import type { BuyerOrder } from "@/lib/orders"
 import { statusDef } from "@/lib/order-status"
 import { Button } from "@/components/ui/button"
+import { lookUp } from "@/lib/look-up"
 
 const peso = (n: number) => `₱${n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const when = (iso: string) => new Date(iso).toLocaleString("en-PH", { timeZone: "Asia/Manila", year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" })
@@ -49,7 +50,7 @@ export function ReceiptButton({ order, buyerName , className }: { order: BuyerOr
             <div><p className="font-semibold">Store</p><p>{order.store?.name ?? "Campus seller"}</p>
               {order.pickupLocation && <p>Pick-up: {order.pickupLocation}</p>}{order.pickupNotes && <p>{order.pickupNotes}</p>}</div>
             <div><p className="font-semibold">Buyer</p><p>{buyerName ?? "—"}</p>
-              <p>Payment: {PAYMENT[order.paymentMethod] ?? order.paymentMethod}{order.referenceNumber ? ` · Ref ${order.referenceNumber}` : ""}</p>
+              <p>Payment: {lookUp(PAYMENT, order.paymentMethod) ?? order.paymentMethod}{order.referenceNumber ? ` · Ref ${order.referenceNumber}` : ""}</p>
               {order.pickupDate && <p>Pick-up date: {order.pickupDate}</p>}</div>
           </div>
           <table className="mt-4 w-full border-collapse">

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 import { db, gcashAmountDue, needs, signIn } from "./helpers"
 import { env, noop, orderIdIn, safeFetch } from "../support/safe.cjs"
+import { fillHtml } from "../../lib/html"
 
 /**
  * GCash at checkout without a screenshot (paid at a store, couldn't save it): the buyer types the
@@ -62,16 +63,16 @@ test("typed Reference No. and amount instead of a screenshot; a used reference i
     await page.getByRole("checkbox", { name: /i can't upload a screenshot/i }).uncheck()
     const upload = page.locator('input[type=file][accept="image/*"]').first()
     // Real pictures (screenshots of a small page), so the two can be joined into one
-    const shot = async (text: string) => {
+    const shot = async (title: string, amount: string) => {
       const p = await page.context().newPage()
-      await p.setContent(`<body style="margin:0;font:20px sans-serif;padding:16px;width:320px">${text}</body>`)
+      await p.setContent(fillHtml(`<body style="margin:0;font:20px sans-serif;padding:16px;width:320px">{{title}}<br>{{amount}}</body>`, { title, amount }))
       const buffer = await p.screenshot()
       await p.close()
       return buffer
     }
-    await upload.setInputFiles({ name: "receipt.png", mimeType: "image/png", buffer: await shot(`Sent via GCash<br>Amount ${(await gcashAmountDue(page)).toFixed(2)}`) })
+    await upload.setInputFiles({ name: "receipt.png", mimeType: "image/png", buffer: await shot("Sent via GCash", `Amount ${(await gcashAmountDue(page)).toFixed(2)}`) })
     await expect(page.getByText("Receipt uploaded").first()).toBeVisible()
-    await upload.setInputFiles({ name: "transaction-details.png", mimeType: "image/png", buffer: await shot(`Transaction Details<br>Amount -${(await gcashAmountDue(page)).toFixed(2)}`) })
+    await upload.setInputFiles({ name: "transaction-details.png", mimeType: "image/png", buffer: await shot("Transaction Details", `Amount -${(await gcashAmountDue(page)).toFixed(2)}`) })
     await expect(page.getByText("2nd screenshot", { exact: true })).toBeVisible()
     await expect(page.getByText(/What we read from your screenshots/)).toBeVisible({ timeout: 60_000 })
     await expect(placeButton(page)).toBeEnabled({ timeout: 60_000 })

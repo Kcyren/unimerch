@@ -15,7 +15,7 @@ type QueueRow = { product_id: string; product_name: string; variant_id: string |
 type Result = { ready: number; offers: number; waiting: number; arrived?: string; batch_id?: string }
 type Batch = { id: string; product_name: string | null; arrived_label: string | null; released_count: number; offered_count: number; waiting_count: number; created_at: string }
 
-function ReleasePreview({ rows, arrived, checking, preview, sessions, sessionId }: { rows: QueueRow[]; arrived: any; checking: boolean; preview: Result | null; sessions: PickupSession[] | null; sessionId: string }) {
+function ReleasePreview({ rows, arrived, checking, preview, sessions, sessionId }: { rows: QueueRow[]; arrived: boolean; checking: boolean; preview: Result | null; sessions: PickupSession[] | null; sessionId: string }) {
   return (
     rows.length > 0 && (
       <div className="mt-4" role="status" aria-live="polite">

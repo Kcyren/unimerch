@@ -48,7 +48,7 @@ function ProfileCard({ profile, verify, removePhoto, photoBusy, photoError }: { 
   )
 }
 
-function toVerifyState(data: { full_name: any; affiliation: any; student_employee_id: any; course: any; department: any; contact: any; birthday: any; avatar_url: any; is_identity_verified: any; campus: any; account_status: any } | null, vr: { status: any; review_reason: any } | null) {
+function toVerifyState(data: { full_name: string | null; affiliation: string | null; student_employee_id: string | null; course: string | null; department: string | null; contact: string | null; birthday: string | null; avatar_url: string | null; is_identity_verified: boolean; campus: string | null; account_status: string | null } | null, vr: { status: string; review_reason: string | null } | null) {
   return { verified: !!data?.is_identity_verified, status: vr?.status ?? null, reason: vr?.review_reason ?? null }
 }
 

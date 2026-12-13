@@ -8,6 +8,7 @@ import { getCurrentUser } from "@/lib/auth"
 import { getBuyerOrders } from "@/lib/orders"
 import { OrderStatusBadge, PickupLocationCard } from "@/components/orders/order-parts"
 import { formatOrderTime, peso } from "@/lib/order-status"
+import { lookUp } from "@/lib/look-up"
 
 const PAYMENT_LABELS: Record<string, string> = { gcash: "GCash (receipt uploaded)", cash: "Cash (walk-in)", bank: "Bank transfer" }
 
@@ -60,7 +61,7 @@ export default async function OrderSuccessPage({ searchParams }: { searchParams:
                 ))}
               </ul>
               <div className="flex justify-between border-t border-dashed border-border pt-2 text-sm">
-                <span className="text-muted-foreground">{PAYMENT_LABELS[order.paymentMethod] ?? order.paymentMethod}</span>
+                <span className="text-muted-foreground">{lookUp(PAYMENT_LABELS, order.paymentMethod) ?? order.paymentMethod}</span>
                 <span className="font-bold text-gold">{peso(order.total)}</span>
               </div>
               <PickupLocationCard location={order.pickupLocation} notes={order.pickupNotes} storeHours={order.storeHours} deadline={order.pickupDeadline} compact />

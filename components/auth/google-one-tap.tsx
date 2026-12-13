@@ -55,21 +55,22 @@ export function GoogleOneTap() {
     let cancelled = false
 
     async function init() {
-      if (!clientId || !window.google || cancelled) return
+      const google = maybe(window.google)
+      if (!clientId || !google || cancelled) return
       // Web Crypto (subtle/randomUUID) requires a secure context; bail out quietly if unavailable.
       if (typeof crypto === "undefined" || !maybe(crypto.subtle)) return
       const rawNonce = randomUUID()
       const hashedNonce = await sha256Hex(rawNonce)
 
-      window.google.accounts.id.initialize({
+      google.accounts.id.initialize({
         client_id: clientId,
         nonce: hashedNonce,
         use_fedcm_for_prompt: true,
-        callback: ({ credential }) => { void (async () => {
+        callback: ({ credential: token }) => { void (async () => {
           const supabase = createClient()
           const { error } = await supabase.auth.signInWithIdToken({
             provider: "google",
-            token: credential,
+            token,
             nonce: rawNonce,
           })
           if (!error) {
@@ -79,13 +80,13 @@ export function GoogleOneTap() {
           }
         })() },
       })
-      window.google.accounts.id.prompt()
+      google.accounts.id.prompt()
       initialized.current = true
     }
 
     // The gsi script (loaded via next/script) may not be ready yet on first render.
     const interval = setInterval(() => {
-      if (window.google) {
+      if (maybe(window.google)) {
         clearInterval(interval)
         void init()
       }

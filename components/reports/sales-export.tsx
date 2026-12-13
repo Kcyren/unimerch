@@ -211,7 +211,7 @@ async function downloadExcel(data: SalesExport, { bao, scope }: { bao: boolean; 
   head.eachCell((c) => { c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF7A1F2B" } } })
   cols.forEach((c, i) => { ws.getColumn(i + 1).width = c.width; if (c.money) ws.getColumn(i + 1).numFmt = money })
   for (const l of data.lines) {
-    ws.addRow(cols.map((c) => c.key === "date" ? day(l.date) : c.key === "statusLabel" ? statusDef(l.status).label + (l.partlyRefunded ? " · partly refunded" : "") : (l[c.key as keyof ExportLine] ?? "")))
+    ws.addRow(cols.map((c) => c.key === "date" ? day(l.date) : c.key === "statusLabel" ? statusDef(l.status).label + (l.partlyRefunded ? " · partly refunded" : "") : (l[c.key] ?? "")))
   }
   const t = sums(data.lines)
   const totalRow = ws.addRow(cols.map((c, i) => i === 0 ? "Total" : c.key === "qty" ? t.qty : c.key === "total" ? t.total : c.key === "royalty" ? t.royalty : ""))

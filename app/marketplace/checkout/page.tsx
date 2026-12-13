@@ -132,7 +132,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
       setProductModes(Object.fromEntries(data.map((p) => [p.id, parsePaymentModes(p.payment_modes)])))
     })
   }, [productIdsKey])
-  const allowedModes = commonPaymentModes(items.map((i) => productModes[i.id] ?? PAYMENT_MODES))
+  const allowedModes = commonPaymentModes(items.map((i) => lookUp(productModes, i.id) ?? PAYMENT_MODES))
   const { availableMethods, payment } = allowedPayments(allowedModes, paymentChoice)
   const [preOrderStores, setPreOrderStores] = useState<{ id: string; name: string; storeHours: string | null; claimDays: number; location: string | null; penalty: number; downpayment: 0 | 50 | 100 }[]>([])
   // Pre-order paid online: the full amount or half now (paid pre-orders are served first)
@@ -458,7 +458,7 @@ export default function CheckoutPage({ searchParams }: { searchParams: Promise<{
                     <p className="text-xs text-muted-foreground">{item.seller}</p>
                     <p className="text-xs text-muted-foreground">{item.variant} · Qty: {item.quantity}</p>
                     <div className="mt-1 flex items-center justify-between">
-                      <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", BADGE_STYLES[item.badge] ?? BADGE_STYLES.Available)}>
+                      <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", lookUp(BADGE_STYLES, item.badge) ?? BADGE_STYLES.Available)}>
                         {item.badge}
                       </span>
                       {quotes[index] ? <LinePrice quote={quotes[index]} quantity={item.quantity} className="text-sm" /> : <span className="text-sm font-bold text-gold">₱{(item.price * item.quantity).toLocaleString()}</span>}

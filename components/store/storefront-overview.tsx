@@ -26,7 +26,7 @@ function ProductsHeading({ collection, category, total }: { collection: { produc
   )
 }
 
-function setupChecklist({ storefront, payments, productCount, ctx }: { storefront: Storefront; payments: { gcash_qr_url: any; bank_qr_url: any } | null; productCount: number; ctx: DashboardCtx }) {
+function setupChecklist({ storefront, payments, productCount, ctx }: { storefront: Storefront; payments: { gcash_qr_url: string | null; bank_qr_url: string | null } | null; productCount: number; ctx: DashboardCtx }) {
   const checklist = [
     { done: !!storefront.logoUrl, label: "Add a shop logo" },
     { done: !!storefront.description?.trim(), label: "Describe your shop" },

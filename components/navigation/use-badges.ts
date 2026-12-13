@@ -27,7 +27,7 @@ export function useBadges(key: string | null, load: () => Promise<Badges>): Badg
     const run = (force = false) => {
       if (!force && Date.now() - (lastLoad.get(key) ?? 0) < 5000) return
       lastLoad.set(key, Date.now())
-      loader.current().then((b) => { store.set(key, maybe(b) ?? EMPTY); listeners.forEach((l) => l()) }).catch(noop)
+      void loader.current().then((b) => { store.set(key, maybe(b) ?? EMPTY); listeners.forEach((l) => l()) }).catch(noop)
     }
     run()
     const onFocus = () => run()

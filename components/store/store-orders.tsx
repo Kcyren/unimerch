@@ -247,7 +247,7 @@ export function StoreOrders({ ctx }: { ctx: DashboardCtx }) {
   // Refund window (scripts/81): full or partial, any paid order; before scripts/81 the old status-only refund
   function refund(o: Order) { setRefundFor({ orderId: o.id }) }
   // Refunds only after pick-up, when store and buyer both check the items (scripts/89)
-  const canRefund = (o: Order) => (o.amount_paid ?? 0) - (refunded[o.id] ?? 0) > 0 && o.status === "completed"
+  const canRefund = (o: Order) => (o.amount_paid ?? 0) - (lookUp(refunded, o.id) ?? 0) > 0 && o.status === "completed"
 
   if (!profile) return <div className="flex min-h-screen items-center justify-center"><Loader2 className="size-6 animate-spin text-primary" /></div>
 

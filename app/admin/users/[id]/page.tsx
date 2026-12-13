@@ -72,7 +72,7 @@ async function MissingProfile({ ctx, id }: { ctx: Awaited<ReturnType<typeof requ
   )
 }
 
-function BuyerAccountControls({ buyerAccess, who, pendingAccess, user }: { buyerAccess: { allowed: any; set_by: any; set_at: any } | null; who: (actorId: string | null) => string; pendingAccess: { id: string; want: boolean; reason: string | null; status: string; created_at: string } | null; user: AdminProfile }) {
+function BuyerAccountControls({ buyerAccess, who, pendingAccess, user }: { buyerAccess: { allowed: boolean; set_by: string | null; set_at: string } | null; who: (actorId: string | null) => string; pendingAccess: { id: string; want: boolean; reason: string | null; status: string; created_at: string } | null; user: AdminProfile }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
@@ -147,7 +147,7 @@ function LastDocumentRequest({ lastAsk }: { lastAsk: DocAsk | null }) {
   )
 }
 
-async function signDocuments(supabase: SupabaseClient, docRequest: { id: any; status: any; claimed_affiliation: any; created_at: any; document_url: any; cor_url: any } | null) {
+async function signDocuments(supabase: SupabaseClient, docRequest: { id: string; status: string; claimed_affiliation: string; created_at: string; document_url: string | null; cor_url: string | null } | null) {
   const [idUrl, corUrl] = await Promise.all([
     signedDocUrl(supabase, docRequest?.document_url ?? null),
     signedDocUrl(supabase, docRequest?.cor_url ?? null),
@@ -155,7 +155,7 @@ async function signDocuments(supabase: SupabaseClient, docRequest: { id: any; st
   return { idUrl, corUrl }
 }
 
-function DocumentsOnFile({ docRequest, idUrl, corUrl }: { docRequest: { id: any; status: any; claimed_affiliation: any; created_at: any; document_url: any; cor_url: any } | null; idUrl: string | null; corUrl: string | null }) {
+function DocumentsOnFile({ docRequest, idUrl, corUrl }: { docRequest: { id: string; status: string; claimed_affiliation: string; created_at: string; document_url: string | null; cor_url: string | null } | null; idUrl: string | null; corUrl: string | null }) {
   return (
     !docRequest ? <p className="text-sm text-muted-foreground">No I.D. or COR submitted yet. This account is a guest.</p> : (
       <div className="grid gap-3 sm:grid-cols-2">

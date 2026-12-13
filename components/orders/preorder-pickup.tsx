@@ -200,7 +200,7 @@ export function PreorderPickup({ order, storeId, children }: {
   }
 
   // ── The shop uses pick-up sessions ──
-  if ((sessions && sessions.length > 0) || mine) {
+  if (!!sessions?.length || !!mine) {
     const open = (sessions ?? []).filter((x) => x.id !== mine?.id)
     return (
       <div className="rounded-xl border border-emerald-300 bg-emerald-50/70 p-4 text-sm dark:border-emerald-500/30 dark:bg-emerald-500/5">

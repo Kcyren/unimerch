@@ -10,7 +10,7 @@ import { loadEditRequestsForBao } from "@/lib/product-edits"
 import { Card, CardContent } from "@/components/ui/card"
 import { AlertTriangle, CheckCircle2, XCircle, Clock, ChevronDown } from "lucide-react"
 import { BaoApprovalCard } from "@/components/bao/approval-card"
-import { loadVariants } from "@/lib/variants"
+import { loadVariants, type Variant } from "@/lib/variants"
 import { describeAllowed } from "@/lib/campus-catalog"
 import { storeNames } from "@/lib/analytics"
 import { StoreScopeSelects, loadStoreScope } from "@/components/bao/store-scope"
@@ -79,7 +79,7 @@ function ApprovalPages({ pages, page, pageHref }: { pages: number; page: number;
   )
 }
 
-function PendingList({ pending, error, campus, selectedStore, pendingVariants, pendingStores, extrasOf }: { pending: { id: any; name: any; description: any; category: any; price: any; image_url: any; images: any; stock: any; status: any; badge: any; created_at: any; seller_id: any; is_restricted: any; allowed_roles: any; has_logo: any }[]; error: PostgrestError | null; campus: string; selectedStore: string; pendingVariants: Map<any, any> | null; pendingStores: Map<string, string>; extrasOf: Map<string, string[]> }) {
+function PendingList({ pending, error, campus, selectedStore, pendingVariants, pendingStores, extrasOf }: { pending: { id: string; name: string; description: string | null; category: string; price: number; image_url: string | null; images: string[] | null; stock: number; status: string; badge: string; created_at: string; seller_id: string; is_restricted: boolean | null; allowed_roles: string[] | null; has_logo: boolean | null }[]; error: PostgrestError | null; campus: string; selectedStore: string; pendingVariants: Map<string, Variant[]> | null; pendingStores: Map<string, string>; extrasOf: Map<string, string[]> }) {
   return (
     pending.length === 0 && !error ? (
       <Card className="border-primary/10">

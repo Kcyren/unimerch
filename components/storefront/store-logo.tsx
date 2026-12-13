@@ -94,7 +94,7 @@ export function StoreLogo({ logoUrl, storeName, manageStoreId }: { logoUrl: stri
     if (!logoUrl) fileRef.current?.click()
     else {
       const box = wrapRef.current?.getBoundingClientRect()
-      setMenu((m) => (m || !box ? null : { top: box.bottom + 4, left: box.left }))
+      setMenu((m) => (!!m || !box ? null : { top: box.bottom + 4, left: box.left }))
     }
   }
 

@@ -75,7 +75,7 @@ export function QrScanner({ onResult, onClose }: { onResult: (text: string) => v
       const t = stream.getVideoTracks().at(0)
       track.current = t ?? null
       const caps = (t && "getCapabilities" in t ? t.getCapabilities() : {}) as { focusMode?: string[]; torch?: boolean }
-      if (caps.focusMode?.includes("continuous")) t?.applyConstraints({ advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet] }).catch(noop)
+      if (caps.focusMode?.includes("continuous")) void t?.applyConstraints({ advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet] }).catch(noop)
       if (caps.torch) setTorch(false)
 
       const tick = async () => {

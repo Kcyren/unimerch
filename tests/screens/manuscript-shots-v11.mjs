@@ -8,6 +8,7 @@
 import { chromium } from "@playwright/test"
 import QRCode from "qrcode"
 import { loadTestEnv, safeFetch, saveResult } from "../support/safe.cjs"
+import { fillHtml } from "../../lib/html.ts"
 
 loadTestEnv()
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -140,10 +141,10 @@ async function tall(page, max = 1900) {
 
 async function compose(browser, file, parts, { columns = parts.length } = {}) {
   const page = await browser.newPage({ viewport: { width: 2400, height: 1000 }, deviceScaleFactor: 1 })
-  const cells = parts.map((p) => `<figure><img src="data:image/png;base64,${p.png}"/><figcaption>${p.label}</figcaption></figure>`).join("")
-  await page.setContent(`<html><body style="margin:0;background:#fff;font:600 30px Arial, sans-serif;color:#333">
-    <div id="g" style="display:grid;grid-template-columns:repeat(${columns},auto);gap:36px;padding:32px;align-items:start;justify-content:start;width:max-content">${cells}</div>
-    <style>figure{margin:0}img{display:block;max-height:1700px;border:2px solid #ddd;border-radius:12px}figcaption{margin-top:12px;text-align:center}</style></body></html>`)
+  const cells = parts.map((p) => fillHtml(`<figure><img src="data:image/png;base64,{{png}}"/><figcaption>{{label}}</figcaption></figure>`, { png: p.png, label: p.label })).join("")
+  await page.setContent(fillHtml(`<html><body style="margin:0;background:#fff;font:600 30px Arial, sans-serif;color:#333">
+    <div id="g" style="display:grid;grid-template-columns:repeat({{columns}},auto);gap:36px;padding:32px;align-items:start;justify-content:start;width:max-content">{{{cells}}}</div>
+    <style>figure{margin:0}img{display:block;max-height:1700px;border:2px solid #ddd;border-radius:12px}figcaption{margin-top:12px;text-align:center}</style></body></html>`, { columns: String(columns), cells }))
   saveResult(OUT, file, await page.locator("#g").screenshot({ type: "png" }))
   await page.close()
   console.log("saved", file)
@@ -156,17 +157,17 @@ async function sampleReceipt(browser, amount) {
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
   let h = now.getUTCHours(); const ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12
   const when = `${months[now.getUTCMonth()]} ${now.getUTCDate()}, ${now.getUTCFullYear()} ${h}:${String(now.getUTCMinutes()).padStart(2, "0")} ${ap}`
-  await page.setContent(`<body style="margin:0;background:#fff;font:20px Arial, sans-serif;color:#111">
+  await page.setContent(fillHtml(`<body style="margin:0;background:#fff;font:20px Arial, sans-serif;color:#111">
     <div style="padding:36px 30px;line-height:1.9">
       <div style="font-size:26px;font-weight:bold">JU•N MI•••L R.</div>
       <div>+63 917 123 4567</div>
       <hr style="border:0;border-top:1px solid #ccc;margin:18px 0"/>
-      <div style="display:flex;justify-content:space-between"><span>Amount</span><span>${amount.toFixed(2)}</span></div>
-      <div style="display:flex;justify-content:space-between;font-weight:bold"><span>Total Amount Sent</span><span>PHP ${amount.toFixed(2)}</span></div>
+      <div style="display:flex;justify-content:space-between"><span>Amount</span><span>{{amount}}</span></div>
+      <div style="display:flex;justify-content:space-between;font-weight:bold"><span>Total Amount Sent</span><span>PHP {{amount}}</span></div>
       <hr style="border:0;border-top:1px solid #ccc;margin:18px 0"/>
       <div>Ref No. 1023 456 789012</div>
-      <div>${when}</div>
-    </div></body>`)
+      <div>{{when}}</div>
+    </div></body>`, { amount: amount.toFixed(2), when }))
   const buf = await page.screenshot({ type: "png" })
   await page.close()
   const file = saveResult(OUT, "sample-receipt.png", buf)

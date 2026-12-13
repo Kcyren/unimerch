@@ -44,7 +44,7 @@ function supabaseSettings() {
   return { supabaseUrl, supabaseKey }
 }
 
-function readMembership(accessError: PostgrestError | null, access: { allowed: any } | null, rows: { dashboards: { module: any }[] }[] | null) {
+function readMembership(accessError: PostgrestError | null, access: { allowed: boolean } | null, rows: { dashboards: { module: string }[] }[] | null) {
   const buyerAccess = !accessError && typeof access?.allowed === 'boolean' ? access.allowed : null
   const modules = new Set(
     (rows ?? []).flatMap((r: { dashboards: { module: string } | { module: string }[] | null }) =>

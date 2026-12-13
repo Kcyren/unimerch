@@ -27,6 +27,7 @@ import type { DashboardCtx } from "@/lib/modules"
 import type { ForwardRefExoticComponent } from "react"
 import type { LucideProps } from "lucide-react"
 import type { RefAttributes } from "react"
+import type { StoreProduct } from "@/lib/table-rows"
 
 const PAGE_SIZE = 10
 const STATUS_STYLES = {
@@ -37,7 +38,7 @@ const STATUS_STYLES = {
   pulled:   { label: "Hidden", icon: XCircle, color: "bg-destructive/90 text-destructive-foreground" },
 }
 
-function SizeGuideOrNote({ product }: { product: any }) {
+function SizeGuideOrNote({ product }: { product: StoreProduct }) {
   return (
     "size_guide" in product && (product.badge !== "Interest Check" ? <SizeGuideButton productId={product.id} productName={product.name} guide={product.size_guide ?? null} />
       // Interest checks have no size guide: keep the space so the buttons line up across the row
@@ -45,11 +46,11 @@ function SizeGuideOrNote({ product }: { product: any }) {
   )
 }
 
-function StatusLabel({ product, s }: { product: any; s: { label: any; icon: ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>>; color: string; } }) {
+function StatusLabel({ product, s }: { product: StoreProduct; s: { label: string; icon: ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>>; color: string; } }) {
   return <span className="truncate">{product.status === "approved" && product.sell_until && new Date(product.sell_until) <= new Date() ? "Sale ended" : s.label}</span>
 }
 
-async function loadProductDetails({ products, supabase, sellerId, liteError, productsError, type, term, tab, ctx, all, ofType, pages, page }: { products: any[] | never[] | null; supabase: SupabaseClient; sellerId: string; liteError: PostgrestError | null; productsError: PostgrestError | null; type: ProductType; term: string; tab: ProductTab; ctx: DashboardCtx; all: { id: string; status: string; badge: string | null; sell_until: string | null }[]; ofType: { id: string; status: string; badge: string | null; sell_until: string | null }[]; pages: number; page: number }) {
+async function loadProductDetails({ products, supabase, sellerId, liteError, productsError, type, term, tab, ctx, all, ofType, pages, page }: { products: StoreProduct[] | null; supabase: SupabaseClient; sellerId: string; liteError: PostgrestError | null; productsError: PostgrestError | null; type: ProductType; term: string; tab: ProductTab; ctx: DashboardCtx; all: { id: string; status: string; badge: string | null; sell_until: string | null }[]; ofType: { id: string; status: string; badge: string | null; sell_until: string | null }[]; pages: number; page: number }) {
   const items = products ?? []
   const draftVariants = await loadVariants(supabase, items.filter((product) => product.status === "draft").map((product) => product.id))
   const { demand, error: demandError } = await loadProductDemand(supabase, sellerId, items.map((p) => p.id))
@@ -113,7 +114,7 @@ async function loadProductDetails({ products, supabase, sellerId, liteError, pro
                     <p className="pt-1 text-sm font-bold text-gold">{product.status === "draft" ? draftVariants ? draftPriceSummary(Number(product.price), draftVariants.get(product.id) ?? []).label : "Price unavailable" : priceRangeLabel(Number(product.price), undefined, product.price_max)}</p>
                     {product.status === "draft" && draftVariants && draftPriceSummary(Number(product.price), draftVariants.get(product.id) ?? []).incomplete && <p className="text-[10px] text-destructive">{draftVariants.get(product.id)?.length ? "Some prices are not set. Check Sizes & Prices" : "Set a price in Edit product"} before submitting.</p>}
                     <p className="text-[10px] text-muted-foreground">Stock: {product.stock}</p>
-                    <ProductDemandSummary badge={product.badge} sellUntil={product.sell_until} demand={demand.get(product.id)} error={demandError} />
+                    <ProductDemandSummary badge={product.badge} sellUntil={product.sell_until ?? null} demand={demand.get(product.id)} error={demandError} />
                     {product.stock > 0 && <p className="text-[10px] text-muted-foreground">Deletion is blocked while stock remains.</p>}
                     {product.status === "rejected" && product.bao_comment && <p className="mt-1 rounded-md bg-destructive/10 p-1.5 text-[10px] text-destructive">BAO: {product.bao_comment}</p>}
                     {/* Buttons stay together at the bottom so they line up across cards */}

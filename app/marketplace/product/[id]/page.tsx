@@ -34,7 +34,13 @@ const BADGE_STYLES: Record<string, string> = {
   "Sold Out":       "bg-muted text-muted-foreground border border-border",
 }
 
-function ProductHeading({ product, perBuyer, slotsLeft, rating, sellerHref, sellerName, user, soldOut, variants }: { product: { id: any; name: any; description: any; category: any; price: any; final_price: any; is_royalty_product: any; image_url: any; images: any; badge: any; stock: any; seller_id: any; variations: any; sell_until: any }; perBuyer: { max: number; left: number | null } | null; slotsLeft: number | null; rating: { rating_avg: any; rating_count: any } | null; sellerHref: string; sellerName: string; user: User | null; soldOut: boolean; variants: Variant[] }) {
+/** The columns this page reads */
+type ProductView = {
+  id: string; name: string; description: string | null; category: string; price: number; final_price: number | null; is_royalty_product: boolean | null
+  image_url: string | null; images: string[] | null; badge: string; stock: number; seller_id: string; variations: string[] | null; sell_until: string | null
+}
+
+function ProductHeading({ product, perBuyer, slotsLeft, rating, sellerHref, sellerName, user, soldOut, variants }: { product: ProductView; perBuyer: { max: number; left: number | null } | null; slotsLeft: number | null; rating: { rating_avg: number; rating_count: number } | null; sellerHref: string; sellerName: string; user: User | null; soldOut: boolean; variants: Variant[] }) {
   return (
     <div>
       <span className={cn("inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", lookUp(BADGE_STYLES, product.badge) ?? BADGE_STYLES.Available)}>
@@ -77,7 +83,7 @@ function ProductHeading({ product, perBuyer, slotsLeft, rating, sellerHref, sell
   )
 }
 
-function loadProductOptions(storefront: Storefront | null, product: { id: any; name: any; description: any; category: any; price: any; final_price: any; is_royalty_product: any; image_url: any; images: any; badge: any; stock: any; seller_id: any; variations: any; sell_until: any }, variantMap: Map<string, Variant[]> | null) {
+function loadProductOptions(storefront: Storefront | null, product: ProductView, variantMap: Map<string, Variant[]> | null) {
   const sellerName = storefront?.name ?? "Campus Seller"
   const sellerHref = storefrontHref(product.seller_id)
   // Buyers pay the listed price; the logo royalty is deducted from the seller's earnings and goes to BAO.
@@ -86,11 +92,11 @@ function loadProductOptions(storefront: Storefront | null, product: { id: any; n
   const variants = variantMap?.get(product.id) ?? []
   // Sold out (every size): buyers can ask to be told when it's back (scripts/84)
   const soldOut = product.badge !== "Interest Check" && product.badge !== "Pre-Order"
-    && (variants.length ? variants.every((v) => v.stock <= 0) : Number(product.stock ?? 0) <= 0)
+    && (variants.length ? variants.every((v) => v.stock <= 0) : product.stock <= 0)
   return { sellerName, sellerHref, displayPrice, variations, variants, soldOut }
 }
 
-async function loadInterest(product: { id: any; name: any; description: any; category: any; price: any; final_price: any; is_royalty_product: any; image_url: any; images: any; badge: any; stock: any; seller_id: any; variations: any; sell_until: any }, user: User | null, supabase: SupabaseClient) {
+async function loadInterest(product: ProductView, user: User | null, supabase: SupabaseClient) {
   const interestResult = product.badge === "Interest Check" && user
     ? await supabase.from("product_interests").select("product_id").eq("product_id", product.id).eq("user_id", user.id).maybeSingle()
     : null
@@ -100,7 +106,7 @@ async function loadInterest(product: { id: any; name: any; description: any; cat
   return { interestResult, interestCount, estimate }
 }
 
-async function loadBuyerLimit({ product, supabase, user, perBuyer }: { product: { id: any; name: any; description: any; category: any; price: any; final_price: any; is_royalty_product: any; image_url: any; images: any; badge: any; stock: any; seller_id: any; variations: any; sell_until: any }; supabase: SupabaseClient; user: User | null; perBuyer: { max: number; left: number | null } | null }) {
+async function loadBuyerLimit({ product, supabase, user, perBuyer }: { product: ProductView; supabase: SupabaseClient; user: User | null; perBuyer: { max: number; left: number | null } | null }) {
   if (product.badge !== "Interest Check") {
     const { data: lim, error: limError } = await supabase.from("products").select("max_per_buyer").eq("id", product.id).maybeSingle()
     if (!limError && lim?.max_per_buyer) {
@@ -131,7 +137,7 @@ async function loadProduct(params: Promise<{ id: string }>) {
   return { supabase, product }
 }
 
-async function loadSlotsLeft(product: { id: any; name: any; description: any; category: any; price: any; final_price: any; is_royalty_product: any; image_url: any; images: any; badge: any; stock: any; seller_id: any; variations: any; sell_until: any }, supabase: SupabaseClient) {
+async function loadSlotsLeft(product: ProductView, supabase: SupabaseClient) {
   let slotsLeft: number | null = null
   if (product.badge === "Pre-Order") {
     const { data: lim } = await supabase.from("products").select("preorder_limit").eq("id", product.id).maybeSingle()

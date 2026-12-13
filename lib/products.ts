@@ -67,9 +67,9 @@ export function cleanTerm(q: string) {
   return q.trim().replace(/[,()%*]/g, " ").replace(/\s+/g, " ").slice(0, 80)
 }
 
-function toProducts({ sellers, rows, extended, supabase }: { sellers: { id: any; org_name: any; campus: any }[] | { id: string; org_name: string; campus: string | null }[] | null; rows: Row[]; extended: boolean; supabase: SupabaseClient }) {
+function toProducts({ sellers, rows, extended, supabase }: { sellers: { id: string; org_name: string; campus: string | null }[] | { id: string; org_name: string; campus: string | null }[] | null; rows: Row[]; extended: boolean; supabase: SupabaseClient }) {
   const names = new Map((sellers ?? []).map((s) => [s.id, s.org_name]))
-  const campuses = new Map((sellers ?? []).map((s) => [s.id, (s.campus as string | null) ?? null]))
+  const campuses = new Map((sellers ?? []).map((s) => [s.id, s.campus ?? null]))
 
   const newSince = newSinceMs()
   const products = rows.map((p) => ({

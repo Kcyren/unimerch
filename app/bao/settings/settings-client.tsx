@@ -48,7 +48,7 @@ export function BaoSettingsPage({ ctx }: { ctx: DashboardCtx }) {
     setSaved(false)
     const input = rateInput.trim()
     const royaltyRate = Number(input)
-    if (!/^\d+(?:\.\d{1,2})?$/.test(input) || !Number.isFinite(royaltyRate) || royaltyRate < 0 || royaltyRate > 100) {
+    if (!/^\d+$|^\d+\.\d\d?$/.test(input) || !Number.isFinite(royaltyRate) || royaltyRate < 0 || royaltyRate > 100) {
       setError("Enter a royalty rate from 0 to 100 with at most two decimal places.")
       return
     }

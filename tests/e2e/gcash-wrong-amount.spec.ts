@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 import { db, gcashAmountDue, needs, signIn } from "./helpers"
 import { noop, orderIdIn } from "../support/safe.cjs"
+import { fillHtml } from "../../lib/html"
 
 /**
  * GCash checkout stops a payment that doesn't match: a screenshot read clearly with the wrong amount,
@@ -14,7 +15,8 @@ const placeButton = (page: Page) => page.getByRole("button", { name: /place orde
 async function receiptImage(page: Page, lines: string[]) {
   const p = await page.context().newPage()
   await p.setViewportSize({ width: 600, height: 400 })
-  await p.setContent(`<body style="margin:0;background:#fff;font:28px Arial, sans-serif;padding:24px;line-height:1.6">${lines.map((l) => `<div>${l}</div>`).join("")}</body>`)
+  const rows = lines.map((line) => fillHtml("<div>{{line}}</div>", { line })).join("")
+  await p.setContent(fillHtml(`<body style="margin:0;background:#fff;font:28px Arial, sans-serif;padding:24px;line-height:1.6">{{{rows}}}</body>`, { rows }))
   const buffer = await p.screenshot()
   await p.close()
   return { name: "receipt.png", mimeType: "image/png", buffer }

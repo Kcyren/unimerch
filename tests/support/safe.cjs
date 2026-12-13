@@ -82,11 +82,11 @@ async function safeFetch(input, init) {
 }
 
 /** The only packages a component loaded by a unit test may ask for */
-const PACKAGES = {
-  "react": () => require("react"),
-  "react/jsx-runtime": () => require("react/jsx-runtime"),
-  "lucide-react": () => require("lucide-react"),
-}
+const PACKAGES = new Map([
+  ["react", require("react")],
+  ["react/jsx-runtime", require("react/jsx-runtime")],
+  ["lucide-react", require("lucide-react")],
+])
 
 /**
  * `require` for a component loaded by a unit test: the test's own stand-ins first, then PACKAGES
@@ -94,7 +94,7 @@ const PACKAGES = {
  */
 const sandboxRequire = (standIns) => (name) => {
   if (Object.hasOwn(standIns, name)) return standIns[name]
-  if (Object.hasOwn(PACKAGES, name)) return PACKAGES[name]()
+  if (PACKAGES.has(name)) return PACKAGES.get(name)
   throw new Error(`Unexpected dependency: ${name}`)
 }
 

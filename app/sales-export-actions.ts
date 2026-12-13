@@ -96,7 +96,7 @@ async function readExportRequest(isBao: boolean, input: { module: ModuleKey; fro
   return { supabase, storeFilter, start, end, stores }
 }
 
-function toExportLine({ o, r, kept, s, parts, unit, owes }: { o: OrderPart; r: Row; kept: number; s: { id: any; org_name: any; campus: any } | undefined; parts: { design: string; color: string; size: string }; unit: number; owes: boolean }) {
+function toExportLine({ o, r, kept, s, parts, unit, owes }: { o: OrderPart; r: Row; kept: number; s: { id: string; org_name: string; campus: string | null } | undefined; parts: { design: string; color: string; size: string }; unit: number; owes: boolean }) {
   return {
     date: o.created_at,
     orderNo: `#${r.order_id.slice(0, 8)}`,
@@ -104,7 +104,7 @@ function toExportLine({ o, r, kept, s, parts, unit, owes }: { o: OrderPart; r: R
     partlyRefunded: kept < 1,
     payment: PAYMENT[o.payment_method ?? ""] ?? (o.payment_method ?? ""),
     storeId: r.seller_id,
-    store: (s?.org_name as string | undefined) ?? "Store",
+    store: s?.org_name ?? "Store",
     campus: s?.campus ? lookUp(CAMPUS_LABELS, s.campus) ?? String(s.campus) : "",
     product: r.product_name,
     ...parts,

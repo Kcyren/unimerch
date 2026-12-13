@@ -61,7 +61,7 @@ async function submitSalesReportImpl(formData: FormData) {
   revalidatePath("/bao/reports")
 }
 
-async function stockAfterChange({ mode, quantity, before, note, variantId, supabase, productId, storeId, label, userId, product }: { mode: string; quantity: number; before: number; note: string | null; variantId: string | null; supabase: SupabaseClient; productId: string; storeId: string | null; label: any; userId: string; product: any }) {
+async function stockAfterChange({ mode, quantity, before, note, variantId, supabase, productId, storeId, label, userId, product }: { mode: string; quantity: number; before: number; note: string | null; variantId: string | null; supabase: SupabaseClient; productId: string; storeId: string | null; label: string; userId: string; product: { name: string; status: string } }) {
   let newStock: number
   if (mode === "add") {
     if (quantity < 1) throw new Error("Enter how many units you're adding (1 or more).")

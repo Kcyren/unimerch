@@ -23,6 +23,7 @@ import { lookUp } from "@/lib/look-up"
 import type { ForwardRefExoticComponent } from "react"
 import type { LucideProps } from "lucide-react"
 import type { RefAttributes } from "react"
+import type { StoreProduct } from "@/lib/table-rows"
 
 const STATUS_STYLES = {
   draft:    { label: "Draft",              icon: FilePenLine,   color: "bg-muted text-muted-foreground" },
@@ -32,7 +33,7 @@ const STATUS_STYLES = {
   pulled:   { label: "Pulled out by BAO",   icon: XCircle,      color: "bg-destructive/90 text-destructive-foreground" },
 }
 
-function BaoComment({ product }: { product: any }) {
+function BaoComment({ product }: { product: StoreProduct }) {
   return (
     (product.status === "rejected" || product.status === "pulled") && product.bao_comment && (
       <p className="mt-1 rounded-md bg-destructive/10 p-1.5 text-[10px] text-destructive">
@@ -42,7 +43,7 @@ function BaoComment({ product }: { product: any }) {
   )
 }
 
-function SizeGuideOrNote({ product }: { product: any }) {
+function SizeGuideOrNote({ product }: { product: StoreProduct }) {
   return (
     "size_guide" in product && (product.badge !== "Interest Check" ? <SizeGuideButton productId={product.id} productName={product.name} guide={product.size_guide ?? null} />
       // Interest checks have no size guide: keep the space so the buttons line up across the row
@@ -50,11 +51,11 @@ function SizeGuideOrNote({ product }: { product: any }) {
   )
 }
 
-function ProductPrice({ product, draftPrice }: { product: any; draftPrice: { label: string; incomplete: boolean } | null }) {
+function ProductPrice({ product, draftPrice }: { product: StoreProduct; draftPrice: { label: string; incomplete: boolean } | null }) {
   return <p className="pt-1 text-sm font-bold text-gold">{product.status === "draft" ? draftPrice?.label ?? "Price unavailable" : priceRangeLabel(Number(product.price), undefined, product.price_max)}</p>
 }
 
-function ProductPhoto({ product, s, Icon }: { product: any; s: { label: string; icon: ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>>; color: string; }; Icon: ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>> }) {
+function ProductPhoto({ product, s, Icon }: { product: StoreProduct; s: { label: string; icon: ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>>; color: string; }; Icon: ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>> }) {
   return (
     <div className="relative aspect-square w-full overflow-hidden bg-muted">
       {product.image_url ? (

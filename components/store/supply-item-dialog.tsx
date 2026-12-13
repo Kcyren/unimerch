@@ -86,7 +86,7 @@ function Quantities({ draft, product, set }: { draft: ItemDraft; product: PickPr
               <li key={s.id} className={cn("flex items-center gap-3 px-3 py-2", Number(draft.qty[s.id]) > 0 && "bg-primary/5")}>
                 <span className="min-w-12 rounded-md bg-muted px-2 py-0.5 text-center text-sm font-semibold">{s.name}</span>
                 {draft.kind === "catalog" && <span className="text-xs text-muted-foreground">₱{s.price.toLocaleString()}</span>}
-                <div className="ml-auto"><Qty label={s.name} value={draft.qty[s.id] ?? ""} onChange={(v) => set({ qty: { ...draft.qty, [s.id]: v } })} /></div>
+                <div className="ml-auto"><Qty label={s.name} value={lookUp(draft.qty, s.id) ?? ""} onChange={(v) => set({ qty: { ...draft.qty, [s.id]: v } })} /></div>
               </li>
             ))}
           </ul>

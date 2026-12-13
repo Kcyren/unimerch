@@ -61,8 +61,8 @@ export default function RootLayout({
   return (
     <html lang="en" className={`bg-background ${sourceSans.variable} ${fraunces.variable}`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
-        <script dangerouslySetInnerHTML={{ __html: DESKTOP_SITE_SCRIPT }} />
+        <script>{THEME_SCRIPT}</script>
+        <script>{DESKTOP_SITE_SCRIPT}</script>
       </head>
       <body className="font-sans antialiased">
         {/* Keyboard / screen-reader users jump past the header and menus */}

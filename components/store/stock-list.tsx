@@ -109,7 +109,7 @@ export type StockAlert = { level: "out" | "low"; label: string; detail: string }
  * the whole product out or low, or else some of its sizes out or low.
  */
 export function stockAlert(item: { stock: number; sizes: { stock: number }[]; noStockLabel?: string | null; watch?: boolean }, lowAt = LOW_STOCK): StockAlert {
-  if (item.noStockLabel || item.watch === false) return null
+  if (!!item.noStockLabel || item.watch === false) return null
   if (item.stock === 0) return { level: "out", label: "Out", detail: "Out of stock: buyers can't order it" }
   if (item.stock <= lowAt) return { level: "low", label: "Low", detail: `Almost out: ${item.stock} left` }
   const out = item.sizes.filter((s) => s.stock === 0).length

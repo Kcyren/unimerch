@@ -62,13 +62,13 @@ async function loadSettings() {
   return { user, profile, request, verified, savedId, savedIdError, pending }
 }
 
-function accountLabels(profile: { affiliation: any; is_identity_verified: any } | null, user: CurrentUser) {
+function accountLabels(profile: { affiliation: string | null; is_identity_verified: boolean } | null, user: CurrentUser) {
   const affiliation = lookUp(AFFILIATION_LABELS, profile?.affiliation ?? "external") ?? "Guest"
   const signInMethod = (maybe(user.app_metadata)?.providers as string[] | undefined)?.includes("google") ? "Google" : "Email & password"
   return { affiliation, signInMethod }
 }
 
-function SavedIdSection({ verified, savedIdError, user, savedId }: { verified: boolean; savedIdError: PostgrestError | null; user: CurrentUser; savedId: { saved_id_path: any } | null }) {
+function SavedIdSection({ verified, savedIdError, user, savedId }: { verified: boolean; savedIdError: PostgrestError | null; user: CurrentUser; savedId: { saved_id_path: string | null } | null }) {
   return (
     !verified && !savedIdError && (
       <Section id="my-id" title="My I.D. for pre-orders" icon={IdCard}>

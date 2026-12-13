@@ -19,8 +19,8 @@ function show(field: string, v: unknown): string {
 
 type VariantPayload = { id: string | null; name: string; price: number; sku: string | null }
 
-function groupNewVariants(current: { id: any; product_id: any; name: any; price: any; sku: any }[], r: { id: any; product_id: any; store_id: any; reason: any; changes: any; variants: any; created_at: any }, variantGroups: VariantGroup[]) {
-  const byId = new Map(current.map((v) => [v.id as string, v]))
+function groupNewVariants(current: { id: string; product_id: string; name: string; price: number; sku: string | null }[], r: { id: string; product_id: string; store_id: string; reason: string; changes: Record<string, unknown> | null; variants: unknown; created_at: string }, variantGroups: VariantGroup[]) {
+  const byId = new Map(current.map((v) => [v.id, v]))
   const next = r.variants as VariantPayload[]
   const kept = new Set(next.map((v) => v.id).filter(Boolean))
   // New options grouped by the first part of the name and price: "Black: S, M, L · ₱220"
@@ -39,7 +39,7 @@ function groupNewVariants(current: { id: any; product_id: any; name: any; price:
     if (Number(c.price) !== Number(v.price)) prices.push(`${v.name}: ₱${Number(c.price)} → ₱${v.price}`)
     if ((c.sku ?? null) !== (v.sku ?? null)) skus.push(`${v.name}: ${c.sku ?? "—"} → ${v.sku ?? "—"}`)
   }
-  for (const c of current) if (!kept.has(c.id as string)) removed.push(c.name as string)
+  for (const c of current) if (!kept.has(c.id)) removed.push(c.name)
   const newCount = [...added.values()].reduce((n, g) => n + g.tails.length, 0)
   variantGroups = [
     { kind: "add", label: `New options (${newCount})`, note: "Start at 0 stock", items: [...added.values()].map((g) => `${g.head ? `${g.head}: ` : ""}${g.tails.join(", ")} · ₱${g.price}`) },

@@ -28,6 +28,7 @@ import { maybe } from "@/lib/maybe"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import type { BuyerOrder } from "@/lib/orders"
 import type { CurrentUser } from "@/lib/auth"
+import { lookUp } from "@/lib/look-up"
 
 const PAYMENT_LABELS: Record<string, string> = { gcash: "GCash", cash: "Cash (walk-in)", bank: "Bank transfer" }
 const REFUND_METHODS: Record<string, string> = { gcash: "GCash", cash: "cash", bank: "bank transfer" }
@@ -65,7 +66,7 @@ function RescheduleSection({ order, user }: { order: BuyerOrder; user: CurrentUs
   )
 }
 
-function OrderStatusSection({ order, me, user, isPast, rateable, rated, ratings, showRefund }: { order: BuyerOrder; me: { full_name: any } | null; user: CurrentUser; isPast: boolean; rateable: boolean; rated: boolean; ratings: number[]; showRefund: boolean }) {
+function OrderStatusSection({ order, me, user, isPast, rateable, rated, ratings, showRefund }: { order: BuyerOrder; me: { full_name: string | null } | null; user: CurrentUser; isPast: boolean; rateable: boolean; rated: boolean; ratings: number[]; showRefund: boolean }) {
   return (
     <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
       <OrderHeader order={order} />
@@ -184,7 +185,7 @@ function OrderSummary({ rated, refundable, order, refundPending, discount, refun
         {discount > 0 && <div className="flex justify-between"><dt className="text-muted-foreground">Discount</dt><dd className="text-emerald-700 dark:text-emerald-400">−{peso(discount)}</dd></div>}
         <div className="flex justify-between text-base font-bold"><dt>Total</dt><dd className="text-gold">{peso(order.total)}</dd></div>
         <div className="flex justify-between"><dt className="text-muted-foreground">Payment</dt>
-          <dd>{PAYMENT_LABELS[order.paymentMethod] ?? order.paymentMethod}{order.paymentPlan === "half" ? " · half now" : ""}</dd></div>
+          <dd>{lookUp(PAYMENT_LABELS, order.paymentMethod) ?? order.paymentMethod}{order.paymentPlan === "half" ? " · half now" : ""}</dd></div>
         {order.amountPaid != null && order.amountPaid > 0 && order.amountPaid < order.total && (
           <div className="flex justify-between"><dt className="text-muted-foreground">Paid so far</dt><dd className="font-medium text-blue-700 dark:text-blue-300">{peso(order.amountPaid)} of {peso(order.total)}</dd></div>
         )}
@@ -261,9 +262,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   // scripts/79). Each buyer gets them as a notification that opens this order: "<shop>: <product>".
   const { data: noteRows } = await supabase.from("notifications").select("id, title, body, created_at")
     .eq("user_id", user.id).eq("href", `/marketplace/orders/${order.id}`).order("created_at", { ascending: false }).limit(30)
-  const itemNames = [...new Set(order.items.map((i) => i.name))]
+  const itemNames = [...new Set(order.items.map((i): string => i.name))]
   const shopMessages = ((noteRows ?? []) as { id: string; title: string; body: string | null; created_at: string }[])
-    .filter((n) => n.body && itemNames.some((name) => n.title.endsWith(`: ${name}`)))
+    .filter((n) => n.body && itemNames.some((name) => n.title.endsWith(": " + name)))
     .slice(0, 3)
 
   const originalTotal = order.items.reduce((sum, i) => sum + i.originalPrice * i.quantity, 0)

@@ -9,6 +9,7 @@ import { dayLabel } from "@/components/store/pickup-card"
 import { toast } from "@/components/ui/toaster"
 import { unwrap } from "@/lib/action-result"
 import type { ModuleKey } from "@/lib/modules"
+import { lookUp } from "@/lib/look-up"
 
 /**
  * "Can't come?" requests waiting for the shop (scripts/75). Approving sets the new day (and reopens
@@ -25,10 +26,12 @@ export function RescheduleRequests({ module, onChanged }: { module: ModuleKey; o
   }, [module])
   useEffect(() => { startTransition(() => { void load() }) }, [load])
 
+  const noteFor = (r: RescheduleRequest) => lookUp(notes, r.id) ?? ""
+
   async function decide(r: RescheduleRequest, approve: boolean) {
     setBusy(r.id)
     try {
-      unwrap(await decideReschedule(module, r.id, approve, notes[r.id] ?? ""))
+      unwrap(await decideReschedule(module, r.id, approve, noteFor(r)))
       toast({ title: approve ? `Order #${r.code} moved to ${dayLabel(r.requestedDate)}` : "Request declined. The buyer was told why.", variant: "success" })
       await load()
       onChanged()
@@ -59,12 +62,12 @@ export function RescheduleRequests({ module, onChanged }: { module: ModuleKey; o
               </a>
             )}
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <Input value={notes[r.id] ?? ""} onChange={(e) => setNotes((n) => ({ ...n, [r.id]: e.target.value }))}
+              <Input value={noteFor(r)} onChange={(e) => setNotes((n) => ({ ...n, [r.id]: e.target.value }))}
                 placeholder="Note to buyer (needed to decline)" aria-label={`Note to ${r.buyerName ?? "buyer"}`} className="h-9 min-w-0 flex-1 text-xs" maxLength={500} />
               <Button size="sm" disabled={busy === r.id} onClick={() => { void decide(r, true) }} className="gap-1 bg-emerald-700 text-white hover:bg-emerald-800">
                 {busy === r.id ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}Approve
               </Button>
-              <Button size="sm" variant="outline" disabled={busy === r.id || (notes[r.id] ?? "").trim().length < 3} onClick={() => { void decide(r, false) }}
+              <Button size="sm" variant="outline" disabled={busy === r.id || noteFor(r).trim().length < 3} onClick={() => { void decide(r, false) }}
                 className="gap-1 border-destructive/30 text-destructive hover:bg-destructive/5">
                 <X className="size-3" />Decline
               </Button>
