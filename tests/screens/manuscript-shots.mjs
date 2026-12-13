@@ -7,7 +7,7 @@
  * Each figure becomes one PNG (its parts side by side) in OneDrive\Documents\UniMerch_IMG\manuscript-v9.
  */
 import { chromium } from "@playwright/test"
-import { loadTestEnv, safeFetch, saveResult } from "../support/safe.cjs"
+import { loadTestEnv, safeFetch } from "../support/safe.cjs"
 import { fillHtml } from "../../lib/html.ts"
 
 loadTestEnv()
@@ -175,7 +175,7 @@ async function compose(browser, file, parts, { columns = parts.length } = {}) {
     <div id="g" style="display:grid;grid-template-columns:repeat({{columns}},auto);gap:36px;padding:32px;align-items:start;justify-content:start;width:max-content">{{{cells}}}</div>
     <style>figure{margin:0}img{display:block;max-height:1700px;border:2px solid #ddd;border-radius:12px}figcaption{margin-top:12px;text-align:center}</style></body></html>`, { columns: String(columns), cells }))
   const g = page.locator("#g")
-  saveResult(OUT, file, await g.screenshot({ type: "png" }))
+  await g.screenshot({ path: `${OUT}/${file}` })
   await page.close()
   console.log("saved", file)
 }

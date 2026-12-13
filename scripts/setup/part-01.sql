@@ -1541,9 +1541,9 @@ from (
   select order_id, min(seller_id::text)::uuid as seller_id
   from public.order_items group by order_id having count(distinct seller_id) = 1
 ) s
-where o.id = s.order_id and o.seller_id is null
-  -- only link orders whose seller has a store record (old orders may point at a plain user account)
-  and exists (select 1 from public.seller_profiles sp where sp.id = s.seller_id);
+-- only link orders whose seller has a store record (old orders may point at a plain user account)
+join public.seller_profiles sp on sp.id = s.seller_id
+where o.id = s.order_id and o.seller_id is null;
 
 -- ── Status history (timeline) ──────────────────────────────────────────────
 create table if not exists public.order_status_history (

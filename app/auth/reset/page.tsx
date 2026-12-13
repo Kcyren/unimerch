@@ -24,6 +24,21 @@ function readLink() {
   }
 }
 
+/** Hands the code to /auth/callback. The address is fixed; the code only travels as a form field. */
+function openCallback(code: string) {
+  const form = document.createElement("form")
+  form.action = "/auth/callback"
+  for (const [name, value] of [["code", code], ["next", "/auth/update-password"]]) {
+    const field = document.createElement("input")
+    field.type = "hidden"
+    field.name = name
+    field.value = value
+    form.append(field)
+  }
+  document.body.append(form)
+  form.submit()
+}
+
 /**
  * Where the password-reset email's link lands (sent by /auth/forgot-password). Signs the person in
  * with the link, then opens /auth/update-password. Works in any browser, so it doesn't matter which
@@ -47,7 +62,7 @@ export default function ResetLinkPage() {
       }
       // A link from before this page existed: the server exchanges its code
       if (link.code) {
-        window.location.replace(`/auth/callback?code=${encodeURIComponent(link.code)}&next=/auth/update-password`)
+        openCallback(link.code)
         return null
       }
       return link.expired ? "expired" : "failed"

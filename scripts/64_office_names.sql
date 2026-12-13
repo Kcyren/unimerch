@@ -24,7 +24,9 @@ from (values ('sorsogon_city_main', 'Main Campus'), ('bulan', 'Bulan Campus'), (
         ('magallanes', 'Magallanes Campus'), ('sorsogon_city_baribag', 'Sorsogon City Campus / Baribag Extension')) as c(campus, label)
 where d.module = 'cashier' and d.campus = c.campus and coalesce(d.scope, 'campus') = 'campus'
   and d.name ~ '^Supply Office Branch — '
-  and not exists (select 1 from public.dashboards o where o.module = 'cashier' and o.id <> d.id and o.name = 'Sorsogon State University – ' || c.label);
+  and 'Sorsogon State University – ' || c.label not in (
+    select o.name from public.dashboards o where o.module = 'cashier' and o.id <> d.id and o.name is not null
+  );
 
 update public.seller_profiles sp set org_name = 'SorSU Supply Office – ' || c.label
 from public.dashboards d, (values ('sorsogon_city_main', 'Main Campus'), ('bulan', 'Bulan Campus'), ('castilla', 'Castilla Campus'),

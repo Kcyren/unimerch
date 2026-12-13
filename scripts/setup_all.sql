@@ -1545,9 +1545,9 @@ from (
   select order_id, min(seller_id::text)::uuid as seller_id
   from public.order_items group by order_id having count(distinct seller_id) = 1
 ) s
-where o.id = s.order_id and o.seller_id is null
-  -- only link orders whose seller has a store record (old orders may point at a plain user account)
-  and exists (select 1 from public.seller_profiles sp where sp.id = s.seller_id);
+-- only link orders whose seller has a store record (old orders may point at a plain user account)
+join public.seller_profiles sp on sp.id = s.seller_id
+where o.id = s.order_id and o.seller_id is null;
 
 -- ── Status history (timeline) ──────────────────────────────────────────────
 create table if not exists public.order_status_history (
@@ -8420,7 +8420,9 @@ from (values ('sorsogon_city_main', 'Main Campus'), ('bulan', 'Bulan Campus'), (
         ('magallanes', 'Magallanes Campus'), ('sorsogon_city_baribag', 'Sorsogon City Campus / Baribag Extension')) as c(campus, label)
 where d.module = 'cashier' and d.campus = c.campus and coalesce(d.scope, 'campus') = 'campus'
   and d.name ~ '^Supply Office Branch — '
-  and not exists (select 1 from public.dashboards o where o.module = 'cashier' and o.id <> d.id and o.name = 'Sorsogon State University – ' || c.label);
+  and 'Sorsogon State University – ' || c.label not in (
+    select o.name from public.dashboards o where o.module = 'cashier' and o.id <> d.id and o.name is not null
+  );
 
 update public.seller_profiles sp set org_name = 'SorSU Supply Office – ' || c.label
 from public.dashboards d, (values ('sorsogon_city_main', 'Main Campus'), ('bulan', 'Bulan Campus'), ('castilla', 'Castilla Campus'),
@@ -8452,10 +8454,11 @@ set verification_status = 'approved', is_identity_verified = true,
 from latest l
 where l.user_id = p.id and l.status = 'approved' and not coalesce(p.is_identity_verified, false)
   -- one verified account per I.D. number
-  and not exists (
-    select 1 from public.profiles o
-    where o.id <> p.id and o.is_identity_verified and o.student_employee_id = coalesce(l.student_employee_id, p.student_employee_id)
-  );
+  and (coalesce(l.student_employee_id, p.student_employee_id) is null
+    or coalesce(l.student_employee_id, p.student_employee_id) not in (
+      select o.student_employee_id from public.profiles o
+      where o.id <> p.id and o.is_identity_verified and o.student_employee_id is not null
+    ));
 
 with latest as (
   select distinct on (user_id) user_id, status

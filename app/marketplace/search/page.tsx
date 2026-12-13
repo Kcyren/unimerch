@@ -5,7 +5,6 @@ import { createClient } from "@/lib/supabase/server"
 import { getCurrentUser } from "@/lib/auth"
 import { ProductCard } from "@/components/marketplace/product-card"
 import { RatingSummary } from "@/components/reviews/stars"
-import { storefrontHref } from "@/lib/storefront-theme"
 import { CAMPUS_LABELS, type Campus } from "@/lib/roles"
 import { STORE_CAMPUSES, collegeLabel, collegesFor, effectiveCampus, isCollegeCode } from "@/lib/campus-catalog"
 import { SORTS, cleanTerm, type SortKey } from "@/lib/products"
@@ -123,7 +122,7 @@ function searchFilterLinks({ params, term, sort, categories, myCampus, college, 
               <h2 id="stores-title" className="font-serif text-base font-semibold">Stores</h2>
               <div className="mt-3 flex gap-3 overflow-x-auto pb-2">
                 {stores.map((s) => (
-                  <Link key={s.id} href={storefrontHref(s.id)} className="flex w-56 shrink-0 items-center gap-3 rounded-2xl border border-border bg-card p-3 hover:border-primary/30 hover:shadow-md">
+                  <Link key={s.id} href={`/seller/${s.id}`} className="flex w-56 shrink-0 items-center gap-3 rounded-2xl border border-border bg-card p-3 hover:border-primary/30 hover:shadow-md">
                     <div className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary/10">
                       {s.logo_url ? <Image src={s.logo_url} alt="" fill className="object-cover" sizes="40px" /> : <Store className="size-5 text-primary" />}
                     </div>

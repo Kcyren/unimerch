@@ -157,7 +157,7 @@ export async function InventoryPage({ ctx, view, filter, q }: { ctx: DashboardCt
 
       <div className="mt-5 space-y-4">
         {branch && (
-          <Callout icon={Truck} action={waiting > 0 ? <Link href={`${base}?view=requests`} className="text-sm font-semibold text-primary hover:underline">{waiting} waiting →</Link> : undefined}>
+          <Callout icon={Truck} action={waiting > 0 ? <Link href={`/${base.slice(1)}?view=requests`} className="text-sm font-semibold text-primary hover:underline">{waiting} waiting →</Link> : undefined}>
             Need more, or found damaged / defective items? Tap <strong>Request</strong> on the product to ask the Main Supply Office.
           </Callout>
         )}

@@ -33,10 +33,11 @@ set verification_status = 'approved', is_identity_verified = true,
 from latest l
 where l.user_id = p.id and l.status = 'approved' and not coalesce(p.is_identity_verified, false)
   -- one verified account per I.D. number
-  and not exists (
-    select 1 from public.profiles o
-    where o.id <> p.id and o.is_identity_verified and o.student_employee_id = coalesce(l.student_employee_id, p.student_employee_id)
-  );
+  and (coalesce(l.student_employee_id, p.student_employee_id) is null
+    or coalesce(l.student_employee_id, p.student_employee_id) not in (
+      select o.student_employee_id from public.profiles o
+      where o.id <> p.id and o.is_identity_verified and o.student_employee_id is not null
+    ));
 
 with latest as (
   select distinct on (user_id) user_id, status

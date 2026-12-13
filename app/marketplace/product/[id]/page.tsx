@@ -41,7 +41,7 @@ type ProductView = {
   image_url: string | null; images: string[] | null; badge: string; stock: number; seller_id: string; variations: string[] | null; sell_until: string | null
 }
 
-function ProductHeading({ product, perBuyer, slotsLeft, rating, sellerHref, sellerName, user, soldOut, variants }: { product: ProductView; perBuyer: { max: number; left: number | null } | null; slotsLeft: number | null; rating: { rating_avg: number; rating_count: number } | null; sellerHref: string; sellerName: string; user: Nullable<User>; soldOut: boolean; variants: Variant[] }) {
+function ProductHeading({ product, perBuyer, slotsLeft, rating, sellerName, user, soldOut, variants }: { product: ProductView; perBuyer: { max: number; left: number | null } | null; slotsLeft: number | null; rating: { rating_avg: number; rating_count: number } | null; sellerName: string; user: Nullable<User>; soldOut: boolean; variants: Variant[] }) {
   return (
     <div>
       <span className={cn("inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", lookUp(BADGE_STYLES, product.badge) ?? BADGE_STYLES.Available)}>
@@ -74,7 +74,7 @@ function ProductHeading({ product, perBuyer, slotsLeft, rating, sellerHref, sell
       {/* Buyers know the pick-up window and the penalty before they buy */}
       {product.badge !== "Interest Check" && <div className="mt-3"><StorePickupRules storeId={product.seller_id} /></div>}
       <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-        <Link href={sellerHref} className="text-sm text-muted-foreground hover:text-primary hover:underline">Sold by {sellerName}</Link>
+        <Link href={`/seller/${product.seller_id}`} className="text-sm text-muted-foreground hover:text-primary hover:underline">Sold by {sellerName}</Link>
         <SaveProductButton productId={product.id} signedIn={!!user} />
       </div>
       {soldOut && <div className="mt-3"><BackInStockButton productId={product.id} signedIn={!!user} /></div>}
@@ -212,7 +212,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
         maxQty={perBuyer ? perBuyer.left ?? perBuyer.max : undefined}
         interest={product.badge === "Interest Check" ? <>{estimate && <p className="mb-2"><PriceEstimateTag estimate={estimate} /></p>}<InterestButton productId={product.id} signedIn={!!user} initialInterest={!!interestResult?.data} count={interestCount} /></> : undefined}
         header={
-          <ProductHeading product={product} perBuyer={perBuyer} slotsLeft={slotsLeft} rating={rating} sellerHref={sellerHref} sellerName={sellerName} user={user} soldOut={soldOut} variants={variants} />
+          <ProductHeading product={product} perBuyer={perBuyer} slotsLeft={slotsLeft} rating={rating} sellerName={sellerName} user={user} soldOut={soldOut} variants={variants} />
         }
         details={
           <>

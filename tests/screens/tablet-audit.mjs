@@ -5,7 +5,7 @@
  *   node tests/screens/tablet-audit.mjs [outDir]      (the test server must run on :3100)
  */
 import { chromium } from "@playwright/test"
-import { loadTestEnv, saveResult } from "../support/safe.cjs"
+import { loadTestEnv } from "../support/safe.cjs"
 
 loadTestEnv()
 const BASE = "http://localhost:3100"
@@ -64,7 +64,7 @@ try {
             return out
           })
           const name = `${sz}_${who}_${url.replace(/[^a-z0-9]+/gi, "_").slice(0, 40)}.png`
-          saveResult(OUT, name, await page.screenshot({ type: "png", fullPage: true }))
+          await page.screenshot({ path: `${OUT}/${name}`, fullPage: true })
           report.push(`${sz} ${who} ${url} → ${page.url().replace(BASE, "")}${wide.length ? "\n   " + wide.join("\n   ") : ""}`)
         } catch (e) { report.push(`${sz} ${who} ${url} ERROR ${e.message.slice(0, 120)}`) }
       }
@@ -72,5 +72,4 @@ try {
     }
   }
 } finally { await browser.close() }
-saveResult(OUT, "report.txt", report.join("\n"))
 console.log(report.join("\n"))

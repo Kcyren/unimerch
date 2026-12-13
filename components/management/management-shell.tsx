@@ -286,7 +286,7 @@ export function ManagementShell({
             </button>
 
             {/* Logo — always visible in header */}
-            <Link href={homeHref} className="flex shrink-0 items-center gap-2">
+            <Link href={`/${homeHref.slice(1)}`} className="flex shrink-0 items-center gap-2">
               <Image src="/sorsu-seal.png" alt="SorSU seal" width={28} height={28} className="rounded-full ring-1 ring-border" />
               <span className="font-serif text-sm font-semibold text-primary-foreground">
                 Uni<span className="text-amber-300">Merch</span>
@@ -351,7 +351,7 @@ export function ManagementShell({
             const active = isActive(tab.href)
             const Icon = tab.icon
             return (
-              <Link key={tab.href + tab.label} href={tab.href}
+              <Link key={tab.href + tab.label} href={`/${tab.href.slice(1)}`}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "relative flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium transition-all active:scale-95",

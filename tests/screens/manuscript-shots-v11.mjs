@@ -7,7 +7,7 @@
  */
 import { chromium } from "@playwright/test"
 import QRCode from "qrcode"
-import { loadTestEnv, safeFetch, saveResult } from "../support/safe.cjs"
+import { loadTestEnv, safeFetch } from "../support/safe.cjs"
 import { fillHtml } from "../../lib/html.ts"
 
 loadTestEnv()
@@ -139,13 +139,21 @@ async function tall(page, max = 1900) {
   return s
 }
 
+/** Saves one picture as it is */
+async function savePicture(browser, file, png) {
+  const page = await browser.newPage()
+  await page.setContent(fillHtml('<body style="margin:0"><img style="display:block" src="data:image/png;base64,{{png}}"/></body>', { png }))
+  await page.locator("img").screenshot({ path: `${OUT}/${file}` })
+  await page.close()
+}
+
 async function compose(browser, file, parts, { columns = parts.length } = {}) {
   const page = await browser.newPage({ viewport: { width: 2400, height: 1000 }, deviceScaleFactor: 1 })
   const cells = parts.map((p) => fillHtml(`<figure><img src="data:image/png;base64,{{png}}"/><figcaption>{{label}}</figcaption></figure>`, { png: p.png, label: p.label })).join("")
   await page.setContent(fillHtml(`<html><body style="margin:0;background:#fff;font:600 30px Arial, sans-serif;color:#333">
     <div id="g" style="display:grid;grid-template-columns:repeat({{columns}},auto);gap:36px;padding:32px;align-items:start;justify-content:start;width:max-content">{{{cells}}}</div>
     <style>figure{margin:0}img{display:block;max-height:1700px;border:2px solid #ddd;border-radius:12px}figcaption{margin-top:12px;text-align:center}</style></body></html>`, { columns: String(columns), cells }))
-  saveResult(OUT, file, await page.locator("#g").screenshot({ type: "png" }))
+  await page.locator("#g").screenshot({ path: `${OUT}/${file}` })
   await page.close()
   console.log("saved", file)
 }
@@ -168,9 +176,9 @@ async function sampleReceipt(browser, amount) {
       <div>Ref No. 1023 456 789012</div>
       <div>{{when}}</div>
     </div></body>`, { amount: amount.toFixed(2), when }))
-  const buf = await page.screenshot({ type: "png" })
+  const file = `${OUT}/sample-receipt.png`
+  await page.screenshot({ path: file })
   await page.close()
-  const file = saveResult(OUT, "sample-receipt.png", buf)
   return file
 }
 
@@ -319,7 +327,7 @@ try {
   if (shots.alsoShowIn || shots.newArrivals) await compose(browser, "fig-categories-new.png", [...P("alsoShowIn", "Also show in"), ...P("newArrivals", "New arrivals")], { columns: 1 })
   if (shots.productMonitor || shots.inventory) await compose(browser, "fig-monitor-inventory.png", [...P("productMonitor", "BAO Product Monitor"), ...P("inventory", "Store Inventory")], { columns: 1 })
   if (shots.firstYear) await compose(browser, "fig-first-year.png", P("firstYear", "Verification with the COR only"))
-  for (const [k, v] of Object.entries(shots)) saveResult(OUT, `raw-${k}.png`, Buffer.from(v, "base64"))
+  for (const [k, png] of Object.entries(shots)) await savePicture(browser, `raw-${k}.png`, png)
 } finally {
   await cleanup().catch((e) => console.log("cleanup:", e.message))
   await browser.close()

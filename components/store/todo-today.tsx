@@ -41,7 +41,7 @@ export async function TodoToday({ storeId, basePath }: { storeId: string | null;
           const done = t.n === 0
           return (
             <li key={t.label}>
-              <Link href={t.href} className={cn("group flex h-full items-center gap-3 rounded-xl border p-3 transition hover:border-primary/40 hover:bg-muted/40",
+              <Link href={`/${t.href.slice(1)}`} className={cn("group flex h-full items-center gap-3 rounded-xl border p-3 transition hover:border-primary/40 hover:bg-muted/40",
                 done ? "border-border" : "border-primary/20 bg-primary/[0.03]")}>
                 <t.icon className={cn("size-5 shrink-0", done ? "text-muted-foreground/50" : t.tone)} aria-hidden />
                 <span className="min-w-0 flex-1">

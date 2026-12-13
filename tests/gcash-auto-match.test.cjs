@@ -14,7 +14,7 @@ function load(file) {
 }
 const st = load("gcash-statement.ts")
 const rc = load("gcash-receipt.ts")
-const items = JSON.parse(readProjectFile("tests/fixtures", "gcash-statement-items.json"))
+const items = require("./fixtures/gcash-statement-items.json")
 const STORE = "09170000001"
 
 test("the GCash history is read completely and every check passes", () => {
@@ -462,7 +462,7 @@ test("the receiver is shown the way GCash writes it", () => {
 })
 
 test("receipts from other banks and e-wallets are read (OCR text of 20 app layouts, numbers made up)", () => {
-  const list = JSON.parse(readProjectFile("tests/fixtures", "bank-receipts-ocr.json"))
+  const list = require("./fixtures/bank-receipts-ocr.json")
   // Known limits: Wise's faint label was lost (no way to know which number is the reference);
   // Coins.ph's "COINS12345" has only 5 digits. Both still show the amount, date, number and bank.
   const noRef = new Set(["Wise", "Coins.ph"])
